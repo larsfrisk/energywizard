@@ -1,8 +1,11 @@
 """Bryggan mellan Core och planeringen som egen process (steg 4b av uppdelningen, docs/uppdelning/PLAN.md).
 
-Två lägen, valda med miljövariabeln EW_PLANNER_MODE:
+Tre lägen, valda med miljövariabeln EW_PLANNER_MODE:
 
   local   (standard)  Planeringen körs i processen precis som förut. Bryggan gör ingenting.
+  remote              Planeringens egen process (planner_service.py) styr. Core skickar indata OCH motorns tillstånd, och beslutet därifrån används.
+                      Motorn i Core körs ändå varje varv: den håller tillståndet och är reserven. Svarar tjänsten inte i tid, eller är svaret ogiltigt
+                      (andra nycklar än den gamla vägens), används den gamla vägens beslut för det varvet. Skillnader mellan de två loggas.
   shadow              Planeringen körs i processen och är fortfarande den som styr. Samma indata skickas dessutom (i bakgrunden) till planerarens egna
                       process (planner_service.py), och de två besluten jämförs. Skillnader loggas. Inget i beslutet eller styrningen påverkas.
 
@@ -22,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 import contracts
 import parity
 
-MODES = ("local", "shadow")
+MODES = ("local", "shadow", "remote")
 SERVICE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "planner_service.py")
 
 
@@ -52,31 +55,89 @@ class Bridge:
         self._lock = threading.Lock()
         self._last_print, self._last_report = {}, clock()
         self.stats = {"mode": mode, "submitted": 0, "identical": 0, "diffs": 0, "warmup_diffs": 0, "errors": 0, "skipped": 0, "restarts": 0,
-                      "last_diff": None, "last_error": None}
-        if self._pool is not None and spawn:
-            atexit.register(self.close)
+                      "last_diff": None, "last_error": None, "remote": 0, "fallback": 0, "invalid": 0}
+        if mode != "local" and spawn:
+            atexit.register(self.close)                  # tjänsten som bryggan startat ska följa med när Core stannar
 
     # ---- huvudloopen ----
     def evaluate(self, engine, state):
-        """Alltid den gamla vägens beslut. I skuggläge skickas samma indata vidare i bakgrunden."""
+        """local: den gamla vägens beslut. shadow: samma, och indata skickas dessutom vidare i bakgrunden. remote: planeringens process styr, den
+        gamla vägen är reserv."""
+        if self.mode == "local":
+            return engine.evaluate(state)
+        body = None
+        try:
+            body = self._request(engine, state)          # indata och tillstånd FÖRE beslutet: motorn ändrar sitt tillstånd när den räknar
+        except Exception as e:                           # ett fel i bryggan får aldrig nå huvudloopen
+            self._error(f"bryggan: {type(e).__name__}: {e}")
         actions = engine.evaluate(state)
-        if self.mode == "shadow":
-            try:
-                self._submit(state, actions)
+        try:
+            if self.mode == "shadow":
+                if body is not None:
+                    self._submit(body, actions)
                 self._maybe_report()
-            except Exception as e:                       # ett fel i bryggan får aldrig nå huvudloopen
-                self._error(f"bryggan: {type(e).__name__}: {e}")
+            elif body is not None:
+                return self._remote(body, actions)
+            else:
+                self._fallback("kunde inte bygga anropet")
+        except Exception as e:
+            self._error(f"bryggan: {type(e).__name__}: {e}")
+            if self.mode == "remote":
+                self._fallback(f"{type(e).__name__}")
         return actions
 
-    def _submit(self, state, actions):
+    @staticmethod
+    def _request(engine, state):
+        """Anropet till tjänsten: planner-input, och motorns tillstånd när motorn kan ge det (annars som förut, bara indata)."""
+        wire = contracts.planner_input_to_wire(dict(state))
+        export = getattr(engine, "export_state", None)
+        return {"input": wire, "state": export()} if callable(export) else wire
+
+    def _remote(self, body, local_actions):
+        """Beslutet från planeringens process, eller den gamla vägens om tjänsten inte svarar eller svaret inte går att lita på."""
+        local = contracts.decision_to_wire(local_actions)
+        try:
+            self._ensure_started()
+            remote = self._post("/decide", body)
+        except Exception as e:
+            starting = self._clock() < self._starting_until
+            if not starting:
+                self._error(f"{type(e).__name__}: {e}")
+            self._fallback("tjänsten startar" if starting else f"{type(e).__name__}")
+            return local_actions
+        if not isinstance(remote, dict) or set(remote) != set(local):
+            with self._lock:
+                self.stats["invalid"] += 1
+            self._rate_limited("invalid", f"⚠️ Planerare: svaret har andra nycklar än den gamla vägens ({sorted(set(remote) ^ set(local))[:4] if isinstance(remote, dict) else 'inte ett objekt'}), den gamla vägen styr det här varvet.")
+            self._fallback("ogiltigt svar")
+            return local_actions
+        diffs = parity.diff(local, remote)
+        with self._lock:
+            self.stats["remote"] += 1
+            if diffs:
+                self.stats["diffs"] += 1
+                self.stats["last_diff"] = [(p, a, b) for p, a, b in diffs[:5]]
+            else:
+                self.stats["identical"] += 1
+        if diffs:
+            self._log_diff(diffs, who="remote")
+        self._maybe_report()
+        return remote
+
+    def _fallback(self, why):
+        with self._lock:
+            self.stats["fallback"] += 1
+        self._rate_limited("fallback", f"⚠️ Planerare: den gamla vägen styr det här varvet ({why}).")
+        self._maybe_report()
+
+    def _submit(self, body, actions):
         with self._lock:
             if self._pending is not None and not self._pending.done():
                 self.stats["skipped"] += 1               # föregående anrop pågår fortfarande: hopp över, ingen kö
                 return
             local = contracts.decision_to_wire(actions)  # ögonblicksbild nu: huvudloopen ändrar beslutet efteråt
-            wire = contracts.planner_input_to_wire(dict(state))
             self.stats["submitted"] += 1
-            self._pending = self._pool.submit(self._work, wire, local)
+            self._pending = self._pool.submit(self._work, body, local)
 
     # ---- bakgrund ----
     def _work(self, wire, local):
@@ -129,10 +190,10 @@ class Bridge:
             self.stats["last_error"] = text[:200]
         self._rate_limited("error", f"⚠️ Planerare (skugga): {text[:160]}")
 
-    def _log_diff(self, diffs):
+    def _log_diff(self, diffs, who="skugga"):
         shown = "; ".join(f"{p}: {a!r} != {b!r}" for p, a, b in diffs[:3])
         key = "|".join(sorted(p for p, _, _ in diffs[:5]))
-        self._rate_limited("diff:" + key, f"🧪 Planerare (skugga): beslutet skiljer sig från den gamla vägen ({len(diffs)} fält): {shown}")
+        self._rate_limited("diff:" + key, f"🧪 Planerare ({who}): beslutet skiljer sig från den gamla vägen ({len(diffs)} fält): {shown}")
 
     def _rate_limited(self, key, text, every_s=600.0):
         now = self._clock()
@@ -148,6 +209,9 @@ class Bridge:
 
     def summary(self):
         s = self.stats
+        if self.mode == "remote":
+            return (f"🧭 Planerare (remote): {s['remote']} beslut från planeringens process ({s['identical']} identiska med den gamla vägen, {s['diffs']} skiljde), "
+                    f"{s['fallback']} varv styrdes av den gamla vägen, {s['invalid']} ogiltiga svar, {s['errors']} fel, {s['restarts']} omstarter")
         return (f"🧪 Planerare (skugga): {s['submitted']} jämförelser, {s['identical']} identiska, {s['diffs']} skillnader "
                 f"(+{s['warmup_diffs']} under uppvärmning), {s['errors']} fel, {s['skipped']} hoppade över, {s['restarts']} omstarter")
 
