@@ -51,14 +51,29 @@
     <tr><td>Solis hybrid, t.ex. S6-EH3P (<a href="https://github.com/Pho3niX90/solis_modbus">solis_modbus</a>), med BYD, Dyness, Pylontech m.fl.</td><td>✅</td><td>✅ auto, ladda, ladda ur + effekt</td></tr>
     <tr><td>Fronius Gen24 (<a href="https://github.com/redpomodoro/fronius_modbus">fronius_modbus</a>), t.ex. med BYD HVS</td><td>✅</td><td>✅ alla utom vila + effekt</td></tr>
     <tr><td>HomeWizard Plug-In Battery (HA:s inbyggda <a href="https://www.home-assistant.io/integrations/homewizard/">HomeWizard</a>)</td><td>✅</td><td>✅ auto, håll, vila, ladda</td></tr>
+    <tr><td>Solax Gen2 (Solax Modbus)</td><td>✅</td><td>✅ auto, håll, ladda</td></tr>
+    <tr><td>GoodWe (HA:s <a href="https://www.home-assistant.io/integrations/goodwe/">GoodWe</a>)</td><td>✅</td><td>auto, ladda, ladda ur, bara de lägen integrationen erbjuder. Eco-lägenas effekt och SOC-gränser måste du verifiera för din firmware</td></tr>
+    <tr><td>SolarEdge med batteri (<a href="https://github.com/WillCodeForCats/solaredge-modbus-multi">solaredge-modbus-multi</a>)</td><td>✅</td><td>auto, håll, vila, ladda, ladda ur. Laddning från nätet kräver att "AC Charge Policy" tillåter det i växelriktaren</td></tr>
+    <tr><td>Huawei LUNA2000 (<a href="https://github.com/wlcrs/huawei_solar">huawei_solar</a>)</td><td>✅</td><td>auto, ladda, ladda ur (tvångsläge 30 minuter i taget, ingen håll)</td></tr>
+    <tr><td>Sonnen (<a href="https://github.com/weltmeyer/ha_sonnenbatterie">ha_sonnenbatterie</a>)</td><td>✅</td><td>auto, ladda, ladda ur</td></tr>
+    <tr><td>Victron ESS (<a href="https://github.com/sfstar/hass-victron">hass-victron</a>)</td><td>✅</td><td>auto, ladda, ladda ur via nätets börvärde</td></tr>
+    <tr><td>Sungrow SH (<a href="https://github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant">mkaiser Modbus-paket</a>)</td><td>✅</td><td>auto, vila, ladda, ladda ur</td></tr>
+    <tr><td>Sigenergy (<a href="https://github.com/TypQxQ/Sigenergy-Local-Modbus">Sigenergy-Local-Modbus</a>)</td><td>✅</td><td>auto, ladda, ladda ur, bara de lägen integrationen erbjuder. Remote EMS slås på först</td></tr>
+    <tr><td><strong>Solinteg</strong> (Solinteg-pluginet i <a href="https://github.com/wills106/homeassistant-solax-modbus">Solax Modbus</a>)</td><td>✅</td><td>auto, håll, ladda, ladda ur, men bara när enheten visar arbetsläget General och EMS BattCtrl och ett batterimål med tecken. Annars läser EnergyWizard bara. Standardläget är <code>samarbete</code>. <a href="https://github.com/murre87/energywizard/blob/main/docs/solinteg.md">Detaljer och gränser</a></td></tr>
+    <tr><td>Emaldo Power Core / Power Store (<a href="https://github.com/wertigpar/ha-emaldo">ha-emaldo</a>)</td><td>✅</td><td>auto, ladda, ladda ur (15-minuterspass)</td></tr>
+    <tr><td>Kostal Plenticore (HA:s inbyggda <a href="https://www.home-assistant.io/integrations/kostal_plenticore/">Kostal Plenticore</a>)</td><td>✅</td><td>bara auto och håll (integrationen kan inte tvinga laddning eller urladdning)</td></tr>
+    <tr><td>Tesla Powerwall (Teslemetry / Tesla Fleet)</td><td>✅</td><td>auto och ladda (Backup, laddar fullt). Ingen tvingad urladdning</td></tr>
+    <tr><td>Enphase IQ Battery (HA:s <a href="https://www.home-assistant.io/integrations/enphase_envoy/">Enphase Envoy</a>)</td><td>✅</td><td>auto och ladda (Full backup). Ingen tvingad urladdning</td></tr>
     <tr><td>FoxESS via molnet (<a href="https://github.com/macxq/foxess-ha">foxess-ha</a>)</td><td>✅</td><td>auto och håll</td></tr>
     <tr><td>Felicity Solar (<a href="https://github.com/partach/ha_felicity">ha_felicity</a>)</td><td>✅</td><td>nej, integrationens egen styrning sköter det (se nedan)</td></tr>
     <tr><td>Ferroamp EnergyHub</td><td>✅ lokal Modbus</td><td>av som standard, se <a href="vaxelriktare.html">växelriktarsidan</a></td></tr>
     <tr><td>Deye, Sunsynk, Sigenergy och Solinteg</td><td>✅ direkt i nätverket, när Home Assistant kan läsa men inte styra</td><td>av. Inte provad på riktig hårdvara</td></tr>
     <tr><td>Pixii</td><td>✅ direkt i nätverket, bara batteriet</td><td>av. Inte provad på riktig hårdvara</td></tr>
-    <tr><td>SolarEdge, GivEnergy, Huawei Luna, Sonnen, Victron, Pylontech m.fl.</td><td>✅</td><td>om du kopplar lägena själv (exempel längst ner)</td></tr>
+    <tr><td>GivEnergy, Pylontech m.fl.</td><td>✅</td><td>om du kopplar lägena själv (exempel längst ner)</td></tr>
   </table>
-  <p>Allt utom läsningen är byggt mot integrationernas källkod och ännu inte kört mot ett riktigt batteri.</p>
+  <p>Allt utom läsningen är byggt mot integrationernas källkod och ännu inte kört mot ett riktigt batteri. Bakom batteriet
+  (Pylontech, BYD, Dyness …) styrs det via växelriktaren, inte via batterimärket. Har du ett märke som inte står här:
+  entitetsväljaren visar om integrationen har ett läge som går att koppla, och exempelkonfigurationen längst ner visar hur.</p>
 
   <h3>Direktläsning när Home Assistant inte kan styra</h3>
   <p>Guiden föreslår det här för Deye, Sunsynk, Sigenergy, Solinteg och Pixii när Home Assistant

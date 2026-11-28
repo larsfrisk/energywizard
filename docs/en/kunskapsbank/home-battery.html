@@ -51,14 +51,29 @@
     <tr><td>Solis hybrid, e.g. S6-EH3P (<a href="https://github.com/Pho3niX90/solis_modbus">solis_modbus</a>), with BYD, Dyness, Pylontech etc.</td><td>✅</td><td>✅ auto, charge, discharge + power</td></tr>
     <tr><td>Fronius Gen24 (<a href="https://github.com/redpomodoro/fronius_modbus">fronius_modbus</a>), e.g. with BYD HVS</td><td>✅</td><td>✅ all but idle + power</td></tr>
     <tr><td>HomeWizard Plug-In Battery (HA's built-in <a href="https://www.home-assistant.io/integrations/homewizard/">HomeWizard</a>)</td><td>✅</td><td>✅ auto, hold, idle, charge</td></tr>
+    <tr><td>Solax Gen2 (Solax Modbus)</td><td>✅</td><td>✅ auto, hold, charge</td></tr>
+    <tr><td>GoodWe (HA's <a href="https://www.home-assistant.io/integrations/goodwe/">GoodWe</a>)</td><td>✅</td><td>auto, charge, discharge, only the modes the integration offers. Verify the eco modes' power and SOC limits for your firmware</td></tr>
+    <tr><td>SolarEdge with battery (<a href="https://github.com/WillCodeForCats/solaredge-modbus-multi">solaredge-modbus-multi</a>)</td><td>✅</td><td>auto, hold, idle, charge, discharge. Charging from the grid requires "AC Charge Policy" to allow it in the inverter</td></tr>
+    <tr><td>Huawei LUNA2000 (<a href="https://github.com/wlcrs/huawei_solar">huawei_solar</a>)</td><td>✅</td><td>auto, charge, discharge (forced mode 30 minutes at a time, no hold)</td></tr>
+    <tr><td>Sonnen (<a href="https://github.com/weltmeyer/ha_sonnenbatterie">ha_sonnenbatterie</a>)</td><td>✅</td><td>auto, charge, discharge</td></tr>
+    <tr><td>Victron ESS (<a href="https://github.com/sfstar/hass-victron">hass-victron</a>)</td><td>✅</td><td>auto, charge, discharge through the grid setpoint</td></tr>
+    <tr><td>Sungrow SH (<a href="https://github.com/mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant">mkaiser Modbus package</a>)</td><td>✅</td><td>auto, idle, charge, discharge</td></tr>
+    <tr><td>Sigenergy (<a href="https://github.com/TypQxQ/Sigenergy-Local-Modbus">Sigenergy-Local-Modbus</a>)</td><td>✅</td><td>auto, charge, discharge, only the modes the integration offers. Remote EMS is switched on first</td></tr>
+    <tr><td><strong>Solinteg</strong> (the Solinteg plugin in <a href="https://github.com/wills106/homeassistant-solax-modbus">Solax Modbus</a>)</td><td>✅</td><td>auto, hold, charge, discharge, but only when the device shows the working modes General and EMS BattCtrl and a signed battery target. Otherwise EnergyWizard only reads. The default mode is <code>samarbete</code>. <a href="https://github.com/murre87/energywizard/blob/main/docs/solinteg.md">Details and limits</a></td></tr>
+    <tr><td>Emaldo Power Core / Power Store (<a href="https://github.com/wertigpar/ha-emaldo">ha-emaldo</a>)</td><td>✅</td><td>auto, charge, discharge (15-minute slots)</td></tr>
+    <tr><td>Kostal Plenticore (HA's built-in <a href="https://www.home-assistant.io/integrations/kostal_plenticore/">Kostal Plenticore</a>)</td><td>✅</td><td>auto and hold only (the integration cannot force charging or discharging)</td></tr>
+    <tr><td>Tesla Powerwall (Teslemetry / Tesla Fleet)</td><td>✅</td><td>auto and charge (Backup, charges to full). No forced discharge</td></tr>
+    <tr><td>Enphase IQ Battery (HA's <a href="https://www.home-assistant.io/integrations/enphase_envoy/">Enphase Envoy</a>)</td><td>✅</td><td>auto and charge (Full backup). No forced discharge</td></tr>
     <tr><td>FoxESS cloud (<a href="https://github.com/macxq/foxess-ha">foxess-ha</a>)</td><td>✅</td><td>auto and hold</td></tr>
     <tr><td>Felicity Solar (<a href="https://github.com/partach/ha_felicity">ha_felicity</a>)</td><td>✅</td><td>no, the integration's own scheduler does it (see below)</td></tr>
     <tr><td>Ferroamp EnergyHub</td><td>✅ local Modbus</td><td>off by default</td></tr>
     <tr><td>Deye, Sunsynk, Sigenergy and Solinteg</td><td>✅ directly on the network, when Home Assistant can read but not control</td><td>off. Not run on real hardware</td></tr>
     <tr><td>Pixii</td><td>✅ directly on the network, the battery only</td><td>off. Not run on real hardware</td></tr>
-    <tr><td>SolarEdge, GivEnergy, Huawei Luna, Sonnen, Victron, Pylontech and others</td><td>✅</td><td>if you map the modes yourself (example at the bottom)</td></tr>
+    <tr><td>GivEnergy, Pylontech and others</td><td>✅</td><td>if you map the modes yourself (example at the bottom)</td></tr>
   </table>
-  <p>Everything beyond reading is built against the integrations' source code and not yet run against a real battery.</p>
+  <p>Everything beyond reading is built against the integrations' source code and not yet run against a real battery. A battery behind
+  the inverter (Pylontech, BYD, Dyness …) is controlled through the inverter, not through the battery brand. If your brand is not listed,
+  the entity picker shows whether the integration has a mode that can be mapped, and the example configuration at the bottom shows how.</p>
 
   <h3>Direct reading when Home Assistant cannot control</h3>
   <p>The setup guide suggests this for Deye, Sunsynk, Sigenergy, Solinteg and Pixii when Home Assistant

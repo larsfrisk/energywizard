@@ -108,8 +108,8 @@
         <h3>🔋 Home battery with a daily plan</h3>
         <div class="note">Quarter by quarter: when the battery should charge, save and discharge. Five planning styles
           from careful to bold, a choice whether the battery may sell to the grid, and the plan compares itself with what
-          actually happened and corrects itself over time. Controls Solax, Growatt and FoxESS; reads Felicity, SolarEdge,
-          Sonnen and others. Deye, Sigenergy, Solinteg and Pixii are read directly when Home Assistant cannot control
+          actually happened and corrects itself over time. Controls Solax, Growatt, FoxESS, Solis, Fronius, GoodWe, SolarEdge, Huawei Luna, Sonnen, Victron, Sungrow, Sigenergy, Solinteg, Emaldo
+          and others (full list under Equipment), reads Felicity among others. Deye, Sigenergy, Solinteg and Pixii can also be read directly when Home Assistant cannot control
           them. That control stays off and has not been run on real hardware.
           <a href="kunskapsbank/home-battery.html">How it works, with pictures</a>.</div>
         <img src="../kunskapsbank/bilder/batteri-lagen-en.svg" alt="The battery's five modes" style="max-width:100%; border-radius:8px; margin-top:12px;" loading="lazy">
@@ -139,14 +139,14 @@
         <b>✅ Controls</b><span>Thermia via Husdata · anything with a <code>climate</code> entity in HA</span>
         <b>Controls</b><span>NIBE S series (local) · NIBE, Bosch, Atlantic, Daikin via myUplink · Panasonic Aquarea via HeishaMon · Thermia via ThermIQ · NIBE via nibegw</span></div></div>
       <div class="card"><h3>🔋 Home battery</h3><div class="tier">
-        <b>Controls</b><span>Solax Gen4–6 · Growatt · FoxESS · Solis · Fronius Gen24 · HomeWizard Plug-In Battery</span>
-        <b>Reads</b><span>Felicity · SolarEdge · GivEnergy · Huawei Luna · Sonnen · Victron · Ferroamp · Sungrow, Deye, Sigenergy, Solinteg etc. via FTW drivers</span></div>
+        <b>Controls</b><span>Solax Gen2 and Gen4–6 · Growatt · FoxESS · Solis · Fronius Gen24 · HomeWizard Plug-In Battery · GoodWe · SolarEdge · Huawei Luna · Sonnen · Victron ESS · Sungrow SH · Sigenergy · <b>Solinteg</b> · Emaldo · Kostal Plenticore (hold only) · Tesla Powerwall and Enphase IQ (charges to full)</span>
+        <b>Reads</b><span>Felicity · GivEnergy · Ferroamp · Pixii · Deye, Sunsynk, Sigenergy and <b>Solinteg</b> directly on the network via FTW drivers</span></div>
         <div class="note" style="margin-top:8px"><b>The battery behind the inverter</b> (Pylontech, BYD, Dyness …) is controlled through the inverter or the integration,
           not through the battery brand. With Pylontech on a Solis, Victron or Deye, look for the inverter's row.
           <a href="kunskapsbank/home-battery.html">Full table</a>.</div></div>
       <div class="card"><h3>☀️ Solar</h3><div class="tier">
         <b>✅ Reads</b><span>SolarEdge</span>
-        <b>Reads</b><span>Huawei SUN2000 · Growatt · Sungrow · Fronius · generic export limit (Solis, Solplanet, Sigenergy etc.)</span></div></div>
+        <b>Reads</b><span>Huawei SUN2000 · Growatt · Sungrow · Fronius · generic export limit (Solis, Solplanet, Sigenergy etc.) · production from inverters the scan recognises (SolarEdge, Huawei, Fronius, SMA, Growatt, Enphase, GoodWe, Solis, Sungrow, Deye, Victron, Ferroamp, Solax, Kostal, APsystems) · Deye, Sigenergy and <b>Solinteg</b> also directly via FTW drivers</span></div></div>
       <div class="card"><h3>⚡ Energy meter</h3><div class="tier">
         <b>✅ Reads</b><span>Tibber Pulse · HomeWizard P1 · P1/HAN meters with power in HA</span></div></div>
       <div class="card"><h3>🚗 EV</h3><div class="tier">
