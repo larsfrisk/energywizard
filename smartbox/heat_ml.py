@@ -127,6 +127,9 @@ def model(now=None):
 
 def horizon(now, dyn_limit, hysteresis=0.0):
     """(timmar till nästa billiga kvart, timmar billigt kvar från nu) ur pristabellen, 12 h fram."""
+    if dyn_limit is None:
+        return None, None
+
     try:
         import logger
         import nordpool

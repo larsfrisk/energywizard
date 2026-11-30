@@ -3,6 +3,7 @@ import os
 import random
 import sys
 from datetime import datetime, timedelta
+from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -12,6 +13,22 @@ import heat_ml
 
 SWE = ZoneInfo("Europe/Stockholm")
 SANT = [-0.40, 0.006, 0.016, -0.002]          # som Emils hus
+
+
+def test_horizon_requires_a_dynamic_limit(monkeypatch):
+    import logger
+    import nordpool
+
+    now = datetime(2026, 11, 30, 12, tzinfo=SWE)
+    get_db = MagicMock()
+    cursor = get_db.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+    cursor.fetchall.return_value = [(now, -0.25), (now + timedelta(minutes=15), 0.25)]
+    monkeypatch.setattr(logger, "get_db", get_db)
+    monkeypatch.setattr(nordpool, "cost_settings", lambda: {})
+    monkeypatch.setattr(nordpool, "planning_buy_price", lambda price, timestamp, settings: price)
+
+    assert heat_ml.horizon(now, None) == (None, None)
+    assert heat_ml.horizon(now, 0.0) == (0.0, 0.25)
 
 
 def _syntetiskt(n_q=4000, seed=1):
