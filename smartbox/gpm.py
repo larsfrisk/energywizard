@@ -1176,6 +1176,19 @@ class GlobalPriorityManager:
             fb_hi = state.get('heat_feedback_max_sp')
             fb_lo = min(max(float(fb_lo), 15.0), 25.0) if fb_lo is not None else fb_floor - 1.0
             fb_hi = min(max(float(fb_hi), 15.0), 25.0) if fb_hi is not None else float(state.get('temp_cheap', 22.0)) + fb_boost
+            # Saknade givare (2026-11-30, Emil): när en vald rumsgivare inte svarar är ett rum okänt. Den 30 nov såg motorn bara de
+            # varma givarna (22 °C), lät huset glida i timmar mot 15 °C, och när två döda givare kom tillbaka låg rummen på 19,7 och
+            # 20,1 °C: börvärdet hoppade till 21, gradminuterna rasade och elpatronen gick i över två timmar. Saknas givare
+            # begränsas glidet därför till heat_missing_min_sp (standard 18 °C). Utan saknade givare: som förut.
+            try:
+                n_missing = int(state.get('indoor_sensors_missing') or 0)
+                missing_lo = float(state.get('heat_missing_min_sp')) if state.get('heat_missing_min_sp') is not None else 18.0
+            except (TypeError, ValueError):
+                n_missing, missing_lo = 0, 18.0
+            missing_note = ""
+            if n_missing > 0 and fb_lo < missing_lo:
+                fb_lo = min(missing_lo, fb_hi)
+                missing_note = f". {n_missing} rumsgivare svarar inte: glidet begränsas till {fb_lo:.0f} °C tills de är tillbaka"
             # Golvvakten går på snittet av de två kallaste rummen (Emil 2026-11-15), inte på medianen: medianen låg på
             # 21,0 °C när två rum var nere på 20,4-20,7 och det kändes kallt.
             low2 = state.get('indoor_low2')
@@ -1280,7 +1293,7 @@ class GlobalPriorityManager:
                     self.fb_ramp_sp, self.fb_ramp_at = fb_sp, now
             if fb_mode == "på":
                 actions["pump_target_temp"] = fb_sp
-                actions["log"].append(f"🌡️ Prio 5b (HUS): Rumsåterkoppling sätter börvärdet till {fb_sp:.1f} °C. {fb_why}.")
+                actions["log"].append(f"🌡️ Prio 5b (HUS): Rumsåterkoppling sätter börvärdet till {fb_sp:.1f} °C. {fb_why}{missing_note if fb_sp <= fb_lo + 0.01 else ''}.")
             else:
                 actions["log"].append(f"🧪 Prio 5b (HUS): Rumsåterkoppling i skugga skulle sätta {fb_sp:.1f} °C, nu "
                                       f"{float(actions['pump_target_temp']):.1f} °C. {fb_why}.")
