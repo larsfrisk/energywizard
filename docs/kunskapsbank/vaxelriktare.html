@@ -46,6 +46,8 @@
         <td>ja, register WMaxLimPct/WMaxLim_Ena</td><td>overifierat, registren omdiskuterade</td></tr>
     <tr><td>Ferroamp EnergyHub</td><td>lokal Modbus TCP, <code>ferroamp_modbus</code></td>
         <td>ja, nätets exportgräns i W med återläsning; batteriets laddning/urladdning separat</td><td>overifierat, kräver aktivt val i YAML</td></tr>
+    <tr><td>Solinteg (hybrid)</td><td>Solinteg-pluginet i <a href="https://github.com/wills106/homeassistant-solax-modbus">Solax Modbus</a></td>
+        <td>nej, produktionen läses (direkt via FTW-drivrutinen). Batteriet styrs enligt <a href="husbatteri.html">husbatterisidan</a></td><td>overifierat</td></tr>
     <tr><td>Deye, Sunsynk, Sigenergy, Solinteg, Pixii</td><td>direkt i nätverket när Home Assistant kan läsa men inte styra batteriet</td>
         <td>av. Inte provad på riktig hårdvara</td><td>guiden föreslår drivrutinen, styrningen är av</td></tr>
     <tr><td>Övriga (Solis, GoodWe m.fl.)</td><td>märkets HA-integration</td>
