@@ -30,7 +30,9 @@
   "high_load_notified": {},
   "hw_solar_since": {},
   "house_solar_since": {},
-  "last_price_mode": {}
+  "last_price_mode": {},
+  "fb_ramp_sp": {},
+  "fb_ramp_at": {}
  },
  "additionalProperties": false
 }

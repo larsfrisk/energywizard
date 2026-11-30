@@ -655,6 +655,22 @@
    "x-evidence": "unverified",
    "description": "Läses av gpm (standard 3 h) men main.py skickar den aldrig, så den kan inte ändras. Kopplas när den får en inställning.",
    "x-not-provided-by-main": true
+  },
+  "heat_ramp_minutes": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "x-covered-by-scenarios": true
+  },
+  "heat_ramp_step": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "x-covered-by-scenarios": true
   }
  },
  "patternProperties": {

@@ -267,6 +267,8 @@ class GlobalPriorityManager:
         self.spa_solar_since = None       # när spabadets solvärme startade (hysteres, se _spa_solar_hold)
         self.spa_cooldown_until = None
         self.prio5_hysteresis_active = False
+        self.fb_ramp_sp = None            # rumsåterkopplingens senast satta börvärde och när (rampen uppåt, se Prio 5b)
+        self.fb_ramp_at = None
         self.no_sensor_lowered_since = None   # husvärme utan innegivare: sänkt sedan
         self.no_sensor_recover_until = None   # ... och normal värme minst till
         # FIX: borttagen död variabel prio5_min_hysteresis_active (skrevs/lästes aldrig).
@@ -326,7 +328,7 @@ class GlobalPriorityManager:
                     "ev_solar_last_eval_time", "ev_solar_target_amps", "ev_solar_target_phases", "ev_solar_charge_active", "ev_solar_phase_pause",
                     "ev_solar_started_at", "last_global_phase_switch", "avg_net_history", "spa_solar_since", "spa_cooldown_until",
                     "prio5_hysteresis_active", "no_sensor_lowered_since", "no_sensor_recover_until", "high_load_start_time", "high_load_notified",
-                    "hw_solar_since", "house_solar_since", "last_price_mode")
+                    "hw_solar_since", "house_solar_since", "last_price_mode", "fb_ramp_sp", "fb_ramp_at")
 
     # De som INTE sätts i __init__ (skapas först när en gren körs): saknas de i en ögonblicksbild tas de bort vid import.
     DYNAMIC_STATE_FIELDS = ("ev_solar_started_at", "hw_solar_since", "house_solar_since", "last_price_mode")
@@ -1247,6 +1249,35 @@ class GlobalPriorityManager:
             if (actions["pump_mode"] == "EXPENSIVE" and dm_now is not None and dm_now <= aux_dm and paying and fb_sp > fb_floor):
                 fb_why += f". Tillsatsvakt: gradminuter {dm_now:.0f}, börvärdet höjs inte över golvet i dyr el"
                 fb_sp = fb_floor
+            # Rampen uppåt (2026-11-30, Emil): efter ett djupt glid (börvärde 15-18) hoppade börvärdet direkt till golvet+1 (21 °C).
+            # 1 °C börvärde ≈ 3 °C framledning, så beräknad framledning gick 27 -> 45 °C och gradminuterna rasade från -2 till
+            # -1100 på 15 minuter: elpatronen (9 kW) gick in. Sju av nio tillsatsstarter 24-30 nov följde på ett sådant hopp.
+            # Uppåt höjs börvärdet därför högst heat_ramp_step (standard 1 °C) per heat_ramp_minutes. Nedåt direkt. Under
+            # golvet (de kallaste rummen) gäller ingen ramp: komforten går före. Utan heat_ramp_minutes: som förut.
+            try:
+                ramp_min = float(state.get('heat_ramp_minutes') or 0)
+                ramp_step = float(state.get('heat_ramp_step') or 1.0)
+            except (TypeError, ValueError):
+                ramp_min, ramp_step = 0.0, 1.0
+            if ramp_min > 0:
+                try:
+                    prev = self.fb_ramp_sp if self.fb_ramp_sp is not None else (float(state['pump_setpoint']) if state.get('pump_setpoint') is not None else None)
+                except (TypeError, ValueError):
+                    prev = None
+                prev_at = self.fb_ramp_at
+                if prev is not None and fb_sp > prev and low2 >= fb_floor:
+                    due = prev_at is None or (now - prev_at).total_seconds() / 60.0 >= ramp_min
+                    if due:
+                        new_sp = min(fb_sp, prev + max(ramp_step, 0.5))
+                    else:
+                        new_sp = prev
+                    if new_sp < fb_sp:
+                        fb_why += f". Rampen: börvärdet höjs högst {ramp_step:g} °C per {ramp_min:g} min (nu {new_sp:.1f} °C på väg mot {fb_sp:.1f} °C)"
+                    fb_sp = new_sp
+                    if due:
+                        self.fb_ramp_sp, self.fb_ramp_at = fb_sp, now
+                else:
+                    self.fb_ramp_sp, self.fb_ramp_at = fb_sp, now
             if fb_mode == "på":
                 actions["pump_target_temp"] = fb_sp
                 actions["log"].append(f"🌡️ Prio 5b (HUS): Rumsåterkoppling sätter börvärdet till {fb_sp:.1f} °C. {fb_why}.")
