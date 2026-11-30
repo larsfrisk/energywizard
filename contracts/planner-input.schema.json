@@ -671,6 +671,22 @@
    ],
    "x-evidence": "main-code",
    "x-covered-by-scenarios": true
+  },
+  "indoor_sensors_missing": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "x-covered-by-scenarios": true
+  },
+  "heat_missing_min_sp": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "x-covered-by-scenarios": true
   }
  },
  "patternProperties": {

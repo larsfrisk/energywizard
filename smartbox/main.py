@@ -1781,6 +1781,7 @@ while True:
                              for x in _indoor_sensors]
 
             temps_to_avg = [t for t in sensor_values if t is not None and isinstance(t, (int, float)) and t > 0]
+            indoor_sensors_missing = sum(1 for t in sensor_values if t is None or not isinstance(t, (int, float)) or t <= 0)   # valda givare som inte svarar: okända rum
             # Golvvakten: snittet av de två kallaste rummen (Emil 2026-11-15); en givare = den
             _low = sorted(temps_to_avg)[:2]
             indoor_low2 = (sum(_low) / len(_low)) if _low else None
@@ -2337,6 +2338,7 @@ while True:
                 'heat_feedback': _ew_settings.get("heat_feedback", "av"), 'heat_feedback_boost': float(_ew_settings.get("heat_feedback_boost", 1.0) or 1.0),
                 'heat_feedback_min_sp': _ew_settings.get("heat_feedback_min_sp"), 'heat_feedback_max_sp': _ew_settings.get("heat_feedback_max_sp"),
                 'heat_ramp_minutes': _ew_settings.get("heat_ramp_minutes"), 'heat_ramp_step': _ew_settings.get("heat_ramp_step"),
+                'indoor_sensors_missing': indoor_sensors_missing, 'heat_missing_min_sp': _ew_settings.get("heat_missing_min_sp"),
                 'outdoor_avg_5d': _cached_outdoor_avg_5d,  # FIX: saknades → is_summer var alltid False (dött sommarläge)
                 'outdoor_temp': outdoor_temp,              # FIX: saknades → Prio 9-watchdog antog alltid "kallt ute"
                 'heat_stop_outdoor': (pump_data.get('heat_stop_outdoor') if pump_data else None),  # pumpens egen värmestopp-tröskel (reg 19) → GPM samverkar i stället för hårdkodad gräns
