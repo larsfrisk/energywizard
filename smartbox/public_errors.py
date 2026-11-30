@@ -1,6 +1,9 @@
 """Public validation messages are selected from constants, never exception text."""
 _MESSAGES = [
     "Sju dagar behövs",
+    "Skriv e-postadressen till Easee-kontot",
+    "Skriv lösenordet till Easee-kontot",
+    "Lösenordet är för långt",
     "Ogiltig entitet för HDO-schema",
     "Ange ett fast pris när fast avtal är valt",
     "Ogiltig priskälla för HDO",
