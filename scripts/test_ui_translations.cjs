@@ -21,6 +21,9 @@ const cases = [
   ['Ändra', 'Change', 'Změnit'],
   ['Bilar i house_config.yaml', 'Cars in house_config.yaml', 'Auta v souboru house_config.yaml'],
   ['Bilar hittade i Home Assistant', 'Cars found in Home Assistant', 'Auta nalezená v Home Assistantu'],
+  ['Sparat skanningsresultat', 'Saved scan results', 'Uložené výsledky vyhledávání'],
+  ['Ny skanning', 'Fresh scan', 'Nové vyhledávání'],
+  ['EnergyWizard använder bilarnas givare från house_config.yaml.', 'EnergyWizard uses the car sensors configured in house_config.yaml.', 'EnergyWizard používá senzory aut nastavené v souboru house_config.yaml.'],
   ['Uppskattat elstöd denna månad', 'Estimated electricity support this month', 'Odhad podpory na elektřinu v tomto měsíci'],
   ['solvärme', 'solar heating', 'solární ohřev'],
   ['pumpen går', 'pump running', 'čerpadlo běží'],
@@ -155,6 +158,31 @@ function checkScreenshotCards(lang,tr) {
   cars = [];
   await carsContext.mountConfiguredCars();
   assert.match(panel.innerHTML, /Inga bilar är konfigurerade/);
+
+  const results = {innerHTML: ''};
+  const rescan = {};
+  const buttons = {discoverResults: results, rescanbtn: rescan, genbtn: {}, savebtn: {style: {}}};
+  const scan = sensor => ({ok: true, cars: [{driver: 'generic_ev', device_name: 'IONIQ', plugged_in_entity: sensor}], chargers: []});
+  const discoveryContext = vm.createContext({
+    esc,
+    document: {getElementById: id => buttons[id], querySelectorAll: () => []},
+    api: async (path, options) => {
+      if (path === 'api/ftw-drivers') return {ok: false};
+      assert.equal(path, 'api/discover');
+      assert.equal(options.method, 'POST');
+      return scan('binary_sensor.fresh');
+    },
+    fetch: async () => ({ok: false}),
+    carSocSelect: () => '', mountPriceSource() {}, applyWizardForm() {}, paintLearnedLimits() {},
+  });
+  vm.runInContext("let _discovered;" + web.slice(web.indexOf('async function runDiscovery('), web.indexOf('function learnedLimitHtml(')), discoveryContext);
+  await discoveryContext.runDiscovery(null, {d: scan('binary_sensor.saved')});
+  assert.match(results.innerHTML, /Sparat skanningsresultat/);
+  assert.match(results.innerHTML, /binary_sensor\.saved/);
+  await rescan.onclick();
+  assert.match(results.innerHTML, /Ny skanning/);
+  assert.match(results.innerHTML, /binary_sensor\.fresh/);
+  assert.doesNotMatch(results.innerHTML, /binary_sensor\.saved/);
 
   const supportContext = vm.createContext({});
   vm.runInContext(web.split('\n').find(line => line.startsWith('function fmt(')), supportContext);
