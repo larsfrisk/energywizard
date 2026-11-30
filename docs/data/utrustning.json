@@ -1,6 +1,6 @@
 {
- "updated": "2026-11-28",
- "installations": 92,
+ "updated": "2026-11-30",
+ "installations": 94,
  "equipment": {
   "heatpump": [
    {
@@ -40,6 +40,10 @@
   ],
   "solar": [
    {
+    "name": "Growatt",
+    "n": 4
+   },
+   {
     "name": "Sungrow",
     "n": 4
    },
@@ -56,15 +60,11 @@
     "n": 3
    },
    {
-    "name": "SolarEdge",
-    "n": 3
-   },
-   {
     "name": "Ferroamp",
     "n": 2
    },
    {
-    "name": "Growatt",
+    "name": "SolarEdge",
     "n": 2
    },
    {
@@ -98,6 +98,10 @@
     "n": 5
    },
    {
+    "name": "Victron",
+    "n": 3
+   },
+   {
     "name": "Growatt",
     "n": 2
    },
@@ -107,14 +111,6 @@
    },
    {
     "name": "Solis",
-    "n": 2
-   },
-   {
-    "name": "Sonnen",
-    "n": 2
-   },
-   {
-    "name": "Victron",
     "n": 2
    },
    {
@@ -144,12 +140,16 @@
    {
     "name": "SolarEdge",
     "n": 1
+   },
+   {
+    "name": "Sonnen",
+    "n": 1
    }
   ],
   "charger": [
    {
     "name": "Easee",
-    "n": 15
+    "n": 13
    },
    {
     "name": "Zaptec",
@@ -169,7 +169,7 @@
    },
    {
     "name": "StarCharge",
-    "n": 2
+    "n": 1
    },
    {
     "name": "cFos",
@@ -183,7 +183,7 @@
   "car": [
    {
     "name": "Tesla",
-    "n": 12
+    "n": 13
    },
    {
     "name": "Volvo",
@@ -191,19 +191,15 @@
    },
    {
     "name": "Volkswagen",
-    "n": 6
+    "n": 5
    },
    {
     "name": "Kia",
-    "n": 5
+    "n": 4
    },
    {
     "name": "Škoda",
     "n": 3
-   },
-   {
-    "name": "MG",
-    "n": 2
    },
    {
     "name": "Mercedes-Benz",
@@ -222,11 +218,11 @@
     "n": 1
    },
    {
-    "name": "BYD",
+    "name": "Cupra",
     "n": 1
    },
    {
-    "name": "Cupra",
+    "name": "MG",
     "n": 1
    },
    {
@@ -235,10 +231,6 @@
    },
    {
     "name": "Polestar",
-    "n": 1
-   },
-   {
-    "name": "Renault",
     "n": 1
    },
    {
@@ -257,18 +249,14 @@
    },
    {
     "name": "HomeWizard",
-    "n": 7
-   },
-   {
-    "name": "Remne",
-    "n": 2
-   },
-   {
-    "name": "Sonnen",
-    "n": 2
+    "n": 8
    },
    {
     "name": "Victron",
+    "n": 3
+   },
+   {
+    "name": "Growatt",
     "n": 2
    },
    {
@@ -288,10 +276,6 @@
     "n": 1
    },
    {
-    "name": "Growatt",
-    "n": 1
-   },
-   {
     "name": "IAMMETER",
     "n": 1
    },
@@ -304,7 +288,15 @@
     "n": 1
    },
    {
+    "name": "Remne",
+    "n": 1
+   },
+   {
     "name": "Solis",
+    "n": 1
+   },
+   {
+    "name": "Sonnen",
     "n": 1
    },
    {
