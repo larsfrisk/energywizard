@@ -465,7 +465,7 @@ def car_facts(key: str, st: dict) -> list:
     dd = num(st, f["daily_distance"]) if f.get("daily_distance") else None
     if rng is not None: out.append(f"Räckvidd {rng:.0f} km")
     if tp: out.append(f"Däck {min(tp) * 0.0689476:.1f} bar".replace(".", ","))     # psi -> bar
-    if tmp is not None: out.append(f"Ute {tmp:.0f}°")
+    if tmp is not None: out.append(f"Ute {_deg(tmp)}")
     if dd is not None and (age_h(st, f["daily_distance"]) or 0) < 3: out.append(f"Idag {dd:.0f} km")
     return out
 
@@ -1712,6 +1712,11 @@ PROVERBS_EN = ["What doesn't kill you makes you stronger – but expensive elect
                "Small steps every day take you far.", "Do what you can, with what you have, where you are.", "Luck smiles on those who charge at night.", "Better one saved kilowatt hour than ten planned."]
 
 
+def _deg(v) -> str:
+    """Grader utan decimal, aldrig "-0°": f"{-0.3:.0f}" ger "-0" (minustecken på en nolla), round() ger 0. Används för väder- och bilradens temperaturer."""
+    return f"{round(float(v))}°"
+
+
 def forecast_today(st: dict):
     we = weather_entity(st)
     if not we:
@@ -1741,7 +1746,7 @@ def greeting(request: Request):
     hi, lo, rain = forecast_today(st)
     bits = [(COND_EN if en else COND).get(w.get("state"), (w.get("state") or "").capitalize())]
     if wa.get("temperature") is not None:
-        bits.append(f"{wa['temperature']:.0f}°" + (f" ({lo:.0f}–{hi:.0f}°)" if hi is not None and lo is not None else ""))
+        bits.append(_deg(wa["temperature"]) + (f" ({round(float(lo))}–{_deg(hi)})" if hi is not None and lo is not None else ""))
     if wa.get("wind_speed") is not None:
         bits.append(f"{'wind' if en else 'vind'} {wa['wind_speed'] / 3.6:.0f} m/s")
     if rain:
