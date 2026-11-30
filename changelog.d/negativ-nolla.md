@@ -1,1 +1,0 @@
-- **Temperaturen visas inte längre som "-0°".** Hälsningsraden i appen visade "-0° (-0–2°)" när det var strax under noll ute. Nu står det "0° (0–2°)", och samma sak gäller bilens utetemperatur och mätvärdena på webben.
