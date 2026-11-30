@@ -2947,10 +2947,9 @@ async function renderInstallningar() {
   // sparat, och även när Home Assistant-appen startat en ny session)
   try {
     const last = await api("api/discover/last");
-    if (last && last.ok && document.getElementById("discoverResults")) {
+    const results = document.getElementById("discoverResults");
+    if (last && last.ok && results && !results.hasChildNodes()) {
       await runDiscovery(null, { d: last });
-      const r = document.getElementById("discoverResults"), at = new Date((last.scanned_at || 0) * 1000);
-      if (r) r.insertAdjacentHTML("afterbegin", `<div class="note" style="margin-bottom:8px"><span>Senaste skanningen</span> ${at.toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. <span>Kryssa i det som stämmer och tryck</span> <b>Spara och starta</b> – <span>det som är sparat är det EnergyWizard använder. Tryck Skanna för att söka igen.</span></div>`);
     }
   } catch (e) {}
   document.getElementById("scanmodbusbtn").onclick = runModbusScan;
@@ -3107,7 +3106,10 @@ async function runDiscovery(ev, cached) {
 
   let html = "";
 
-  html += `<div class="card" style="margin-bottom:16px"><h2>🚗 <span>Bilar hittade i Home Assistant</span> (${d.cars.length})</h2>`;
+  const scannedAt = d.scanned_at ? new Date(d.scanned_at * 1000).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  html += `<div class="card" style="margin-bottom:16px"><h2>🚗 <span>Bilar hittade i Home Assistant</span> (${d.cars.length})</h2>
+    <div class="note"><span>${cached ? "Sparat skanningsresultat" : "Ny skanning"}</span>${scannedAt ? ` · ${esc(scannedAt)}` : ""}. <span>EnergyWizard använder bilarnas givare från house_config.yaml.</span></div>
+    <button type="button" class="icobtn" id="rescanbtn" style="margin-top:8px">Skanna mitt Home Assistant</button>`;
   d.cars.forEach((c, i) => {
     html += `<div class="note" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
       <label><input type="checkbox" class="car-pick" data-i="${i}" checked> <b data-noi18n>${esc(c.device_name)}</b></label> ${driverTag(c)}<br>
@@ -3199,6 +3201,7 @@ async function runDiscovery(ev, cached) {
     <button class="icobtn" id="genbtn" style="margin-top:6px">Ladda ner house_config.yaml</button>
     <div class="note" id="savemsg" style="margin-top:6px"></div>`;
   results.innerHTML = html;
+  document.getElementById("rescanbtn").onclick = runDiscovery;
   mountPriceSource("discprice");
   api("api/ftw-drivers").then((r) => {
     const s = document.getElementById("ftw_drv"); if (!s || !r.ok) return;
