@@ -1,0 +1,1 @@
+- **"Temp ute" på startsidan följer nu pumpens utegivare.** Siffran kommer från pumpens egen givare (senaste värdet från de senaste 15 minuterna) i stället för väderentitetens prognossiffra. Saknas ett färskt värde används väderentiteten som förut.

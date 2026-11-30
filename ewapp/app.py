@@ -1712,6 +1712,16 @@ PROVERBS_EN = ["What doesn't kill you makes you stronger – but expensive elect
                "Small steps every day take you far.", "Do what you can, with what you have, where you are.", "Luck smiles on those who charge at night.", "Better one saved kilowatt hour than ten planned."]
 
 
+def pump_outdoor(max_age_min: int = 15):
+    """Pumpens egen utegivare (senaste raden i sensor_log), None om den saknas eller är äldre än max_age_min."""
+    try:
+        with ENGINE.connect() as c:
+            r = c.execute(text("SELECT outdoor_temp FROM sensor_log WHERE outdoor_temp IS NOT NULL AND timestamp > NOW() - make_interval(mins => :m) ORDER BY timestamp DESC LIMIT 1"), {"m": max_age_min}).first()
+        return float(r[0]) if r else None
+    except Exception:
+        return None
+
+
 def _deg(v) -> str:
     """Grader utan decimal, aldrig "-0°": f"{-0.3:.0f}" ger "-0" (minustecken på en nolla), round() ger 0. Används för väder- och bilradens temperaturer."""
     return f"{round(float(v))}°"
@@ -1745,8 +1755,10 @@ def greeting(request: Request):
     wa = w.get("attributes", {})
     hi, lo, rain = forecast_today(st)
     bits = [(COND_EN if en else COND).get(w.get("state"), (w.get("state") or "").capitalize())]
-    if wa.get("temperature") is not None:
-        bits.append(_deg(wa["temperature"]) + (f" ({round(float(lo))}–{_deg(hi)})" if hi is not None and lo is not None else ""))
+    _po = pump_outdoor()                      # pumpens utegivare går före väderentitetens siffra
+    _tnow = _po if _po is not None else wa.get("temperature")
+    if _tnow is not None:
+        bits.append(_deg(_tnow) + (f" ({round(float(lo))}–{_deg(hi)})" if hi is not None and lo is not None else ""))
     if wa.get("wind_speed") is not None:
         bits.append(f"{'wind' if en else 'vind'} {wa['wind_speed'] / 3.6:.0f} m/s")
     if rain:
