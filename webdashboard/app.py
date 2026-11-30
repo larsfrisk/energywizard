@@ -1717,7 +1717,7 @@ async def api_easee_history_save(request: Request):
     try:
         stored = easee_account.apply_credentials(_easee_stored(), str(body.get("username") or ""), str(body.get("password") or ""))
     except easee_account.EaseeError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=400)
+        return JSONResponse({"detail": validation_message(exc)}, status_code=400)
     now = datetime.now(timezone.utc)
     today = datetime.now(installation_timezone()).date()
     stored, view = easee_account.sync(stored, easee_account.Client(), now, today)

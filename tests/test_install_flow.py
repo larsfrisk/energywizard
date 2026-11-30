@@ -2,6 +2,7 @@
 entitetsväljarens "Spara och starta" (bara när install.sh gjort filen skrivbar, bara ägaren)."""
 import asyncio
 import importlib.util
+import json
 import os
 import sys
 import time
@@ -89,6 +90,31 @@ def _cookie(wd, role="owner"):
 
 
 SEL = {"cars": [], "heat_pump": None, "solar": None, "spa": None, "battery": None}
+
+
+@pytest.mark.parametrize(("body", "detail"), [
+    ({}, "Skriv e-postadressen till Easee-kontot"),
+    ({"username": "owner@example.test"}, "Skriv lösenordet till Easee-kontot"),
+    ({"username": "owner@example.test", "password": "x" * 201}, "Lösenordet är för långt"),
+])
+def test_easee_credentials_preserve_public_validation(wd, monkeypatch, body, detail):
+    monkeypatch.setattr(wd, "_easee_stored", lambda: {})
+    response = asyncio.run(wd.api_easee_history_save(_FakeRequest(body, _cookie(wd))))
+    assert response.status_code == 400
+    assert json.loads(response.body) == {"detail": detail}
+
+
+def test_easee_credentials_hide_unexpected_exception_message(wd, monkeypatch):
+    import easee_account
+
+    def reject_credentials(*args):
+        raise easee_account.EaseeError("internal diagnostic marker")
+
+    monkeypatch.setattr(wd, "_easee_stored", lambda: {})
+    monkeypatch.setattr(easee_account, "apply_credentials", reject_credentials)
+    response = asyncio.run(wd.api_easee_history_save(_FakeRequest(cookies=_cookie(wd))))
+    assert response.status_code == 400
+    assert json.loads(response.body) == {"detail": "Ogiltigt värde"}
 
 
 def test_configured_cars_read_current_yaml_without_discovery(wd, tmp_path, monkeypatch):
