@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.199 (2026-11-30)
+- **Saknas en rumsgivare får huset inte glida djupt.** Om en vald rumsgivare inte svarar är ett rum okänt, och motorn kunde låta huset glida mot 15 °C på de varma givarnas värden. När givarna kom tillbaka visade de kalla rum, och återhämtningen gav elpatron i timmar. Nu begränsas glidet till 18 °C medan någon givare saknas (`heat_missing_min_sp`), och loggen säger hur många som saknas.
+
 ## 1.2.198 (2026-11-30)
 - **Värmen höjs stegvis efter ett glid, så att elpatronen inte går in.** Efter timmar på lågt börvärde (15–18 °C) hoppade rumsåterkopplingen direkt till 21 °C, och gradminuterna rasade så att tillsatsen (9 kW) startade. Nu höjs börvärdet högst 1 °C per 15 minuter (`heat_ramp_minutes`, `heat_ramp_step`; av tills det sätts). Nedåt gäller direkt, och när de kallaste rummen är under golvet höjs det direkt: komforten går först.
 
