@@ -5,52 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EnergyWizard Open</title>
 <meta name="description" content="Open-source control for heat pumps, EV charging and solar power, priced by the hour - with real numbers from my own house, not claimed percentages.">
-<link rel="stylesheet" href="../style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../site.css">
 </head>
-<body>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="."><span class="dot"></span> EnergyWizard Open</a>
-    <nav class="top">
-      <a href="kunskapsbank/">Knowledge base</a>
-      <a href="https://github.com/murre87/energywizard">GitHub</a>
-      <span class="langswitch"><a href="../">SV</a><a class="on" href="#">EN</a></span>
-    </nav>
-  </div>
-</header>
-
-<div class="wrap">
-  <section class="hero" style="border-top:none">
-    <p class="notad"><b>Not an ad.</b> EnergyWizard is a free hobby project, open source (AGPL-3.0), that I build in my spare time for my own home and share. No company, no subscription and nothing to buy.</p>
-    <h1>Control your heat pump, EV charging and solar power by electricity price - fully open source</h1>
-    <p class="lead">EnergyWizard is a self-built, open home energy control system: minute-by-minute decisions
+<body class="site">
+<header class="top2"><div class="top-in"><a class="brand2" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3a0"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#g)"/><path d="M18.5 5 9 18h6l-1.5 9L23 14h-6z" fill="#04201a"/></svg> EnergyWizard</a><nav class="links"><a href="#funktioner">Features</a><a href="#savings">Numbers</a><a href="#utrustning">Equipment</a><a href="kunskapsbank/">Knowledge base</a><a href="https://github.com/murre87/energywizard">GitHub</a></nav><a class="lang" href="../">Svenska</a><a class="btn2 small" href="#beta">Become a beta tester</a></div></header>
+<section class="hero2" id="top">
+  <div class="hero-in">
+    <div class="hero-copy">
+      <p class="notad"><b>Not an ad.</b> EnergyWizard is a free hobby project, open source (AGPL-3.0), that I build in my spare time for my own home and share. No company, no subscription and nothing to buy.</p>
+      <h1>Control your heat pump, EV charging and solar power by electricity price - fully open source</h1>
+      <p class="lead">EnergyWizard is a self-built, open home energy control system: minute-by-minute decisions
       about heating, hot water, EV charging and solar surplus, driven by a priority engine and validated
       against months of real operation - not a black box with claimed percentages.</p>
-    <div class="btnrow">
-      <a class="btn primary" href="#savings">See the real numbers</a>
-      <a class="btn ghost" href="https://github.com/murre87/energywizard">Source on GitHub</a>
-      <a class="btn ghost" href="https://github.com/sponsors/murre87">❤️ Sponsor</a>
+      <div class="ctas"><a class="btn2" href="#savings">See the real numbers</a><a class="btn2 ghost" href="https://github.com/murre87/energywizard">Source on GitHub</a><a class="btn2 ghost" href="https://github.com/sponsors/murre87">❤️ Sponsor</a></div>
+      <p class="meta2">Open source (AGPL-3.0) · runs at home on your own computer · works with Home Assistant</p>
     </div>
-    <img class="hero-img" src="../hero.svg" alt="Solar panels, heat pump, the house as a battery, and an EV connected to one shared control system">
-  </section>
-
-  <section id="beta" style="border-top:none">
-    <div class="beta">
-      <h2>🙋 I'm looking for beta testers</h2>
-      <p>Do you have a smart heat pump, solar panels, a home battery or an EV - or some combination of them?
-        I'm building EnergyWizard Open together with real houses, not just in theory.</p>
-      <ul>
-        <li>You don't need all of it - a heat pump alone is enough to get started.</li>
-        <li>Open source, no subscription, no lock-in to one brand.</li>
-        <li>You help decide which houses and brands the system supports next.</li>
-      </ul>
-      <div class="btnrow">
-        <a class="btn primary" href="https://github.com/murre87/energywizard/issues/new?template=4-betatestare.yml">Sign up as a beta tester</a>
-      </div>
+    <div class="hero-pic">
+      <figure class="phone back l"><img src="../skarmdumpar/app-hus.png" width="780" height="1688" alt="EnergyWizard app - the house: heating, hot water and hot tub"></figure>
+      <figure class="phone front"><img src="../skarmdumpar/app-just-nu.png" width="780" height="1688" alt="The app's home screen: Right now with solar, grid, the house and what draws power"></figure>
+      <figure class="phone back r"><img src="../skarmdumpar/planklocka.png" width="780" height="1688" alt="The plan clock: the next 24 hours with the price per quarter and the plan"></figure>
     </div>
-  </section>
-
-  <section id="savings">
+  </div>
+</section>
+<div class="works"><div class="works-in"><b>Works with</b><span class="p">Thermia</span><span class="p">NIBE</span><span class="p">Panasonic Aquarea</span><span class="p">Tesla</span><span class="p">Nissan</span><span class="p">Easee</span><span class="p">Solax</span><span class="p">SolarEdge</span><span class="p">Home Assistant</span></div></div>
+<main class="wrap2">
+<section id="funktioner" style="padding:0"><div class="row2"><div class="row-txt"><div class="kicker">Right now</div><h2>See where the power goes.</h2><p>The app's home screen and the web overview show the same flow: solar, grid and battery in, the house in the middle and what draws power out, with a number and a status word for each part and dots moving the way the power flows.</p></div><div class="row-pic"><figure class="phone "><img src="../skarmdumpar/app-just-nu.png" width="780" height="1688" alt="The app's home screen: Right now with solar, grid, the house and what draws power" loading="lazy"></figure></div></div><div class="row2 rev"><div class="row-txt"><div class="kicker">The plan</div><h2>The next 24 hours, quarter by quarter.</h2><p>The next 24 hours as a clock face: one stroke per quarter in the price's colour, the hand on now, and rings for when the heat pump charges the house, the EV charges and the battery charges or discharges. Below it: the whole plan as bars you can drag, and when the cars will be ready. Switch between spot and total price.</p></div><div class="row-pic"><figure class="phone "><img src="../skarmdumpar/planklocka.png" width="780" height="1688" alt="The plan clock: the next 24 hours with the price per quarter and the plan" loading="lazy"></figure></div></div><div class="row2"><div class="row-txt"><div class="kicker">The house</div><h2>Heat, hot water and hot tub in your pocket.</h2><p>Right now, the plan, the house, the cars and manual overrides in your pocket. Fits without scrolling, even with large text.</p></div><div class="row-pic"><figure class="phone "><img src="../skarmdumpar/app-hus.png" width="780" height="1688" alt="EnergyWizard app - the house: heating, hot water and hot tub" loading="lazy"></figure></div></div><div class="row2 wide" style="border-bottom:0"><div class="row-txt"><div class="kicker">Computer and tablet</div><h2>The same control on a bigger screen.</h2><p>The same control as the app - EV, heat pump, solar, hot tub, peak shaving - on a bigger screen.</p></div><div class="pair"><div class="browser"><img src="../skarmdumpar/webdashboard-oversikt.png" width="2732" height="1800" alt="EnergyWizard web - overview" loading="lazy"></div><div class="browser"><img src="../skarmdumpar/webdashboard-elbil.png" width="2732" height="1800" alt="EnergyWizard web - EV" loading="lazy"></div></div></div></section>
+<section id="savings">
     <h2>Real numbers from my own house</h2>
     <p class="note">No generic calculator - this is what the system has actually saved, measured against what
       the same electricity would have cost with an ordinary household's usage profile, VAT included. Solar is valued at
@@ -59,8 +39,7 @@
     <div class="grid" id="stats"><div class="card"><div class="note">Loading…</div></div></div>
     <div class="grid" id="zones"></div>
   </section>
-
-  <section id="nytt">
+<section id="nytt">
     <h2>New in November 2026</h2>
     <div class="grid">
       <div class="card">
@@ -89,22 +68,7 @@
         <div class="note">Pick when you usually bathe. Outside bathing times the tub cools down to the eco floor and is heated
           back up in time, in the cheapest hours. Run against 60 days of history: weekend bathing saved 25–34% of the
           tub's electricity, and the tub was hot at every bathing time. <a href="kunskapsbank/hot-tub-by-price.html">How it works</a>.</div>
-      </div>
-      <div class="card">
-        <h3>⚡ Right now</h3>
-        <div class="note">The app's home screen and the web overview show the same flow: solar, grid and battery in, the house
-          in the middle and what draws power out, with a number and a status word for each part and dots moving the way
-          the power flows.</div>
-        <img src="../skarmdumpar/app-just-nu.png" alt="The app's home screen: Right now with solar, grid, the house and what draws power" style="max-width:260px;width:100%;border-radius:12px;margin-top:12px;display:block;margin-left:auto;margin-right:auto" loading="lazy">
-      </div>
-      <div class="card">
-        <h3>🕐 The plan clock</h3>
-        <div class="note">The next 24 hours as a clock face: one stroke per quarter in the price's colour, the hand on
-          now, and rings for when the heat pump charges the house, the EV charges and the battery charges or discharges.
-          Below it: the whole plan as bars you can drag, and when the cars will be ready. Switch between spot and total price.</div>
-        <img src="../skarmdumpar/planklocka.png" alt="The plan clock: the next 24 hours with the price per quarter and the plan" style="max-width:100%; border-radius:8px; margin-top:12px;" loading="lazy">
-      </div>
-      <div class="card">
+      </div><div class="card">
         <h3>🔋 Home battery with a daily plan</h3>
         <div class="note">Quarter by quarter: when the battery should charge, save and discharge. Five planning styles
           from careful to bold, a choice whether the battery may sell to the grid, and the plan compares itself with what
@@ -128,8 +92,7 @@
       </div>
     </div>
   </section>
-
-  <section id="utrustning">
+<section id="utrustning">
     <h2>Supported and running equipment</h2>
     <p class="note">Everything goes through the device's own Home Assistant integration or a local API, never through our own protocol
       code against unknown registers. Three levels, so you know what to rely on:</p>
@@ -164,8 +127,7 @@
       The brand comes from Home Assistant's device registry: it shows what is in the homes, not that everything is controlled.</p>
     <div id="equip"></div>
   </section>
-
-  <section>
+<section>
     <h2>How it works</h2>
     <div class="grid">
       <div class="card">
@@ -191,26 +153,33 @@
       </div>
     </div>
   </section>
-
-  <section>
-    <h2>The interfaces</h2>
-    <div class="grid">
-      <div class="card">
-        <h3>📱 The mobile app</h3>
-        <div class="note">Right now, the plan, the house, the cars and manual overrides in your pocket. Fits without scrolling,
-          even with large text.</div>
-        <div style="display:flex;gap:10px;margin-top:12px"><img src="../skarmdumpar/app-hus.png" alt="EnergyWizard app - the house: heating, hot water and hot tub" style="width:50%;border-radius:10px" loading="lazy"><img src="../skarmdumpar/planklocka.png" alt="EnergyWizard app - the plan" style="width:50%;border-radius:10px" loading="lazy"></div>
-      </div>
-      <div class="card">
-        <h3>🖥️ Desktop and tablet</h3>
-        <div class="note">The same control as the app - EV, heat pump, solar, hot tub, peak shaving - on a bigger screen.</div>
-        <img src="../skarmdumpar/webdashboard-oversikt.png" alt="EnergyWizard web - overview" style="max-width:100%;border-radius:8px;margin-top:12px" loading="lazy">
-        <img src="../skarmdumpar/webdashboard-elbil.png" alt="EnergyWizard web - EV" style="max-width:100%;border-radius:8px;margin-top:12px" loading="lazy">
+<div class="cta-pair"><section id="beta">
+    <div class="beta">
+      <h2>🙋 I'm looking for beta testers</h2>
+      <p>Do you have a smart heat pump, solar panels, a home battery or an EV - or some combination of them?
+        I'm building EnergyWizard Open together with real houses, not just in theory.</p>
+      <ul>
+        <li>You don't need all of it - a heat pump alone is enough to get started.</li>
+        <li>Open source, no subscription, no lock-in to one brand.</li>
+        <li>You help decide which houses and brands the system supports next.</li>
+      </ul>
+      <div class="btnrow">
+        <a class="btn primary" href="https://github.com/murre87/energywizard/issues/new?template=4-betatestare.yml">Sign up as a beta tester</a>
       </div>
     </div>
-  </section>
-
-  <section>
+  </section><section id="sponsra">
+    <div class="beta">
+      <h2>❤️ Support the project</h2>
+      <p>EnergyWizard is free and has no subscription - and it should stay that way. The most expensive part is verifying against
+        real hardware: a brand nobody in the project owns can only be properly supported if someone tests it. A sponsorship
+        goes to hardware to test against, running the test environment and time for new features.</p>
+      <div class="btnrow">
+        <a class="btn primary" href="https://github.com/sponsors/murre87">❤️ Sponsor on GitHub</a>
+        <a class="btn ghost" href="https://github.com/murre87/energywizard">⭐ Star the repo</a>
+      </div>
+    </div>
+  </section></div>
+<section>
     <h2>Knowledge base</h2>
     <p class="note">Articles grounded in the real code - no marketing copy without substance.</p>
     <div class="articlelist">
@@ -222,13 +191,12 @@
       <a href="kunskapsbank/home-battery.html"><div class="cat">Home battery</div>Do you have a home battery? Five modes, planning style and which can be controlled</a>
     </div>
   </section>
-
-  <footer>
+</main>
+<footer>
     EnergyWizard Open is built by me, as an individual, in my spare time - no company, nothing for
     sale, just an open project I'm sharing. Source on
     <a href="https://github.com/murre87/energywizard">GitHub</a>.
   </footer>
-</div>
 
 <script src="../app.js"></script>
 </body>
