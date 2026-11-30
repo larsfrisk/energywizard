@@ -8,6 +8,7 @@ det som gör att en del kan flyttas till en egen process eller ett eget repo uta
 | `planner-decision.schema.json` | planering -> Core | `gpm.GlobalPriorityManager.evaluate` |
 | `ev-plan.schema.json` | planering -> Core | `decisions.calculate_ev_charge_plan` |
 | `planner-input.schema.json` | Core -> planering | `gpm_state` i `main.py` (det delade tillståndet) |
+| `planner-state.schema.json` | Core -> planering | planeringsmotorns eget tillstånd (`gpm.export_state()`), skickas med varje anrop (steg 4d) |
 | `battery-decision.schema.json` | planering -> Core | `battery_control.decide` |
 | `battery-plan.schema.json` | planering -> Core | `battery_plan.plan_from_db` |
 | `driver-state.schema.json` | drivrutiner -> Core | `read_state`/`read_sensors`/`read_production` (`#/$defs/<typ>`) |

@@ -17,8 +17,8 @@ Underlag: *Arkitektur- och Migreringsplan för EnergyWizard* (Emil, 2026-11-27).
 | 3 | Det delade tillståndet (det Core lämnar till planeringen) uttryckligt i kontraktet: `planner-input.schema.json`, jämfört mot koden åt båda håll, plus indatavakt över hela testsviten | klart |
 | 4a | Förarbete: stäng täckningsglappet (utökat facit `tests/gpm_ext_gen.py`) och städa de sex oanvända indatanycklarna | klart |
 | 4b | Planeringen som egen process i samma image (Python), i **skuggläge**: den gamla vägen styr, den nya körs bredvid och jämförs (`EW_PLANNER_MODE=shadow`, standard `local`) | klart: `planner_service.py`, `planner_bridge.py`, `contracts.planner_input_from_wire` |
-| 4c | Köra skuggläget mot din egen installation i några dygn och se paritet på riktig data (inga skillnader efter uppvärmning) | |
-| 4d | Läget `remote`: planerarens process styr, den gamla vägen är fallback (senaste giltiga plan, sedan den gamla vägen); notiser flyttas dit | |
+| 4c | Köra skuggläget mot din egen installation i några dygn och se paritet på riktig data (inga skillnader efter uppvärmning) | körd 2026-11-27 till 2026-11-28: 0 skillnader i drygt 20 timmar i följd; efter varje omstart skilde kompressorspärren (se steg 4d) |
+| 4d | Läget `remote`: planerarens process styr, den gamla vägen är fallback; planeringens tillstånd följer med varje anrop | klart i koden: `planner_bridge.py` (remote), `gpm.export_state/import_state`, `planner-state.schema.json` (kontrakt 1.1.0). Notiserna ligger kvar i Core (se nedan) |
 | 5a | Sömmen: drivrutinerna når Core bara genom en modul (`drivers/host.py`) som Core binder vid start; kontraktstester mot en falsk värd | |
 | 5b | Märkesspecifik kod ut ur `homeassistant.py` (Easee, SolarEdge, Gecko, bilens klimat, spabad) in i drivrutinerna | klart: `drivers/ha_easee.py`, `ha_solaredge.py`, `ha_gecko.py`, `ha_car.py` |
 | 5c | Drivrutinerna flyttas till `energywizard-drivers` (med `host.py`, falsk värd, kontraktstester och CI); Core hämtar dem med fast version | klart: repot har `drivers/`, tester mot falsk värd och CI (tagg v0.1.0); Core har `release-manifest.json`, `scripts/sync_drivers.py` och `tests/test_release_manifest.py` |
@@ -88,6 +88,16 @@ Av de tretton modulerna värden erbjöd efter 5a visade sig tre vara ren drivrut
 - I Core finns tre vidarekopplingar med de gamla namnen (`smartbox/pump.py`, `lua_host.py`, `spa_entities.py`). De byter ut sig själva mot drivrutinsmodulen (`sys.modules`), så `import pump` ger samma modulobjekt och motorn, webben och testerna som ändrar `pump.NAMN` fungerar oförändrat.
 - Det som blir kvar i värden är **Core:s egna tjänster**, inte drivrutinskod: `homeassistant` (generella delen), `shadow`, `ew_settings`, `nordpool.price_timezone`, `hot_water_observation.temperature`, `hot_water_runtime.Journal`, `hot_water_reservations.boost_fields`, `support_bundle`, `telemetry.report_error` och `notifier.send_emil`. Det är den permanenta ytan en drivrutin får räkna med, och den är versionerad med kontrakten. Värdens moduler är 10 (var 13).
 - Första riktiga släppet genom flödet: ändra i drivrutinsrepot, tagga v0.2.0, kör `--bump v0.2.0` i Core.
+
+## Planeringens process styr (steg 4d)
+
+- **Läget `remote`** (`EW_PLANNER_MODE=remote`): `planner_service.py` (egen process, startas av bryggan) fattar beslutet och Core använder det. Motorn i Core körs ändå varje varv. Den håller tillståndet och är reserven.
+- **Varför tillståndet följer med:** skuggläget visade skillnader efter varje omstart. Orsaken var `_restore_compressor_lock()`, som i varje motor återställer kompressorspärren ur `sensor_log` när motorn skapas: två motorer som skapas vid olika tid får olika värden (14:30 mot 14:34). Därför är planeringens process nu en ren funktion av (indata, tillstånd). Core skickar `{"input": planner-input, "state": planner-state}`, och processen gör sin motor identisk med Cores före beslutet (`gpm.GlobalPriorityManager.export_state()` och `import_state()`). En omstart av processen ändrar alltså ingenting.
+- **Kontraktet** fick ett nytt schema, `planner-state.schema.json`, och `x-api-version` är 1.1.0 (nytt valfritt, bakåtkompatibelt). Det gamla anropet (bara indata) fungerar kvar. Testet kräver att listan med tillståndsfält är exakt de attribut motorn skriver (kontrollerat med `ast`).
+- **Bevis** (`tests/test_planner_state.py`): en NY motor som får tillståndet via JSON fattar exakt samma beslut som den som kört hela scenariot, för alla 4 680 facit-steg. Testet blir rött om ett fält lämnas utanför. Dessutom: bryggan i läget remote med falska delar, och med en riktig process (som dödas mitt i).
+- **Reservordningen** är avsiktligt enklare än i första planen: svarar processen inte i tid, eller har svaret andra nycklar än den gamla vägens, används den gamla vägens beslut för det varvet. Någon "senaste giltiga plan" sparas inte: Core räknar den gamla vägen varje varv ändå, och ett färskt beslut är bättre än ett gammalt.
+- **Notiserna** flyttades inte: processen är fortfarande tyst och Core skickar dem som förut, eftersom besluten är identiska. De flyttar när Core inte längre räknar den gamla vägen.
+- **Att slå på:** `EW_PLANNER_MODE=remote` på `smartbox`. Tillbaka: ta bort variabeln (eller `shadow`). Bryggan loggar var 15:e minut hur många beslut som kom från processen, hur många som skilde och hur många varv den gamla vägen styrde.
 
 ## Så håller vi ihop releaserna när delarna ligger i olika repon
 

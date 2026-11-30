@@ -3,8 +3,9 @@
 En liten HTTP-tjänst på loopback som håller en egen GlobalPriorityManager och svarar på JSON enligt kontrakten i contracts/:
 
     POST /decide   planner-input (JSON)  ->  planner-decision (JSON)
+                   eller {"input": planner-input, "state": planner-state} -> planner-decision: motorn får då Core:s tillstånd först (steg 4d)
     POST /reset    ny motor (tom historik), för tester och omstart
-    GET  /health   {"ok": true, "calls": N, "api_version": "1.0.0", "pid": N}
+    GET  /health   {"ok": true, "calls": N, "api_version": "1.1.0", "pid": N}
 
 Bara stdlib (ThreadingHTTPServer): inga nya beroenden i imagen, och tjänsten lyssnar bara på 127.0.0.1. Motorn är tillståndsfull (den minns mellan
 varven), så ALLA anrop går genom samma instans under lås. I skuggläge är tjänsten tyst: notiser skickas inte (gpm.notifier ersätts), så den kan
@@ -47,9 +48,17 @@ class Planner:
             self.engine = self._gpm.GlobalPriorityManager()
             self.calls = 0
 
-    def decide(self, wire_state: dict) -> dict:
+    def decide(self, body: dict) -> dict:
+        """body är antingen planner-input (som förut) eller {"input": planner-input, "state": planner-state}. Med tillstånd görs motorn identisk med
+        Core:s före beslutet, så planeringen är en ren funktion av (indata, tillstånd) och en omstart av den här processen ändrar ingenting."""
+        if isinstance(body.get("input"), dict):
+            wire_state, snapshot = body["input"], body.get("state")
+        else:
+            wire_state, snapshot = body, None
         state = contracts.planner_input_from_wire(wire_state)
         with self._lock:
+            if isinstance(snapshot, dict):
+                self.engine.import_state(snapshot)
             actions = self.engine.evaluate(state)
             self.calls += 1
         return contracts.decision_to_wire(actions)

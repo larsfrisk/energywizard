@@ -319,6 +319,56 @@ class GlobalPriorityManager:
             # FIX: Logga felet i stället för att svälja det helt tyst.
             print(f"GPM _restore_compressor_lock misslyckades: {e}")
 
+    # Motorns tillstånd (det den minns mellan varven). Planeringen som egen process (steg 4d) får det med varje anrop, så att den fattar samma beslut
+    # som motorn i Core oavsett när den startade. Listan är ALLA attribut som evaluate() och hjälpmetoderna skriver (kontrollerat med ast i
+    # tests/test_planner_state.py). Fyra av dem skapas först när en gren körs (hasattr-mönstret): de exporteras bara om de finns.
+    STATE_FIELDS = ("pump_mode_lock_until", "current_pump_mode", "pi_integral_error", "last_pi_time", "kp", "ki", "ev_charging_since",
+                    "ev_solar_last_eval_time", "ev_solar_target_amps", "ev_solar_target_phases", "ev_solar_charge_active", "ev_solar_phase_pause",
+                    "ev_solar_started_at", "last_global_phase_switch", "avg_net_history", "spa_solar_since", "spa_cooldown_until",
+                    "prio5_hysteresis_active", "no_sensor_lowered_since", "no_sensor_recover_until", "high_load_start_time", "high_load_notified",
+                    "hw_solar_since", "house_solar_since", "last_price_mode")
+
+    # De som INTE sätts i __init__ (skapas först när en gren körs): saknas de i en ögonblicksbild tas de bort vid import.
+    DYNAMIC_STATE_FIELDS = ("ev_solar_started_at", "hw_solar_since", "house_solar_since", "last_price_mode")
+
+    @staticmethod
+    def _enc_state(v):
+        if isinstance(v, datetime):
+            return {"$dt": v.isoformat()}
+        if isinstance(v, dict):
+            return {str(k): GlobalPriorityManager._enc_state(x) for k, x in v.items()}
+        if isinstance(v, tuple):
+            return {"$tuple": [GlobalPriorityManager._enc_state(x) for x in v]}
+        if isinstance(v, list):
+            return [GlobalPriorityManager._enc_state(x) for x in v]
+        if hasattr(v, "item") and not isinstance(v, (int, float, str, bool)):     # numpy-skalär
+            return v.item()
+        return v
+
+    @staticmethod
+    def _dec_state(v):
+        if isinstance(v, dict):
+            if set(v) == {"$dt"}:
+                return datetime.fromisoformat(v["$dt"])
+            if set(v) == {"$tuple"}:
+                return tuple(GlobalPriorityManager._dec_state(x) for x in v["$tuple"])
+            return {k: GlobalPriorityManager._dec_state(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [GlobalPriorityManager._dec_state(x) for x in v]
+        return v
+
+    def export_state(self) -> dict:
+        """Motorns tillstånd som JSON-säker dict (tidpunkter och tupler som taggade värden), inför ett anrop till planeringens process."""
+        return {k: self._enc_state(getattr(self, k)) for k in self.STATE_FIELDS if hasattr(self, k)}
+
+    def import_state(self, snapshot: dict) -> None:
+        """Gör den här motorns tillstånd identiskt med ett exporterat: fält som saknas i ögonblicksbilden tas bort (de skapas först när en gren körs)."""
+        for k in self.STATE_FIELDS:
+            if k in snapshot:
+                setattr(self, k, self._dec_state(snapshot[k]))
+            elif k in self.DYNAMIC_STATE_FIELDS and hasattr(self, k):
+                delattr(self, k)
+
     def evaluate(self, state: dict) -> dict:
         now = state.get('now') or datetime.now(timezone.utc)
         # FIX: gör now tz-AWARE så jämförelsen mot tz-aware pump_mode_lock_until (Prio 8, från DB)
