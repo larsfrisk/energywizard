@@ -21,7 +21,7 @@ function fmtKrOre(v) {
   if (v == null) return "–";
   return moneyCurrency === "SEK" && Math.abs(v) < 1 && v !== 0 ? `${Math.round(v * 100)} öre` : `${v.toFixed(2)} ${moneyUnit()}`;
 }
-function fmt(v, dec, unit) { return v == null ? "–" : `${v.toFixed(dec)}${unit}`; }
+function fmt(v, dec, unit) { if (v == null) return "–"; const s = v.toFixed(dec); return `${/^-0(\.0+)?$/.test(s) ? s.slice(1) : s}${unit}`; }   // aldrig "-0" eller "-0.0": ett litet minus blir 0 (en rad: scripts/test_ui_translations.cjs läser den radvis)
 
 function metricCard(icon, label, value, sub) {
   return `<div class="card"><div class="note">${icon} ${label}</div><h2 style="margin-top:6px">${value}</h2>${sub ? `<div class="note">${sub}</div>` : ""}</div>`;
