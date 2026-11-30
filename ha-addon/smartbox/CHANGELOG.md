@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.197 (2026-11-30)
+- **"Temp ute" på startsidan följer nu pumpens utegivare.** Siffran kommer från pumpens egen givare (senaste värdet från de senaste 15 minuterna) i stället för väderentitetens prognossiffra. Saknas ett färskt värde används väderentiteten som förut.
+
 ## 1.2.196 (2026-11-30)
 - **Temperaturen visas inte längre som "-0°".** Hälsningsraden i appen visade "-0° (-0–2°)" när det var strax under noll ute. Nu står det "0° (0–2°)", och samma sak gäller bilens utetemperatur och mätvärdena på webben.
 
