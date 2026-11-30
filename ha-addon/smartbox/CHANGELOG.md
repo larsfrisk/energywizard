@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.198 (2026-11-30)
+- **Värmen höjs stegvis efter ett glid, så att elpatronen inte går in.** Efter timmar på lågt börvärde (15–18 °C) hoppade rumsåterkopplingen direkt till 21 °C, och gradminuterna rasade så att tillsatsen (9 kW) startade. Nu höjs börvärdet högst 1 °C per 15 minuter (`heat_ramp_minutes`, `heat_ramp_step`; av tills det sätts). Nedåt gäller direkt, och när de kallaste rummen är under golvet höjs det direkt: komforten går först.
+
 ## 1.2.197 (2026-11-30)
 - **"Temp ute" på startsidan följer nu pumpens utegivare.** Siffran kommer från pumpens egen givare (senaste värdet från de senaste 15 minuterna) i stället för väderentitetens prognossiffra. Saknas ett färskt värde används väderentiteten som förut.
 
