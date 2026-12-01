@@ -439,7 +439,10 @@ function timelineChart(elId, d) {
     tooltip: {
       trigger: "axis",
       formatter: (ps) => {
-        const i = ps[0].dataIndex, h = d.hours[i];
+        // Banornas serie (custom) har bara celler med värde > 0.02, så dess dataIndex är en plats i laneData och inte
+        // timmen - över banorna blev tooltipen fel timme. Där ligger timmens index i value[0].
+        const p0 = ps.find((x) => x.seriesType !== "custom") || ps[0];
+        const i = p0.seriesType === "custom" && Array.isArray(p0.value) ? p0.value[0] : p0.dataIndex, h = d.hours[i];
         const head = `<b>${h.slice(11, 16)}${d.future[i] ? " · planerat" : ""}</b>`;
         const pr = d.price[i] != null ? `Elpris ${d.price[i].toFixed(2)} ${moneyUnit()}/kWh` : "";
         const sol = d.solar_kw[i] != null ? `Sol ${d.solar_kw[i].toFixed(1)} kW${d.future[i] ? " (prognos)" : ""}` : "";
