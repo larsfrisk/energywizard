@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.201 (2026-12-01)
+- **Release-kanaler: grunden.** Versionskontrollen känner nu till kanalerna `dev` (standard, som förut) och `stable` (`EW_CHANNEL=stable`). Stable följer en pekare på webbplatsen och påstår ingenting om pekaren saknas. Ingen ändring för dig om du inte väljer stable.
+
 ## 1.2.200 (2026-12-01)
 - **Core får ett eget API (av som standard).** Första delen av steg 6: ett skrivskyddat API som motorn publicerar sitt senaste beslut i. Det är av om du inte slår på det (`EW_CORE_API=1`) och startar inte utan token (`EW_CORE_API_TOKEN`). Ingenting ändras i hur huset styrs.
 

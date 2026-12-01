@@ -1,1 +1,0 @@
-- **Release-kanaler: grunden.** Versionskontrollen känner nu till kanalerna `dev` (standard, som förut) och `stable` (`EW_CHANNEL=stable`). Stable följer en pekare på webbplatsen och påstår ingenting om pekaren saknas. Ingen ändring för dig om du inte väljer stable.
