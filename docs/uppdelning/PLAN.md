@@ -25,7 +25,7 @@ Underlag: *Arkitektur- och Migreringsplan för EnergyWizard* (Emil, 2026-11-27).
 | 5d | Resten av beroendena bakom värden: det som är drivrutinskod flyttar (`pump`, `spa_entities`, `lua_host`), det som är Core:s tjänster blir kvar som värdens permanenta yta | klart: drivrutinerna v0.2.0 |
 | 6 | API i Core (REST/WebSocket); appen och webben flyttas över ett område i taget, med den gamla vägen kvar tills den nya är verifierad | **pågår**: inventering klar (`API-INVENTERING.md`), 6a byggd (`smartbox/core_api.py`, skrivskyddat, av som standard) |
 | 7 | Release-kanaler (stable/dev), synlig version och versionskoll | **klart i koden**: 7a (kanalbegreppet i versionskontrollen) och 7b (`:dev` bredvid `:latest`, manuell promovering till `:stable`). Promoveringen är inte körd på riktigt än |
-| 8 | Flytta det som får vara privat (efter avtal) | |
+| 8 | Flytta det som får vara privat (efter avtal) | **underlag klart** (`UPPHOVSRATT.md`: vem har skrivit vad, vilka avtal som behövs). Inget flyttas före avtalen |
 
 ## Risker att bevaka
 
