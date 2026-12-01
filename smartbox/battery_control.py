@@ -166,7 +166,11 @@ def decide(s, cfg, supported=frozenset({"auto"})):
     if price is not None and price < 0 and soc < max_soc:
         return out("charge", "negative", f"Minuspris ({price:.2f} {symbol}/kWh) - laddar batteriet från nätet.", pmax)
     if s.get("ev_charging_grid"):
-        return out("hold", "ev_grid", "Elbilen laddar från nätet - batteriet töms inte i bilen.")
+        # Planerad laddning får ta det som blir över av säkringen medan bilen laddar (out() kapar effekten mot
+        # fuse_charge_cap_w); utan färsk säkringsdata, eller utan plats, gäller håll som förut.
+        _room = s.get("fuse_charge_cap_w")
+        if not (s.get("planned_action") == "charge" and _room is not None and _room >= FUSE_MIN_W):
+            return out("hold", "ev_grid", "Elbilen laddar från nätet - batteriet töms inte i bilen.")
     if s.get("solar_yield_to"):                              # #430: en last före batteriet i ordningen vill ha överskottet
         return out("idle", "solar_order", f"Solöverskottet går till {s['solar_yield_to']} före batteriet (ordningen för överskott), "
                                           f"batteriet har {soc:.0f} %.")
