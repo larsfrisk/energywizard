@@ -649,6 +649,14 @@ async def admin_logs_page():
     return HTMLResponse(ADMIN_LOGS_HTML)
 
 
+@app.get("/admin")
+async def admin_page():
+    """Telemetrisidan (admin.html). Själva sidan innehåller ingen data: den frågar /api/stats med nyckeln du skriver in."""
+    from fastapi.responses import HTMLResponse
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "admin.html"), encoding="utf-8") as f:
+        return HTMLResponse(f.read(), headers={"Cache-Control": "no-store"})
+
+
 @app.get("/api/ping")
 async def ping():
     return {"ok": True}

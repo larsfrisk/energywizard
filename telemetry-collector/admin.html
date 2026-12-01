@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>EnergyWizard telemetri</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#14181f;--mute:#667085;--line:#e3e7ee;--acc:#3b5bdb;--ok:#1f9d63;--warn:#d98a00;--err:#d33a3a;--chip:#eef1f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--ink:#e8ecf2;--mute:#8b95a5;--line:#252b36;--acc:#7c93ff;--ok:#3ccf8e;--warn:#f0b13a;--err:#ff6b6b;--chip:#202632}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+body{padding:0 16px 40px;max-width:1100px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 0 8px}
+header h1{font-size:1.25rem;margin:0;flex:1 1 auto;min-width:0}
+header .sub{flex:1 0 100%;color:var(--mute);font-size:.85rem;margin-top:-4px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;min-height:40px}
+button:hover{border-color:var(--acc)}
+button.primary,button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+input[type=text],input[type=password],input[type=search]{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.login{max-width:420px;margin:12vh auto 0;display:grid;gap:12px}
+.err{color:var(--err);font-size:.9rem;min-height:1.2em}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile .n{font-size:2rem;font-weight:800;line-height:1.1}
+.tile .t{color:var(--mute);font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:8px}
+.dev{display:grid;gap:8px;text-align:left;align-content:start}
+.dev .top{display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute);flex:none}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--err)}
+.id{font-weight:700;font-size:1.05rem}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{background:var(--chip);border-radius:999px;padding:2px 10px;font-size:.8rem;overflow-wrap:anywhere}
+.pill.v{background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc);font-weight:700}
+.pill.e{background:color-mix(in srgb,var(--err) 18%,transparent);color:var(--err)}
+.pill.w{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.pill.m{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.seen,.mute{font-size:.82rem;color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.bar .grow{flex:1 1 180px;min-width:0}
+h2{font-size:1rem;margin:18px 0 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0}
+.row .bg{grid-column:1/-1;height:6px;border-radius:99px;background:var(--chip);overflow:hidden}
+.row .bg i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.sig{font-family:var(--mono);font-size:.85rem;overflow-wrap:anywhere;font-weight:600}
+pre{background:var(--chip);border-radius:10px;padding:10px;overflow:auto;max-height:340px;white-space:pre-wrap;overflow-wrap:anywhere;font:.76rem/1.4 var(--mono);margin:6px 0 0}
+.empty{padding:28px 12px;color:var(--mute);text-align:center}
+.hidden{display:none!important}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+@media (max-width:520px){body{padding:0 12px 32px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="login" class="login card">
+  <h1 style="margin:0;font-size:1.25rem">EnergyWizard telemetri</h1>
+  <div class="mute">Skriv din administratörsnyckel. Den sparas bara i den här fliken och skickas bara till samlaren.</div>
+  <form id="f" style="display:grid;gap:12px"><input id="tok" type="password" placeholder="Administratörsnyckel" autocomplete="current-password"><button class="primary" type="submit">Logga in</button></form>
+  <div id="lerr" class="err"></div>
+</div>
+<header id="hd" class="hidden">
+  <h1>EnergyWizard telemetri</h1><button id="refresh">Uppdatera</button><button id="out">Logga ut</button>
+  <div class="sub" id="sub"></div>
+</header>
+<main id="app" class="hidden">
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let KEY = "", tab = "oversikt", D = null, G = null, Q = "";
+try { KEY = sessionStorage.getItem("ewt") || ""; } catch (e) {}
+const TABS = [["oversikt", "Översikt"], ["hus", "Installationer"], ["fel", "Felgrupper"], ["support", "Support"], ["logg", "Åtkomstlogg"]];
+
+async function api(path) {
+  const r = await fetch(path, { headers: { "X-Stats-Token": KEY } });
+  if (r.status === 403) throw new Error("forbidden");
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+function ago(iso) {
+  if (!iso) return "–";
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 90) return "nyss";
+  if (s < 5400) return Math.round(s / 60) + " min sedan";
+  if (s < 129600) return Math.round(s / 3600) + " h sedan";
+  return Math.round(s / 86400) + " dygn sedan";
+}
+function bars(obj) {
+  const e = Object.entries(obj), max = Math.max(1, ...e.map((x) => x[1]));
+  return e.length ? e.map(([k, n]) => `<div class="row"><span>${esc(k)}</span><b>${n}</b><span class="bg"><i style="width:${Math.round(n / max * 100)}%"></i></span></div>`).join("") : `<div class="mute">–</div>`;
+}
+function overview() {
+  const d = D, t = (n, l) => `<div class="card tile"><div class="n">${n}</div><div class="t">${l}</div></div>`;
+  const errHouses = d.houses.filter((h) => h.errors.length).length;
+  const cats = Object.entries(d.equipment).map(([c, v]) => `<div class="card"><b>${esc(c)}</b>${bars(v)}</div>`).join("");
+  return `<div class="tiles">${t(d.active, "aktiva (senaste " + d.active_days + " dygnen)")}${t(d.total_known, "totalt sedan start")}${t(d.new_last_7d, "nya senaste veckan")}${t(d.current_versions, "på aktuell version")}${t(errHouses, "med pågående fel")}${t(d.error_groups.length, "felgrupper, 48 h")}</div>
+  <h2>Versioner</h2><div class="card">${bars(d.versions)}</div>
+  <h2>Utrustning</h2><div class="cols">${cats || '<div class="empty">Ingen utrustning rapporterad än.</div>'}</div>
+  ${d.suspected_duplicates.length ? `<h2>Misstänkta dubbletter</h2><div class="card">${d.suspected_duplicates.map((x) => `<div>${esc(x.a)} och ${esc(x.b)} <span class="mute">(${x.parts} gemensamma delar)</span></div>`).join("")}</div>` : ""}
+  <div class="mute" style="margin-top:12px">${d.trial_runs} korta testkörningar och ${d.merged_reinstalls} ominstallationer räknas inte som egna hus.</div>`;
+}
+function houses() {
+  const q = Q.toLowerCase();
+  const list = D.houses.slice().reverse().filter((h) => !q || JSON.stringify([h.label, h.version, h.devices, h.errors]).toLowerCase().includes(q));
+  const card = (h) => {
+    const bad = h.errors.length, old = h.current === false;
+    const devs = Object.entries(h.devices).map(([c, v]) => v.map((x) => `<span class="pill">${esc(c)}: ${esc(x)}</span>`).join("")).join("");
+    return `<div class="card dev"><div class="top"><span class="dot ${bad ? "bad" : old ? "warn" : "ok"}"></span><span class="id">${esc(h.label)}</span>
+      <span class="pill v">${esc(h.version || "okänd")}</span>${h.mine ? '<span class="pill m">ditt hus</span>' : ""}${h.reinstalls ? `<span class="pill">${h.reinstalls} ominstallation${h.reinstalls > 1 ? "er" : ""}</span>` : ""}</div>
+      <div class="seen">Sedan ${esc(h.since)} · hördes ${ago(h.last_seen)}${old ? " · äldre version" : ""}</div>
+      ${bad ? `<div class="pills">${h.errors.map((e) => `<span class="pill e">${esc(e)}</span>`).join("")}</div>` : ""}
+      <div class="pills">${h.ping_only ? '<span class="pill w">bara livstecken (telemetrin av)</span>' : devs || '<span class="pill w">inga enheter valda</span>'}</div></div>`;
+  };
+  return `<div class="bar"><input class="grow" type="search" id="q" placeholder="Sök version, enhet eller fel" value="${esc(Q)}"><span class="mute">${list.length} av ${D.houses.length}</span></div>
+    <div class="grid">${list.map(card).join("") || '<div class="empty">Inga träffar.</div>'}</div>`;
+}
+function errors() {
+  if (!G.groups.length) return '<div class="empty">Inga fel de senaste 14 dygnen.</div>';
+  return G.groups.slice().sort((a, b) => (b.last || "").localeCompare(a.last || "")).map((g, i) => {
+    const live = (D.error_groups.find((x) => x.key === g.key) || {}).houses;
+    return `<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer;display:grid;gap:6px;list-style:none">
+      <span class="sig">${esc(g.key)}</span>
+      <span class="pills"><span class="pill e">${g.houses} hus</span><span class="pill">${g.reports} rapporter</span>${g.versions.map((v) => `<span class="pill v">${esc(v)}</span>`).join("")}${live ? '<span class="pill w">pågår</span>' : '<span class="pill m">tyst senaste 48 h</span>'}</span>
+      <span class="seen">Första ${ago(g.first)} · senast ${ago(g.last)}</span></summary>
+      ${g.support ? `<pre>${esc(g.support)}</pre>` : '<div class="mute" style="margin-top:8px">Inget sanerat supportutdrag för den här gruppen.</div>'}</details>`;
+  }).join("");
+}
+function supportView() {
+  return `<form id="sf" class="bar"><input class="grow" id="ref" type="search" placeholder="Referens, till exempel EW-ABCDE"><button class="primary" type="submit">Hämta</button></form><div id="sres"></div>`;
+}
+async function loggView() {
+  const d = await api("api/admin-access?limit=100");
+  return d.items.length ? `<div class="card">${d.items.map((x) => `<div class="row"><span><b>${esc(x.admin)}</b> · ${esc(x.what)} <span class="mute">${esc(x.detail)}</span></span><span class="mute">${ago(x.at)}</span></div>`).join("")}</div>` : '<div class="empty">Inga uppslag än.</div>';
+}
+async function render() {
+  $("#tabs").innerHTML = TABS.map(([k, l]) => `<button class="${k === tab ? "on" : ""}" data-t="${k}">${l}</button>`).join("");
+  const v = $("#view");
+  try {
+    v.innerHTML = tab === "oversikt" ? overview() : tab === "hus" ? houses() : tab === "fel" ? errors() : tab === "support" ? supportView() : await loggView();
+  } catch (e) { v.innerHTML = `<div class="empty">Kunde inte visa: ${esc(e.message)}</div>`; }
+  const q = $("#q"); if (q) q.oninput = () => { Q = q.value; const p = q.selectionStart; render().then(() => { const n = $("#q"); n.focus(); n.setSelectionRange(p, p); }); };
+  const sf = $("#sf"); if (sf) sf.onsubmit = async (e) => {
+    e.preventDefault();
+    const r = $("#ref").value.trim();
+    if (!r) return;
+    try { const b = await api("api/bundle?ref=" + encodeURIComponent(r)); $("#sres").innerHTML = `<div class="card"><div class="pills"><span class="pill v">${esc(b.version)}</span><span class="pill">hus ${esc(b.house)}</span><span class="seen">${ago(b.received_at)}</span></div><pre>${esc(b.text)}</pre></div>`; }
+    catch (x) { $("#sres").innerHTML = `<div class="empty">${esc(x.message === "HTTP 404" ? "Finns inte, eller har gått ut efter 7 dagar." : x.message)}</div>`; }
+  };
+}
+async function load() {
+  [D, G] = await Promise.all([api("api/stats"), api("api/error-groups?days=14")]);
+  $("#sub").textContent = "Uppdaterad " + new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+}
+async function enter() {
+  try { await load(); } catch (e) { $("#lerr").textContent = e.message === "forbidden" ? "Fel nyckel." : "Kunde inte nå samlaren."; try { sessionStorage.removeItem("ewt"); } catch (x) {} return false; }
+  $("#login").classList.add("hidden"); $("#hd").classList.remove("hidden"); $("#app").classList.remove("hidden"); render(); return true;
+}
+$("#f").onsubmit = (e) => { e.preventDefault(); KEY = $("#tok").value.trim(); try { sessionStorage.setItem("ewt", KEY); } catch (x) {} enter(); };
+$("#tabs").onclick = (e) => { const b = e.target.closest("button[data-t]"); if (b) { tab = b.dataset.t; render(); } };
+$("#refresh").onclick = async () => { await load().catch(() => {}); render(); };
+$("#out").onclick = () => { try { sessionStorage.removeItem("ewt"); } catch (x) {} location.reload(); };
+setInterval(() => { if (!$("#app").classList.contains("hidden") && document.visibilityState === "visible" && tab !== "support" && !document.activeElement.matches("input")) load().then(render).catch(() => {}); }, 60000);
+if (KEY) enter();
+</script>
+</body>
+</html>
