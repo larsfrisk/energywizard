@@ -172,7 +172,8 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
              terminal_pct=25, allow_export=True, charge_wear_cost_sek_per_kwh=0.0,
              discharge_wear_cost_sek_per_kwh=0.0, reversal_cost_sek=0.0, ev_mode="block",
              balance_target_kwh=0.0, balance_hold_slots=0, balance_deadline_slots=0,
-             charge_efficiency=None, discharge_efficiency=None, standby_kw=0.01, balance_standby=False):
+             charge_efficiency=None, discharge_efficiency=None, standby_kw=0.01, balance_standby=False,
+             grid_limit_kw=None):
     """ev_mode: vad batteriet får göra medan elbilen laddar - "block" (ladda inte ur alls, som förut),
     "offload" (Martins förslag 2026-11-07: täck bara husets egen förbrukning, aldrig bilen) eller "free" (även bilen).
     slots: [{'t', 'buy', 'sell', 'load_kw', 'solar_kw', 'ev_kw'}] (kvartar, i tidsordning).
@@ -183,6 +184,9 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
     Wear rates are SEK per stored kWh added/removed; reversal_cost_sek prices physical
     direction changes, including through idle. New wear rates are additive to cycle_cost;
     cost includes wear, as before. cycle_cost remains per discharged AC kWh.
+    grid_limit_kw: högsta nätimport (kW) som huvudsäkringen tillåter (None = ingen gräns, som förut). Laddning från nätet
+    kapas till det som blir över när husets last och elbilens planerade kvartar är avräknade, så planen aldrig räknar
+    med laddning som säkringen inte ger plats för.
     Returnerar {'rows': [...], 'cost': kr, 'baseline_cost': kr (bara auto), 'saving_kr': kr}."""
     if not slots or not capacity_kwh or capacity_kwh <= 0:
         return {"rows": [], "cost": 0.0, "baseline_cost": 0.0, "saving_kr": 0.0}
@@ -256,6 +260,8 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                 b = _battery_power(a, net, charge_kw, discharge_kw, standby_kw)
                 if not allow_export and b < 0:
                     b = max(b, -max(0.0, net))        # bara husets egen förbrukning, ingen försäljning
+                if grid_limit_kw is not None and b > 0 and net + b > grid_limit_kw:
+                    b = max(0.0, grid_limit_kw - net)     # säkringen ger bara plats för det som blir över
                 if ev_on and b < 0 and a != 'standby':
                     if ev_mode == "offload":
                         b = max(b, -max(0.0, s["load_kw"] - s.get("solar_kw", 0.0)))   # huset, inte bilen
@@ -561,7 +567,8 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
                   allow_export=allow_export,
                   charge_wear_cost_sek_per_kwh=settings.get("charge_wear_cost_sek_per_kwh", 0.0),
                   discharge_wear_cost_sek_per_kwh=settings.get("discharge_wear_cost_sek_per_kwh", 0.0),
-                  reversal_cost_sek=settings.get("reversal_cost_sek", 0.0))
+                  reversal_cost_sek=settings.get("reversal_cost_sek", 0.0),
+                  grid_limit_kw=settings.get("grid_limit_kw"))
     balance = settings.get("balance_request") or {}
     if 'standby' in supported:
         params['standby_kw'] = settings.get('standby_reference_w', 10.0) / 1000

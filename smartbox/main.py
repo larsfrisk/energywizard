@@ -787,6 +787,16 @@ spa_should_heat_now = False
 _ramp = ramp_budget.RampBudget()   # #399: bil och husbatteri delar säkringens utrymme vid ökningar
 
 
+def _plan_grid_limit_kw():
+    """Huvudsäkringens tak i kW för batteriplanen (trefas, jämnt fördelad last): (säkring - marginal) x 230 V x 3.
+    None om säkringen inte är känd - planen räknar då som förut."""
+    try:
+        amps = float(_fuse_cfg["fuse_a"]) - max(0.0, float(_fuse_cfg["margin_a"] or 0.0))
+    except (TypeError, ValueError):
+        return None
+    return amps * 230.0 * 3 / 1000.0 if amps > 0 else None
+
+
 def _battery_fuse_cap_w(battery_w):
     """#399: husbatteriets högsta nätladdning mot säkringen (nät- och ev. lastsidan), elbilens nya ökning avräknad.
     None = ingen färsk mätdata (batteriet styrs då som förut)."""
@@ -2480,7 +2490,8 @@ while True:
                             try:
                                 from database_engine import engine as _peng
                                 _battery["plan"] = battery_plan.plan_from_db(_peng, now, battery_state.get("soc_pct"),
-                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"]), balance_request=_balance),
+                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"]), balance_request=_balance,
+                                                                                 grid_limit_kw=_plan_grid_limit_kw()),
                                                                              dynamic_base_load_profile, battery_driver.supported_intents(),
                                                                              soc_evidence=battery_state,
                                                                              hot_water=_water_reservation)
