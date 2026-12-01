@@ -74,3 +74,58 @@ def test_en_avisering_per_version(monkeypatch):
     uc.notify_if_new()
     uc.notify_if_new()
     assert len(sent) == 1 and "1.2.69" in sent[0]
+
+
+def _urlsvar(monkeypatch, pointer):
+    import requests
+
+    def get(url, *a, **k):
+        if url.endswith("channels.json"):
+            if isinstance(pointer, Exception):
+                raise pointer
+            return R(pointer)
+        return R({"workflow_runs": [{"run_number": 600}]})
+    monkeypatch.setattr(requests, "get", get)
+
+
+def test_kanal_dev_ar_standard_och_oforandrad(monkeypatch):
+    reset()
+    monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
+    monkeypatch.delenv("EW_CHANNEL", raising=False)
+    monkeypatch.setenv("APP_VERSION", "1.564")
+    _urlsvar(monkeypatch, {"stable": {"app_version": "1.560"}})
+    s = uc.status(block=True)
+    assert s["channel"] == "dev" and s["latest"] == "1.600" and s["outdated"]          # följer senaste bygget, inte stable-pekaren
+    reset()
+    monkeypatch.setenv("EW_CHANNEL", "nonsens")
+    assert uc.status(block=True)["channel"] == "dev"
+
+
+def test_kanal_stable_foljer_pekaren(monkeypatch):
+    reset()
+    monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
+    monkeypatch.setenv("EW_CHANNEL", "stable")
+    monkeypatch.setenv("APP_VERSION", "1.540")
+    _urlsvar(monkeypatch, {"stable": {"app_version": "1.560"}})
+    s = uc.status(block=True)
+    assert s["channel"] == "stable" and s["latest"] == "1.560" and s["outdated"]       # 600 finns men stable är 560
+    reset()
+    monkeypatch.setenv("APP_VERSION", "1.560")
+    assert uc.status(block=True)["outdated"] is False
+    reset()
+    monkeypatch.setenv("APP_VERSION", "1.590")                                          # nyare än stable: inte "gammal"
+    assert uc.status(block=True)["outdated"] is False
+
+
+def test_kanal_stable_utan_pekare_paststar_inget(monkeypatch):
+    for pointer in ({"stable": None}, {}, {"stable": {"app_version": "nonsens"}}, {"stable": {}}):
+        reset()
+        monkeypatch.delenv("SUPERVISOR_TOKEN", raising=False)
+        monkeypatch.setenv("EW_CHANNEL", "stable")
+        monkeypatch.setenv("APP_VERSION", "1.540")
+        _urlsvar(monkeypatch, pointer)
+        s = uc.status(block=True)
+        assert s["latest"] is None and s["outdated"] is False and s["channel"] == "stable", pointer
+    reset()
+    _urlsvar(monkeypatch, OSError("nätet nere"))
+    assert uc.status(block=True) is None                                                # behåller förra svaret (inget)

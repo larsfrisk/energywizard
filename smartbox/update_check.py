@@ -7,6 +7,10 @@ rättningarna; tillägg uppdateras inte av sig själva i Home Assistant.)
   öppna API.
 - Annars (utveckling, okänt): ingen uppgift - vi påstår aldrig "senaste" utan att veta.
 
+Kanaler (steg 7a): EW_CHANNEL=dev (standard, som förut: senaste lyckade bygget på main) eller stable. stable följer pekaren i
+docs/data/channels.json på sajten ({"stable": {"app_version": "1.560"}}), som ändras när en version flyttas till stable. Saknas pekaren
+(ännu) eller går den inte att läsa är det "okänt": vi påstår aldrig "senaste" utan att veta. Tillägget följer Supervisors egen uppgift.
+
 Hämtas högst var sjätte timme, i bakgrunden, så att inget anrop väntar på nätet. Appen och webben visar en uppmaning
 och motorn skickar en avisering per ny version.
 """
@@ -19,6 +23,8 @@ import time
 
 REFRESH_S = 6 * 3600
 CHANGELOG_URL = "https://github.com/murre87/energywizard/blob/main/ha-addon/smartbox/CHANGELOG.md"
+CHANNELS_URL = "https://murre87.github.io/energywizard/data/channels.json"
+CHANNELS = ("dev", "stable")
 _state: dict = {"at": 0.0, "result": None, "busy": False}
 _lock = threading.Lock()
 
@@ -35,11 +41,31 @@ def _addon_info():
             bool(cur and latest and cur != latest)}
 
 
+def channel() -> str:
+    """Kanalen installationen följer: EW_CHANNEL=stable eller dev. Allt annat (och inget) är dev, som förut."""
+    c = os.environ.get("EW_CHANNEL", "").strip().lower()
+    return c if c in CHANNELS else "dev"
+
+
+def _stable_app_version():
+    """Versionen stable-pekaren pekar på ("1.560"), eller None om pekaren saknas, är tom eller inte går att läsa."""
+    import requests
+    r = requests.get(CHANNELS_URL, timeout=8, headers={"Accept": "application/json"})
+    r.raise_for_status()
+    st = ((r.json() or {}).get("stable") or {})
+    v = st.get("app_version") if isinstance(st, dict) else None
+    return v if isinstance(v, str) and re.fullmatch(r"1\.\d+", v) else None
+
+
 def _docker_info(app_version: str):
     import requests
     m = re.fullmatch(r"1\.(\d+)", app_version or "")
     if not m:
         return {"kind": "unknown", "running": app_version or None, "latest": None, "outdated": False}
+    if channel() == "stable":
+        latest = _stable_app_version()
+        return {"kind": "docker", "running": app_version, "latest": latest,
+                "outdated": bool(latest and int(m.group(1)) < int(latest.split(".")[1]))}
     r = requests.get("https://api.github.com/repos/murre87/energywizard/actions/workflows/docker.yml/runs",
                      params={"branch": "main", "status": "success", "per_page": 1}, timeout=8,
                      headers={"Accept": "application/vnd.github+json"})
@@ -57,6 +83,7 @@ def _refresh():
         else:
             res = _docker_info(os.environ.get("APP_VERSION", "").strip())
         res["checked"] = int(time.time())
+        res["channel"] = channel()
         res["changelog"] = CHANGELOG_URL
         _state["result"] = res
     except Exception:

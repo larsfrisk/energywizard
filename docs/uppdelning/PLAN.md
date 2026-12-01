@@ -24,7 +24,7 @@ Underlag: *Arkitektur- och Migreringsplan för EnergyWizard* (Emil, 2026-11-27).
 | 5c | Drivrutinerna flyttas till `energywizard-drivers` (med `host.py`, falsk värd, kontraktstester och CI); Core hämtar dem med fast version | klart: repot har `drivers/`, tester mot falsk värd och CI (tagg v0.1.0); Core har `release-manifest.json`, `scripts/sync_drivers.py` och `tests/test_release_manifest.py` |
 | 5d | Resten av beroendena bakom värden: det som är drivrutinskod flyttar (`pump`, `spa_entities`, `lua_host`), det som är Core:s tjänster blir kvar som värdens permanenta yta | klart: drivrutinerna v0.2.0 |
 | 6 | API i Core (REST/WebSocket); appen och webben flyttas över ett område i taget, med den gamla vägen kvar tills den nya är verifierad | **pågår**: inventering klar (`API-INVENTERING.md`), 6a byggd (`smartbox/core_api.py`, skrivskyddat, av som standard) |
-| 7 | Release-kanaler (stable/dev), synlig version och versionskoll | |
+| 7 | Release-kanaler (stable/dev), synlig version och versionskoll | **pågår**: 7a klart (kanalbegreppet i versionskontrollen, pekare i `docs/data/channels.json`); 7b (att flytta en version till stable) väntar på ett beslut om vad `:latest` ska betyda |
 | 8 | Flytta det som får vara privat (efter avtal) | |
 
 ## Risker att bevaka
@@ -138,3 +138,11 @@ Byggt i steg 5c: **release-manifestet** (`release-manifest.json`: repo, tagg, co
 | 6e | WebSocket för liveflödet (nu SSE i appen). | |
 
 **Avgränsningar:** 6a skriver ingenting och ändrar inget beteende: utan `EW_CORE_API=1` körs inget av det. Token krävs (utan token startar API:t inte). Den gamla vägen tas inte bort förrän ett område visat noll skillnader.
+
+## Release-kanaler (steg 7)
+
+**Läget före steg 7:** Synlig version och versionskontroll finns redan: appen och webben visar versionen och en uppmaning när en nyare finns (`smartbox/update_check.py`), för tillägget via Supervisor och för Docker via det senaste lyckade bygget på main. Det finns **en enda kanal**: varje merge till main blir `:latest` (och Watchtower hämtar den), och `tillagg`-jobbet lägger versionstaggar (`1.2.x`) på samma bild. Ingen kan välja att vänta.
+
+**7a (klart):** kanalbegreppet i versionskontrollen. `EW_CHANNEL=dev` (standard, oförändrat) eller `stable`. `stable` följer pekaren i `docs/data/channels.json` (`{"stable": {"app_version": "1.560"}}`). Är pekaren tom eller oläsbar påstår vi inget (okänt). Statussvaret har fältet `channel`. Pekaren är tom tills någon flyttar en version dit.
+
+**7b (väntar på beslut):** att flytta en version till stable (en manuell workflow som skriver pekaren och en tagg `:stable`) och vad `:latest` ska vara. Tre val: (1) `:latest` förblir dev (ingen ändring för nuvarande Watchtower-användare, men "latest" är då inte det säkra valet), (2) `:latest` blir stable (säkrare men alla som följer latest får uppdateringar långsammare), (3) behåll `:latest` som dev och lägg till `:dev` och `:stable` som uttryckliga namn. Rekommendation: 3.
