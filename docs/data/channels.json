@@ -1,5 +1,8 @@
 {
  "schema": 1,
- "stable": null,
- "note": "stable pekar på en version när den flyttats dit: {\"app_version\": \"1.560\"}. Tom pekare = okänt."
+ "stable": {
+  "app_version": "1.573",
+  "sha": "5d4c99c8aaff5d6351101d1c9dcdd6837b836206",
+  "promoted": "2026-12-01T18:27:19+00:00"
+ }
 }
