@@ -1,0 +1,1 @@
+- **Tidslinjens tooltip visade fel timme över banorna.** Håller du muspekaren över ett färgat fält i banorna visas nu rätt klockslag. Rättning av Lars Frisk.
