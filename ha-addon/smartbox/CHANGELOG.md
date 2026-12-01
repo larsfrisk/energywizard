@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.205 (2026-12-01)
+- **Besparing per installation i Installationer.** Dygnsrapporten i telemetrin tar med vad prisstyrningen sparat denna
+  månad och sedan start, avrundat till hela tiotal i husets valuta (samma siffra som besparingskortet). Installationer
+  visar den per hus och summerat överst. README:s lista över vad telemetrin skickar är uppdaterad.
+
 ## 1.2.204 (2026-12-01)
 - **Inloggning med å, ä eller ö i fel lösenord gav ett serverfel.** En felaktig gissning med svenska tecken blev "500" i stället för "Fel användarnamn eller lösenord". Rättat i webben, mobilappen och telemetrin.
 
