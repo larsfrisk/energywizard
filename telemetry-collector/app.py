@@ -19,6 +19,7 @@ import news  # noqa: E402  (veckobrevet: anmälan, bekräftelse, avregistrering)
 # Samma lista som smartbox/env_errors.py (Emil 2026-11-13).
 ENV_ERROR_TYPES = {"DiskFull", "PoolTimeout", "OperationalError", "TooManyConnections", "AdminShutdown",
                    "CannotConnectNow", "ConnectionTimeout", "InsufficientResources", "OutOfMemory"}
+import json
 import os
 import smtplib
 import sqlite3
@@ -97,6 +98,12 @@ def _db():
                 conn.execute("ALTER TABLE errors ADD COLUMN has_support INTEGER DEFAULT 0")
         except Exception:
             pass
+        try:                                                # 2026-12-01: besparingen per hus (dygnsrapporten)
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(driver_snapshots)").fetchall()}
+            if "savings" not in cols:
+                conn.execute("ALTER TABLE driver_snapshots ADD COLUMN savings TEXT")
+        except Exception:
+            pass
         yield conn
         conn.commit()
     finally:
@@ -121,6 +128,22 @@ def _str_field(d: dict, key: str, max_len: int = 200) -> str:
 PING_MARK = "~ping"
 
 
+def _clean_savings(v) -> str | None:
+    """Besparingen ur dygnsrapporten (smartbox/telemetry.py _savings_summary): bara heltal, ett datum (ÅÅÅÅ-MM) och en
+    valutakod sparas, som JSON. Allt annat kastas, så att fältet inte kan bära något annat."""
+    if not isinstance(v, dict):
+        return None
+
+    def num(x):
+        return int(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) < 10_000_000 else None
+    cur = "".join(ch for ch in str(v.get("currency") or "") if ch.isalpha())[:3].upper()
+    since = str(v.get("since") or "")[:7]
+    out = {"month": num(v.get("month")), "month_days": num(v.get("month_days")), "total": num(v.get("total")),
+           "since": since if len(since) == 7 and since[:4].isdigit() and since[4] == "-" and since[5:].isdigit() else None,
+           "currency": cur or None}
+    return json.dumps(out) if out["total"] is not None or out["month"] is not None else None
+
+
 @app.post("/ingest/drivers")
 async def ingest_drivers(request: Request):
     body = await request.json()
@@ -129,7 +152,7 @@ async def ingest_drivers(request: Request):
     is_new_house = False
     with _db() as c:
         c.execute(
-            "INSERT INTO driver_snapshots (received_at, house, version, drivers, ts) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO driver_snapshots (received_at, house, version, drivers, ts, savings) VALUES (?, ?, ?, ?, ?, ?)",
             (
                 datetime.now(timezone.utc).isoformat(),
                 house,
@@ -137,6 +160,7 @@ async def ingest_drivers(request: Request):
                 # Anonymt livstecken (telemetrin av, smartbox/telemetry.py send_ping): bara ID + version
                 PING_MARK if body.get("ping") is True else ",".join(str(x) for x in (body.get("drivers") or []))[:2000],
                 _str_field(body, "ts", 64),
+                _clean_savings(body.get("savings")),
             ),
         )
         if house:
@@ -481,7 +505,7 @@ async def stats(request: Request, me: str = ""):
     with _db() as c:
         known = [r[0] for r in c.execute("SELECT house FROM known_houses")]
         rows = c.execute(
-            "SELECT house, version, drivers, received_at FROM driver_snapshots WHERE received_at >= ? ORDER BY id", (since,)).fetchall()
+            "SELECT house, version, drivers, received_at, savings FROM driver_snapshots WHERE received_at >= ? ORDER BY id", (since,)).fetchall()
         first = {r[0]: r[1] for r in c.execute("SELECT house, first_seen FROM known_houses")}
         errs = {}
         # Bara fel som fortfarande uppstår: motorn rapporterar ett kvarstående fel en gång i timmen
@@ -491,8 +515,13 @@ async def stats(request: Request, me: str = ""):
             if et in ENV_ERROR_TYPES:                      # användarens miljö, inte ett fel hos oss
                 continue
             errs.setdefault(h, []).append((ver, f"{mod}: {et}"))
-    latest, last_seen = {}, {}
-    for house, version, drivers, at in rows:
+    latest, last_seen, saved = {}, {}, {}
+    for house, version, drivers, at, sv in rows:
+        if _is_real_house(house) and sv:                # senaste kända besparing: startrapporten saknar den
+            try:
+                saved[house] = json.loads(sv)
+            except ValueError:
+                pass
         if _is_real_house(house):
             latest[house] = (version, [d for d in (drivers or "").split(",") if d and d != PING_MARK],
                              drivers == PING_MARK)
@@ -541,7 +570,17 @@ async def stats(request: Request, me: str = ""):
                        "ping_only": latest[h][2],     # bara anonymt livstecken (telemetrin av): ID + version
                        # Bara fel från husets nuvarande version: ett fel som rättats i en senare version försvinner
                        # när huset uppdaterats, i stället för att ligga kvar ett dygn
-                       "version": latest[h][0], "errors": sorted({e for v, e in errs.get(h, []) if v == latest[h][0]})})
+                       "version": latest[h][0], "errors": sorted({e for v, e in errs.get(h, []) if v == latest[h][0]}),
+                       # Vad prisstyrningen sparat (avrundat, husets valuta), None tills huset kör en version som skickar det
+                       "savings": saved.get(h) or next((saved[o] for o in merged.get(h, []) if o in saved), None)})
+    savings_sum = {}                                    # summa per valuta över husen som rapporterat
+    for hh in houses:
+        sv = hh["savings"]
+        if sv and sv.get("currency"):
+            t = savings_sum.setdefault(sv["currency"], {"month": 0, "total": 0, "houses": 0})
+            t["month"] += sv.get("month") or 0
+            t["total"] += sv.get("total") or 0
+            t["houses"] += 1
     week = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     label_of = {h: f"Hus {i}" for i, h in enumerate(sorted(latest, key=lambda x: since[x]), start=1)}
     dups = [{"a": label_of[a], "b": label_of[b], "parts": n} for a, b, n in _suspected_duplicates(latest, first)]
@@ -562,6 +601,7 @@ async def stats(request: Request, me: str = ""):
         "equipment": {cat: dict(sorted(v.items(), key=lambda kv: -kv[1])) for cat, v in sorted(equipment.items())},
         "versions": versions,
         "houses": houses,
+        "savings": savings_sum,
     }
 
 

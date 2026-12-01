@@ -80,14 +80,14 @@ def test_daglig_signal_en_gang_per_dygn(monkeypatch):
     from datetime import datetime, timedelta, timezone
     t = _reload(monkeypatch)
     started = []
-    monkeypatch.setattr(t, "send_driver_snapshot", lambda cfg: started.append(1))
+    monkeypatch.setattr(t, "send_driver_snapshot", lambda cfg, with_savings=False: started.append(with_savings))
     now = datetime(2026, 11, 3, 12, tzinfo=timezone.utc)
     import threading
     monkeypatch.setattr(threading, "Thread", lambda target, args, **k: type("T", (), {"start": lambda self: target(*args)})())
     t.maybe_send_daily({}, now)
     t.maybe_send_daily({}, now + timedelta(hours=23))
     t.maybe_send_daily({}, now + timedelta(hours=24))
-    assert len(started) == 2
+    assert started == [True, True]                     # dygnsrapporten tar med besparingen
 
 
 def test_driver_snapshot_skickar_bara_tillatna_falt(monkeypatch, tmp_path):
@@ -449,3 +449,64 @@ def test_kortlivade_testkorningar_och_misstankta_dubbletter(monkeypatch, tmp_pat
     first = {"a" * 16: "2026-11-01", "b" * 16: "2026-11-02", "c" * 16: "2026-11-03"}
     assert mod._suspected_duplicates(houses, first) == [("a" * 16, "b" * 16, 8)]
     assert mod._suspected_duplicates({"c" * 16: houses["c" * 16]}, first) == []
+
+
+def test_besparingen_skickas_avrundad_bara_i_dygnsrapporten(monkeypatch, tmp_path):
+    """Emils beslut 2026-12-01: prisstyrningens besparing (månad och sedan start), avrundad till tiotal, i husets valuta.
+    Startrapporten läser inte hela historiken och skickar den inte."""
+    import ew_settings
+    import savings
+    t = _reload(monkeypatch)
+    monkeypatch.setattr(ew_settings, "PATH", str(tmp_path / "s.json"))
+    ew_settings._cache.update(mtime=None, data={})
+    monkeypatch.setattr(savings, "daily_rows", lambda c, days=40, min_hours=12: [
+        {"day": "2026-11-30", "kwh": 20, "saved_kr": 99.0, "would_cost_kr": 200},
+        {"day": "2026-12-01", "kwh": 20, "saved_kr": 37.4, "would_cost_kr": 200}])
+    monkeypatch.setattr(savings, "all_time", lambda c, today: {"saved_kr": 5234.9, "days": 120, "since": "2026-08-03"})
+
+    class Eng:
+        def connect(self):
+            import contextlib
+            return contextlib.nullcontext(None)
+    sv = t._savings_summary(Eng(), "2026-12-01")
+    assert sv["month"] == 40 and sv["month_days"] == 1 and sv["total"] == 5230 and sv["since"] == "2026-08"
+    assert len(sv["currency"]) == 3
+    monkeypatch.setattr(t, "_savings_summary", lambda *a, **k: sv)
+    with patch("telemetry.requests.post") as mock_post:
+        t.send_driver_snapshot({})
+        t.send_driver_snapshot({}, with_savings=True)
+    start, daily = (c[1]["json"] for c in mock_post.call_args_list)
+    assert "savings" not in start and daily["savings"] == sv
+
+
+def test_besparing_som_inte_gar_att_lasa_skickas_inte(monkeypatch):
+    t = _reload(monkeypatch)
+
+    class Trasig:
+        def connect(self):
+            raise RuntimeError("databasen nere")
+    assert t._savings_summary(Trasig(), "2026-12-01") is None
+
+
+def test_insamlaren_visar_senast_kanda_besparing_per_hus_och_summa(monkeypatch, tmp_path):
+    mod = _collector(monkeypatch, tmp_path)
+    import asyncio
+
+    class Req:
+        def __init__(self, body=None):
+            self.headers, self._body = {}, body
+
+        async def json(self):
+            return self._body
+    a, b = "a" * 16, "b" * 16
+    for body in ({"house": a, "version": "v", "drivers": ["solar:x"],
+                  "savings": {"month": 340, "month_days": 1, "total": 5200, "since": "2026-08", "currency": "SEK",
+                              "extra": "<script>"}},
+                 {"house": a, "version": "v", "drivers": ["solar:x"]},           # startrapporten: ingen besparing
+                 {"house": b, "version": "v", "drivers": ["battery:y"], "savings": {"total": "mycket", "currency": "SEK"}}):
+        asyncio.run(mod.ingest_drivers(Req(body)))
+    s = asyncio.run(mod.stats(Req()))
+    h1, h2 = s["houses"]
+    assert h1["savings"] == {"month": 340, "month_days": 1, "total": 5200, "since": "2026-08", "currency": "SEK"}
+    assert h2["savings"] is None                                                 # ogiltigt värde kastas
+    assert s["savings"] == {"SEK": {"month": 340, "total": 5200, "houses": 1}}

@@ -12,7 +12,9 @@ Vad som skickas (och bara det):
   - fel: modul + feltyp (exceptionens klassnamn, ALDRIG str(exception) - kan
     innehålla sensorvärden eller sökvägar)
   - tidsstämpel och git-commit-hash (grov versionsindikator)
-Inget annat skickas - ingen elprisdata, ingen sensorhistorik, ingen plats.
+  - i dygnsrapporten: vad prisstyrningen sparat innevarande månad och sedan start (samma siffra som besparingskortet,
+    savings.py), avrundat till hela tiotal i installationens valuta (Emils beslut 2026-12-01)
+Inget annat skickas - inga elpriser, ingen sensorhistorik, ingen plats.
 
 Fail-safe med flit: ett nätverksfel eller en trasig collector får ALDRIG
 störa huvudloopen i main.py - varje publik funktion fångar allt och loggar
@@ -276,7 +278,7 @@ def maybe_send_daily(cfg: dict, now: datetime | None = None) -> None:
     _state_sent["with_temps"] = _state_sent["with_temps"] or first_temps
     _last_snapshot = now                              # sätts direkt: en långsam HA ska inte ge flera trådar
     import threading
-    threading.Thread(target=send_driver_snapshot, args=(cfg,), daemon=True, name="telemetry-daily").start()
+    threading.Thread(target=send_driver_snapshot, args=(cfg, True), daemon=True, name="telemetry-daily").start()
 
 
 def send_support_bundle(text: str, cfg: dict | None = None) -> str:
@@ -296,8 +298,46 @@ def send_support_bundle(text: str, cfg: dict | None = None) -> str:
     return str(ref)
 
 
-def send_driver_snapshot(cfg: dict) -> None:
-    """Skickas vid uppstart och sedan en gång per dygn - vilka drivrutinkategorier som är aktiva."""
+SAVINGS_STEP = 10            # besparingen avrundas till hela tiotal (kr/€): en ungefärlig siffra, aldrig öres-exakt
+
+
+def _round_step(v, step=SAVINGS_STEP):
+    try:
+        return int(round(float(v) / step) * step)
+    except (TypeError, ValueError):
+        return None
+
+
+def _savings_summary(engine=None, today: str | None = None) -> dict | None:
+    """Vad prisstyrningen sparat, samma siffra som besparingskortet (savings.py): innevarande månad och sedan start,
+    avrundat till tiotal, i installationens valuta. None om databasen inte går att läsa eller det inte finns några dygn.
+    Läser hela historiken (några sekunder), så den anropas bara från dygnsrapportens tråd, aldrig vid uppstart."""
+    try:
+        import savings
+        if engine is None:
+            from database_engine import engine
+        if today is None:
+            import zoneinfo
+            today = datetime.now(zoneinfo.ZoneInfo("Europe/Stockholm")).date().isoformat()
+        with engine.connect() as c:
+            month = savings.summarize_periods(savings.daily_rows(c, days=40), today)["month"]
+            total = savings.all_time(c, today)
+        if not total.get("days"):
+            return None
+        try:
+            import nordpool
+            currency = str(nordpool.cost_settings()["currency"])[:3]
+        except Exception:
+            currency = "SEK"
+        return {"month": _round_step(month["saved_kr"]) if month.get("days") else None, "month_days": int(month.get("days") or 0),
+                "total": _round_step(total["saved_kr"]), "since": str(total.get("since") or "")[:7], "currency": currency}
+    except Exception:
+        return None
+
+
+def send_driver_snapshot(cfg: dict, with_savings: bool = False) -> None:
+    """Skickas vid uppstart och sedan en gång per dygn - vilka drivrutinkategorier som är aktiva. with_savings: dygnsrapporten
+    (egen tråd) tar också med besparingen; startrapporten gör det inte, eftersom den läser hela historiken."""
     global _last_snapshot
     if not (OPT_IN and ENDPOINT):
         return
@@ -309,6 +349,10 @@ def send_driver_snapshot(cfg: dict) -> None:
             "drivers": _driver_summary(cfg, _ha_maker) + _state_summary(_ha_maker),
             "ts": datetime.now(timezone.utc).isoformat(),
         }
+        if with_savings:
+            sv = _savings_summary()
+            if sv:
+                payload["savings"] = sv
         requests.post(f"{ENDPOINT}/ingest/drivers", json=payload, timeout=5)
     except Exception as e:
         print(f"ℹ️ Telemetri (drivrutinsöversikt) kunde inte skickas, fortsätter ändå: {e}")

@@ -3329,5 +3329,8 @@
  "Easee-kontot saknar lösenord. Fyll i det igen.": "The Easee account has no password. Enter it again.",
  "Easee nekade anropet": "Easee refused the request",
  "Vänta en stund innan nästa hämtning. Easee tillåter bara några frågor i timmen.": "Wait a while before the next fetch. Easee only allows a few requests an hour.",
- "Misstänkt dubblett:": "Suspected duplicate:"
+ "Misstänkt dubblett:": "Suspected duplicate:",
+ "Sparat (prisstyrning)": "Saved (price steering)",
+ "denna månad": "this month",
+ "skickas från nästa version": "sent from the next version"
 }

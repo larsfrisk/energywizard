@@ -201,6 +201,7 @@ Skickas en gång per dygn och vid start, till `https://energywizzard.profitalgos
 - **Inställningar:** priskälla, land, om batteriet styrs eller bara läses (och vilken förinställning), skuggläge och tidstariff på/av.
 - **Ungefärliga storlekar:** batteri och elbil i intervall (t.ex. `10-15kWh`), huvudsäkringen i ampere.
 - **Temperaturer:** inne och ute, avrundade till hela grader, en gång per dygn.
+- **Besparing:** vad prisstyrningen sparat innevarande månad och sedan start (samma siffra som besparingskortet), avrundat till hela tiotal i din valuta, en gång per dygn. Inga elpriser eller förbrukning, bara den avrundade summan.
 - **Fel:** var i koden ett fel uppstod (`modul.funktion`) och feltypen (t.ex. `ConnectionError`), högst en gång per dygn och fel. **Aldrig feltexten**, eftersom den kan innehålla adresser eller namn. Felen samlas och blir automatiskt ärenden här på GitHub (etiketten `auto-fel`), utan något som pekar ut ett hus.
 - Versionsnummer och en tidsstämpel.
 

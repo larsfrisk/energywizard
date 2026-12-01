@@ -3329,5 +3329,8 @@
  "Easee-kontot saknar lösenord. Fyll i det igen.": "Účet Easee nemá heslo. Zadejte ho znovu.",
  "Easee nekade anropet": "Easee požadavek odmítl",
  "Vänta en stund innan nästa hämtning. Easee tillåter bara några frågor i timmen.": "Počkejte před dalším načtením. Easee dovoluje jen několik dotazů za hodinu.",
- "Misstänkt dubblett:": "Podezření na duplicitu:"
+ "Misstänkt dubblett:": "Podezření na duplicitu:",
+ "Sparat (prisstyrning)": "Ušetřeno (řízení podle ceny)",
+ "denna månad": "tento měsíc",
+ "skickas från nästa version": "odesílá se od další verze"
 }
