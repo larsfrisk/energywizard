@@ -1272,20 +1272,31 @@ class GlobalPriorityManager:
                 ramp_step = float(state.get('heat_ramp_step') or 1.0)
             except (TypeError, ValueError):
                 ramp_min, ramp_step = 0.0, 1.0
+            # Under golvet (2026-12-01, Emil: "Ja. Såvida det inte blir kallt inne"): 30 nov kom två givare tillbaka med 19,7 och
+            # 20,2 °C, huset räknades som under golvet, rampen gällde inte och börvärdet gick 15,5 -> 21 direkt: steg 2 i 2,5 h.
+            # Nu rampar det även under golvet men snabbare (heat_ramp_step_cold, standard 2 x heat_ramp_step). Först när de två
+            # kallaste rummen är nere vid komfortgränsen (indoor_min + 0,5 °C) gäller ingen ramp: där går komforten före.
+            try:
+                cold_step = float(state.get('heat_ramp_step_cold') or 2.0 * ramp_step)
+                comfort_lo = float(state['indoor_min']) + 0.5 if state.get('indoor_min') is not None else fb_floor
+            except (TypeError, ValueError):
+                cold_step, comfort_lo = 2.0 * ramp_step, fb_floor
             if ramp_min > 0:
                 try:
                     prev = self.fb_ramp_sp if self.fb_ramp_sp is not None else (float(state['pump_setpoint']) if state.get('pump_setpoint') is not None else None)
                 except (TypeError, ValueError):
                     prev = None
                 prev_at = self.fb_ramp_at
-                if prev is not None and fb_sp > prev and low2 >= fb_floor:
+                if prev is not None and fb_sp > prev and low2 >= min(fb_floor, comfort_lo):
+                    step_now = ramp_step if low2 >= fb_floor else max(cold_step, ramp_step)
                     due = prev_at is None or (now - prev_at).total_seconds() / 60.0 >= ramp_min
                     if due:
-                        new_sp = min(fb_sp, prev + max(ramp_step, 0.5))
+                        new_sp = min(fb_sp, prev + max(step_now, 0.5))
                     else:
                         new_sp = prev
                     if new_sp < fb_sp:
-                        fb_why += f". Rampen: börvärdet höjs högst {ramp_step:g} °C per {ramp_min:g} min (nu {new_sp:.1f} °C på väg mot {fb_sp:.1f} °C)"
+                        fb_why += (f". Rampen: börvärdet höjs högst {step_now:g} °C per {ramp_min:g} min (nu {new_sp:.1f} °C på väg mot {fb_sp:.1f} °C"
+                                   + (f", under golvet men över komfortgränsen {comfort_lo:.1f} °C" if low2 < fb_floor else "") + ")")
                     fb_sp = new_sp
                     if due:
                         self.fb_ramp_sp, self.fb_ramp_at = fb_sp, now

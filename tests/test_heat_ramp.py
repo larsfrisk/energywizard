@@ -1,5 +1,6 @@
 """Rampen uppåt i Prio 5b (2026-11-30): efter ett djupt glid hoppade börvärdet direkt till golvet+1 och gradminuterna rasade, elpatronen
-gick in. Nu höjs börvärdet högst heat_ramp_step per heat_ramp_minutes, nedåt direkt, och under golvet gäller ingen ramp."""
+gick in. Nu höjs börvärdet högst heat_ramp_step per heat_ramp_minutes, nedåt direkt, under golvet 2 °C per steg och
+under komfortgränsen (indoor_min + 0,5) ingen ramp."""
 import os
 import sys
 from datetime import datetime, timedelta
@@ -41,9 +42,38 @@ def test_ramp_stannar_vid_malet():
     assert seen[0] == 16.0 and max(seen) == 22.0 and seen[-1] == 22.0 and all(b - a <= 1.0 for a, b in zip(seen, seen[1:]))
 
 
-def test_under_golvet_gar_komforten_fore_rampen():
+def test_under_golvet_rampar_snabbare():
+    # 30 nov: givare kom tillbaka med ~19,9 °C (golvet 21, minimum 19): förut 15 -> 22 direkt och elpatronen gick in
     g = coasted()
-    assert step(g, 5, 20.8) == 22.0
+    assert step(g, 5, 20.0) == 15.0
+    assert step(g, 15, 20.0) == 17.0          # +2 per 15 min under golvet
+    assert step(g, 30, 20.0) == 19.0
+    assert step(g, 45, 20.0) == 21.0
+    assert step(g, 60, 20.0) == 22.0
+
+
+def test_under_golvet_egen_steglangd():
+    g = coasted()
+    assert step(g, 15, 20.0, heat_ramp_step_cold=3.0) == 18.0
+
+
+def test_kallt_inne_gar_komforten_fore_rampen():
+    g = coasted()
+    assert step(g, 5, 19.4) == 22.0           # under komfortgränsen (indoor_min 19 + 0,5): direkt som förut
+
+
+def test_komfortgrans_over_golvet_galler_golvet_som_forut():
+    g = coasted()
+    assert step(g, 5, 20.8, indoor_min=20.6) == 22.0   # indoor_min + 0,5 = 21,1 över golvet 21: ingen ramp under golvet
+
+
+def test_loggen_forklarar_rampen_under_golvet():
+    g = coasted()
+    st = {"now": T0 + timedelta(minutes=15), "car_ids": [], "indoor_temp": 21.5, "indoor_low2": 20.0, "indoor_min": 19.0, "indoor_max": 23.5, "temp_cheap": 22.0,
+          "temp_expensive": 21.0, "current_price": 2.0, "dynamic_limit": 1.0, "hysteresis": 0.1, "outdoor_avg_5d": 0.0, "heat_stop_outdoor": 17.0,
+          "heat_feedback": "på", "heat_feedback_min_sp": 15.0, "heat_feedback_max_sp": 25.0, "heat_ramp_minutes": 15}
+    log = [l for l in g.evaluate(st)["log"] if "Prio 5b" in l]
+    assert log and "höjs högst 2 °C per 15 min (nu 17.0 °C på väg mot 22.0 °C, under golvet men över komfortgränsen 19.5 °C)" in log[0]
 
 
 def test_nedat_direkt_och_efter_sankning_borjar_om_fran_nya_nivan():
