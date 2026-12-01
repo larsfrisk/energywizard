@@ -161,6 +161,7 @@ Sent once a day and at start, to `https://energywizzard.profitalgos.com/telemetr
 - **Settings:** price source, country, whether the battery is controlled or only read (and which preset), shadow mode and time-of-use tariff on/off.
 - **Approximate sizes:** battery and car in ranges (e.g. `10-15kWh`), the main fuse in amperes.
 - **Temperatures:** indoor and outdoor, rounded to whole degrees, once a day.
+- **Savings:** what price steering saved this month and since start (the same figure as the savings card), rounded to whole tens in your currency, once a day. No prices or consumption, only the rounded total.
 - **Errors:** where in the code an error happened (`module.function`) and its type (e.g. `ConnectionError`), at most once a day per error. **Never the error message**, as it can contain addresses or names. Errors are collected and automatically become issues here on GitHub (label `auto-fel`), with nothing that identifies a house.
 - Version number and a timestamp.
 

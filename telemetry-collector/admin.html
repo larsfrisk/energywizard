@@ -111,6 +111,11 @@ function overview() {
   ${d.suspected_duplicates.length ? `<h2>Misstänkta dubbletter</h2><div class="card">${d.suspected_duplicates.map((x) => `<div>${esc(x.a)} och ${esc(x.b)} <span class="mute">(${x.parts} gemensamma delar)</span></div>`).join("")}</div>` : ""}
   <div class="mute" style="margin-top:12px">${d.trial_runs} korta testkörningar och ${d.merged_reinstalls} ominstallationer räknas inte som egna hus.</div>`;
 }
+// Vad prisstyrningen sparat (avrundat, husets valuta). Ren text, escapas där den används.
+function savedTxt(s) {
+  if (!s) return "";
+  return "💰 Sparat: " + (s.month != null ? s.month + " denna månad · " : "") + (s.total != null ? s.total : 0) + " sedan " + (s.since || "start") + " (" + (s.currency || "") + ")";
+}
 function houses() {
   const q = Q.toLowerCase();
   const list = D.houses.slice().reverse().filter((h) => !q || JSON.stringify([h.label, h.version, h.devices, h.errors]).toLowerCase().includes(q));
@@ -120,6 +125,7 @@ function houses() {
     return `<div class="card dev"><div class="top"><span class="dot ${bad ? "bad" : old ? "warn" : "ok"}"></span><span class="id">${esc(h.label)}</span>
       <span class="pill v">${esc(h.version || "okänd")}</span>${h.mine ? '<span class="pill m">ditt hus</span>' : ""}${h.reinstalls ? `<span class="pill">${h.reinstalls} ominstallation${h.reinstalls > 1 ? "er" : ""}</span>` : ""}</div>
       <div class="seen">Sedan ${esc(h.since)} · hördes ${ago(h.last_seen)}${old ? " · äldre version" : ""}</div>
+      <div class="seen">${esc(savedTxt(h.savings))}</div>
       ${bad ? `<div class="pills">${h.errors.map((e) => `<span class="pill e">${esc(e)}</span>`).join("")}</div>` : ""}
       <div class="pills">${h.ping_only ? '<span class="pill w">bara livstecken (telemetrin av)</span>' : devs || '<span class="pill w">inga enheter valda</span>'}</div></div>`;
   };

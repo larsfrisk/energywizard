@@ -2559,12 +2559,17 @@ async function renderInstalls() {
         <span class="note" style="flex:0 0 clamp(84px,30%,120px)">Tillfälligt (nätet)</span><span class="note" style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere">${tmp.map(esc).join("<br>")}</span></div>` : "";
     const errRow = tmpRow + `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:0 0 26px">${errs.length ? "⚠️" : "✅"}</span>
         <span class="note" style="flex:0 0 clamp(84px,30%,120px)">Fel senaste dygnet</span><span style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere${errs.length ? ";color:#c0392b" : ""}">${errs.length ? errs.map(esc).join("<br>") : `<span class="note">inga</span>`}</span></div>`;
+    const sv = h.savings;
+    const savedRow = `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:0 0 26px">💰</span>
+        <span class="note" style="flex:0 0 clamp(84px,30%,120px)">Sparat (prisstyrning)</span><span style="flex:1 1 0;min-width:0;overflow-wrap:anywhere">${sv
+          ? `${sv.month != null ? `<b>${esc(money(sv.month, sv.currency))}</b> denna månad${sv.month_days ? ` <span class="note">(${sv.month_days} dygn)</span>` : ""} · ` : ""}<b>${esc(money(sv.total || 0, sv.currency))}</b> sedan ${esc(sv.since || "start")}`
+          : `<span class="note">skickas från nästa version</span>`}</span></div>`;
     const verRow = h.version ? `<div class="note" style="padding-top:6px">Version ${esc(h.version)}</div>` : "";
     return `<div class="card" style="padding:14px${h.mine ? ";border-color:var(--acc)" : ""}${errs.length ? ";box-shadow:0 0 0 2px #e74c3c55" : ""}">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:6px">
         <div style="font-size:1.05rem;font-weight:800">🏠 <span data-noi18n>${esc(h.label)}</span>${(h.devices.country || [])[0] ? ` <span class="note" style="font-weight:600">· ${FLAG[(h.devices.country || [])[0].split("@")[0].replace("country:", "")] || ""} ${labelOf((h.devices.country || [])[0])}</span>` : ""}${h.mine ? ` <span class="badge on">ditt hus</span>` : ""}</div>
         <div class="note">sedan ${esc(h.since)}</div></div>
-      ${n ? rows : h.ping_only ? `<div class="note" style="padding:8px 0">Äldre version utan telemetri – utrustningen syns när installationen uppdaterat till 1.2.45.</div>` : `<div class="note" style="padding:8px 0">Har installerat men inte valt några enheter än.</div>`}${errRow}${verRow}</div>`;
+      ${n ? rows : h.ping_only ? `<div class="note" style="padding:8px 0">Äldre version utan telemetri – utrustningen syns när installationen uppdaterat till 1.2.45.</div>` : `<div class="note" style="padding:8px 0">Har installerat men inte valt några enheter än.</div>`}${savedRow}${errRow}${verRow}</div>`;
   };
   // ---- Översikt (2026-11-08, Emil: svårt att få överblick med ett stort kort per hus) ----
   const TRANS = /(ReadTimeout|ConnectTimeout|Timeout|ConnectionError|HTTPError|RemoteDisconnected|ChunkedEncodingError|SSLError|TimeoutError|OSError)$/;
@@ -2582,11 +2587,17 @@ async function renderInstalls() {
     if ((dv.spa || [])[0]) parts.push("🛁");
     return parts.join("  ") || (h.ping_only ? "anonym (äldre version)" : "inga enheter valda");
   };
+  // Besparing per hus (prisstyrningen, samma siffra som besparingskortet), avrundad till tiotal i husets valuta
+  const CUR = { SEK: "kr", NOK: "kr", DKK: "kr", EUR: "€" };
+  const money = (v, cur) => `${Math.round(v).toLocaleString("sv-SE")} ${CUR[cur] || cur || "kr"}`;
+  const savedShort = (h) => { const s = h.savings; if (!s) return "";
+    return s.month != null ? `💰 ${money(s.month, s.currency)}/mån` : s.total != null ? `💰 ${money(s.total, s.currency)} totalt` : ""; };
   const withErr = houses.filter((h) => realErr(h).length);
   const tile = (n, t, col) => `<div style="flex:1 1 120px"><div style="font-size:1.9rem;font-weight:800${col ? ";color:" + col : ""}">${n}</div><div class="note">${t}</div></div>`;
   const head = `<div class="card" style="margin-bottom:16px"><div style="font-size:1.1rem;font-weight:700">👥 Installationer</div>
     <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px">${tile(d.active, `aktiva (${d.active_days} dygn)`)}${tile(d.new_last_7d, "nya senaste veckan")}
-    ${tile(withErr.length, "med fel just nu", withErr.length ? "#e74c3c" : "var(--acc)")}${tile(`${d.current_versions != null ? d.current_versions : "–"}/${d.active}`, "kör en aktuell version")}</div>
+    ${tile(withErr.length, "med fel just nu", withErr.length ? "#e74c3c" : "var(--acc)")}${tile(`${d.current_versions != null ? d.current_versions : "–"}/${d.active}`, "kör en aktuell version")}
+    ${Object.entries(d.savings || {}).map(([cur, t]) => tile(money(t.month, cur), `sparat denna månad (${t.houses} hus, ${money(t.total, cur)} sedan start)`, "var(--acc)")).join("")}</div>
     <div class="note" style="margin-top:8px">Anonymt numrerade i den ordning de kom. Bara drivrutin och märke, aldrig vem eller var. Tillfälliga nätverksfel (Home Assistant eller ett moln svarade inte en stund) räknas inte som fel.</div></div>`;
   const groups = (d.error_groups || []);
   const gRow = (g) => { const t = TRANS.test(g.key); return `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line)">
@@ -2604,6 +2615,7 @@ async function renderInstalls() {
       <summary style="cursor:pointer;list-style:none;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 14px">
         <b style="flex:0 0 auto">${e.length ? "⚠️" : "✅"} <span data-noi18n>${esc(h.label)}</span>${h.mine ? ' <span class="note">(ditt)</span>' : ""}</b>
         <span style="flex:1 1 200px;min-width:0">${esc(short(h))}</span>
+        ${savedShort(h) ? `<span style="flex:0 0 auto;white-space:nowrap;font-weight:600;color:var(--acc)">${esc(savedShort(h))}</span>` : ""}
         <span class="note" style="flex:0 0 auto;white-space:nowrap">${h.current === false ? '<span style="color:var(--warn)">äldre version</span>' : "aktuell"} · hörd ${ago(h.last_seen)} sedan${isNew(h) ? ' · <b style="color:var(--acc)">ny</b>' : ""}</span>
         ${e.length ? `<span style="flex:1 1 100%;color:#e74c3c;font-size:.9rem;overflow-wrap:anywhere">${e.map(esc).join(" · ")}</span>` : ""}
       </summary><div style="padding:0 14px 12px">${cardHtml(h)}</div></details>`; }).join("") || `<div class="note">Inga hus i det här urvalet.</div>`;
