@@ -8,7 +8,7 @@ läsa det härifrån i stället för att räkna ut det var för sig mot database
 AV som standard. EW_CORE_API=1 slår på det, och då MÅSTE EW_CORE_API_TOKEN vara satt (annars startar det inte: ett API utan nyckel är
 värre än inget). Alla vägar utom /v1/health kräver `Authorization: Bearer <token>`. Lyssnar på EW_CORE_API_HOST (standard 127.0.0.1, så att
 bara ett medvetet val gör det nåbart från andra containrar) och EW_CORE_API_PORT (standard 8620). Bara läsning: andra metoder än GET ger 405.
-Bara stdlib, som planner_service.py: inga nya beroenden. Publicering är aldrig blockerande för motorn och kastar aldrig."""
+Bara stdlib, som planner_service.py: inga nya beroenden. Publicering är aldrig blockerande för motorn och kastar aldrig. Felmeddelandena är på engelska: det är ett maskin-till-maskin-API, inte en text användaren ser."""
 import hmac
 import json
 import os
@@ -52,17 +52,17 @@ class CoreApi:
                 if path == "/v1/health":
                     return self._send(200, api.health())
                 if not self._authed():
-                    return self._send(401, {"error": "token saknas eller är fel"})
+                    return self._send(401, {"error": "unauthorized: missing or invalid token"})
                 if path == "/v1/snapshot":
                     return self._send(200, {"snapshots": api.snapshots()})
                 m = re.fullmatch(r"/v1/snapshot/([^/]+)", path)
                 if m and _NAME.match(m.group(1)):
                     snap = api.snapshots().get(m.group(1))
-                    return self._send(200, snap) if snap else self._send(404, {"error": "ingen sådan ögonblicksbild (ännu)"})
-                return self._send(404, {"error": "okänd väg"})
+                    return self._send(200, snap) if snap else self._send(404, {"error": "snapshot not found (yet)"})
+                return self._send(404, {"error": "unknown path"})
 
             def _no(self):
-                self._send(405, {"error": "bara GET: Core-API:t är skrivskyddat i den här versionen"})
+                self._send(405, {"error": "read-only: only GET is supported"})
             do_POST = do_PUT = do_DELETE = do_PATCH = _no
 
         self._server = ThreadingHTTPServer((host, int(port)), Handler)
