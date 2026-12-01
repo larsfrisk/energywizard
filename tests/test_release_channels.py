@@ -40,9 +40,12 @@ def test_pekaren_vägrar_skräp(tmp_path):
     assert not Path(f).exists()
 
 
-def test_filen_i_repot_har_tom_pekare():
+def test_filen_i_repot_har_giltig_pekare():
+    # Tom från början; sedan första promoveringen (stable -> 1.573, 2026-12-01) en giltig pekare.
     d = json.loads((ROOT / "docs" / "data" / "channels.json").read_text(encoding="utf-8"))
-    assert d["schema"] == 1 and d["stable"] is None
+    st = d["stable"]
+    assert d["schema"] == 1
+    assert st is None or (isinstance(st.get("app_version"), str) and len(st.get("sha") or "") == 40 and st.get("promoted"))
 
 
 def test_docker_workflow_pushar_dev_bredvid_latest():

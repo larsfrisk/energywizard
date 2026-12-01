@@ -672,6 +672,14 @@
    "x-evidence": "main-code",
    "x-covered-by-scenarios": true
   },
+  "heat_ramp_step_cold": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "x-covered-by-scenarios": true
+  },
   "indoor_sensors_missing": {
    "type": [
     "number",
