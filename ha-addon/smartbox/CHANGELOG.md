@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.202 (2026-12-01)
+- **Release-kanaler: `:dev` och `:stable`.** Bilderna får taggen `:dev` (samma som `:latest`, ett tydligare namn) och en ny manuell promovering flyttar en vald version till `:stable` när den provats. `:latest` är oförändrad.
+
 ## 1.2.201 (2026-12-01)
 - **Release-kanaler: grunden.** Versionskontrollen känner nu till kanalerna `dev` (standard, som förut) och `stable` (`EW_CHANNEL=stable`). Stable följer en pekare på webbplatsen och påstår ingenting om pekaren saknas. Ingen ändring för dig om du inte väljer stable.
 

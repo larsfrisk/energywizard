@@ -1,1 +1,0 @@
-- **Release-kanaler: `:dev` och `:stable`.** Bilderna får taggen `:dev` (samma som `:latest`, ett tydligare namn) och en ny manuell promovering flyttar en vald version till `:stable` när den provats. `:latest` är oförändrad.
