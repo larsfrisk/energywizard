@@ -81,3 +81,20 @@ def test_okänd_säkring_eller_konstig_fasning_ger_ingen_gräns():
     assert _limit_fn(None, 0, 3) is None and _limit_fn("x", 0, 3) is None and _limit_fn(0, 0, 3) is None
     assert _limit_fn(16, 20, 3) is None                        # marginalen större än säkringen
     assert _limit_fn(16, 0, 5) is None
+
+
+def test_planens_ögonblicksbild_kan_spelas_upp_med_och_utan_säkringstak():
+    """grid_limit_kw måste vara en tillåten parameter i plan_snapshot (annars avvisas planen vid uppspelning), och utan tak ska den inte
+    ändra äldre fångsters identitet."""
+    import plan_snapshot as S
+    prices = [0.20] * 16 + [2.50] * 16
+    ev = [10.0] * 8 + [0.0] * 24
+    base = dict(soc0_kwh=2.0, capacity_kwh=10.0, reserve_kwh=2.0, max_kwh=10.0, charge_kw=3.0, discharge_kw=3.0, eff=0.9)
+    now = __import__("datetime").datetime(2026, 12, 1, 0, 0, tzinfo=__import__("datetime").timezone.utc)
+    slots = [{**s, "t": (now + __import__("datetime").timedelta(minutes=15 * i)).isoformat()} for i, s in enumerate(_slots(prices, ev))]
+    with_cap = {**base, "grid_limit_kw": 11.0}
+    snap = S.build(slots, with_cap, optimize(slots, **with_cap), now)
+    assert snap["inputs"]["params"]["grid_limit_kw"] == 11.0 and S.replay(snap)["matches"]
+    no_cap = S.normalize_inputs(slots, {**base, "grid_limit_kw": None})
+    assert "grid_limit_kw" not in no_cap["params"]                          # samma identitet som före alternativet
+    assert S.normalize_inputs(slots, base)["params"] == no_cap["params"]
