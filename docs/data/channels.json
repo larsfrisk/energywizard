@@ -1,0 +1,5 @@
+{
+ "schema": 1,
+ "stable": null,
+ "note": "stable pekar på en version när den flyttats dit: {\"app_version\": \"1.560\"}. Tom pekare = okänt."
+}
