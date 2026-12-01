@@ -160,6 +160,13 @@ def weather_entity(st: dict):
 WATCH_AFTER_S = {c["soc"]: 48 * 3600 for c in CARS.values() if c["sleeps"] and c["soc"]}
 WATCH = [x for c in CARS.values() for x in (c["status"], c["soc"]) if x]
 
+def _ct_eq(a, b) -> bool:
+    """Konstanttidsjämförelse som tål icke-ASCII-text. hmac.compare_digest kastar TypeError på en str med å, ä eller ö, så en felaktig gissning med
+    svenska tecken blev 500 i stället för 401."""
+    import hmac
+    return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))
+
+
 app = FastAPI(title="EnergyWizard Mobil")
 try:
     import ew_journal
@@ -190,7 +197,7 @@ def _session(request: Request):
     v = request.cookies.get("ew", "")
     try:
         exp, role, user, sig = v.split(".", 3)
-        if int(exp) > time.time() and role in ("owner", "family", "guest") and hmac.compare_digest(sig, hmac.new(SECRET, f"{exp}.{role}.{user}".encode(), hashlib.sha256).hexdigest()):
+        if int(exp) > time.time() and role in ("owner", "family", "guest") and _ct_eq(sig, hmac.new(SECRET, f"{exp}.{role}.{user}".encode(), hashlib.sha256).hexdigest()):
             return role, user
     except Exception:
         pass
@@ -234,12 +241,12 @@ async def login(request: Request):
     body = await request.json()
     user, pw = str(body.get("user", "")).strip(), str(body.get("password", ""))
     role = who = None
-    if user.lower() in ("", "admin") and PASSWORD and hmac.compare_digest(pw, PASSWORD):
+    if user.lower() in ("", "admin") and PASSWORD and _ct_eq(pw, PASSWORD):
         role, who = "owner", "owner"
-    elif user.lower() in EXTRA_USERS and hmac.compare_digest(pw, EXTRA_USERS[user.lower()]):
+    elif user.lower() in EXTRA_USERS and _ct_eq(pw, EXTRA_USERS[user.lower()]):
         canonical = next(name for name in EXTRA_USERS if name == user.lower())
         role, who = EXTRA_ROLES.get(canonical, "family"), canonical
-    elif GUEST_USER and GUEST_PASS and hmac.compare_digest(user.lower(), GUEST_USER.lower()) and hmac.compare_digest(pw, GUEST_PASS):
+    elif GUEST_USER and GUEST_PASS and _ct_eq(user.lower(), GUEST_USER.lower()) and _ct_eq(pw, GUEST_PASS):
         role, who = "guest", GUEST_USER.lower()
     if not role:
         n = _fails.get(ip, (0, 0))[0] + 1
@@ -864,7 +871,7 @@ def _secure_ok(request: Request) -> bool:
     v = request.cookies.get("ew2", "")
     try:
         exp, sig = v.split(".", 1)
-        return int(exp) > time.time() and hmac.compare_digest(sig, hmac.new(SECRET, ("sec" + exp).encode(), hashlib.sha256).hexdigest())
+        return int(exp) > time.time() and _ct_eq(sig, hmac.new(SECRET, ("sec" + exp).encode(), hashlib.sha256).hexdigest())
     except Exception:
         return False
 
@@ -877,7 +884,7 @@ async def secure(request: Request):
         raise HTTPException(429, "För många försök – vänta en stund")
     body = await request.json()
     expected = _user_password(_session(request)[1] or "")
-    if not expected or not hmac.compare_digest(str(body.get("password", "")), expected):
+    if not expected or not _ct_eq(str(body.get("password", "")), expected):
         _unlock_fails[ip] = (_unlock_fails.get(ip, (0, 0))[0] + 1, time.time())
         raise HTTPException(401, "Fel lösenord")
     _unlock_fails.pop(ip, None)

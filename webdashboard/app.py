@@ -143,7 +143,7 @@ def _secure_ok(request: Request) -> bool:
     v = request.cookies.get("ew2", "")
     try:
         exp, sig = v.split(".", 1)
-        return int(exp) > time.time() and hmac.compare_digest(sig, hmac.new(_EWAPP_SECRET, ("sec" + exp).encode(), hashlib.sha256).hexdigest())
+        return int(exp) > time.time() and _ct_eq(sig, hmac.new(_EWAPP_SECRET, ("sec" + exp).encode(), hashlib.sha256).hexdigest())
     except Exception:
         return False
 
@@ -169,6 +169,13 @@ PAGES = [
     {"id": "system", "name": "System", "icon": "🛠️", "built": True},
     {"id": "logg", "name": "Logg", "icon": "📜", "built": True},
 ]
+
+def _ct_eq(a, b) -> bool:
+    """Konstanttidsjämförelse som tål icke-ASCII-text. hmac.compare_digest kastar TypeError på en str med å, ä eller ö, så en felaktig gissning med
+    svenska tecken blev 500 i stället för 401."""
+    import hmac
+    return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))
+
 
 app = FastAPI(title="EnergyWizard Webdashboard")
 
@@ -2389,7 +2396,7 @@ async def secure(request: Request):
     body = await request.json()
     role, user = AUTH.session(request)
     expected = AUTH.user_password(user or "")
-    if not expected or not hmac.compare_digest(str(body.get("password", "")), expected):
+    if not expected or not _ct_eq(str(body.get("password", "")), expected):
         _secure_fails[ip] = (_secure_fails.get(ip, (0, 0))[0] + 1, time.time())
         return JSONResponse({"detail": "Fel lösenord"}, status_code=401)
     _secure_fails.pop(ip, None)
