@@ -32,6 +32,13 @@ for _pair in os.environ.get("EW_USERS", "").split(","):
         EXTRA_ROLES[_parts[0].strip().lower()] = _parts[2].strip() if len(_parts) > 2 and _parts[2].strip() in ("owner", "family") else "family"
 
 
+def _ct_eq(a, b) -> bool:
+    """Konstanttidsjämförelse som tål icke-ASCII-text. hmac.compare_digest kastar TypeError på en str med å, ä eller ö, så en felaktig gissning med
+    svenska tecken blev 500 i stället för 401."""
+    import hmac
+    return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))
+
+
 def owner_password() -> str:
     """DASHBOARD_PASSWORD om den är satt, annars lösenordet från webbens startguide."""
     if PASSWORD:
@@ -95,7 +102,7 @@ class Auth:
         v = request.cookies.get(self.cookie, "")
         try:
             exp, role, user, sig = v.split(".", 3)
-            if int(exp) > time.time() and role in ("owner", "family", "guest") and hmac.compare_digest(sig, hmac.new(self.secret, f"{exp}.{role}.{user}".encode(), hashlib.sha256).hexdigest()):
+            if int(exp) > time.time() and role in ("owner", "family", "guest") and _ct_eq(sig, hmac.new(self.secret, f"{exp}.{role}.{user}".encode(), hashlib.sha256).hexdigest()):
                 return role, user
         except Exception:
             pass
@@ -133,12 +140,12 @@ class Auth:
         user, pw = str(body.get("user", "")).strip(), str(body.get("password", ""))
         role = who = None
         owner_pw = owner_password()
-        if user.lower() in ("", "admin") and owner_pw and hmac.compare_digest(pw, owner_pw):
+        if user.lower() in ("", "admin") and owner_pw and _ct_eq(pw, owner_pw):
             role, who = "owner", "owner"
-        elif user.lower() in EXTRA_USERS and hmac.compare_digest(pw, EXTRA_USERS[user.lower()]):
+        elif user.lower() in EXTRA_USERS and _ct_eq(pw, EXTRA_USERS[user.lower()]):
             canonical = next(name for name in EXTRA_USERS if name == user.lower())
             role, who = EXTRA_ROLES.get(canonical, "family"), canonical
-        elif GUEST_USER and GUEST_PASS and hmac.compare_digest(user.lower(), GUEST_USER.lower()) and hmac.compare_digest(pw, GUEST_PASS):
+        elif GUEST_USER and GUEST_PASS and _ct_eq(user.lower(), GUEST_USER.lower()) and _ct_eq(pw, GUEST_PASS):
             role, who = "guest", GUEST_USER.lower()
         if not role:
             n = self._fails.get(ip, (0, 0))[0] + 1

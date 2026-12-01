@@ -205,6 +205,13 @@ if STATS_TOKEN:
     ADMINS.setdefault("emil", STATS_TOKEN)
 
 
+def _ct_eq(a, b) -> bool:
+    """Konstanttidsjämförelse som tål icke-ASCII-text. hmac.compare_digest kastar TypeError på en str med å, ä eller ö, så en felaktig gissning med
+    svenska tecken blev 500 i stället för 401."""
+    import hmac
+    return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))
+
+
 # Inloggning med samma konton som EnergyWizards webbgränssnitt (som Zapfys telemetrisida): användarnamn och lösenord skickas vidare till webbens
 # /api/login över Docker-nätet, bara ägaren (role owner) och namnen i TELEMETRY_UI_USERS släpps in, och svaret blir en signerad sessionskaka.
 # Administratörsnyckeln (X-Stats-Token) fungerar kvar som förut, för automatik och som reserv. ADMIN_LOGIN_URL tom = ingen inloggning med konto.
@@ -249,7 +256,7 @@ def session_user(request, now=None):
     v = (getattr(request, "cookies", None) or {}).get(SESSION_COOKIE, "")
     body, _, sig = v.partition(".")
     good = _sign(body) if body else None
-    if not body or not sig or not good or not hmac.compare_digest(sig, good):
+    if not body or not sig or not good or not _ct_eq(sig, good):
         return None
     try:
         user, _, exp = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode().rpartition("|")
@@ -286,7 +293,7 @@ def _admin_name(request: Request):
     import hmac
     got = request.headers.get("X-Stats-Token", "")
     for name, tok in ADMINS.items():
-        if hmac.compare_digest(got, tok):
+        if _ct_eq(got, tok):
             return name
     return session_user(request)
 

@@ -1,0 +1,1 @@
+- **Inloggning med å, ä eller ö i fel lösenord gav ett serverfel.** En felaktig gissning med svenska tecken blev "500" i stället för "Fel användarnamn eller lösenord". Rättat i webben, mobilappen och telemetrin.
