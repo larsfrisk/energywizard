@@ -788,13 +788,14 @@ _ramp = ramp_budget.RampBudget()   # #399: bil och husbatteri delar säkringens 
 
 
 def _plan_grid_limit_kw():
-    """Huvudsäkringens tak i kW för batteriplanen (trefas, jämnt fördelad last): (säkring - marginal) x 230 V x 3.
-    None om säkringen inte är känd - planen räknar då som förut."""
+    """Huvudsäkringens tak i kW för batteriplanen (jämnt fördelad last): (säkring - marginal) x 230 V x antal faser, med fasantalet från
+    batteriinställningen (samma som säkringsskyddet använder, 3 om inget annat sägs). None om säkringen inte är känd - planen räknar då som förut."""
     try:
         amps = float(_fuse_cfg["fuse_a"]) - max(0.0, float(_fuse_cfg["margin_a"] or 0.0))
+        phases = int(battery_cfg.get("phases") or 3)
     except (TypeError, ValueError):
         return None
-    return amps * 230.0 * 3 / 1000.0 if amps > 0 else None
+    return amps * 230.0 * phases / 1000.0 if amps > 0 and phases in (1, 2, 3) else None
 
 
 def _battery_fuse_cap_w(battery_w):

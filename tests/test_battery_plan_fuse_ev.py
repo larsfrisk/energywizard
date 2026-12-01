@@ -58,3 +58,26 @@ def test_håll_med_bil_utan_plats_eller_utan_säkringsdata():
     assert decide({**S, "planned_action": "charge", "fuse_charge_cap_w": 100.0}, CFG, ALL)["rule"] == "ev_grid"
     assert decide({**S, "planned_action": "charge", "fuse_charge_cap_w": None}, CFG, ALL)["rule"] == "ev_grid"
     assert decide({**S, "planned_action": "discharge", "fuse_charge_cap_w": 5000.0}, CFG, ALL)["rule"] == "ev_grid"
+
+
+def _limit_fn(fuse_a, margin_a, phases):
+    """Hämtar _plan_grid_limit_kw ur main.py utan att starta motorn (funktionen läser bara _fuse_cfg och battery_cfg)."""
+    import ast
+    src = open(os.path.join(os.path.dirname(__file__), "..", "smartbox", "main.py"), encoding="utf-8").read()
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "_plan_grid_limit_kw")
+    ns = {"_fuse_cfg": {"fuse_a": fuse_a, "margin_a": margin_a}, "battery_cfg": {"phases": phases} if phases is not None else {}}
+    exec(compile(ast.Module([fn], []), "main.py", "exec"), ns)
+    return ns["_plan_grid_limit_kw"]()
+
+
+def test_säkringens_tak_följer_fasantalet():
+    assert abs(_limit_fn(16, 0, 3) - 11.04) < 1e-9            # 16 A x 230 V x 3
+    assert abs(_limit_fn(16, 0, 1) - 3.68) < 1e-9              # enfas: bara en tredjedel
+    assert abs(_limit_fn(25, 1.5, 3) - 16.215) < 1e-9          # marginalen dras av först
+    assert abs(_limit_fn(16, 0, None) - 11.04) < 1e-9          # inget fasantal: trefas som förut
+
+
+def test_okänd_säkring_eller_konstig_fasning_ger_ingen_gräns():
+    assert _limit_fn(None, 0, 3) is None and _limit_fn("x", 0, 3) is None and _limit_fn(0, 0, 3) is None
+    assert _limit_fn(16, 20, 3) is None                        # marginalen större än säkringen
+    assert _limit_fn(16, 0, 5) is None
