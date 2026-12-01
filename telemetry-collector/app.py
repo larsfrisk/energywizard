@@ -205,14 +205,90 @@ if STATS_TOKEN:
     ADMINS.setdefault("emil", STATS_TOKEN)
 
 
+# Inloggning med samma konton som EnergyWizards webbgränssnitt (som Zapfys telemetrisida): användarnamn och lösenord skickas vidare till webbens
+# /api/login över Docker-nätet, bara ägaren (role owner) och namnen i TELEMETRY_UI_USERS släpps in, och svaret blir en signerad sessionskaka.
+# Administratörsnyckeln (X-Stats-Token) fungerar kvar som förut, för automatik och som reserv. ADMIN_LOGIN_URL tom = ingen inloggning med konto.
+ADMIN_LOGIN_URL = os.environ.get("ADMIN_LOGIN_URL", "http://webdashboard:8503/api/login").strip()
+SESSION_COOKIE = "ew_tele_s"
+SESSION_DAYS = 30
+COOKIE_PATH = os.environ.get("TELEMETRY_COOKIE_PATH", "/telemetry")           # den publika adressen bakom swag
+UI_USERS = {u.strip().lower() for u in os.environ.get("TELEMETRY_UI_USERS", "").split(",") if u.strip()}
+LOGIN_FAILS_PER_HOUR = 10
+_login_fails = {}
+
+
+def _session_secret():
+    """Hemligheten sessionskakorna signeras med: TELEMETRY_SESSION_SECRET, annars härledd ur STATS_TOKEN. Ingen av dem = inga sessioner."""
+    s = os.environ.get("TELEMETRY_SESSION_SECRET", "").strip()
+    if s:
+        return s.encode()
+    t = os.environ.get("STATS_TOKEN", "").strip()
+    return ("telemetry-session/" + t).encode() if t else None
+
+
+def _sign(body: str):
+    import hashlib
+    import hmac
+    sec = _session_secret()
+    return hmac.new(sec, body.encode(), hashlib.sha256).hexdigest() if sec else None
+
+
+def make_session(user: str, now=None) -> str:
+    import base64
+    import time
+    exp = int((time.time() if now is None else now) + SESSION_DAYS * 86400)
+    body = base64.urlsafe_b64encode(f"{user}|{exp}".encode()).decode().rstrip("=")
+    return body + "." + _sign(body)
+
+
+def session_user(request, now=None):
+    """Användaren i en giltig, inte utgången sessionskaka, annars None."""
+    import base64
+    import hmac
+    import time
+    v = (getattr(request, "cookies", None) or {}).get(SESSION_COOKIE, "")
+    body, _, sig = v.partition(".")
+    good = _sign(body) if body else None
+    if not body or not sig or not good or not hmac.compare_digest(sig, good):
+        return None
+    try:
+        user, _, exp = base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode().rpartition("|")
+        return user if user and int(exp) > (time.time() if now is None else now) else None
+    except Exception:
+        return None
+
+
+def _dash_login(user: str, password: str, ip: str):
+    """Loggar in mot webbens /api/login (samma konton). Ger (http-status, svar), där svaret är {"role", "user"} vid 200."""
+    import json
+    import urllib.error
+    import urllib.request
+    if not ADMIN_LOGIN_URL:
+        return 503, None
+    req = urllib.request.Request(ADMIN_LOGIN_URL, data=json.dumps({"user": user, "password": password}).encode(),
+                                 headers={"Content-Type": "application/json", "X-Forwarded-For": ip}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return r.status, json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        return e.code, None
+    except Exception:
+        return 503, None
+
+
+def _client_ip(request) -> str:
+    return (request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (getattr(getattr(request, "client", None), "host", "") or "okänd"))[:64]
+
+
 def _admin_name(request: Request):
-    """Namnet på administratören vars nyckel skickades, annars None. Utan några nycklar alls är samlaren öppen som förut."""
+    """Namnet på administratören vars nyckel skickades, eller (annars) användaren i en giltig sessionskaka. None om ingen av dem. Utan några
+    nycklar alls är samlaren öppen som förut."""
     import hmac
     got = request.headers.get("X-Stats-Token", "")
     for name, tok in ADMINS.items():
         if hmac.compare_digest(got, tok):
             return name
-    return None
+    return session_user(request)
 
 
 def _token_ok(request: Request) -> bool:
@@ -655,6 +731,56 @@ async def admin_page():
     from fastapi.responses import HTMLResponse
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "admin.html"), encoding="utf-8") as f:
         return HTMLResponse(f.read(), headers={"Cache-Control": "no-store"})
+
+
+@app.post("/admin/login")
+async def admin_login(request: Request):
+    """Samma användare och lösenord som i EnergyWizards webbgränssnitt. Bara ägaren och namnen i TELEMETRY_UI_USERS släpps in."""
+    import time
+    if _session_secret() is None:
+        return JSONResponse({"error": "inloggning med konto är inte påslagen (ingen sessionshemlighet)"}, status_code=503)
+    ip, now = _client_ip(request), time.time()
+    fails = [t for t in _login_fails.get(ip, []) if now - t < 3600]
+    if len(fails) >= LOGIN_FAILS_PER_HOUR:
+        return JSONResponse({"error": "För många försök – vänta en stund"}, status_code=429)
+    try:
+        body = await request.json()
+        user, password = str(body.get("user", "")).strip()[:100], str(body.get("password", ""))[:200]
+    except Exception:
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    status, res = _dash_login(user, password, ip)
+    if status == 200 and res and (res.get("role") == "owner" or str(res.get("user", "")).lower() in UI_USERS):
+        who = str(res.get("user") or "owner")[:60]
+        with _db() as c:
+            c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)", (datetime.now(timezone.utc).isoformat(), who, "login", "telemetrisidan"))
+        _login_fails.pop(ip, None)
+        r = JSONResponse({"ok": True, "user": who})
+        r.set_cookie(SESSION_COOKIE, make_session(who), max_age=SESSION_DAYS * 86400, httponly=True,
+                     secure=request.headers.get("x-forwarded-proto", "").lower() == "https", samesite="strict", path=COOKIE_PATH)
+        return r
+    if status == 200:
+        return JSONResponse({"error": "Det kontot har inte tillgång till telemetrin"}, status_code=403)
+    if status == 401:
+        _login_fails[ip] = fails + [now]
+        return JSONResponse({"error": "Fel användarnamn eller lösenord"}, status_code=401)
+    if status == 429:
+        return JSONResponse({"error": "För många försök – vänta några minuter"}, status_code=429)
+    return JSONResponse({"error": "Inloggningen är inte tillgänglig just nu"}, status_code=503)
+
+
+@app.post("/admin/logout")
+async def admin_logout():
+    r = JSONResponse({"ok": True})
+    r.delete_cookie(SESSION_COOKIE, path=COOKIE_PATH)
+    return r
+
+
+@app.get("/api/me")
+async def me(request: Request):
+    who = _admin_name(request) if ADMINS else (session_user(request) or "öppen")
+    if who is None:
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    return {"user": who}
 
 
 @app.get("/api/ping")

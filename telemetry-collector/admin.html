@@ -56,8 +56,16 @@ pre{background:var(--chip);border-radius:10px;padding:10px;overflow:auto;max-hei
 <body>
 <div id="login" class="login card">
   <h1 style="margin:0;font-size:1.25rem">EnergyWizard telemetri</h1>
-  <div class="mute">Skriv din administratörsnyckel. Den sparas bara i den här fliken och skickas bara till samlaren.</div>
-  <form id="f" style="display:grid;gap:12px"><input id="tok" type="password" placeholder="Administratörsnyckel" autocomplete="current-password"><button class="primary" type="submit">Logga in</button></form>
+  <div class="mute">Logga in med samma konto som i EnergyWizards webbgränssnitt.</div>
+  <form id="fu" style="display:grid;gap:12px">
+    <input id="usr" type="text" placeholder="Användarnamn (tomt = admin)" autocomplete="username" autocapitalize="none">
+    <input id="pwd" type="password" placeholder="Lösenord" autocomplete="current-password">
+    <button class="primary" type="submit">Logga in</button>
+  </form>
+  <details class="mute"><summary style="cursor:pointer">Använd administratörsnyckel i stället</summary>
+    <form id="f" style="display:grid;gap:12px;margin-top:10px"><input id="tok" type="password" placeholder="Administratörsnyckel" autocomplete="off"><button type="submit">Logga in med nyckel</button></form>
+    <div style="margin-top:6px">Nyckeln sparas bara i den här fliken och skickas bara till samlaren.</div>
+  </details>
   <div id="lerr" class="err"></div>
 </div>
 <header id="hd" class="hidden">
@@ -76,7 +84,7 @@ try { KEY = sessionStorage.getItem("ewt") || ""; } catch (e) {}
 const TABS = [["oversikt", "Översikt"], ["hus", "Installationer"], ["fel", "Felgrupper"], ["support", "Support"], ["logg", "Åtkomstlogg"]];
 
 async function api(path) {
-  const r = await fetch(path, { headers: { "X-Stats-Token": KEY } });
+  const r = await fetch(path, { headers: KEY ? { "X-Stats-Token": KEY } : {} });
   if (r.status === 403) throw new Error("forbidden");
   if (!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
@@ -155,16 +163,25 @@ async function load() {
   [D, G] = await Promise.all([api("api/stats"), api("api/error-groups?days=14")]);
   $("#sub").textContent = "Uppdaterad " + new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
 }
-async function enter() {
-  try { await load(); } catch (e) { $("#lerr").textContent = e.message === "forbidden" ? "Fel nyckel." : "Kunde inte nå samlaren."; try { sessionStorage.removeItem("ewt"); } catch (x) {} return false; }
+async function enter(silent) {
+  try { await load(); } catch (e) { if (!silent) $("#lerr").textContent = e.message === "forbidden" ? "Fel nyckel." : "Kunde inte nå samlaren."; try { sessionStorage.removeItem("ewt"); } catch (x) {} KEY = ""; return false; }
   $("#login").classList.add("hidden"); $("#hd").classList.remove("hidden"); $("#app").classList.remove("hidden"); render(); return true;
 }
 $("#f").onsubmit = (e) => { e.preventDefault(); KEY = $("#tok").value.trim(); try { sessionStorage.setItem("ewt", KEY); } catch (x) {} enter(); };
+$("#fu").onsubmit = async (e) => {
+  e.preventDefault(); $("#lerr").textContent = "";
+  try {
+    const r = await fetch("admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: $("#usr").value.trim(), password: $("#pwd").value }) });
+    $("#pwd").value = "";
+    if (!r.ok) { const j = await r.json().catch(() => ({})); $("#lerr").textContent = j.error || "Inloggningen misslyckades."; return; }
+    KEY = ""; enter();
+  } catch (x) { $("#lerr").textContent = "Kunde inte nå samlaren."; }
+};
 $("#tabs").onclick = (e) => { const b = e.target.closest("button[data-t]"); if (b) { tab = b.dataset.t; render(); } };
 $("#refresh").onclick = async () => { await load().catch(() => {}); render(); };
-$("#out").onclick = () => { try { sessionStorage.removeItem("ewt"); } catch (x) {} location.reload(); };
+$("#out").onclick = async () => { try { sessionStorage.removeItem("ewt"); } catch (x) {} try { await fetch("admin/logout", { method: "POST" }); } catch (x) {} location.reload(); };
 setInterval(() => { if (!$("#app").classList.contains("hidden") && document.visibilityState === "visible" && tab !== "support" && !document.activeElement.matches("input")) load().then(render).catch(() => {}); }, 60000);
-if (KEY) enter();
+if (KEY) enter(); else fetch("api/me").then((r) => { if (r.ok) enter(true); }).catch(() => {});
 </script>
 </body>
 </html>
