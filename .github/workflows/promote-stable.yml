@@ -1,0 +1,69 @@
+# Flytta en byggd version till kanalen stable (steg 7b av uppdelningen, docs/uppdelning/PLAN.md). Manuell: ingen version blir stable av sig själv.
+# Körs med den byggda commitens HELA sha (från en lyckad körning av "bilder" på main). Taggen :stable flyttas till exakt de bilder som redan finns
+# (inget byggs om, inget skrivs över bortsett från just :stable), och pekaren i docs/data/channels.json uppdateras (docs/** startar inga nya bygg).
+name: promote-stable
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Hela commit-hashen (40 tecken) för en lyckad bild på main"
+        required: true
+      allow_older:
+        description: "Tillåt att stable flyttas till en äldre version än den nuvarande (rollback)"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  packages: write
+  actions: read
+concurrency:
+  group: promote-stable
+  cancel-in-progress: false
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ inputs.sha }}
+    steps:
+      - name: Kontrollera hashen
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "sha måste vara 40 tecken (hela hashen)"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Hitta bygget (körningsnummer) och kräv att det lyckades
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          json=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/docker.yml/runs?head_sha=$SHA&status=success&per_page=1")
+          n=$(echo "$json" | jq -r '.workflow_runs[0].run_number // empty')
+          [ -n "$n" ] || { echo "Ingen lyckad körning av bilder för $SHA"; exit 1; }
+          echo "app_version=1.$n" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Flytta :stable till exakt dessa bilder
+        run: |
+          for img in energywizard-ewapp energywizard-smartbox energywizard-webdashboard energywizard; do
+            docker buildx imagetools inspect "ghcr.io/murre87/$img:$SHA" > /dev/null   # finns bilden? annars avbryts allt innan något flyttats
+          done
+          for img in energywizard-ewapp energywizard-smartbox energywizard-webdashboard energywizard; do
+            docker buildx imagetools create -t "ghcr.io/murre87/$img:stable" "ghcr.io/murre87/$img:$SHA"
+          done
+      - name: Skriv pekaren
+        env:
+          APP_VERSION: ${{ steps.run.outputs.app_version }}
+          ALLOW_OLDER: ${{ inputs.allow_older }}
+        run: |
+          python3 scripts/set_stable_pointer.py "$APP_VERSION" "$SHA" $([ "$ALLOW_OLDER" = "true" ] && echo --allow-older)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/channels.json
+          git commit -m "stable -> $APP_VERSION (${SHA:0:8})" || { echo "Pekaren stod redan rätt"; exit 0; }
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && exit 0; sleep 5; done
+          exit 1

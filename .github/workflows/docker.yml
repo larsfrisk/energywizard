@@ -54,8 +54,10 @@ jobs:
           EW_COMMIT: ${{ github.sha }}
         run: |
           docker tag "$EW_IMAGE:$EW_COMMIT" "$EW_IMAGE:latest"
+          docker tag "$EW_IMAGE:$EW_COMMIT" "$EW_IMAGE:dev"       # kanalen dev (steg 7b): samma som latest, men ett uttryckligt namn
           docker push "$EW_IMAGE:$EW_COMMIT"
           docker push "$EW_IMAGE:latest"
+          docker push "$EW_IMAGE:dev"
 
   # Allt i en bild (motor, databas, webben och mobilappen), samma som HA-tillägget. Fristående:
   #   docker run -d -p 8503:8503 -p 8502:8502 -v energywizard:/data ghcr.io/murre87/energywizard
@@ -122,6 +124,7 @@ jobs:
           docker buildx imagetools create \
             -t "ghcr.io/murre87/energywizard:$EW_COMMIT" \
             -t ghcr.io/murre87/energywizard:latest \
+            -t ghcr.io/murre87/energywizard:dev \
             "ghcr.io/murre87/energywizard:$EW_COMMIT-amd64" \
             "ghcr.io/murre87/energywizard:$EW_COMMIT-arm64"
 
