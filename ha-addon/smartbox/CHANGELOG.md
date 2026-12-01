@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.204 (2026-12-01)
+- **Inloggning med å, ä eller ö i fel lösenord gav ett serverfel.** En felaktig gissning med svenska tecken blev "500" i stället för "Fel användarnamn eller lösenord". Rättat i webben, mobilappen och telemetrin.
+
 ## 1.2.203 (2026-12-01)
 - **Batteriplanen räknar med huvudsäkringen och elbilens kvartar.** Planen planerar inte längre nätladdning som säkringen inte ger plats för, och batteriet får ladda med det som blir över medan elbilen laddar (förut höll det alltid). Utan färsk säkringsdata är allt som förut. Förslag av Lars Frisk.
 - **Tidslinjens tooltip visade fel timme över banorna.** Håller du muspekaren över ett färgat fält i banorna visas nu rätt klockslag. Rättning av Lars Frisk.
