@@ -1,0 +1,1 @@
+- **Batteriplanen räknar med huvudsäkringen och elbilens kvartar.** Planen planerar inte längre nätladdning som säkringen inte ger plats för, och batteriet får ladda med det som blir över medan elbilen laddar (förut höll det alltid). Utan färsk säkringsdata är allt som förut. Förslag av Lars Frisk.
