@@ -70,6 +70,7 @@ import battery_limits
 import ew_journal
 import battery_commands
 import battery_follow
+import charge_probe        # Laddeffekten provas upp stegvis (en gång per kvart) tills effekten i configen eller säkringen stoppar
 import legionella_text
 import guest_charge
 import capacity_tariff
@@ -241,6 +242,7 @@ def charger_set_phases(cid, phases):
 battery_cfg = house_config.battery_settings(house_cfg)
 _battery = {"last": None, "at": None, "plan": None, "plan_at": None, "model": None, "model_at": None}
 _battery_follow = battery_follow.FollowWatch()
+_battery_probe = charge_probe.ChargeProbe()
 _battery_balance = battery_balance.Monitor()
 _battery_commands = battery_commands.Tracker()
 _guest_state, _guest_price = {}, {}
@@ -2490,9 +2492,22 @@ while True:
                         if _battery["plan_at"] is None or now.minute % 15 == 0 or (now - _battery["plan_at"]) > timedelta(minutes=16):
                             try:
                                 from database_engine import engine as _peng
+                                _probe_before = _battery_probe.level()
+                                _probe_kw = _battery_probe.advance(
+                                    now.timestamp(), _battery.get("last"), battery_state.get("power_w"),
+                                    battery_state.get("soc_pct"), battery_learning.probe_target_kw(battery_cfg),
+                                    step_kw=(battery_cfg.get("charge_probe_step_w") or 0.0) / 1000.0,
+                                    max_soc=battery_cfg["normal_max_soc"],
+                                    since_s=(now - _battery["at"]).total_seconds() if _battery.get("at") else None,
+                                    available_charge_w=battery_state.get("available_charge_w"))
+                                if _probe_kw != _probe_before:
+                                    print(f"🔋 Laddeffekt: provar {_probe_kw if _probe_kw is not None else '-'} kW "
+                                          f"(mål {battery_learning.probe_target_kw(battery_cfg):.1f} kW"
+                                          f"{', ' + _battery_probe.note if _battery_probe.note else ''}).")
                                 _battery["plan"] = battery_plan.plan_from_db(_peng, now, battery_state.get("soc_pct"),
                                                                              dict(battery_learning.apply(battery_cfg, _battery["model"]), balance_request=_balance,
-                                                                                 grid_limit_kw=_plan_grid_limit_kw()),
+                                                                                 grid_limit_kw=_plan_grid_limit_kw(),
+                                                                                 charge_probe_w=(_probe_kw * 1000.0 if _probe_kw else None)),
                                                                              dynamic_base_load_profile, battery_driver.supported_intents(),
                                                                              soc_evidence=battery_state,
                                                                              hot_water=_water_reservation)

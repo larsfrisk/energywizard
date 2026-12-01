@@ -177,6 +177,8 @@ spa:
 #   discharge_wear_cost_sek_per_kwh: 0.0 # extra utöver cycle_cost, kr per kWh uttagen lagrad energi
 #   reversal_cost_sek: 0.0         # extra kr per fysisk riktningsändring, även via vila
 #   min_change_minutes: 5         # minsta tid mellan kommandobyten (minst 5); t.ex. 30
+#   charge_probe_step_w: 1000     # laddeffekten provas upp så här mycket per kvart (medan planen laddar och batteriet följer)
+#                                 # tills max_charge_w (annars max_power_w) nås eller säkringen/batteriet stoppar. 0 = av
 #   plan: true                     # dygnsplan i läget styr (false = bara reglerna)
 #   entities:
 #     soc: sensor.batteri_soc

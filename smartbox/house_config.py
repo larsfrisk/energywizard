@@ -333,6 +333,8 @@ def battery_settings(cfg: dict) -> dict:
             "discharge_wear_cost_sek_per_kwh": f("discharge_wear_cost_sek_per_kwh", 0.0),
             "reversal_cost_sek": f("reversal_cost_sek", 0.0),
             "min_change_minutes": f("min_change_minutes", 5.0),
+            # Stegvis provning uppåt av laddeffekten (charge_probe.py): kW-steg per kvart i W, 0 = av.
+            "charge_probe_step_w": f("charge_probe_step_w", 1000.0),
             "standby_for_hold": bat.get("standby_for_hold") is True,
             "standby_reference_w": f("standby_reference_w", 10.0, True),
             # Dygnsplan (battery_plan.py) - bara i läget styr; plan: false = bara reglerna

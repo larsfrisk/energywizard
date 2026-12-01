@@ -215,7 +215,15 @@ def planning_kw(settings, direction):
     nameplate = _positive_kw(settings, "max_power_w") or 5.0
     cap = _positive_kw(settings, cap_key)
     kw = float(learned) if learned else nameplate
+    probe = _positive_kw(settings, "charge_probe_w") if direction == "charge" else None
+    if probe and probe > kw:          # charge_probe.py: effekten som provats upp stegvis och batteriet följt
+        kw = probe
     return min(kw, cap) if cap else kw
+
+
+def probe_target_kw(settings):
+    """Högsta laddeffekt provningen (charge_probe.py) får nå: max_charge_w, annars max_power_w."""
+    return _positive_kw(settings, "max_charge_w") or _positive_kw(settings, "max_power_w") or 5.0
 
 
 def apply(settings, model):
