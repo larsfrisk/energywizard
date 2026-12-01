@@ -39,6 +39,7 @@ from urllib.parse import urlsplit, urlunsplit
 import decisions        # Besluts- och styrlogik för pump och radiatorer
 import gpm              # Global Priority Manager (Master Logic Tree)
 import planner_bridge   # planeringen som egen process (steg 4b): EW_PLANNER_MODE=local (standard) eller shadow
+import core_api         # Core:s eget API (steg 6a), AV som standard: EW_CORE_API=1 + EW_CORE_API_TOKEN
 import ha_publisher      # Publicerar härledda värden (priser, effektfördelning, COP, besparing) till HA
 import health            # Sensor-/länkövervakning (varnar när en sensor tystnat, sammanfattar HA-avbrott)
 import learning         # AI-modeller för temperatur och avsvalning
@@ -146,6 +147,13 @@ gpm_engine = gpm.GlobalPriorityManager()
 import contracts
 from drivers import host as _drivers_host
 _drivers_host.check_compat(contracts.API_VERSION)    # drivrutinerna är skrivna mot en kontraktsversion: starta inte med fel huvudversion (steg 5c, PLAN.md)
+try:
+    _core_api = core_api.from_env()      # None när det är avstängt. Saknas token startar det inte (och motorn kör som vanligt)
+    if _core_api:
+        print(f"🔌 Core-API: lyssnar på port {_core_api.port} (skrivskyddat, kräver token)")
+except Exception as _ce:
+    _core_api = None
+    print(f"⚠️ Core-API startade inte: {_ce}")
 _planner = planner_bridge.Bridge()      # EW_PLANNER_MODE: local (standard, ingen skillnad) eller shadow (jämför med planerarens egen process, påverkar inget)
 last_heartbeat = datetime.now(SWE_TZ)
 
@@ -2394,6 +2402,8 @@ while True:
                 })
             
             gpm_actions = _planner.evaluate(gpm_engine, gpm_state)      # local: samma som gpm_engine.evaluate; shadow: dessutom jämförelse mot planerarens egen process
+            if _core_api:
+                _core_api.publish("decision", contracts.decision_to_wire(gpm_actions))      # Core-API (steg 6a): senaste beslutet, enligt planner-decision-kontraktet
             gpm_actions["log"] = legionella_text.explain(gpm_actions["log"], days_since_leg, leg_max_days, leg_temp, shadow.active())   # #583
             for _eh_line in electric_heat.plan((house_cfg or {}).get("electric_heat"), gpm_actions.get("pump_mode"),
                                               homeassistant.get_power_w):

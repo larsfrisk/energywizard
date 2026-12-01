@@ -18,12 +18,12 @@ Underlag: *Arkitektur- och Migreringsplan för EnergyWizard* (Emil, 2026-11-27).
 | 4a | Förarbete: stäng täckningsglappet (utökat facit `tests/gpm_ext_gen.py`) och städa de sex oanvända indatanycklarna | klart |
 | 4b | Planeringen som egen process i samma image (Python), i **skuggläge**: den gamla vägen styr, den nya körs bredvid och jämförs (`EW_PLANNER_MODE=shadow`, standard `local`) | klart: `planner_service.py`, `planner_bridge.py`, `contracts.planner_input_from_wire` |
 | 4c | Köra skuggläget mot din egen installation i några dygn och se paritet på riktig data (inga skillnader efter uppvärmning) | körd 2026-11-27 till 2026-11-28: 0 skillnader i drygt 20 timmar i följd; efter varje omstart skilde kompressorspärren (se steg 4d) |
-| 4d | Läget `remote`: planerarens process styr, den gamla vägen är fallback; planeringens tillstånd följer med varje anrop | klart i koden: `planner_bridge.py` (remote), `gpm.export_state/import_state`, `planner-state.schema.json` (kontrakt 1.1.0). Notiserna ligger kvar i Core (se nedan). **Skuggläget efter 4d:** 220 jämförelser på 3,5 timmar, 0 skillnader, 0 under uppvärmning efter omstart. **`remote` påslaget i Emils hus 2026-11-30 kl 12:05 svensk tid**: första 22 minuterna 15 beslut från processen, 15 identiska, 0 skillnader, 1 varv av den gamla vägen (uppstart), 0 ogiltiga svar, 0 fel, 0 omstarter, värmen oförändrad. Följs vidare; backa genom att ta bort `EW_PLANNER_MODE` |
+| 4d | Läget `remote`: planerarens process styr, den gamla vägen är fallback; planeringens tillstånd följer med varje anrop | **klart** (Emil 2026-12-01; påslaget i hans hus sedan 2026-11-30, 829 beslut utan en enda skillnad). Koden: `planner_bridge.py` (remote), `gpm.export_state/import_state`, `planner-state.schema.json` (kontrakt 1.1.0). Notiserna ligger kvar i Core (se nedan). **Skuggläget efter 4d:** 220 jämförelser på 3,5 timmar, 0 skillnader, 0 under uppvärmning efter omstart. **`remote` påslaget i Emils hus 2026-11-30 kl 12:05 svensk tid**: första 22 minuterna 15 beslut från processen, 15 identiska, 0 skillnader, 1 varv av den gamla vägen (uppstart), 0 ogiltiga svar, 0 fel, 0 omstarter, värmen oförändrad. Följs vidare; backa genom att ta bort `EW_PLANNER_MODE` |
 | 5a | Sömmen: drivrutinerna når Core bara genom en modul (`drivers/host.py`) som Core binder vid start; kontraktstester mot en falsk värd | |
 | 5b | Märkesspecifik kod ut ur `homeassistant.py` (Easee, SolarEdge, Gecko, bilens klimat, spabad) in i drivrutinerna | klart: `drivers/ha_easee.py`, `ha_solaredge.py`, `ha_gecko.py`, `ha_car.py` |
 | 5c | Drivrutinerna flyttas till `energywizard-drivers` (med `host.py`, falsk värd, kontraktstester och CI); Core hämtar dem med fast version | klart: repot har `drivers/`, tester mot falsk värd och CI (tagg v0.1.0); Core har `release-manifest.json`, `scripts/sync_drivers.py` och `tests/test_release_manifest.py` |
 | 5d | Resten av beroendena bakom värden: det som är drivrutinskod flyttar (`pump`, `spa_entities`, `lua_host`), det som är Core:s tjänster blir kvar som värdens permanenta yta | klart: drivrutinerna v0.2.0 |
-| 6 | API i Core (REST/WebSocket); appen och webben flyttas över ett område i taget, med den gamla vägen kvar tills den nya är verifierad | |
+| 6 | API i Core (REST/WebSocket); appen och webben flyttas över ett område i taget, med den gamla vägen kvar tills den nya är verifierad | **pågår**: inventering klar (`API-INVENTERING.md`), 6a byggd (`smartbox/core_api.py`, skrivskyddat, av som standard) |
 | 7 | Release-kanaler (stable/dev), synlig version och versionskoll | |
 | 8 | Flytta det som får vara privat (efter avtal) | |
 
@@ -122,3 +122,19 @@ Byggt i steg 5c: **release-manifestet** (`release-manifest.json`: repo, tagg, co
 - **Core vendrar** den fastlåsta versionen: `smartbox/drivers/` är byte för byte den taggade versionen (Dockerfilerna är oförändrade, bygget behöver ingen nätverkshämtning). `scripts/sync_drivers.py --check` jämför innehållsstämpeln med manifestet, och `tests/test_release_manifest.py` kör det i CI. En lokal ändring av en drivrutin i Core gör alltså CI rött.
 - **Så ändras en drivrutin:** ändra i `energywizard-drivers`, tagga, kör `python scripts/sync_drivers.py --bump <tagg>` i Core och skicka en PR. Core:s hela testsvit körs mot den nya versionen. Ändringen räknas som levererad när den PR:en är mergad.
 - **Konsekvens att veta:** pågående PR:er som rör `smartbox/drivers/` (till exempel nya drivrutiner) måste flyttas till drivrutinsrepot innan de kan mergas i Core.
+
+## API i Core (steg 6)
+
+**Läget före steg 6** (uppmätt 2026-12-01, se `API-INVENTERING.md`): Core har inget eget HTTP-API. Appen (64 routes) och webben (114 routes) är fristående FastAPI-tjänster som går direkt mot Postgres och Home Assistant, och de räknar var och en ut sitt eget tillstånd. Motorn publicerar ingenting utåt. Därför måste steg 6 börja med att **motorn publicerar**, och först därefter kan routes flytta över.
+
+**Uppdelning i delsteg**, alla med den gamla vägen kvar tills den nya är verifierad:
+
+| Delsteg | Innehåll | Status |
+| --- | --- | --- |
+| 6a | Core-API, skrivskyddat och av som standard (`EW_CORE_API=1` + `EW_CORE_API_TOKEN`): `/v1/health`, `/v1/snapshot`, `/v1/snapshot/<namn>`. Motorn publicerar sitt senaste beslut (`decision`, enligt planner-decision-kontraktet). Token krävs, 127.0.0.1 om inget annat anges, bara GET. | byggt, 8 tester, 5 mutationer fångas |
+| 6b | Fler ögonblicksbilder: pumpens läsningar, givare (inklusive vilka som saknas), elpris, laddplan, batteriplan. En per område, var och en med ett schema i `contracts/`. | |
+| 6c | Första området flyttas över: ett läsområde som både appen och webben har (se listan i inventeringen). Appen läser från Core-API:t och jämförs mot sitt gamla svar (`parity.py`) tills skillnaderna är noll, sedan byts vägen. | |
+| 6d | Skrivande kommandon (överstyrningar, knappar) går genom Core i stället för direkt mot Home Assistant. Kräver att motorn tar emot kommandon, och att säkerhetsspärrarna sitter i Core. Den delen kräver mest försiktighet. | |
+| 6e | WebSocket för liveflödet (nu SSE i appen). | |
+
+**Avgränsningar:** 6a skriver ingenting och ändrar inget beteende: utan `EW_CORE_API=1` körs inget av det. Token krävs (utan token startar API:t inte). Den gamla vägen tas inte bort förrän ett område visat noll skillnader.

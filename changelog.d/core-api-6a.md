@@ -1,0 +1,1 @@
+- **Core får ett eget API (av som standard).** Första delen av steg 6: ett skrivskyddat API som motorn publicerar sitt senaste beslut i. Det är av om du inte slår på det (`EW_CORE_API=1`) och startar inte utan token (`EW_CORE_API_TOKEN`). Ingenting ändras i hur huset styrs.
