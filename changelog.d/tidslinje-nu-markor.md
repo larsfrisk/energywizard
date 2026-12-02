@@ -1,1 +1,0 @@
-- **Tidslinjens "nu"-linje hamnar rätt timme.** Linjen och skuggningen av kommande timmar placerades på samma klockslag ett eller två dygn fram, eftersom klockslagen upprepas över dygnen. Nu används timmens plats i stället.
