@@ -1248,6 +1248,112 @@ def plan_api():
     return {"ok": True, **core_read.serve("plan", "plan", local, plain=contracts.plain)}
 
 
+@app.get("/api/journal")
+def journal_api(request: Request, hours: float = 6, lvl: str = "", q: str = ""):
+    """Installationens logg (smartbox/ew_journal.py) - bara ägaren."""
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan läsa loggen")
+    import ew_journal
+    with ENGINE.connect() as c:
+        return {"ok": True, "rows": ew_journal.read(c, since_h=max(0.1, min(hours, 336)), lvl=lvl or None, q=q.strip() or None, limit=300)}
+
+
+@app.post("/api/support/send")
+def support_send(request: Request):
+    """Knappen Skicka felsökningsinfo (#559): den sanerade loggen (2 dygn) till utvecklarna, och en referens att skriva i ärendet."""
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan skicka loggen")
+    import ew_journal
+    import telemetry
+    try:
+        hc = HC.load_house_config(HOUSE_CONFIG_PATH)
+    except Exception:
+        hc = {}
+    try:
+        with ENGINE.connect() as c:
+            text = ew_journal.export_text(c, 2)
+        return {"ok": True, "ref": telemetry.send_support_bundle(text, hc)}
+    except Exception:
+        raise HTTPException(502, "Kunde inte skicka felsökningsinfon") from None
+
+
+# ---- Veckobrevet (news_signup.py): valfri anmälan med e-post, bara ägaren ----
+@app.get("/api/news/issues")
+def news_issues(request: Request, lang: str = "sv"):
+    """Fliken Nyheter: de utskickade veckobreven. Publikt innehåll, så alla inloggade roller får se det."""
+    if not _ok(request):
+        raise HTTPException(401, "Inte inloggad")
+    import news_feed
+    return {"ok": True, "issues": news_feed.issues(lang)}
+
+
+@app.get("/api/news")
+def news_state(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren")
+    import news_signup
+    return {"ok": True, **news_signup.state(refresh=True)}
+
+
+@app.post("/api/news/subscribe")
+async def news_subscribe(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren")
+    import news_signup
+    body = await request.json()
+    try:
+        return {"ok": True, **news_signup.subscribe((body or {}).get("email"), (body or {}).get("lang"))}
+    except news_signup.NewsError as e:
+        raise HTTPException(400, news_signup.public_error_message(e)) from None
+
+
+@app.post("/api/news/cancel")
+def news_cancel(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren")
+    import news_signup
+    try:
+        return {"ok": True, **news_signup.cancel()}
+    except news_signup.NewsError as e:
+        raise HTTPException(502, news_signup.public_error_message(e)) from None
+
+
+@app.post("/api/news/dismiss")
+def news_dismiss(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren")
+    import news_signup
+    return {"ok": True, **news_signup.dismiss()}
+
+
+@app.get("/api/journal/download")
+def journal_download(request: Request, days: float = 2):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan läsa loggen")
+    import ew_journal
+    with ENGINE.connect() as c:
+        body = ew_journal.export_text(c, days)
+    return Response(content=body, media_type="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f"attachment; filename=energywizard-logg-{dt.datetime.now(TZ).strftime('%Y%m%d-%H%M')}.txt"})
+
+
+@app.get("/api/notify-prefs")
+def notify_prefs_get():
+    import notify_prefs
+    return {"ok": True, "categories": notify_prefs.listing()}
+
+
+@app.post("/api/notify-prefs")
+async def notify_prefs_set(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan ändra notiserna")
+    import notify_prefs
+    on = (await request.json()).get("on") or {}
+    off = [k for k in notify_prefs.KEYS if on.get(k) is False or (k not in on and k in notify_prefs.disabled())]
+    notify_prefs.set_disabled(off)
+    return {"ok": True, "categories": notify_prefs.listing()}
+
+
 @app.get("/api/planclock")
 def planclock_api():
     """Den dragbara planklockan: en rad per kvart 24 h framåt (smartbox/plan_clock.py, samma som webben)."""

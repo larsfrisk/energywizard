@@ -143,6 +143,7 @@ def test_endpoints_använder_serve_och_core_publicerar_planen():
         assert 'core_read.serve("plan", "plan", local, plain=contracts.plain)' in src and "plan_service.compute(" in src
     main = open(os.path.join(root, "smartbox", "main.py"), encoding="utf-8").read()
     assert '_core_api.publish("plan", _plan_data)' in main and 'plan_service.compute(_plan_c, _plan_now)' in main and 'computed_at' in main
+    assert "_core_api_publish(gpm_actions) if _core_api else None" in main
 
 
 def test_computed_at_styr_jämförelsetiden_och_visas_aldrig(core):
