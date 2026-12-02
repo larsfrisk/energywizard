@@ -356,6 +356,15 @@ def sql_sell_income_expr(col: str) -> str:
         scaled = f"({scaled}) * (CASE WHEN {base} >= 0 THEN {c['sell_factor']} ELSE {c['sell_negative_factor']} END)"
     return f"({scaled} + {c['sell_extra']})"
 
+_INSERT_MISSING_PRICE_INTERVALS = """
+    INSERT INTO elpriser (time_start, time_end, sek_per_kwh)
+    VALUES (%s, %s, %s)
+    ON CONFLICT (time_start) DO UPDATE SET
+        time_end = EXCLUDED.time_end, sek_per_kwh = EXCLUDED.sek_per_kwh
+    WHERE elpriser.time_end IS NULL
+"""
+
+
 def init_db():
     try:
         with get_db() as conn:
@@ -366,6 +375,19 @@ def init_db():
                         time_end   TIMESTAMP WITH TIME ZONE,
                         sek_per_kwh NUMERIC
                     )
+                """)
+                # Avoid taking an exclusive table lock on every price refresh.
+                cur.execute("""
+                    DO $$
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_attribute
+                            WHERE attrelid = 'elpriser'::regclass
+                              AND attname = 'time_end' AND NOT attisdropped
+                        ) THEN
+                            ALTER TABLE elpriser ADD COLUMN IF NOT EXISTS time_end TIMESTAMPTZ;
+                        END IF;
+                    END $$;
                 """)
             conn.commit()
     except Exception as e:
@@ -388,11 +410,7 @@ def fetch_api_and_save(date_obj):
             ]
             with get_db() as conn:
                 with conn.cursor() as cur:
-                    cur.executemany("""
-                        INSERT INTO elpriser (time_start, time_end, sek_per_kwh)
-                        VALUES (%s, %s, %s)
-                        ON CONFLICT (time_start) DO NOTHING
-                    """, records)
+                    cur.executemany(_INSERT_MISSING_PRICE_INTERVALS, records)
                 conn.commit()
             print(f"📥 Laddade ner {len(records)} rader för {date_str}.")
             return True
@@ -431,11 +449,7 @@ def fetch_nordpool_api_and_save(date_obj, include_vat=False):
             return False
         with get_db() as conn:
             with conn.cursor() as cur:
-                cur.executemany("""
-                    INSERT INTO elpriser (time_start, time_end, sek_per_kwh)
-                    VALUES (%s, %s, %s)
-                    ON CONFLICT (time_start) DO NOTHING
-                """, records)
+                cur.executemany(_INSERT_MISSING_PRICE_INTERVALS, records)
             conn.commit()
         print(f"📥 Nord Pool: {len(records)} priser för {date_str}, elområde {c['area']} i {c['currency']}.")
         return True
@@ -725,14 +739,10 @@ def fetch_ha_nordpool_and_save(date_obj, refresh_all=False):
                         VALUES (%s, %s, %s)
                         ON CONFLICT (time_start) DO UPDATE SET
                             time_end = EXCLUDED.time_end, sek_per_kwh = EXCLUDED.sek_per_kwh
-                        WHERE elpriser.time_end > %s AND EXCLUDED.time_end > %s
+                        WHERE (elpriser.time_end IS NULL OR elpriser.time_end > %s) AND EXCLUDED.time_end > %s
                     """, [(*row, now, now) for row in wanted])
                 else:
-                    cur.executemany("""
-                        INSERT INTO elpriser (time_start, time_end, sek_per_kwh)
-                        VALUES (%s, %s, %s)
-                        ON CONFLICT (time_start) DO NOTHING
-                    """, wanted)
+                    cur.executemany(_INSERT_MISSING_PRICE_INTERVALS, wanted)
             conn.commit()
         _ha_refresh_state[_ha_source_key()] = (time.monotonic(), dynamic)
         print(f"📥 Laddade ner {len(wanted)} rader för {date_str} från Home Assistant ({', '.join(_price_entities())}).")
@@ -772,7 +782,7 @@ def ensure_prices_exist():
         with get_db() as conn:
             with conn.cursor() as cur:
                 # Byte av land/elområde/källa: dagens och morgondagens priser hämtas om (annars ligger det gamla
-                # områdets priser kvar, ON CONFLICT DO NOTHING).
+                # områdets redan kompletta priser kvar).
                 c = cost_settings()
                 key = f"{price_source()}:{c['country']}:{c['area']}"
                 if price_source() == "ha_nordpool":
@@ -796,7 +806,7 @@ def ensure_prices_exist():
                             return
                     elif cached[1]:
                         return
-                cur.execute("SELECT COUNT(*) FROM elpriser WHERE time_start >= %s AND time_start < %s", (today, tomorrow))
+                cur.execute("SELECT COUNT(*) FROM elpriser WHERE time_start >= %s AND time_start < %s AND time_end IS NOT NULL", (today, tomorrow))
                 if cur.fetchone()[0] == 0:
                     print("⚠️ Saknar priser för idag. Hämtar från API...")
                     # FIX: Agera på fetch-status så tyst degradering (tom prislista -> dyra
@@ -808,7 +818,7 @@ def ensure_prices_exist():
                               "(peak shaving/EV/värme/spa) faller tillbaka till default tills priser finns.")
 
                 if (now.hour == 13 and now.minute >= 30) or now.hour >= 14:
-                    cur.execute("SELECT COUNT(*) FROM elpriser WHERE time_start >= %s AND time_start < %s", (tomorrow, day_after))
+                    cur.execute("SELECT COUNT(*) FROM elpriser WHERE time_start >= %s AND time_start < %s AND time_end IS NOT NULL", (tomorrow, day_after))
                     if cur.fetchone()[0] == 0:
                         print("📅 Hämtar morgondagens priser...")
                         # FIX: Logga om morgondagens priser inte kunde hämtas (kan ännu inte
@@ -1005,7 +1015,7 @@ def get_price_info(cheap_hours_count=8):
                 if not raw_prices:
                     cur.execute("""
                         SELECT sek_per_kwh FROM elpriser
-                        WHERE time_start >= %s AND time_start < %s
+                        WHERE time_start >= %s AND time_start < %s AND time_end IS NOT NULL
                         ORDER BY time_start ASC
                     """, (today_start - timedelta(days=1), today_start))
                     y_prices = [float(r[0]) for r in cur.fetchall()]
