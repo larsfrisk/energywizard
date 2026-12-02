@@ -43,7 +43,7 @@ def test_sparar_dagens_rader_fran_raw_today():
     assert cur.executemany.call_count == 1
     sql, records = cur.executemany.call_args[0]
     assert "INSERT INTO elpriser" in sql
-    assert "ON CONFLICT (time_start) DO NOTHING" in sql
+    assert "WHERE elpriser.time_end IS NULL" in sql
     assert records == [
         ("2026-10-31T00:00:00+01:00", "2026-10-31T00:15:00+01:00", 0.45),
         ("2026-10-31T00:15:00+01:00", "2026-10-31T00:30:00+01:00", 0.46),
