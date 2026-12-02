@@ -90,6 +90,23 @@ def document(digest='abc', status='under_investigation'):
             'statements': [{'products': [{'@id': 'image@sha256:' + digest}], 'status': status}]}
 
 
+def test_scout_receives_the_platform_manifest_from_the_pinned_index(tmp_path, monkeypatch):
+    target = tmp_path / 'runtime-amd64.json'
+    reference = 'dhi.io/python:3.11-debian13@sha256:index'
+
+    def verify(scout, platform_reference, platform, key, output):
+        assert platform_reference == 'dhi.io/python:3.11-debian13@sha256:abc'
+        assert platform == 'linux/amd64'
+        output.write_text(json.dumps(document(status='not_affected')), encoding='utf-8')
+        return 'docker-key-and-transparency-log'
+
+    monkeypatch.setattr(vex, 'verify', verify)
+    result = vex.verify_platform('scout', 'key', target, 'runtime', reference, 'amd64', 'sha256:abc')
+    assert result['reference'] == reference
+    assert result['manifest_digest'] == 'sha256:abc'
+    assert result['statuses'] == {'not_affected': 1}
+
+
 def test_investigations_are_retained():
     assert vex.validate_vex(document(), 'abc') == {'under_investigation': 1}
 

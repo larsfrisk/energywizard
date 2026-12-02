@@ -84,7 +84,8 @@ def verify_platform(scout, key, target, name, reference, arch, digest):
     for suffix in ('.json', '.verification.log', '.key-only.log'):
         target.with_suffix(suffix).unlink(missing_ok=True)
     platform = 'linux/' + arch
-    mode = verify(scout, reference, platform, key, target)
+    platform_reference = reference.split('@', 1)[0] + '@' + digest
+    mode = verify(scout, platform_reference, platform, key, target)
     data = json.loads(target.read_text(encoding='utf-8'))
     counts = validate_vex(data, digest.removeprefix('sha256:'))
     return {'base': name, 'reference': reference, 'platform': platform,
