@@ -18,6 +18,7 @@ from urllib.request import urlopen
 
 KEY_URL = 'https://registry.scout.docker.com/keyring/dhi/latest.pub'
 COMPONENTS = ('smartbox', 'webdashboard', 'ewapp', 'telemetry-collector')
+SCOUT_TIMEOUT = 420  # Runtime images can have dozens of individually signed VEX attestations.
 
 
 def pinned_bases(root):
@@ -35,13 +36,14 @@ def scout_attempt(command, log_path, label, run):
     started = monotonic()
     print(f'{label}: started', flush=True)
     try:
-        result = run(command, capture_output=True, text=True, timeout=180)
+        result = run(command, capture_output=True, text=True, timeout=SCOUT_TIMEOUT)
     except subprocess.TimeoutExpired as exc:
         # subprocess can return bytes on timeout even in text mode.
         output = [part.decode(errors='replace') if isinstance(part, bytes) else part or ''
                   for part in (exc.stdout, exc.stderr)]
-        log_path.write_text(''.join(output) + f'\n{label}: timed out after {monotonic() - started:.1f}s\n',
-                            encoding='utf-8')
+        message = f'{label}: timed out after {monotonic() - started:.1f}s'
+        log_path.write_text(''.join(output) + f'\n{message}\n', encoding='utf-8')
+        print(message, flush=True)
         raise RuntimeError(f'{label}: timed out after {exc.timeout}s; see {log_path.name}') from exc
     log = result.stdout + result.stderr
     log_path.write_text(log, encoding='utf-8')

@@ -53,9 +53,9 @@ def test_key_verification_failure_is_fatal(tmp_path):
 
 def test_timeout_retains_partial_output_and_never_uses_fallback(tmp_path):
     run = Mock(side_effect=subprocess.TimeoutExpired(
-        'scout', 180, output=b'checking signature\n',
+        'scout', vex.SCOUT_TIMEOUT, output=b'checking signature\n',
         stderr=b'no matching signatures: signature not found in transparency log'))
-    with pytest.raises(RuntimeError, match='runtime-amd64 full verification: timed out after 180s'):
+    with pytest.raises(RuntimeError, match=f'runtime-amd64 full verification: timed out after {vex.SCOUT_TIMEOUT}s'):
         vex.verify('scout', 'image', 'linux/amd64', 'key', tmp_path / 'runtime-amd64.json', run)
     log = (tmp_path / 'runtime-amd64.verification.log').read_text(encoding='utf-8')
     assert 'checking signature' in log and 'timed out' in log
