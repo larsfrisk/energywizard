@@ -122,8 +122,9 @@ def serve(area, name, local_fn, plain=lambda x: x, env=None):
                     _log(area, f"🧪 Core-läsning ({area}, skugga): {len(d)} skillnader mot Core: " + "; ".join(d[:4]), every_s=600.0)
             s = stats(area)
             _log(area, f"🧪 Core-läsning ({area}, skugga): {s.get('identical', 0)} lika, {s.get('diff', 0)} olika, {s.get('core_missing', 0)} utan svar från Core")
-        except Exception:
+        except Exception as e:
             _count(area, "error")
+            _log(area, f"⚠️ Core-läsning ({area}, skugga): jämförelsen misslyckades ({type(e).__name__}: {str(e)[:120]}). Användaren får det lokala svaret som vanligt.", every_s=600.0)
         return local
     max_age = float((env or os.environ).get("EW_CORE_MAX_AGE_S", "180") or 180)
     if snap is not None and snap["age_s"] <= max_age:
