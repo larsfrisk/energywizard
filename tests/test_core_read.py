@@ -117,7 +117,7 @@ def test_skugga_räknar_om_det_lokala_för_ögonblicksbildens_tid(core):
     assert local.calls[0] is None and isinstance(local.calls[1], datetime) and local.calls[1].tzinfo is not None   # andra anropet med bildens tid
 
 
-def test_skugga_kastar_aldrig_även_när_jämförelsen_går_sönder(core):
+def test_skugga_kastar_aldrig_även_när_jämförelsen_går_sönder(core, capsys):
     core.publish("plan", {"v": 1})
 
     def trasig(_):
@@ -125,6 +125,7 @@ def test_skugga_kastar_aldrig_även_när_jämförelsen_går_sönder(core):
     env = {**core.env, "EW_CORE_READ": "shadow"}
     assert core_read.serve("plan", "plan", Local({"v": 1}), plain=trasig, env=env) == {"v": 1}
     assert core_read.stats("plan")["error"] == 1
+    assert "jämförelsen misslyckades (RuntimeError: fel i plain)" in capsys.readouterr().out          # inte tyst: syns i loggen
 
 
 def test_diff_paths_pekar_ut_skillnaderna():
@@ -141,6 +142,7 @@ def test_endpoints_använder_serve_och_core_publicerar_planen():
     for f in ("ewapp/app.py", "webdashboard/app.py"):
         src = open(os.path.join(root, f), encoding="utf-8").read()
         assert 'core_read.serve("plan", "plan", local, plain=contracts.plain)' in src and "plan_service.compute(" in src
+        assert "def local(now=None" in src, f"{f}: den lokala funktionen måste ta now=, klienten anropar den så"
     main = open(os.path.join(root, "smartbox", "main.py"), encoding="utf-8").read()
     assert '_core_api.publish("plan", _plan_data)' in main and 'plan_service.compute(_plan_c, _plan_now)' in main and 'computed_at' in main
     assert "_core_api_publish(gpm_actions) if _core_api else None" in main
@@ -155,3 +157,16 @@ def test_computed_at_styr_jämförelsetiden_och_visas_aldrig(core):
     assert local.calls[1].microsecond == 725105 and local.calls[1].isoformat() == "2026-12-02T08:31:11.725105+01:00"
     assert core_read.stats("plan") == {"identical": 1}                                                       # computed_at räknas inte som skillnad
     assert core_read.serve("plan", "plan", Local({"v": 1}), env={**core.env, "EW_CORE_READ": "on"}) == {"v": 1}   # och är borta i det som serveras
+
+
+def test_endpointens_lokala_funktion_klarar_klientens_anrop_med_now():
+    """Webben hade `def local(now_=None)`, och klienten anropar local_fn(now=...): TypeError som fångades tyst, så skuggjämförelsen blev aldrig gjord.
+    Provar den riktiga funktionen ur webbens källa med klientens anrop."""
+    import ast
+    src = open(os.path.join(os.path.dirname(__file__), "..", "webdashboard", "app.py"), encoding="utf-8").read()
+    tree = ast.parse(src)
+    fn = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "api_plan")
+    local = next(n for n in ast.walk(fn) if isinstance(n, ast.FunctionDef) and n.name == "local")
+    assert [a.arg for a in local.args.args][0] == "now"
+    assert any(isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "run_in_threadpool" or getattr(getattr(n, "func", None), "id", "") == "run_in_threadpool"
+               for n in ast.walk(fn))                                   # nätanropet körs inte i händelseslingan

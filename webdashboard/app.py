@@ -1761,10 +1761,11 @@ async def api_plan():
     import zoneinfo
     now = datetime.now(zoneinfo.ZoneInfo("Europe/Stockholm"))
 
-    def local(now_=None):
+    def local(now=None, _wall=now):           # core_read anropar med now=<ögonblicksbildens tid>
         with ENGINE.connect() as c:
-            return plan_service.compute(c, now_ or now)
-    base = core_read.serve("plan", "plan", local, plain=contracts.plain)
+            return plan_service.compute(c, now or _wall)
+    from starlette.concurrency import run_in_threadpool            # klientens nätanrop (högst 1,5 s) ska inte blockera webbens händelseslinga
+    base = await run_in_threadpool(lambda: core_read.serve("plan", "plan", local, plain=contracts.plain))
     with ENGINE.connect() as c:
         prices = plan_service.load_prices(c)
         try:                       # bilarnas mål till planklockan: närmaste påslagna schema idag eller imorgon
