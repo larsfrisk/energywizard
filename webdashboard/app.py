@@ -1751,45 +1751,32 @@ async def api_savings():
 @app.get("/api/plan")
 async def api_plan():
     """Planen framåt i klartext: elbilens laddpass + värmepumpens grundläge enligt elpriset.
-    Bygger ingen ny plan, beskriver bara motorns - se smartbox/plan_brief.py."""
+    Bygger ingen ny plan, beskriver bara motorns - se smartbox/plan_brief.py. Själva planen räknas i smartbox/plan_service.py och kan läsas från
+    Core-API:t i stället (steg 6b: EW_CORE_READ_PLAN=shadow|on, av som standard, med den gamla vägen som reserv)."""
+    import contracts
+    import core_read
     import nordpool
-    import plan_brief
+    import plan_service
     from datetime import datetime
     import zoneinfo
     now = datetime.now(zoneinfo.ZoneInfo("Europe/Stockholm"))
+
+    def local(now_=None):
+        with ENGINE.connect() as c:
+            return plan_service.compute(c, now_ or now)
+    base = core_read.serve("plan", "plan", local, plain=contracts.plain)
     with ENGINE.connect() as c:
-        prices = c.execute(text(
-            local_sql("SELECT time_start, sek_per_kwh FROM elpriser "
-            "WHERE time_start >= date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__ "
-            "ORDER BY time_start"))).fetchall()
-        try:
-            ev_rows = c.execute(text("SELECT car_id, t_slot, kw FROM ev_plan_slots")).fetchall()
-        except Exception:
-            c.rollback()
-            ev_rows = []
-        bat_rows = plan_brief.load_battery_rows(c)
-        cheap_hours = _settings_row(c, ["cheap_hours_count"]).get("cheap_hours_count") or 8
+        prices = plan_service.load_prices(c)
         try:                       # bilarnas mål till planklockan: närmaste påslagna schema idag eller imorgon
             sched = c.execute(text("SELECT car_id, day_of_week, target_time, target_soc FROM ev_charging_schedule "
                                    "WHERE enabled")).fetchall()
         except Exception:
             c.rollback()
             sched = []
-        mode_row = c.execute(text("SELECT active_mode FROM sensor_log WHERE active_mode IS NOT NULL "
-                                  "ORDER BY timestamp DESC LIMIT 1")).fetchone()
-        try:
-            import solar_days
-            sun = solar_days.load(c, now)
-        except Exception:
-            sun = None
-    brief = plan_brief.build_brief(now, [(r[0], float(r[1])) for r in prices if r[1] is not None],
-                                   [tuple(r) for r in ev_rows], nordpool.calculate_day_strategy,
-                                   int(cheap_hours), mode_row[0] if mode_row else None, battery_rows=[tuple(r) for r in bat_rows],
-                                   currency=nordpool.cost_settings()["currency"], symbol=nordpool.cost_settings()["symbol"])
     from datetime import timedelta
     clock_prices = [{"t": r[0].isoformat(), "spot": round(float(r[1]), 4), "total": round(nordpool.full_buy_cost(float(r[1]), r[0]), 4)}
                     for r in prices if r[1] is not None and now - timedelta(minutes=15) <= r[0] < now + timedelta(hours=24)]
-    return {"ok": True, **brief, "solar_days": sun, "now": now.isoformat(), "prices": clock_prices,
+    return {"ok": True, **base, "now": now.isoformat(), "prices": clock_prices,
             "car_goals": _with_plugged(_car_goals(sched, now))}
 
 

@@ -2415,6 +2415,16 @@ while True:
             gpm_actions = _planner.evaluate(gpm_engine, gpm_state)      # local: samma som gpm_engine.evaluate; shadow: dessutom jämförelse mot planerarens egen process
             if _core_api:
                 _core_api.publish("decision", contracts.decision_to_wire(gpm_actions))      # Core-API (steg 6a): senaste beslutet, enligt planner-decision-kontraktet
+                try:                                                                        # Core-API (steg 6b): planen framåt i klartext, samma som appen och webben räknar
+                    import plan_service
+                    from database_engine import engine as _plan_engine
+                    _plan_now = datetime.now(plan_service.TZ)
+                    with _plan_engine.connect() as _plan_c:
+                        _plan_data = contracts.plain(plan_service.compute(_plan_c, _plan_now))
+                    _plan_data["computed_at"] = _plan_now.isoformat()                     # exakt vilken tid planen räknades för (klienterna jämför mot den)
+                    _core_api.publish("plan", _plan_data)
+                except Exception as _pe:
+                    print(f"⚠️ Core-API: kunde inte publicera planen: {_pe}")
             gpm_actions["log"] = legionella_text.explain(gpm_actions["log"], days_since_leg, leg_max_days, leg_temp, shadow.active())   # #583
             for _eh_line in electric_heat.plan((house_cfg or {}).get("electric_heat"), gpm_actions.get("pump_mode"),
                                               homeassistant.get_power_w):
