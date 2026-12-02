@@ -6,16 +6,19 @@ error; all other failures stop verification. No vulnerability gate is modified.
 """
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
+from time import monotonic
 from urllib.request import urlopen
 
 KEY_URL = 'https://registry.scout.docker.com/keyring/dhi/latest.pub'
 COMPONENTS = ('smartbox', 'webdashboard', 'ewapp', 'telemetry-collector')
+SCOUT_TIMEOUT = 420  # Runtime images can have dozens of individually signed VEX attestations.
 
 
 def pinned_bases(root):
@@ -29,20 +32,38 @@ def pinned_bases(root):
     return dict(zip(('builder', 'runtime'), refs))
 
 
+def scout_attempt(command, log_path, label, run):
+    started = monotonic()
+    print(f'{label}: started', flush=True)
+    try:
+        result = run(command, capture_output=True, text=True, timeout=SCOUT_TIMEOUT)
+    except subprocess.TimeoutExpired as exc:
+        # subprocess can return bytes on timeout even in text mode.
+        output = [part.decode(errors='replace') if isinstance(part, bytes) else part or ''
+                  for part in (exc.stdout, exc.stderr)]
+        message = f'{label}: timed out after {monotonic() - started:.1f}s'
+        log_path.write_text(''.join(output) + f'\n{message}\n', encoding='utf-8')
+        print(message, flush=True)
+        raise RuntimeError(f'{label}: timed out after {exc.timeout}s; see {log_path.name}') from exc
+    log = result.stdout + result.stderr
+    log_path.write_text(log, encoding='utf-8')
+    print(f'{label}: exit {result.returncode} after {monotonic() - started:.1f}s', flush=True)
+    return result.returncode, log
+
+
 def verify(scout, reference, platform, key, target, run=subprocess.run):
     command = [scout, 'vex', 'get', 'registry://' + reference, '--verify',
                '--key', str(key), '--platform', platform, '--output', str(target)]
-    result = run(command, capture_output=True, text=True, timeout=180)
-    log = result.stdout + result.stderr
-    target.with_suffix('.verification.log').write_text(log, encoding='utf-8')
-    if result.returncode == 0:
+    code, log = scout_attempt(command, target.with_suffix('.verification.log'),
+                              f'{target.stem} full verification', run)
+    if code == 0:
         return 'docker-key-and-transparency-log'
     if 'no matching signatures: signature not found in transparency log' not in log:
         raise RuntimeError(f'Verification failed for {reference} ({platform}); see retained log')
     # https://docs.docker.com/dhi/how-to/verify/#handle-missing-transparency-log-entries
-    result = run(command + ['--skip-tlog'], capture_output=True, text=True, timeout=180)
-    target.with_suffix('.key-only.log').write_text(result.stdout + result.stderr, encoding='utf-8')
-    if result.returncode:
+    code, _ = scout_attempt(command + ['--skip-tlog'], target.with_suffix('.key-only.log'),
+                            f'{target.stem} key-only verification', run)
+    if code:
         raise RuntimeError(f'Docker-key verification failed for {reference} ({platform})')
     return 'docker-key-only-public-log-entry-missing'
 
@@ -61,6 +82,22 @@ def validate_vex(data, digest):
     return dict(Counter(row['status'] for row in statements))
 
 
+def verify_platform(scout, key, target, name, reference, arch, digest):
+    for suffix in ('.json', '.verification.log', '.key-only.log'):
+        target.with_suffix(suffix).unlink(missing_ok=True)
+    platform = 'linux/' + arch
+    platform_reference = reference.split('@', 1)[0] + '@' + digest
+    mode = verify(scout, platform_reference, platform, key, target)
+    data = json.loads(target.read_text(encoding='utf-8'))
+    counts = validate_vex(data, digest.removeprefix('sha256:'))
+    return {'base': name, 'reference': reference, 'platform': platform,
+            'manifest_digest': digest, 'verification': mode,
+            'vex_sha256': hashlib.sha256(target.read_bytes()).hexdigest(),
+            'statuses': counts,
+            'unresolved': [s['vulnerability']['name'] for s in data['statements']
+                           if s['status'] in ('affected', 'under_investigation')]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--scout', default='docker-scout')
@@ -73,7 +110,7 @@ def main():
     with urlopen(KEY_URL, timeout=30) as response:
         key_bytes = response.read()
     key.write_bytes(key_bytes)
-    results = []
+    checks = []
     for name, reference in pinned_bases(Path(__file__).resolve().parents[1]).items():
         manifest = subprocess.run(['docker', 'buildx', 'imagetools', 'inspect', reference, '--raw'],
                                   check=True, capture_output=True, text=True, timeout=60)
@@ -84,17 +121,10 @@ def main():
                        if m.get('platform') == {'architecture': arch, 'os': 'linux'}]
             if len(matches) != 1:
                 raise ValueError(f'Missing or ambiguous {arch} manifest')
-            target = folder / f'{name}-{arch}.json'
-            target.unlink(missing_ok=True)  # A failed attempt must not reuse stale VEX.
-            mode = verify(args.scout, reference, 'linux/' + arch, key, target)
-            data = json.loads(target.read_text(encoding='utf-8'))
-            counts = validate_vex(data, matches[0].removeprefix('sha256:'))
-            results.append({'base': name, 'reference': reference, 'platform': 'linux/' + arch,
-                            'manifest_digest': matches[0], 'verification': mode,
-                            'vex_sha256': hashlib.sha256(target.read_bytes()).hexdigest(),
-                            'statuses': counts,
-                            'unresolved': [s['vulnerability']['name'] for s in data['statements']
-                                           if s['status'] in ('affected', 'under_investigation')]})
+            checks.append((folder / f'{name}-{arch}.json', name, reference, arch, matches[0]))
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = [executor.submit(verify_platform, args.scout, key, *check) for check in checks]
+        results = [future.result() for future in futures]
     summary = {'checked_at': datetime.now(timezone.utc).isoformat(), 'key_url': KEY_URL,
                'key_sha256': hashlib.sha256(key_bytes).hexdigest(), 'results': results}
     (folder / 'summary.json').write_text(json.dumps(summary, indent=2), encoding='utf-8')

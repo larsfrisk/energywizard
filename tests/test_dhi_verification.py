@@ -1,6 +1,11 @@
 """DHI verification preserves signature checks and platform binding."""
 import importlib.util
+from io import BytesIO
+import json
 from pathlib import Path
+import subprocess
+import sys
+from threading import Barrier
 from unittest.mock import Mock
 
 import pytest
@@ -46,9 +51,60 @@ def test_key_verification_failure_is_fatal(tmp_path):
         vex.verify('scout', 'image', 'linux/amd64', 'key', tmp_path / 'vex.json', run)
 
 
+def test_timeout_retains_partial_output_and_never_uses_fallback(tmp_path):
+    run = Mock(side_effect=subprocess.TimeoutExpired(
+        'scout', vex.SCOUT_TIMEOUT, output=b'checking signature\n',
+        stderr=b'no matching signatures: signature not found in transparency log'))
+    with pytest.raises(RuntimeError, match=f'runtime-amd64 full verification: timed out after {vex.SCOUT_TIMEOUT}s'):
+        vex.verify('scout', 'image', 'linux/amd64', 'key', tmp_path / 'runtime-amd64.json', run)
+    log = (tmp_path / 'runtime-amd64.verification.log').read_text(encoding='utf-8')
+    assert 'checking signature' in log and 'timed out' in log
+    assert run.call_count == 1
+
+
+def test_four_platform_checks_overlap_and_preserve_summary_order(tmp_path, monkeypatch):
+    ready = Barrier(4, timeout=5)
+
+    def platform_check(scout, key, target, name, reference, arch, digest):
+        ready.wait()
+        return {'base': name, 'platform': arch}
+
+    manifest = {'manifests': [
+        {'digest': f'sha256:{arch}', 'platform': {'os': 'linux', 'architecture': arch}}
+        for arch in ('amd64', 'arm64')
+    ]}
+    monkeypatch.setattr(vex, 'urlopen', lambda *args, **kwargs: BytesIO(b'key'))
+    monkeypatch.setattr(vex.subprocess, 'run', Mock(return_value=Mock(stdout=json.dumps(manifest))))
+    monkeypatch.setattr(vex, 'verify_platform', platform_check)
+    monkeypatch.setattr(sys, 'argv', ['verify_dhi_vex.py', '--output', str(tmp_path)])
+    vex.main()
+
+    assert json.loads((tmp_path / 'summary.json').read_text(encoding='utf-8'))['results'] == [
+        {'base': base, 'platform': arch}
+        for base in ('builder', 'runtime') for arch in ('amd64', 'arm64')
+    ]
+
+
 def document(digest='abc', status='under_investigation'):
     return {'@context': 'https://openvex.dev/ns/v0.2.0',
             'statements': [{'products': [{'@id': 'image@sha256:' + digest}], 'status': status}]}
+
+
+def test_scout_receives_the_platform_manifest_from_the_pinned_index(tmp_path, monkeypatch):
+    target = tmp_path / 'runtime-amd64.json'
+    reference = 'dhi.io/python:3.11-debian13@sha256:index'
+
+    def verify(scout, platform_reference, platform, key, output):
+        assert platform_reference == 'dhi.io/python:3.11-debian13@sha256:abc'
+        assert platform == 'linux/amd64'
+        output.write_text(json.dumps(document(status='not_affected')), encoding='utf-8')
+        return 'docker-key-and-transparency-log'
+
+    monkeypatch.setattr(vex, 'verify', verify)
+    result = vex.verify_platform('scout', 'key', target, 'runtime', reference, 'amd64', 'sha256:abc')
+    assert result['reference'] == reference
+    assert result['manifest_digest'] == 'sha256:abc'
+    assert result['statuses'] == {'not_affected': 1}
 
 
 def test_investigations_are_retained():
