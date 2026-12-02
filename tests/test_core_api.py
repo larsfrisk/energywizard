@@ -95,5 +95,5 @@ def test_lyssnar_på_loopback_om_inget_annat_sägs():
 def test_motorn_publicerar_beslutet_och_startar_det_bara_på_begäran():
     src = open(os.path.join(os.path.dirname(__file__), "..", "smartbox", "main.py"), encoding="utf-8").read()
     assert "_core_api = core_api.from_env()" in src
-    assert '_core_api.publish("decision", contracts.decision_to_wire(gpm_actions))' in src
-    assert src.index("gpm_actions = _planner.evaluate(") < src.index('_core_api.publish("decision"')
+    assert '_core_api.publish("decision", contracts.decision_to_wire(actions))' in src and "_core_api_publish(gpm_actions) if _core_api else None" in src
+    assert src.index("gpm_actions = _planner.evaluate(") < src.index("_core_api_publish(gpm_actions)")

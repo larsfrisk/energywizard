@@ -1236,33 +1236,16 @@ def savings_api(request: Request):
 
 @app.get("/api/plan")
 def plan_api():
-    """Hem- och Plan-fliken: planen framåt i klartext (smartbox/plan_brief.py, samma som webben)."""
-    import nordpool
-    import plan_brief
-    now = dt.datetime.now(TZ)
-    with ENGINE.connect() as c:
-        prices = c.execute(text(
-            local_sql("SELECT time_start, sek_per_kwh FROM elpriser "
-            "WHERE time_start >= date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__ "
-            "ORDER BY time_start"))).fetchall()
-        try:
-            ev_rows = c.execute(text("SELECT car_id, t_slot, kw FROM ev_plan_slots")).fetchall()
-        except Exception:
-            c.rollback()
-            ev_rows = []
-        bat_rows = plan_brief.load_battery_rows(c)
-        ch = c.execute(text("SELECT cheap_hours_count FROM system_settings WHERE id = 1")).fetchone()
-        mode_row = c.execute(text("SELECT active_mode FROM sensor_log WHERE active_mode IS NOT NULL ORDER BY timestamp DESC LIMIT 1")).fetchone()
-        try:
-            import solar_days
-            sun = solar_days.load(c, now)
-        except Exception:
-            sun = None
-    brief = plan_brief.build_brief(now, [(r[0], float(r[1])) for r in prices if r[1] is not None],
-                                   [tuple(r) for r in ev_rows], nordpool.calculate_day_strategy,
-                                   int(ch[0]) if ch and ch[0] else 8, mode_row[0] if mode_row else None, battery_rows=[tuple(r) for r in bat_rows],
-                                   currency=nordpool.cost_settings()["currency"], symbol=nordpool.cost_settings()["symbol"])
-    return {"ok": True, **brief, "solar_days": sun}
+    """Hem- och Plan-fliken: planen framåt i klartext (smartbox/plan_brief.py, samma som webben). Räknas i smartbox/plan_service.py, och kan läsas från
+    Core-API:t i stället (steg 6b: EW_CORE_READ_PLAN=shadow|on, av som standard, med den gamla vägen som reserv)."""
+    import contracts
+    import core_read
+    import plan_service
+
+    def local(now=None):
+        with ENGINE.connect() as c:
+            return plan_service.compute(c, now)
+    return {"ok": True, **core_read.serve("plan", "plan", local, plain=contracts.plain)}
 
 
 @app.get("/api/journal")

@@ -132,8 +132,9 @@ Byggt i steg 5c: **release-manifestet** (`release-manifest.json`: repo, tagg, co
 | Delsteg | Innehåll | Status |
 | --- | --- | --- |
 | 6a | Core-API, skrivskyddat och av som standard (`EW_CORE_API=1` + `EW_CORE_API_TOKEN`): `/v1/health`, `/v1/snapshot`, `/v1/snapshot/<namn>`. Motorn publicerar sitt senaste beslut (`decision`, enligt planner-decision-kontraktet). Token krävs, 127.0.0.1 om inget annat anges, bara GET. | byggt, 8 tester, 5 mutationer fångas |
-| 6b | Fler ögonblicksbilder: pumpens läsningar, givare (inklusive vilka som saknas), elpris, laddplan, batteriplan. En per område, var och en med ett schema i `contracts/`. | |
-| 6c | Första området flyttas över: ett läsområde som både appen och webben har (se listan i inventeringen). Appen läser från Core-API:t och jämförs mot sitt gamla svar (`parity.py`) tills skillnaderna är noll, sedan byts vägen. | |
+| 6b | Första området flyttas över: **planen framåt i klartext** (`/api/plan`, finns i både appen och webben). Gemensam `smartbox/plan_service.py` (förut två nästan identiska implementationer), Core publicerar `plan` varje varv, och appen/webben läser via `smartbox/core_read.py` i tre lägen (`EW_CORE_READ_PLAN=off\|shadow\|on`, av som standard, med den gamla vägen som reserv). Skuggläget jämför mot Core för exakt samma tid (`computed_at`). | klart i koden, bevisat i test mot riktig databas; skuggläge i drift: se loggen |
+| 6b2 | Fler ögonblicksbilder: pumpens läsningar, givare (inklusive vilka som saknas), elpris, laddplan, batteriplan. En per område, var och en med ett schema i `contracts/`. | |
+| 6c | Byt vägen för planen: `EW_CORE_READ_PLAN=on` när skuggläget visat noll skillnader under några dygn. Sedan nästa område (se listan i inventeringen). | |
 | 6d | Skrivande kommandon (överstyrningar, knappar) går genom Core i stället för direkt mot Home Assistant. Kräver att motorn tar emot kommandon, och att säkerhetsspärrarna sitter i Core. Den delen kräver mest försiktighet. | |
 | 6e | WebSocket för liveflödet (nu SSE i appen). | |
 
