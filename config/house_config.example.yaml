@@ -260,6 +260,29 @@ spa:
 #           end: "09:00"
 #           temp_c: 21
 
+# --- Nattladdning för en box som bara kan på eller av (#645, t.ex. GARO GLB) ---
+# De billigaste hela timmarna mellan start och end slås på (ALWAYS_ON).
+# Övriga timmar, och dagtid, slås av (ALWAYS_OFF). Saknas ett pris i fönstret
+# skrivs inget. Under en vald timme krävs minst 6 A ledigt på säkringen.
+# control false skriver inget och visar läget i skuggläget. Sätt control: true
+# när det ser rätt ut. amps är boxens egen ström, så den inte stänger av sig
+# själv för att den syns på elmätaren. power är valfri och används i stället
+# när den finns.
+# night_charge:
+#   enabled: true
+#   control: false
+#   boxes:
+#     - name: GARO
+#       entity: sensor.garo_garo
+#       service: garo_wallbox.set_mode
+#       on: ALWAYS_ON
+#       off: ALWAYS_OFF
+#       hours: 5
+#       start: "22:00"
+#       end: "06:00"
+#       amps: 16
+#       phases: 3
+
 # --- Huvudsäkring ---
 fuse:
   main_fuse_a: 25
