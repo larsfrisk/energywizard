@@ -22,6 +22,45 @@ def test_area_and_month_follow_swedish_calendar(at, country, area, expected):
     assert support.eligible_area({"country": country, "area": area}, datetime.fromisoformat(at)) == expected
 
 
+def test_rate_from_average_is_the_covered_share_above_the_threshold():
+    assert support.rate_from_average(1.75) == pytest.approx(0.225)
+    assert support.rate_from_average(1.50) == 0
+    assert support.rate_from_average(1.20) == 0
+    assert support.rate_from_average(None) is None
+    assert support.rate_from_average(float("nan")) is None
+
+
+def test_comfort_setpoint_shrinks_the_drop_and_leaves_the_hour_alone():
+    """22 °C komfort, 20 °C sparläge, 2 kr och 0,225 kr stöd: sänkningen blir 1,8 °C, 20,2 °C."""
+    assert support.comfort_setpoint(22, 20, 2.0, 0.225) == 20.2
+    assert support.comfort_setpoint(34, 32, 2.5, 0.225) == 32.2
+    assert support.comfort_setpoint(22, 20, 0.10, 0.225) == 22.0   # stödet täcker hela timpriset
+    assert support.comfort_setpoint(22, 20, 2.0, 0) == 20
+    assert support.comfort_setpoint(22, 20, 2.0, None) == 20
+    assert support.comfort_setpoint(22, 20, None, 0.225) == 20
+    assert support.comfort_setpoint(20, 22, 2.0, 0.225) == 22       # ingen sänkning att mildra
+
+
+def test_cached_rate_skips_the_network_outside_the_proposal_and_reuses_a_rate(monkeypatch):
+    support._rate_cache.clear()
+    now = datetime(2026, 1, 15, 12, tzinfo=support.STOCKHOLM)
+    calls = []
+
+    def average(area, start, end):
+        calls.append((area, start, end))
+        return 1.75
+
+    assert support.cached_rate({"country": "SE", "area": "SE3"}, now, average=average) is None
+    assert calls == []
+    december = datetime(2026, 12, 3, 12, tzinfo=support.STOCKHOLM)
+    assert support.cached_rate({"country": "SE", "area": "SE3"}, december, average=average) == pytest.approx(0.225)
+    assert support.cached_rate({"country": "CZ", "area": "SE3"}, december, average=average) is None
+    assert len(calls) == 1
+    assert support.cached_rate({"country": "SE", "area": "SE3"}, december, average=average) == pytest.approx(0.225)
+    assert len(calls) == 1
+    support._rate_cache.clear()
+
+
 def test_estimate_caps_measured_grid_import_and_clamps_rate():
     assert support.estimate_kr(1.75, 1000) == 225
     assert support.estimate_kr(1.75, 6200) == 1125
