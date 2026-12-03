@@ -1288,11 +1288,28 @@ function yearUseHtml(d) {
       : `${fmt(d.forecast.low, 0, "")}–${fmt(d.forecast.high, 0, " kWh")}`)
     : "–";
   const cell = (v) => v == null ? "–" : fmt(v, 0, "");
-  const rows = (d.months || []).map((m) => `<tr>
+  const money = (cost) => {
+    if (!cost) return "";
+    const bits = [];
+    if (cost.bought_kwh != null) bits.push(fmt(cost.bought_kwh, 1, " köpt"));
+    if (cost.cost_kr != null) bits.push(fmt(cost.cost_kr, 2, " kr"));
+    return bits.length ? `<div class="note">${bits.join(" · ")}</div>` : "";
+  };
+  const partCell = (kwh, cost) => (kwh == null && !money(cost)) ? "–" : `${cell(kwh)}${money(cost)}`;
+  const partLabel = (kwh, cost) => {
+    if (kwh == null) return "–";
+    return fmt(kwh, 0, " kWh") + (cost && cost.cost_kr != null ? " · " + fmt(cost.cost_kr, 2, " kr") : "");
+  };
+  const rows = (d.months || []).map((m) => {
+    const c = m.costs || {};
+    return `<tr>
     <td>${_MONTHS[m.month - 1]}</td><td>${cell(m.used_kwh)}</td><td>${cell(m.bought_kwh)}</td>
-    <td>${cell(m.ev_kwh)}</td><td>${cell(m.pump_kwh)}</td><td>${cell(m.spa_kwh)}</td><td>${cell(m.other_kwh)}</td></tr>`).join("");
+    <td>${partCell(m.ev_kwh, c.ev)}</td><td>${partCell(m.pump_kwh, c.pump)}</td><td>${partCell(m.hot_water_kwh, c.hot_water)}</td>
+    <td>${partCell(m.spa_kwh, c.spa)}</td><td>${partCell(m.other_kwh, c.other)}</td></tr>`;
+  }).join("");
   const parts = d.parts || {};
-  const partSum = ["ev_kwh", "pump_kwh", "spa_kwh", "other_kwh"].reduce((s, k) => s + (parts[k] || 0), 0) || 1;
+  const costs = parts.costs || {};
+  const partSum = ["ev_kwh", "pump_kwh", "hot_water_kwh", "spa_kwh", "other_kwh"].reduce((s, k) => s + (parts[k] || 0), 0) || 1;
   const winter = (d.winters || []).map((w) => `<div class="note">${esc(w.label)}: ${w.months.map((m) => `${_MONTHS[m.month - 1]} ${cell(m.used_kwh)}`).join(" · ")}</div>`).join("");
   return `<div class="card" style="margin-bottom:16px">
     <h2>📅 <span>Årets förbrukning</span></h2>
@@ -1302,16 +1319,19 @@ function yearUseHtml(d) {
       ${statTile("Köpt", fmt(d.bought_kwh, 0, " kWh"))}
       ${statTile("Prognos för hela året", forecast)}
     </div>
-    <div class="note" style="margin-top:8px">En månad utan mätning är tom, inte noll. Prognosen jämför årets färdiga månader med samma månader tidigare år och visar lägsta och högsta. Fördelningen finns bara från den dag den började loggas.</div>
+    <div class="note" style="margin-top:8px">En månad utan mätning är tom, inte noll. Prognosen jämför årets färdiga månader med samma månader tidigare år och visar lägsta och högsta. Fördelningen finns bara från den dag den började loggas. Köpt el och kostnad följer priset de minuterna. Saknas priset är kostnaden tom. Varmvatten kommer från sin egen mätare och tas ur övrigt.</div>
     <div style="margin-top:10px">
-      ${barRow("🚗 Elbil", (parts.ev_kwh || 0) / partSum * 100, fmt(parts.ev_kwh, 0, " kWh"))}
-      ${barRow("♨️ Värmepump", (parts.pump_kwh || 0) / partSum * 100, fmt(parts.pump_kwh, 0, " kWh"))}
-      ${barRow("🛁 Spabad", (parts.spa_kwh || 0) / partSum * 100, fmt(parts.spa_kwh, 0, " kWh"))}
-      ${barRow("❓ Övrigt", (parts.other_kwh || 0) / partSum * 100, fmt(parts.other_kwh, 0, " kWh"))}
+      ${barRow("🚗 Elbil", (parts.ev_kwh || 0) / partSum * 100, partLabel(parts.ev_kwh, costs.ev))}
+      ${barRow("♨️ Värmepump", (parts.pump_kwh || 0) / partSum * 100, partLabel(parts.pump_kwh, costs.pump))}
+      ${barRow("🚿 Varmvatten", (parts.hot_water_kwh || 0) / partSum * 100, partLabel(parts.hot_water_kwh, costs.hot_water))}
+      ${barRow("🛁 Spabad", (parts.spa_kwh || 0) / partSum * 100, partLabel(parts.spa_kwh, costs.spa))}
+      ${barRow("❓ Övrigt", (parts.other_kwh || 0) / partSum * 100, partLabel(parts.other_kwh, costs.other))}
     </div>
+    <div style="overflow-x:auto">
     <table style="width:100%;margin-top:12px;font-size:.85rem;border-collapse:collapse">
-      <thead><tr><th></th><th>Använt</th><th>Köpt</th><th>Elbil</th><th>Värmepump</th><th>Spabad</th><th>Övrigt</th></tr></thead>
+      <thead><tr><th></th><th>Använt</th><th>Köpt</th><th>Elbil</th><th>Värmepump</th><th>Varmvatten</th><th>Spabad</th><th>Övrigt</th></tr></thead>
       <tbody>${rows}</tbody></table>
+    </div>
     <h2 style="margin-top:14px">Vinter, november till mars</h2>
     ${winter || `<div class="note">Ingen vinter är loggad än.</div>`}
   </div>`;
