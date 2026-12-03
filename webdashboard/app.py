@@ -2563,6 +2563,7 @@ def _build_house_config_yaml(sel: dict) -> str:
             _cid = charger.get("charger_id") if charger_driver == "easee" else None
             lines.append(f"      id: {_cid or charger.get('device_name') or car_id + '_laddare'}")
             lines.append(f"      driver: {charger_driver}  # ihopparningen bil<->laddare är en gissning (ordning på vad du kryssade i) - dubbelkolla den")
+            lines.append("      # vehicle_entity: input_text.laddbox_bil  # valfritt: tillståndet är bilens id eller namn. Tomt = ingen känd bil, ingen gissning")
             if charger_driver == "easee" and not _cid:
                 lines.append("      # FYLL I id: laddboxens serienummer (t.ex. EH123456), står i Easee-appen och i ström-sensorns attribut 'id'")
             if charger_driver == "easee" and charger.get("enable_switch"):
