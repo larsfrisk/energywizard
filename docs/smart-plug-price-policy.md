@@ -79,7 +79,7 @@ ownership, so a plug left off stays off until someone turns it on. Shadow mode
 still sends no plug calls.
 
 This is a price-policy milestone, not the complete #217 feature. It does not infer
-occupancy, handle room/vacation policies, calculate savings, coordinate fuse/phase
+occupancy, handle room/vacation policies, show a savings dashboard, coordinate fuse/phase
 restoration budgets, or provide setup/status dashboard controls. No runtime device
 has been tested or enrolled by this change.
 Optional `occupied`, `home` and `vacation` add a log line. They switch a relay
@@ -112,6 +112,17 @@ Shadow mode sends no plug calls.
 Invalid occupancy settings disable the notes and this switch, and leave the
 price policy running.
 
+While a plug stays off because EnergyWizard turned it off, and that plug has a power
+sensor, the last finite reading taken while the switch was on is an estimate of the
+power it is not using. Each following minute, at most three minutes at a time, adds
+that power and the same minutes times the current import price. A log line names the
+plug when the estimate has grown by 0.1 kWh. The amount is in the same currency as
+the price. A longer gap, a missing or non-finite price, a missing power reading, a
+plug that was already off, a paused device or shadow mode adds nothing for that gap.
+A reading of 0 W while the plug is off does not replace the last on-reading. The
+estimate does not change any switching. Restart clears it.
+
 This is a price-policy milestone, not the complete #217 feature. It does not learn
-standby power, calculate savings, coordinate fuse/phase restoration budgets, or provide
-setup/status dashboard controls. No runtime device has been tested or enrolled by this change.
+standby power, coordinate fuse/phase restoration budgets, or provide setup/status
+dashboard controls. The avoided-energy lines above are an estimate in the log, not
+that dashboard. No runtime device has been tested or enrolled by this change.
