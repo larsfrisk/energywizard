@@ -31,6 +31,11 @@ The ceiling governs EW's requests and planning; inverter-native limits and the
 driver's supported intents still apply. An unsupported idle cannot be represented
 as a guaranteed physical stop, and export safeguards remain in force.
 
+Explicit `battery.max_charge_w` and `battery.max_discharge_w` set the power used
+to plan each direction. For an unspecified direction, EW uses the learned
+sustained rate when available, then falls back to `max_power_w`. Live charging
+feedback can still reduce the schedule's estimate while charging is underway.
+
 ## Scheduled hot-water load
 
 The active battery planner can include the bounded hot-water owner's future load:
