@@ -1,0 +1,1 @@
+- **Skrivningar medan Home Assistant startar om (#629).** Svar 502, 503 och 504 från proxyn räknas som drift, samma som när läsningen väntar på omstart. De blir en varning i stället för ett felärende. En nekad token, en saknad entitet och HTTP 500 är kvar som fel.

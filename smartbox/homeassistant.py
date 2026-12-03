@@ -297,11 +297,14 @@ def update_states():
 def _fail(text: str, err) -> None:
     """Fångat undantag i en skrivfunktion: nätverksfel mot HA (nere, omstart, ogiltig adress, timeout) är drift, inte ett
     programfel - ⚠️ så att de inte blir GitHub-ärenden (#588-#595: ConnectionError och InvalidURL i toggle_spa_plug,
-    set_gecko_*, set_solaredge_limit). Övriga fel förblir ❌."""
+    set_gecko_*, set_solaredge_limit). Supervisor-proxyns 502/503/504 är samma drift som vid läsning (#629): HA är
+    inte uppe än. HTTP 401/404/500 förblir ❌. HTTPError är OSError, men bara gateway-svaren räknas som drift."""
     try:
-        net = isinstance(err, (requests.ConnectionError, requests.Timeout, requests.exceptions.InvalidURL,
-                               requests.exceptions.InvalidSchema, requests.exceptions.MissingSchema,
-                               requests.exceptions.ChunkedEncodingError, ConnectionError, TimeoutError))   # HTTPError (401/500) är OSError, men inte drift
+        status = getattr(getattr(err, "response", None), "status_code", None)
+        net = status in (502, 503, 504) or isinstance(err, (
+            requests.ConnectionError, requests.Timeout, requests.exceptions.InvalidURL,
+            requests.exceptions.InvalidSchema, requests.exceptions.MissingSchema,
+            requests.exceptions.ChunkedEncodingError, ConnectionError, TimeoutError))
     except Exception:
         net = False
     print(f"{'⚠️' if net else '❌'} {text}")
