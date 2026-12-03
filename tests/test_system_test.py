@@ -41,6 +41,27 @@ def test_batteri_som_inte_laddar_blir_ett_fel_med_forklaring():
     assert steps[1]["secs"] >= st.STEP_S - st.POLL_S                 # provade hela tiden innan det gav upp
 
 
+def test_supervised_commission_checks_target_and_allows_a_fresh_retry_window():
+    clock = Clock()
+    attempts = []
+
+    def supervise(intent, watts):
+        if clock() == 60:
+            attempts.append((intent, watts))
+            return 'retried'
+        return None
+
+    def read_power():
+        return 300 if clock() < 130 else 935
+
+    steps = st.run_steps({'charge'}, 60, 20, 1000, lambda *_: True, read_power,
+                         clock.sleep, clock, lambda *_: None, supervise=supervise)
+    assert attempts == [('charge', 1000)]
+    assert steps[0]['ok'] is True
+    assert steps[0]['measured_w'] == 935
+    assert steps[0]['secs'] == 140
+
+
 def test_steg_som_inte_gar_att_prova_hoppas_over():
     full, _ = _run({"hold": [0, 0]}, soc=99)
     assert [s["ok"] for s in full] == [True, None, None] or full[1]["ok"] is None

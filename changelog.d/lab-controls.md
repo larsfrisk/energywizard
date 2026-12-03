@@ -1,0 +1,2 @@
+- **Ferroamp och NIBE.** Valbart delat Ferroamp-kommandoläge med verifierad återlämning och uppföljning av levererad effekt. NIBE får valbar styrning av rumsuppvärmning via gradminuter och bättre återhämtning för schemalagt varmvatten.
+- **Batteriplan och översikt.** Beräknat elstöd kan väljas i batteriplaneringen. Planen visar kommande varmvattenkörningar och Nuläget visar batteriets schema.

@@ -292,7 +292,7 @@ def describe(model):
         if "efficiency" not in use and need else ""
     if not parts:
         return pending or "Lär sig fortfarande."
-    return ("Inlärt: " + ", ".join(parts) + "." + (" " + pending if pending else "")).strip()
+    return " · ".join(["Inlärt", *parts]) + "." + (" " + pending if pending else "")
 
 
 # ---------------------------------------------------------------- databas (main.py)

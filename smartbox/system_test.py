@@ -30,6 +30,8 @@ import threading
 import time
 from datetime import datetime
 
+from battery_follow import target_tolerance_w
+
 OVERRIDE_REQ = "system_test_request"
 OVERRIDE_STATUS = "system_test_status"
 SETTING_RESTORE = "system_test_restore"
@@ -86,7 +88,8 @@ def skip_reason(intent: str, soc, reserve_soc) -> str | None:
     return None
 
 
-def run_steps(intents, soc, reserve_soc, max_w, apply_fn, read_fn, sleep, clock, publish, poll_s=POLL_S, step_s=STEP_S):
+def run_steps(intents, soc, reserve_soc, max_w, apply_fn, read_fn, sleep, clock, publish, poll_s=POLL_S,
+              step_s=STEP_S, supervise=None):
     """Kör stegen och returnerar listan med resultat. apply_fn(intent, power_w)->bool, read_fn()->(effekt W, + = laddar) eller None."""
     steps = []
     power = float(min(max_w or MAX_W, MAX_W))
@@ -111,12 +114,26 @@ def run_steps(intents, soc, reserve_soc, max_w, apply_fn, read_fn, sleep, clock,
             publish(steps, intent)
             continue
         run, best = 0, None
-        while clock() - t0 < step_s:
+        deadline = t0 + step_s
+        recovered = False
+        while clock() < deadline:
             sleep(poll_s)
             w = read_fn()
             if w is not None and (best is None or (abs(w) > abs(best) if intent != "hold" else abs(w) < abs(best))):
                 best = w
-            run = run + 1 if satisfied(intent, w) else 0
+            follows = satisfied(intent, w)
+            if supervise is not None and intent in ('charge', 'discharge'):
+                direction_w = w if intent == 'charge' else -w if w is not None else None
+                follows = direction_w is not None and abs(direction_w - power) <= target_tolerance_w(power)
+                recovery = supervise(intent, power)
+                if recovery == 'stopped':
+                    break
+                if recovery == 'retried' and not recovered:
+                    recovered = True
+                    deadline = clock() + step_s
+                    best, run = None, 0
+                    continue
+            run = run + 1 if follows else 0
             if run >= CONSEC:
                 break
         ok = run >= CONSEC
@@ -396,9 +413,19 @@ def start(ctx, selected, set_override, ew_settings, shadow_mod, sleep=time.sleep
                         def pub_b(rows, cur):
                             body["steps"][base:] = [dict(x, id="battery:" + x["intent"], name="Batteri: " + x["name"]) for x in rows]
                             publish(step=cur)
+                        def read_battery_power():
+                            nonlocal stt
+                            stt = drv.read_state() or {}
+                            w = stt.get("power_w")
+                            return float(w) if isinstance(w, (int, float)) and w == w else None
+
+                        supervise = None
+                        if getattr(drv, 'command_transport', None) == 'modbus_mqtt_auto':
+                            def supervise(intent, watts):
+                                return drv.supervise_power(intent, watts, stt)
+
                         rows = run_steps(intents, stt.get("soc_pct"), cfg.get("reserve_soc"), cfg.get("max_power_w"), bat["apply"],
-                                         read_fresh(lambda: (lambda w: float(w) if isinstance(w, (int, float)) and w == w else None)(
-                                             (drv.read_state() or {}).get("power_w"))), sleep, clock, pub_b)
+                                         read_fresh(read_battery_power), sleep, clock, pub_b, supervise=supervise)
                         pub_b(rows, None)
                         restored = False
                         try:

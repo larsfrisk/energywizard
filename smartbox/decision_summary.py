@@ -16,6 +16,7 @@ Testas i tests/test_decision_summary.py, även mot riktiga gpm.py-utvärderingar
 """
 
 import re
+from datetime import datetime
 
 # (nyckel, ikon, etikett, taggar). Ordningen = visningsordningen.
 DEVICES = [
@@ -61,7 +62,7 @@ def _lock_note(line):
     return "Anti-Short-Cycle" in text or "Byter läge till" in text
 
 
-def summarize(log_lines, actions=None):
+def summarize(log_lines, actions=None, *, hot_water=None, now=None):
     """{'headline': str, 'items': [{'key', 'icon', 'label', 'text'}]} ur gpm.py:s logg."""
     latest = {}
     for line in log_lines or []:
@@ -73,6 +74,18 @@ def summarize(log_lines, actions=None):
             key = "elbil"
         if key and text:
             latest[key] = _tidy(text)
+
+    if hot_water is not None:
+        state = hot_water.get("state")
+        if state == "planned" and hot_water["start"] >= now.timestamp():
+            start = datetime.fromtimestamp(hot_water["start"], now.tzinfo)
+            latest["varmvatten"] = f"Varmvatten planerat till {start:%d/%m} kl {start:%H:%M}."
+        elif state == "planned" or state == "start_pending":
+            latest["varmvatten"] = "Varmvatten väntar på bekräftad start."
+        elif state == "active":
+            latest["varmvatten"] = "Varmvattenboost är bekräftad."
+        else:
+            latest["varmvatten"] = "Ingen starttid bekräftad för varmvatten."
 
     actions = actions or {}
     items = []

@@ -83,6 +83,7 @@ import ramp_budget     # #399: beviljade ökningar som ännu inte syns i mätnin
 import water_setpoints  # Varmvattnets start/stopp: stoppet aldrig under normal, kontroll efter skrivning
 import hot_water_monitor  # Default-off advisory shadow monitor; no device writes
 import hot_water_runtime  # Explicit opt-in bounded local boost owner
+import nibe_space_heating
 import hot_water_reservations
 import hot_water_status
 import hot_water_hygiene
@@ -433,6 +434,11 @@ last_sent_water          = None
 water_sp = water_setpoints.WaterSetpoints()
 _hot_water_monitor = hot_water_monitor.Monitor()
 _hot_water_runtime = hot_water_runtime.Runtime()
+_space_heat = nibe_space_heating.Control(
+    (house_cfg.get('heat_pump') or {}).get('nibe_space_heating'),
+    load=lambda: _ew_settings.get('nibe_space_heating_last_command'),
+    save=lambda command: _ew_settings.update(nibe_space_heating_last_command=command),
+)
 _hot_water_status = hot_water_status.Publisher()
 _battery_shadow_monitor = battery_shadow.Monitor()
 last_sent_spa_target     = None
@@ -2453,11 +2459,19 @@ while True:
             battery_state = {}
             _battery["decision_rule"] = None
             try:
+                _battery_released = not system_test.active() and battery_driver.watchdog()
+                if _battery_released:
+                    _battery.update(last=None, at=None)
                 battery_state = _battery_early or battery_driver.read_state() or {}   # redan läst ovan (husets förbrukning)
-                battery_cfg = battery_limits.resolve(house_config.battery_settings(house_cfg), _ew_settings.load())
+                _battery_settings = _ew_settings.load()
+                battery_cfg = battery_limits.resolve(house_config.battery_settings(house_cfg), _battery_settings)
                 _limits_key = (battery_cfg['normal_max_soc'], battery_cfg['discharge_floor_soc'])
                 if _battery.get('limits_key') != _limits_key:
                     _battery.update(plan=None, plan_at=None, limits_key=_limits_key)
+                _support_key = (_battery_settings.get("battery_support_arbitrage") is True
+                                and _battery_settings.get("battery_allow_export", battery_cfg.get("allow_export", True)) is not False)
+                if _battery.get("support_key") != _support_key:
+                    _battery.update(plan=None, plan_at=None, support_key=_support_key)
                 if hasattr(battery_driver, 'configure_limits'):
                     battery_driver.configure_limits(*_limits_key)
                 _water_reservation = hot_water_reservations.window(_hot_water_runtime, house_cfg, time.time())
@@ -2509,7 +2523,7 @@ while True:
                                                                                  grid_limit_kw=_plan_grid_limit_kw()),
                                                                              dynamic_base_load_profile, battery_driver.supported_intents(),
                                                                              soc_evidence=battery_state,
-                                                                             hot_water=_water_reservation)
+                                                                             hot_water=_water_reservation, support_fuse_a=_fuse_cfg.get("fuse_a"))
                                 _battery["plan_at"] = now
                             except Exception as _pe:
                                 print(f"⚠️ Batteriplanen hoppade över: {_pe}")
@@ -2544,6 +2558,7 @@ while True:
                         "prices_rest_of_day": (all_prices or [])[_q:],
                         "planned_action": (_bplan or {}).get("action_now"), "plan_saving_kr": (_bplan or {}).get("saving_kr"),
                         "planned_power_w": (_bplan or {}).get("power_now_w"),
+                        "support_credit_kr_per_kwh": (_bplan or {}).get("support_credit_kr_per_kwh"),
                         "balance_target_soc": (_bplan or {}).get("balance_target_soc") if _balance["request"] else None,
                         "balance_hold_now": (_bplan or {}).get("balance_hold_now") if _balance["request"] else False,
                         "learned_note": _battery_note(_battery["model"], (_bplan or {}).get("live_charge_note")),
@@ -2571,7 +2586,7 @@ while True:
                     battery_driver.set_balancing(_bdec.get("rule") == "balance")
                     if battery_control.keepalive_allowed(_bdec.get("rule"), _battery.get("last")) and not system_test.active():
                         battery_driver.refresh()       # håller pågående tvångsladdning och reservnivåns håll vid liv (Solis RC m.fl.)
-                    if not system_test.active() and battery_control.should_apply(    # pausas medan systemtestet pågår
+                    if not _battery_released and not system_test.active() and battery_control.should_apply(    # pausas medan systemtestet pågår
                             _bdec, _battery["last"], _battery["at"], now, battery_cfg["min_change_minutes"]):
                         if battery_commands.apply(_battery_commands, battery_driver, _bdec["intent"], _bdec.get("power_w")):
                             if _bdec["intent"] == "charge" and (not shadow.active() or getattr(battery_driver, '_live_in_shadow', False) is True):
@@ -2579,6 +2594,10 @@ while True:
                                                         - max(0.0, float(battery_state.get("power_w") or 0.0))) / 230.0 / battery_cfg["phases"])
                             _battery.update(last=_bdec, at=now)
                             print(f"🔋 Batteri: {_bdec['intent']} - {_bdec['reason']}")
+                    if (not _battery_released and not system_test.active()
+                            and _bdec.get('rule') not in battery_control.SAFETY_RULES
+                            and hasattr(battery_driver, 'supervise_power')):
+                        battery_driver.supervise_power(_bdec['intent'], _bdec.get('power_w'), battery_state)
                     _battery["decision_rule"] = _bdec.get("rule")
                     if _battery_commands.current:
                         try:
@@ -2587,21 +2606,27 @@ while True:
                         except Exception:
                             pass  # Observability must not change existing follow/control behavior.
                     # Följer batteriet det vi säger åt det? (battery_follow.py) - visas i appen/webben, notis vid avvikelse
-                    if battery_cfg["control"] == "styr" and _battery.get("last"):
+                    _hub_maintenance = getattr(battery_driver, "hub_maintenance_active", lambda: False)()
+                    if _hub_maintenance:
+                        _battery_follow.step(None, None, None, None, None, time.time())
+                        _st, _txt, _new = "maintenance", "", False
+                    elif battery_cfg["control"] == "styr" and _battery.get("last"):
                         _bl = _battery["last"]
                         _st, _txt, _new = _battery_follow.step(_bl.get("intent"), _bl.get("power_w"), battery_state.get("power_w"),
                                                               battery_state.get("soc_pct"), battery_cfg.get("reserve_soc"), time.time(),
                                                               battery_state.get("available_charge_w"), battery_state.get("available_discharge_w"))
-                        _stored = json.dumps({"status": _st, "text": _txt}, ensure_ascii=False) if _st in ("not_following",) else "ok"
                         _journal.append(control_journal.check_battery(_st, _txt, _bl.get("intent")))
-                        if _stored != _battery.get("follow_stored"):
-                            logger.set_override("battery_follow", _stored)
-                            _battery["follow_stored"] = _stored
-                        if _new:
-                            print(f"🔋⚠️ Batteriet följer inte: {_txt}")
-                            notifier.send_emil("🔋 Husbatteriet gör inte som det blir tillsagt",
-                                               f"{_txt} Batteriet har inte sagt varför - kolla dess app eller display. "
-                                               f"EnergyWizard fortsätter försöka.", key="batteri")
+                    else:
+                        _st, _txt, _new = None, "", False
+                    _stored = json.dumps({"status": _st, "text": _txt}, ensure_ascii=False) if _st in ("maintenance", "not_following") else "ok"
+                    if _stored != _battery.get("follow_stored"):
+                        logger.set_override("battery_follow", _stored)
+                        _battery["follow_stored"] = _stored
+                    if _new:
+                        print(f"🔋⚠️ Batteriet följer inte: {_txt}")
+                        notifier.send_emil("🔋 Husbatteriet gör inte som det blir tillsagt",
+                                           f"{_txt} Batteriet har inte sagt varför - kolla dess app eller display. "
+                                           f"EnergyWizard fortsätter försöka.", key="batteri")
                 _balance_text = battery_balance.display(_balance, _bplan, _bdec, _battery.get("last")) if battery_cfg["balance"]["enabled"] else ""
                 _battery["balance_active"] = _balance_text == battery_balance.MESSAGES["active"]
                 if _battery.get("balance_text") != _balance_text:
@@ -2610,11 +2635,6 @@ while True:
             except Exception as _be:
                 print(f"⚠️ Batteribeslutet hoppade över: {_be}")
             ai_thoughts_list = gpm_actions["log"].copy()
-            # Förut: loggens SISTA rad - nästan alltid effektvaktens "Peak Shaving är inaktiverat". Nu en
-            # rubrik + en mening per enhet om vad som görs och varför (decision_summary.py).
-            _summary = decision_summary.summarize(gpm_actions["log"], gpm_actions)
-            current_decision = _summary["headline"]
-            current_decision_items = _summary["items"]
             
             # EV-laddning: generisk loop över car_ids (Steg 4:4) - ersätter de tidigare
             # duplicerade nissan/tesla-blocken. gpm_actions['ev'][car_id] byggs redan
@@ -2796,7 +2816,7 @@ while True:
                 elif last_sent_temp != current_chosen_temp:
                     needs_update = True
                 
-                if needs_update and not system_test.active():          # pausas medan systemtestet provar börvärdet
+                if needs_update and not system_test.active() and not _space_heat.owns_room_control:
                     print(f"🔧 Sätter pumpens måltemp till {current_chosen_temp/10.0}°C...")
                     # Drivrutinerna tar °C (HeatPumpDriver.set_room_temp); current_chosen_temp är i tiondelar (issue #151:
                     # NIBE/myUplink/climate fick 200 °C i stället för 20,0). Thermia räknar om till tiondelar själv.
@@ -3040,6 +3060,7 @@ while True:
             # ============================================================
             # Bounded local hot-water owner: after EV/battery grants so the
             # same measured headroom is not allocated twice in this loop.
+            _hw_summary_status = None
             if _hw_selected or _hot_water_runtime.controller is not None:
                 try:
                     _hw_cfg = ((house_cfg.get("heat_pump") or {}).get("hot_water_control") or {})
@@ -3061,17 +3082,58 @@ while True:
                     if (not _hw_owned and _hot_water_runtime.controller is not None and
                             _hot_water_runtime.controller.state.get("phase") in {"start_pending", "active"}):
                         _ramp.grant("hot_water", _hw_cfg["comfort_policy"]["electrical_power_kw"] * 1000 / 230)
-                except Exception:
+                except Exception as exc:
+                    if not _hot_water_runtime.failed:
+                        print(f'Hot-water engine integration blocked ({type(exc).__name__})')
                     _hot_water_runtime.failed = True
                     _hot_water_runtime.report = {"state": "unavailable"}
                 if _hw_selected:
+                    _hw_summary_status = {}
                     try:
+                        _hw_summary_status = hot_water_status.snapshot(_hot_water_runtime, time.time()) or {}
                         _hot_water_status.submit(_hot_water_runtime, time.time())
                     except Exception:
                         pass  # Status expires; publication cannot change control.
 
             # 🔧 KVARTS-TASK – Exekvera modbus & tyngre uppgifter
             # ============================================================
+            _summary = decision_summary.summarize(gpm_actions["log"], gpm_actions,
+                                                  hot_water=_hw_summary_status, now=now)
+            current_decision = _summary["headline"]
+            current_decision_items = _summary["items"]
+            if _space_heat.enabled:
+                try:
+                    _space_kw = _space_heat.cfg.get('start_power_kw')
+                    _space_guard = (nibe_space_heating.finite(_space_kw) and 0 < _space_kw <= 15
+                        and hot_water_runtime.permitted(
+                            meter_fresh=_meter_ok_at['t'] is not None and 0 <= time.time() - _meter_ok_at['t'] < 120,
+                            fuse_fresh=fuse_model.is_fresh(), currents=fuse_model.last_a(), filtered=fuse_model.filtered_a(),
+                            fuse_a=_fuse_cfg['fuse_a'], margin_a=_fuse_cfg['margin_a'] + _ramp.pending_a('space_heat'),
+                            peak_ok=not bool(cfg.get('peak_shaving_enabled', True)) or
+                                float(consumed_kwh_this_hour) < float(allowed_kwh_now), additional_kw=_space_kw))
+                    _water_cycle = (_hot_water_runtime.controller.state if _hot_water_runtime.controller else {})
+                    _space_report = _space_heat.tick(
+                        homeassistant._states_cache if homeassistant.last_update_ok else {}, now=time.time(),
+                        price=smart_plugs.policy_price(current_price, strategy, now, nordpool.planning_buy_price),
+                        indoor=indoor_temp, target=current_chosen_temp / 10.0, shadow=shadow.active(),
+                        plan_price_high=(gpm_actions.get('space_heat_price_high') is True and current_mode == 'EXPENSIVE'
+                                         and all_overrides.get('heat', 'auto') == 'auto'),
+                        plan_indoor_min=cfg.get('indoor_min', 19.0),
+                        heat_allowed=(ov_smart_mode != 'manual' and all_overrides.get('heat') != 'off'
+                                      and not away_mode_enabled and not system_test.active()),
+                        hot_water_busy=(_hw_manual or _hw_hygiene or _hw_data.get('hot_water_boost_active') is True
+                            or _water_cycle.get('phase') in ('active', 'release_pending')),
+                        hot_water_start_pending=_water_cycle.get('phase') == 'start_pending',
+                        start_allowed=_space_guard, write=homeassistant.set_number_once)
+                    if _space_report in ('degree_minutes_sent', 'degree_minutes_transport_unconfirmed') and _space_heat.pending[3] is True:
+                        _ramp.grant('space_heat', _space_kw * 1000 / 230)
+                except Exception:
+                    _space_heat.failed = True
+                    _space_report = 'unavailable'
+                if _space_report != _space_heat.last_report:
+                    print(f'NIBE space heating: {_space_report}')
+                    _space_heat.last_report = _space_report
+
             if current_quarter != last_quarter:
                 if pump_operating_mode_from_pump == 0 and last_sent_operating_mode is not None and last_sent_operating_mode != 0:
                     warning_msg = f"🚨 VARNING: Pumpens driftläge är 0 (All off) men förväntade {last_sent_operating_mode}."
@@ -3256,7 +3318,10 @@ while True:
                 del _pv_hist[:-5]
                 _pv_frozen = len(_pv_hist) == 5 and len(set(_pv_hist)) == 1 and _pv_hist[0] > 0
                 _meter_frozen = _meter_freeze.frozen(avg_net, (avg_hl1, avg_hl2, avg_hl3), time.time())
-                _lc = health.load_check(_total_w, _known_w, avg_net, (avg_hl1, avg_hl2, avg_hl3), _pv_frozen, meter_frozen=_meter_frozen)
+                _lc = health.load_check(
+                    _total_w, _known_w, avg_net, (avg_hl1, avg_hl2, avg_hl3), _pv_frozen,
+                    meter_frozen=_meter_frozen, hot_water_expected=_hot_water_runtime.heating_expected(time.time()),
+                )
                 _unexpl_w = _lc["unexplained_w"]
                 logger.log_load_breakdown(_total_w, _ev_w, _pump_w, _spa_w, _unexpl_w, extra=_extra)
                 # Oförklarad-last-notis – OBEROENDE av peak-shaving. >2 kW oförklarat i 10+ min,

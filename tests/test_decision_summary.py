@@ -2,6 +2,7 @@
 import os
 import sys
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "smartbox")))
 
@@ -14,6 +15,18 @@ LOG = [
     "🛑 Prio 5 (HUS): För varmt inne (22.6°C >= 22.5°C). Mjukt kompressor-stopp aktiverat (-3.5°C).",
     "💡 Prio 10 (PEAK): Peak Shaving är inaktiverat av användaren. Skyddar ej effekttak.",
 ]
+
+
+def test_native_hot_water_schedule_overrides_legacy_failsafe_message():
+    tz = ZoneInfo("Europe/Stockholm")
+    now = datetime(2026, 11, 26, 19, tzinfo=tz)
+    start = datetime(2026, 11, 27, 0, tzinfo=tz).timestamp()
+    logs = ["💧 Prio 6 (VV-FAILSAFE): Tvingar varmvatten!"]
+    assert summarize(logs)["items"][0]["text"] == "Tvingar varmvatten!"
+    state = {"state": "planned", "start": start}
+    assert summarize(logs, hot_water=state, now=now)["items"][0]["text"] == "Varmvatten planerat till 27/11 kl 00:00."
+    assert summarize(logs, hot_water={"state": "start_pending"}, now=now)["items"][0]["text"] == "Varmvatten väntar på bekräftad start."
+    assert summarize(logs, hot_water={}, now=now)["items"][0]["text"] == "Ingen starttid bekräftad för varmvatten."
 
 
 def test_en_rad_per_enhet_och_brus_bort():

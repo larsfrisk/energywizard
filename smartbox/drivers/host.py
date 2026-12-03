@@ -21,6 +21,7 @@ SURFACE = {
         "get_attribute", "get_power_w", "post_service", "press_button", "report_failure", "set_climate_temperature", "set_number", "set_select",
         "set_switch", "update_states"},
     "shadow": {"active", "record"},
+    "battery_follow": {"TOL_W", "target_tolerance_w"},
     "hot_water_observation": {"temperature"},
     "ew_settings": {"PATH", "get"},
     "nordpool": {"price_timezone"},
@@ -97,6 +98,7 @@ class _Proxy:
 
 homeassistant = _Proxy("homeassistant")
 shadow = _Proxy("shadow")
+battery_follow = _Proxy("battery_follow")
 hot_water_observation = _Proxy("hot_water_observation")
 ew_settings = _Proxy("ew_settings")
 nordpool = _Proxy("nordpool")

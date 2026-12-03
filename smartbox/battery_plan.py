@@ -433,7 +433,7 @@ def _charge_samples(engine, now):
     return [(float(t), float(p)) for t, p in rows if t is not None and p is not None]
 
 
-def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc_evidence=None, comparison=False, pv_forecast=None, tariff_model=None, hot_water=None):
+def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc_evidence=None, comparison=False, pv_forecast=None, tariff_model=None, hot_water=None, support_fuse_a=None):
     """Bygger kvartarna från nu till slutet av kända elpriser och kör optimize(). Sparar planen i
     battery_plan_slots. Returnerar resultatet + 'action_now' för pågående kvart.
     comparison=True only captures a labelled candidate; no active/learning writes or dispatch fields."""
@@ -524,6 +524,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
     end = max(quarters) + timedelta(minutes=15)
     balance_requested = bool((settings.get("balance_request") or {}).get("request"))
     quarter_prices = any(ts.minute != 0 for ts in quarters)
+    complete_prices = True
     while t < end:
         p = quarters.get(t, quarters.get(t.replace(minute=0), last_p))
         if balance_requested:
@@ -532,6 +533,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
             p = quarters.get(t if quarter_prices else t.replace(minute=0))
         if p is None:
             break
+        complete_prices &= (t if quarter_prices else t.replace(minute=0)) in quarters
         if quarters.get(t) is None and quarters.get(t.replace(minute=0)) is None:
             src_count["price_filled"] += 1              # framfyllt från förra kvarten
         last_p = p
@@ -570,6 +572,12 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
                   reversal_cost_sek=settings.get("reversal_cost_sek", 0.0),
                   grid_limit_kw=settings.get("grid_limit_kw"))
     balance = settings.get("balance_request") or {}
+    support_credit = 0.0
+    if (not comparison and allow_export and complete_prices and not balance.get("request")
+            and _st.get("battery_support_arbitrage") is True):
+        import battery_support
+        quote = battery_support.estimated_quote(engine, nordpool.cost_settings(), now)
+        slots, support_credit = battery_support.apply_credit(slots, quote, now, command_kw, support_fuse_a)
     if 'standby' in supported:
         params['standby_kw'] = settings.get('standby_reference_w', 10.0) / 1000
     if balance.get("request"):
@@ -587,6 +595,8 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
             params.pop(key, None)
         r = optimize(slots, **params)
     r["balance_deferred"] = deferred
+    if support_credit:
+        r["support_credit_kr_per_kwh"] = support_credit
     import plan_snapshot
     n = len(slots)
     try:
@@ -613,6 +623,8 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
                                'background_kw': hot_water['background_kw']}
     if tariff_model is not None:
         quality['tariff_model'] = {'source': 'explicit_comparison', **tariff_model}
+    if support_credit:
+        quality["electricity_support"] = {"estimated_credit_kr_per_kwh": support_credit}
     if pv_forecast is not None:
         count = src_count["solar_open_meteo"]
         quality["solar"]["source"] = "open_meteo_pv" if count==n else "mixed" if count else quality["solar"]["source"]

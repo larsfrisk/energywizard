@@ -44,6 +44,10 @@ const cases = [
   ['Inget att visa än idag. Journalen fylls varje minut när EnergyWizard styr (inte i skuggläge).', 'Nothing to show yet today. The journal fills every minute while EnergyWizard controls (not in shadow mode).', 'Za dnešek zatím není co zobrazit. Deník se plní každou minutu, když EnergyWizard řídí zařízení (nikoli ve stínovém režimu).'],
   ['EnergyWizard visar vad den hade gjort men styr ingenting.', 'EnergyWizard shows what it would have done but controls nothing.', 'EnergyWizard ukazuje, co by udělal, ale nic neovládá.'],
   ['🌳 Ute 8.7°C', '🌳 Outside 8.7°C', '🌳 Venku 8.7°C'],
+  ["Batteriet är på reservnivån (7 % ≤ 12 %) - sparas till strömavbrott. (batteriet saknar läget 'hold' - kör 'auto')",
+    "The battery is at its reserve level (7% ≤ 12%). Energy is reserved for outages. (The battery does not support 'hold' mode, so it uses 'auto'.)",
+    "Baterie je na úrovni rezervy (7 % ≤ 12 %). Energie se uchovává pro výpadek sítě. (Baterie nepodporuje režim 'hold', proto používá 'auto'.)"],
+  ['🌡️ Inne 20.4°C (mål 20) · 🌳 Ute 3.7°C', '🌡️ Inside 20.4°C (target 20) · 🌳 Outside 3.7°C', '🌡️ Uvnitř 20.4°C (cíl 20) · 🌳 Venku 3.7°C'],
   ['🩺 Felsökningsutdrag vid fel', '🩺 Diagnostic excerpts on errors', '🩺 Diagnostické výpisy při chybách'],
   ['Felsökningsutdrag är på', 'Diagnostic excerpts are on', 'Diagnostické výpisy jsou zapnuté'],
   ['Felsökningsutdrag är av', 'Diagnostic excerpts are off', 'Diagnostické výpisy jsou vypnuté'],
@@ -60,6 +64,15 @@ const text = (html,tr) => html.replace(/<[^>]*>/g,'\0').split('\0').map(decode).
 const web = fs.readFileSync('webdashboard/static/app.js','utf8');
 const mobile = fs.readFileSync('ewapp/static/app.js','utf8');
 function checkScreenshotCards(lang,tr) {
+  const priceCtx = vm.createContext({
+    EN: {grid: {spot_price: 2.82, total_purchase_price: 4.33}},
+    f1: (v, d = 1) => v == null ? '–' : v.toFixed(d), moneyUnit: () => 'kr',
+  });
+  vm.runInContext(mobile.slice(mobile.indexOf('function priceLine('), mobile.indexOf('const CL =')), priceCtx);
+  const priceLabels = {sv: ['Spotpris', 'Totalt pris'], en: ['Spot price', 'Total price'], cs: ['Spotová cena', 'Celková cena']}[lang];
+  assert.equal(text(priceCtx.priceLine(), tr), `${priceLabels[0]} 2.82 kr/kWh ${priceLabels[1]} 4.33 kr/kWh`);
+  priceCtx.EN.grid = {};
+  assert.equal(text(priceCtx.priceLine(), tr), `${priceLabels[0]} – ${priceLabels[1]} –`);
   const meterCtx=vm.createContext({esc});
   vm.runInContext(web.slice(web.indexOf('  const useMeter ='),web.indexOf('  html +=',web.indexOf('  const useMeter =')))+'\nthis.useMeter = useMeter;',meterCtx);
   for(const phases of [false,true]){
@@ -119,6 +132,33 @@ function checkScreenshotCards(lang,tr) {
   const expected={sv:plan.headline,en:'Right now: Even comfort all day. Next tomorrow 00:00–tomorrow 24:00: Even comfort all day.',
     cs:'Právě teď: Stálý komfort po celý den. Dále zítra 00:00–zítra 24:00: Stálý komfort po celý den.'}[lang];
   for(const html of [ctx.planCardHtml(plan),ctx.planNow(),ctx.planList()])assert(text(html,tr).includes(expected),`${lang}: ${text(html,tr)}`);
+  Object.assign(ctx, {
+    EN: {solar: {w: 1300}, grid: {net_w: 2700}, house: {inside: 20.4}, battery: {soc: 43}, today_kwh: 12},
+    SV: {ok: true, periods: {week: {saved_kr: 9}}}, svPeriod: 'week', ER: () => 'owner',
+    f1: (v, d = 1) => v.toFixed(d),
+  });
+  vm.runInContext(mobile.slice(mobile.indexOf('const SVP ='), mobile.indexOf('function planNow('))
+    + mobile.slice(mobile.indexOf('const MODE_TXT ='), mobile.indexOf('function carsRow(')), ctx);
+  plan.solar_days = {today_kwh: 1.6};
+  plan.items = [
+    {active: true, when: '22:45', title: 'Värmen sänks', detail: ''},
+    {active: false, when: '22:45–24:00', title: 'Huset förvärms', detail: ''},
+  ];
+  ctx.PC = {slots: [{}]};
+  const planHtml = ctx.planList();
+  assert.match(planHtml, /^<section class="card planlist".*class="planhead".*class="qgrid".*Sol idag.*class="plrow on".*22:45–24:00.*<\/section><section class="card pccard"><div id="pcslot">/);
+  assert.equal((planHtml.match(/class="card qt"/g) || []).length, 6);
+  const tiles = [...planHtml.matchAll(/<h4>(.*?)<\/h4><div class="qv">(.*?)<\/div>/g)];
+  for (const [index, label, value] of [[0, 'Inne', '20.4°C'], [1, 'Nät', '2.7 kW'], [2, 'Sol', '1.3 kW'], [3, 'Batteri', '43 %']]) {
+    assert.equal(text(tiles[index][1], tr), tr(label));
+    assert.equal(text(tiles[index][2], tr), value);
+  }
+  assert.match(planHtml, /data-a="svp"/);
+  ctx.ER = () => 'guest';
+  assert.doesNotMatch(ctx.planList(), /data-a="svp"/);
+  ctx.EN = null;
+  assert.match(ctx.planList(), /class="plrow on".*22:45–24:00/);
+  assert.doesNotMatch(ctx.planList(), /class="qgrid"/);
   const decision='Värmepump: Anti-Short-Cycle – Låst i läge EXPENSIVE till 14:43.';
   const status=text(ctx.decisionHeadlineHtml(decision),tr);
   assert.equal(status,{sv:decision,en:'Heat pump: Anti-short-cycle – locked in mode EXPENSIVE until 14:43.',cs:'Tepelné čerpadlo: Ochrana proti častému spínání – režim EXPENSIVE uzamčen do 14:43.'}[lang]);
@@ -142,6 +182,53 @@ function checkScreenshotCards(lang,tr) {
 }
 
 (async () => {
+  const greetings = [new Error('offline'), {hello: 'Hello', weather: ''}, {hello: 'Hello', weather: 'Rain · wind 3 m/s'}];
+  const greetingCtx = vm.createContext({
+    GR: null, grAt: 0, greetingPending: false, ROLE: 'owner', VIEWAS: '', I18N: {lang: 'en'},
+    sheetOpen: () => false, render() {},
+    api: async () => {
+      const next = greetings.shift();
+      if (next instanceof Error) throw next;
+      return next;
+    },
+  });
+  vm.runInContext(mobile.slice(mobile.indexOf('async function loadGreeting('), mobile.indexOf('async function loadClock(')), greetingCtx);
+  await greetingCtx.loadGreeting();
+  await greetingCtx.loadGreeting();
+  assert.equal(greetingCtx.grAt, 0);
+  await Promise.all([greetingCtx.loadGreeting(), greetingCtx.loadGreeting()]);
+  assert.equal(greetingCtx.GR.weather, 'Rain · wind 3 m/s');
+  assert.ok(greetingCtx.grAt > 0);
+
+  const energy = {solar: {}, grid: {}}, savings = {ok: true}, requests = [];
+  const loadCtx = vm.createContext({
+    page: 'plan', planView: 'plan', busy: false, S: {role: 'owner'}, ROLE: 'owner', ME: '', PL: null, EN: null, SV: null,
+    SCH: {}, CLIM: {}, updAt: Date.now(), newsAt: Date.now(), doneShortcut: true,
+    I18N: {lang: 'en'}, NEWS: null, NF: null,
+    ER: () => loadCtx.ROLE, document: {body: {classList: {toggle() {}}}},
+    loadGreeting() {}, loadClock() {}, sheetOpen: () => false, render() {}, checkVersion() {}, openStream() {},
+    api: async path => {
+      requests.push(path);
+      return {plan: {items: []}, energy, savings, 'news/issues?lang=en': {issues: []}}[path];
+    },
+  });
+  vm.runInContext(mobile.slice(mobile.indexOf('async function load()'), mobile.indexOf('\n}', mobile.indexOf('async function load()')) + 2), loadCtx);
+  await loadCtx.load();
+  assert.deepEqual(requests.splice(0), ['plan', 'energy', 'savings']);
+  assert.equal(loadCtx.EN, energy);
+  assert.equal(loadCtx.SV, savings);
+  loadCtx.S.role = 'guest';
+  await loadCtx.load();
+  assert.deepEqual(requests.splice(0), ['plan', 'energy']);
+  assert.equal(loadCtx.SV, null);
+  loadCtx.planView = 'schema';
+  await loadCtx.load();
+  assert.deepEqual(requests.splice(0), ['plan']);
+  loadCtx.page = 'nyheter';
+  await loadCtx.load();
+  assert.deepEqual(requests, ['news/issues?lang=en']);
+  assert.equal(loadCtx.NF.length, 0);
+
   const panel = {};
   let cars = [{id: 'IONIQ & Traveller', driver: 'generic_ev', battery_kwh: 38, soc: 'sensor.ioniq'}];
   const carsContext = vm.createContext({esc, document: {getElementById: id => id === 'configuredCars' ? panel : null},
@@ -192,6 +279,21 @@ function checkScreenshotCards(lang,tr) {
   assert.match(estimate, /80\.0 %/);
   assert.match(estimate, /Luckor i nätimporten/);
   assert.match(supportContext.electricitySupportHtml({available: true, estimate_kr: null}), /kan inte beräknas/);
+
+  const submitted = [];
+  const form = {elements: {enabled: {checked: true}, support: {checked: false}}, querySelector: () => ({})};
+  const arbitragePanel = {isConnected: true, querySelector: () => form};
+  const arbitrageContext = vm.createContext({esc, document: {getElementById: () => arbitragePanel},
+    api: async () => ({enabled: true, mode: 'support', writable: true, credit_status: 'outside_period', pair: null}),
+    postJSON: async (path, body) => submitted.push([path, body.enabled, body.mode])});
+  vm.runInContext(web.split('\n').find(line => line.startsWith('function fmt(')), arbitrageContext);
+  vm.runInContext(web.slice(web.indexOf('function arbitragePairHtml('), web.indexOf('async function renderEkonomi(')), arbitrageContext);
+  await arbitrageContext.mountArbitragePreview();
+  assert.match(arbitragePanel.innerHTML, /name="enabled" checked/);
+  assert.match(arbitragePanel.innerHTML, /name="support" checked/);
+  assert.match(arbitragePanel.innerHTML, /Ordinarie priser används/);
+  await form.onsubmit({preventDefault() {}});
+  assert.deepEqual(submitted, [['api/economy/arbitrage', true, 'standard']]);
 
   const catalogs = ['en', 'cs'].map(lang => JSON.parse(fs.readFileSync(`smartbox/i18n/${lang}.json`, 'utf8')));
   for (const key of Object.keys(catalogs[0])) assert.ok(key in catalogs[1], `Missing Czech key: ${key}`);

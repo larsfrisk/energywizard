@@ -258,12 +258,26 @@ def load_battery_rows(conn):
     return []
 
 
-def build_brief(now, prices, ev_rows, strategy_fn, cheap_hours_count=8, current_mode=None, battery_rows=None, currency="SEK", symbol="kr"):
+def hot_water_items(status, now):
+    if not status or status.get("fresh") is not True or status.get("state") not in ("planned", "active"):
+        return []
+    start = datetime.fromtimestamp(status["start"], now.tzinfo)
+    end = datetime.fromtimestamp(status["end"], now.tzinfo)
+    active = status["state"] == "active"
+    if end <= now or (not active and start < now):
+        return []
+    return [{"kind": "hot_water", "start": start.isoformat(), "end": end.isoformat(),
+             "when": _span(max(start, now), end, now), "active": active,
+             "title": "💧 Varmvattenboost är bekräftad" if active else "💧 Varmvatten planerat",
+             "detail": "Planerat tidsfönster för varmvatten."}]
+
+
+def build_brief(now, prices, ev_rows, strategy_fn, cheap_hours_count=8, current_mode=None, battery_rows=None, currency="SEK", symbol="kr", *, hot_water=None):
     """{'headline': str, 'items': [...], 'note': str}. items sorterade på starttid, de som
     pågår nu markerade active=True."""
     now = _local(now)
     items = ev_items(ev_rows, prices, now, currency, symbol) + heat_items(prices, now, strategy_fn, cheap_hours_count, current_mode, currency, symbol) \
-        + battery_items(battery_rows, now, currency, symbol)
+        + battery_items(battery_rows, now, currency, symbol) + hot_water_items(hot_water, now)
     items = [i for i in items if datetime.fromisoformat(i["start"]) < now + HORIZON]
     items.sort(key=lambda i: (i["start"], i["kind"] != "ev"))
 

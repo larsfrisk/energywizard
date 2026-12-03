@@ -112,22 +112,33 @@ for (const compact of [false, true]) {
 
 // Exercise the real overview polling integration as well as the SVG updater.
 (async () => {
-  const slot = new Node('div'); let poll, reading = 500, requests = 0, navigate = 0;
+  let slot, poll, reading = 500, requests = 0, navigate = 0, unavailable = false;
   Object.assign(ctx, {EWLiveFlow: flow, currentPage: 'oversikt', PAGES: [{id:'sol'}],
-    api: async () => { requests++; return {ok:true, ts:String(requests), why:{sol:'Producing'}, nodes:[source('sol', reading)]}; },
+    api: async () => { requests++; return {ok:!unavailable, ts:String(requests), why:{sol:'Producing'}, nodes:[source('sol', reading)]}; },
     esc: s => String(s ?? ''), clearInterval(){}, setInterval(fn){poll=fn;return 1;},
     openPage(){navigate++;}});
   ctx.document.getElementById = () => slot;
   const app = fs.readFileSync('webdashboard/static/app.js', 'utf8');
-  const start = app.indexOf('async function mountFlow(');
+  const cardStart = app.indexOf('function rightNowCard(');
+  const overviewStart = app.indexOf('async function renderOversikt(');
+  vm.runInContext(app.slice(cardStart, overviewStart), ctx);
+  slot = parse(ctx.rightNowCard()).firstElementChild;
+  const overview = app.slice(overviewStart, app.indexOf('function badge(', overviewStart));
+  assert.match(overview, /\$\{rightNowCard\(\)\}/);
+  const grid = overview.slice(overview.indexOf('<div class="grid"'), overview.indexOf('<div id="timelineslot"'));
+  assert.equal((grid.match(/metricCard\(/g) || []).length, 7);
+  assert.match(grid, /heatBatteryHtml\(/);
+  const readings = overview.slice(overview.indexOf('heat-pump-readings'), overview.indexOf('</div>', overview.indexOf('heat-pump-readings')));
+  assert.match(readings, /<b>Spotpris<\/b>.*fmt\(d\.price,[\s\S]*<b>Totalt pris<\/b>.*fmt\(d\.total_purchase_price,/);
+  assert.match(readings, /d\.indoor_temp[\s\S]*d\.outdoor_temp/);
+  const start = app.indexOf('function batteryUpcomingHtml(');
   vm.runInContext('let flowTimer=null;\n'+app.slice(start, app.indexOf('// ---------- Dygnet', start)), ctx);
   await ctx.mountFlow('flow');
-  const card = slot.firstChild, graphic = slot.querySelector('.flow-graphic'), svg = graphic.firstElementChild;
+  const graphic = slot.querySelector('.flow-graphic'), svg = graphic.firstElementChild;
   const dot = byKey(svg, 'dot-sol-0'), motion = dot.firstChild;
   const notes = slot.querySelector('.flow-notes').firstChild;
   reading = 800;
   poll(); await new Promise(resolve => setImmediate(resolve));
-  assert.equal(slot.firstChild, card);
   assert.equal(graphic.firstElementChild, svg);
   assert.equal(byKey(svg, 'dot-sol-0'), dot);
   assert.equal(dot.firstChild, motion);
@@ -139,5 +150,13 @@ for (const compact of [false, true]) {
   byKey(svg, 'card-sol').onclick();
   assert.equal(navigate, 1);
   assert.match(byKey(svg, 'card-sol').textContent, /800/);
-  console.log('Polling preserves card/SVG/animations/unchanged notes and updates readings and navigation');
+  unavailable = true;
+  poll(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(graphic.firstElementChild, svg);
+  unavailable = false;
+  poll(); await new Promise(resolve => setImmediate(resolve));
+  assert.equal(graphic.firstElementChild, svg);
+  assert.equal(byKey(svg, 'dot-sol-0').firstChild, motion);
+  assert.equal(dot.moves, 0);
+  console.log('Separate overview KPIs and live SVG animation stability passed');
 })().catch(e => { console.error(e); process.exitCode = 1; });

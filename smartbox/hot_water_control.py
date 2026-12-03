@@ -88,6 +88,17 @@ class BoostController:
         except Exception:
             return None
 
+    def reconcile_expired_start(self, now, actual):
+        """Retire an expired start only after a direct read confirms boost is off."""
+        if (self.storage_error or self.state.get('phase') != 'start_pending'
+                or actual is not False or now < self.state['last_at']
+                or now < self.state['end']):
+            return False
+        if not self._store(phase='complete', reason='expired_start_observed_off', last_at=now):
+            return False
+        self.recovery = False
+        return True
+
     def _send(self, active, now, reason):
         # Durable intent precedes transport. Never repeat an ambiguous attempt.
         if self._store(phase='start_pending' if active else 'release_pending',
@@ -130,11 +141,12 @@ class BoostController:
             return self.status()
         if phase in {'active', 'start_pending'}:
             if actual is False:
-                # An uncertain start might still arrive later. Keep its latch;
-                # never re-start or claim a safe release from an old observation.
+                # Preserve the latch while the original start is still in its window.
                 if phase == 'active':
                     self._store(phase='complete', reason='externally_released')
                     self.recovery = False
+                else:
+                    self.reconcile_expired_start(now, actual)
                 return self.status()
             if phase == 'start_pending' and not self._store(phase='active'):
                 return self.status()

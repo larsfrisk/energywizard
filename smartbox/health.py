@@ -83,7 +83,8 @@ class MeterFreeze:
         return abs(sig[0]) > 300 and (now_s - self.since) >= self.FREEZE_AFTER_S
 
 
-def load_check(total_w, known_w, net_w, phase_currents, pv_frozen=False, volt=230.0, meter_frozen=False):
+def load_check(total_w, known_w, net_w, phase_currents, pv_frozen=False, volt=230.0, meter_frozen=False,
+               *, hot_water_expected=False):
     """Oförklarad last med extra kontroll från FASSTRÖMMARNA (Tibber, oberoende av solsensorn).
 
     Nätimporten är alltid verklig förbrukning, så husets last >= brutto-importen (summan av de POSITIVA fasströmmarna
@@ -98,5 +99,7 @@ def load_check(total_w, known_w, net_w, phase_currents, pv_frozen=False, volt=23
     grid_lb = max(0.0, gross - known_w)
     pv_based = max(0.0, total_w - known_w) if net_w > 0 else 0.0
     unexplained = grid_lb if pv_frozen else pv_based
-    alert = unexplained > 2000.0 and net_w > 0 and grid_lb >= 1000.0 and not meter_frozen          # en fastfrusen mätare ger falsklarm
+    # Under en aktiv varmvattenkörning kan restlasten innehålla omätt värmeeffekt.
+    alert = (unexplained > 2000.0 and net_w > 0 and grid_lb >= 1000.0
+             and not meter_frozen and not hot_water_expected)
     return {"gross_import_w": gross, "grid_lb_w": grid_lb, "pv_based_w": pv_based, "unexplained_w": unexplained, "alert": alert, "meter_frozen": bool(meter_frozen)}
