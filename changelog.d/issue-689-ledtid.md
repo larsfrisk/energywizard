@@ -1,0 +1,1 @@
+- **Ledtid för värmen: börvärdet byts före prisskiftet (#689).** Värmepumpen styr på gradminuter och kompressorn svarar först en halvtimme till flera timmar efter ett börvärdesbyte. Under Värmepump kan börvärdet sänkas ett antal minuter före dyr el och höjas före billig el. Båda är av tills de fylls i. Golvvakten, rampen och tillsatsvakten gäller som vanligt.

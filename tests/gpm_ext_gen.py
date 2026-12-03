@@ -39,7 +39,7 @@ def scenarios(seed=SEED, n=N, steps=STEPS):
             "spa_bath_note": rnd.choice([None, "Bad kl 19", "Badtid saknas"]),
             "solar_order": rnd.choice([None, None, ["ev", "spa", "hotwater", "house", "battery"], ["spa", "ev", "battery", "house", "hotwater"]]),
             "heat_cap_sp": rnd.choice([None, 21.0, 22.5]),
-            "heat_ramp_minutes": None, "heat_ramp_step": None, "heat_ramp_step_cold": None, "indoor_sensors_missing": None, "heat_missing_min_sp": None,       # rampen (heat_ramp_*) är av här: facit är oförändrat, rampen har tests/test_heat_ramp.py
+            "heat_ramp_minutes": None, "heat_lead_minutes": None, "heat_lead_up_minutes": None, "heat_ramp_step": None, "heat_ramp_step_cold": None, "indoor_sensors_missing": None, "heat_missing_min_sp": None,       # rampen och ledtiden är av här: facit är oförändrat, de har egna tester
             "away_mode_active": rnd.random() < 0.15,
         }
         new = []

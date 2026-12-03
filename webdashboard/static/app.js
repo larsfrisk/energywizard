@@ -2377,6 +2377,10 @@ async function renderVarmepump() {
         högst: <input type="number" id="hfmax" step="0.5" min="15" max="25" placeholder="${d.temp_cheap != null ? d.temp_cheap + 1 : 23}"> °C
         <button class="icobtn" id="hfsave">Spara</button></div>
       <div class="note">Tomt = standard (en grad under dyrt-temperaturen och en över billigt-temperaturen). Tillåtet 15–25 °C. Innetemperaturen hålls ändå mellan golvet och maxgränsen.</div>
+      <div class="numfield" style="margin-top:8px">Ledtid: sänk <input type="number" id="hfleaddn" step="5" min="0" max="240" placeholder="0"> min före dyrt · höj
+        <input type="number" id="hfleadup" step="5" min="0" max="240" placeholder="0"> min före billigt
+        <button class="icobtn" id="hfleadsave">Spara</button></div>
+      <div class="note">Värmepumpen styr på gradminuter och svarar först 30 minuter till flera timmar efter ett börvärdesbyte. Med ledtid byts börvärdet före prisskiftet. Tomt eller 0 = av. Golvvakten gäller som vanligt.</div>
     </div>`;
   document.querySelectorAll("#heatseg button").forEach(b => b.onclick = () => postAction("api/home-action/heat", { value: b.dataset.m }).then(renderVarmepump));
   document.querySelectorAll("#hotwaterseg button").forEach(b => b.onclick = () => postAction("api/home-action/hotwater", { value: b.dataset.m }).then(renderVarmepump));
@@ -2390,10 +2394,14 @@ async function renderVarmepump() {
     renderVarmepump();
   };
   api("api/heat-feedback").then((r) => { document.querySelectorAll("#hfseg button").forEach((b) => b.classList.toggle("on", b.dataset.hf === r.mode));
-    if (r.min_sp != null) document.getElementById("hfmin").value = r.min_sp; if (r.max_sp != null) document.getElementById("hfmax").value = r.max_sp; }).catch(() => {});
+    if (r.min_sp != null) document.getElementById("hfmin").value = r.min_sp; if (r.max_sp != null) document.getElementById("hfmax").value = r.max_sp;
+    if (r.lead_min != null) document.getElementById("hfleaddn").value = r.lead_min; if (r.lead_up_min != null) document.getElementById("hfleadup").value = r.lead_up_min; }).catch(() => {});
   loadPumpModes();
   document.getElementById("hfsave").onclick = async () => {
     try { await postJSON("api/heat-feedback", { min_sp: document.getElementById("hfmin").value, max_sp: document.getElementById("hfmax").value }); toast("Sparat - gäller från nästa beslut (inom 15 min)"); }
+    catch (e) { toast(e.message); } };
+  document.getElementById("hfleadsave").onclick = async () => {
+    try { await postJSON("api/heat-feedback", { lead_min: document.getElementById("hfleaddn").value, lead_up_min: document.getElementById("hfleadup").value }); toast("Sparat - gäller från nästa beslut (inom 15 min)"); }
     catch (e) { toast(e.message); } };
   document.querySelectorAll("#hfseg button").forEach((b) => b.onclick = async () => {
     try { await postJSON("api/heat-feedback", { mode: b.dataset.hf }); document.querySelectorAll("#hfseg button").forEach((x) => x.classList.toggle("on", x === b)); toast("Sparat - gäller från nästa beslut (inom 15 min)"); }
