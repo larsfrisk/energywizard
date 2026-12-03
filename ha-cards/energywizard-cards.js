@@ -25,6 +25,9 @@ const EW_TEXT = {
   sv: { now: "Nu", plan: "Plan", cars: "Bilar", cheap: "billigt", dear: "dyrt", unknown: "okänt", noData: "Ingen data från EnergyWizard än.",
         missing: (e) => `Hittar inte ${e}. Är EnergyWizard uppdaterad och kopplad till Home Assistant?`, stale: "Gammal data", clock: "Klocka", skyline: "Skyline",
         heat: "Värme", water: "Varmvatten", outdoor: "Ute", setpoint: "Börvärde", within: "inom", cheapUntil: (h) => `Billigt till ${h}`, dearUntil: (h) => `Dyrt till ${h}`, thenCheap: "sedan billigt", thenDear: "sedan dyrt", noHeat: "Ingen värmedata än.", noPlan: "Inget planerat pass", plannedAt: "Planerad laddning", battery: "Laddnivå", notCharging: "Laddar inte", modes: { "Auto": "Auto", "Ladda nu": "Ladda nu", "Pausa": "Pausa" }, modeHint: "Auto = AI-schemat styr. Ladda nu laddar tills bilen är full eller kabeln dras ur.",
+        heatModes: { "Auto": "Auto", "Varm": "Varm", "Sänkt": "Sänkt" }, heatHint: "Auto följer elpriset. Varm håller börvärdet för billig el, Sänkt det för dyr el.",
+        heatWhy: { manual: "Pumpen står i manuellt driftläge. Auto, Varm och Sänkt gäller inte förrän det är av.", shadow: "Skuggläge är på. Läget sparas i planen, men börvärdet skickas inte till pumpen." },
+        cmdFailed: "Kommandot gick inte att utföra.",
         perKwh: "kWh", price: "Pris nu", cheapest: "Billigast", dearest: "Dyrast", sun: "Sol", charging: "Laddar", noCars: "Inga elbilar i installationen.",
         why: "Varför", house: "Hemmet", ago: (m) => `${m} min sedan`,
         bathTitle: "Varmvatten och spabad", spa: "Spabad", nextBath: "Nästa badtid", bathingUntil: "Badar till",
@@ -43,6 +46,9 @@ const EW_TEXT = {
   en: { now: "Now", plan: "Plan", cars: "Cars", cheap: "cheap", dear: "expensive", unknown: "unknown", noData: "No data from EnergyWizard yet.",
         missing: (e) => `Cannot find ${e}. Is EnergyWizard updated and connected to Home Assistant?`, stale: "Old data", clock: "Clock", skyline: "Skyline",
         heat: "Heating", water: "Hot water", outdoor: "Outdoors", setpoint: "Setpoint", within: "within", cheapUntil: (h) => `Cheap until ${h}`, dearUntil: (h) => `Expensive until ${h}`, thenCheap: "then cheap", thenDear: "then expensive", noHeat: "No heating data yet.", noPlan: "No planned session", plannedAt: "Planned charging", battery: "Charge level", notCharging: "Not charging", modes: { "Auto": "Auto", "Ladda nu": "Charge now", "Pausa": "Pause" }, modeHint: "Auto = the AI plan decides. Charge now charges until the car is full or the cable is unplugged.",
+        heatModes: { "Auto": "Auto", "Varm": "Warm", "Sänkt": "Lowered" }, heatHint: "Auto follows the electricity price. Warm keeps the cheap setpoint, Lowered the expensive one.",
+        heatWhy: { manual: "The pump is in manual mode. Auto, Warm and Lowered do nothing until that is off.", shadow: "Shadow mode is on. The mode is saved in the plan, but the setpoint is not sent to the pump." },
+        cmdFailed: "The command could not be carried out.",
         perKwh: "kWh", price: "Price now", cheapest: "Cheapest", dearest: "Most expensive", sun: "Sun", charging: "Charging", noCars: "No EVs in the installation.",
         why: "Why", house: "House", ago: (m) => `${m} min ago`,
         bathTitle: "Hot water and spa", spa: "Spa", nextBath: "Next bath", bathingUntil: "Bathing until",
@@ -68,6 +74,13 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const hhmm = (epoch) => { const d = new Date(epoch * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 const kw = (w) => (Math.abs(w) >= 100 ? (w / 1000).toFixed(1) : "0.0") + " kW";
 const fmtPrice = (p, unit) => (p == null ? "–" : p.toFixed(2).replace(".", ",") + " " + unit + "/kWh");
+const selectKey = (hass) => {
+  if (!hass || !hass.states) return "";
+  return Object.keys(hass.states).filter((k) => k.indexOf("select.energywizard_") === 0).sort().map((k) => {
+    const s = hass.states[k] || {}, a = s.attributes || {};
+    return k + "=" + s.state + ":" + (a.blocked || "");
+  }).join(";");
+};
 
 const STYLE = `
 :host { display:block; color:var(--primary-text-color, #e1e1e1); }
@@ -307,7 +320,7 @@ class EnergyWizardBase extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     const st = hass && hass.states ? hass.states[this._config.entity] : null;
-    const key = st ? st.last_updated + "|" + (st.attributes && st.attributes.ts) : "missing";
+    const key = (st ? st.last_updated + "|" + (st.attributes && st.attributes.ts) : "missing") + "|" + selectKey(hass);
     if (key !== this._key) { this._key = key; this._render(); }
   }
   getCardSize() { return 5; }
@@ -335,8 +348,15 @@ class EnergyWizardBase extends HTMLElement {
     // Knappar som styr EnergyWizard går via en väljare (select) i HA; kortet anropar bara HA:s tjänst.
     this.shadowRoot.querySelectorAll("button[data-select]").forEach((b) => b.addEventListener("click", () => {
       if (!this._hass || b.classList.contains("on")) return;
-      b.disabled = true; b.style.opacity = ".5";                    // väntar tills sensorn visar nya läget
-      this._hass.callService("select", "select_option", { entity_id: b.dataset.select, option: b.dataset.option });
+      b.disabled = true; b.style.opacity = ".5";                    // väntar tills väljaren visar nya läget
+      let done;
+      try {
+        done = this._hass.callService("select", "select_option", { entity_id: b.dataset.select, option: b.dataset.option });
+      } catch (err) {
+        this._cmdFail(b, err);
+        return;
+      }
+      if (done && typeof done.then === "function") done.catch((err) => this._cmdFail(b, err));
     }));
     this.shadowRoot.querySelectorAll("button[data-period]").forEach((b) => b.addEventListener("click", () => {
       if (this._period === b.dataset.period) return;
@@ -344,6 +364,18 @@ class EnergyWizardBase extends HTMLElement {
       this._period = b.dataset.period;
       this._render();
     }));
+  }
+  _cmdFail(b, err) {
+    b.disabled = false; b.style.opacity = "";
+    const text = (err && (err.message || (typeof err === "string" ? err : ""))) || this._t().cmdFailed;
+    let msg = this.shadowRoot.querySelector(".cmderr");
+    if (!msg) {
+      msg = document.createElement("div");
+      msg.className = "why cmderr";
+      msg.style.color = "#e0443f";
+      b.parentElement.insertAdjacentElement("afterend", msg);
+    }
+    msg.textContent = text;
   }
 }
 
@@ -365,7 +397,8 @@ function priceStrip(slots, wins, unit, t, H = 120) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Elpris">${g}</svg>`;
 }
 
-// Värme: termostatratt (inomhus, bandet mellan golv och tak) och dygnets billiga/dyra pass. Läser bara; styrning sker i EnergyWizard.
+// Värme: termostatratt (inomhus, bandet mellan golv och tak) och dygnets billiga/dyra pass.
+// Med MQTT visar kortet Auto, Varm och Sänkt från select.energywizard_heat_mode (#557). Utan väljaren läser det bara.
 class EnergyWizardHeatCard extends EnergyWizardBase {
   static getStubConfig() { return { entity: "sensor.energywizard_kort" }; }
   _title(t) { return t.heat; }
@@ -390,6 +423,10 @@ class EnergyWizardHeatCard extends EnergyWizardBase {
     g += `<text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="46" font-weight="300">${f1(h.indoor)}°</text>`
       + `<text class="m" x="${cx}" y="${cy + 38}" text-anchor="middle" font-size="12">${hasBand ? esc(t.within) + " " + f1(h.floor) + "–" + f1(h.max) + " °C" : ""}</text>`;
     const dial = `<svg viewBox="0 0 300 250" role="img" aria-label="${esc(t.heat)}">${g}</svg>`;
+    const sel = this._hass && this._hass.states ? this._hass.states["select.energywizard_heat_mode"] : null;
+    const ctl = sel && sel.attributes && Array.isArray(sel.attributes.options) && this._config.controls !== false
+      ? `<div class="seg" style="justify-content:flex-start;padding:8px 0 2px">${sel.attributes.options.map((o) => `<button class="${o === sel.state ? "on" : ""}" data-select="select.energywizard_heat_mode" data-option="${esc(o)}">${esc((t.heatModes && t.heatModes[o]) || o)}</button>`).join("")}</div>
+         <div class="why" style="margin-top:2px">${esc((sel.attributes.blocked && t.heatWhy && t.heatWhy[sel.attributes.blocked]) || t.heatHint)}</div>` : "";
     const facts = [h.outdoor != null ? `${esc(t.outdoor)} ${f1(h.outdoor)} °C` : "", h.setpoint != null ? `${esc(t.setpoint)} ${f1(h.setpoint)} °C` : "",
       h.cop ? `COP ${f1(h.cop)}` : ""].filter(Boolean).join(" · ");
     const water = h.water != null ? `<div class="row"><span class="dot ${h.water >= (h.water_set || 99) - 3 ? "on" : ""}"></span><div style="flex:1"><div class="n">💧 ${esc(t.water)}</div></div><div class="n">${h.water} °C${h.water_set ? ` <span class="d">/ ${h.water_set}</span>` : ""}</div></div>` : "";
@@ -400,7 +437,7 @@ class EnergyWizardHeatCard extends EnergyWizardBase {
     if (cur) { const sw = rows.find((s) => s[0] > cur[0] && s[3] !== cur[3]);
       if (sw) nextTxt = (cur[3] === "E" ? t.dearUntil : t.cheapUntil)(hhmm(sw[0])) + ", " + (cur[3] === "E" ? t.thenCheap : t.thenDear); }
     const strip = priceStrip(a.slots || [], [], unit, t, 110);
-    return `${dial}<div class="why" style="text-align:center">${facts}</div>${water}${strip}${nextTxt ? `<div class="why">${esc(nextTxt)}</div>` : ""}`;
+    return `${dial}${ctl}<div class="why" style="text-align:center">${facts}</div>${water}${strip}${nextTxt ? `<div class="why">${esc(nextTxt)}</div>` : ""}`;
   }
 }
 

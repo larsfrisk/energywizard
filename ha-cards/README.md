@@ -48,7 +48,10 @@ language: sv                       # sv | en, annars HA:s språk
 
 ```yaml
 type: custom:energywizard-heat-card
+controls: true      # false döljer knapparna
 ```
+
+Med MQTT påslaget (Inställningar → Home Assistant via MQTT) och en påslagen värmepump får huset väljaren `select.energywizard_heat_mode`. Kortet visar den som **Auto**, **Varm** och **Sänkt**, samma lägen som i appen. Saknas väljaren, eller `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, visas varför börvärdet inte skickas.
 
 ```yaml
 type: custom:energywizard-car-card
@@ -74,7 +77,7 @@ type: custom:energywizard-battery-card
 type: custom:energywizard-bath-card
 ```
 
-Korten läser bara. Styrning (starta, pausa, strategi) sker i EnergyWizard.
+Bil-kortet och Värme-kortet kan visa knappar när deras MQTT-väljare finns. Övriga kort läser bara.
 
 Tider visas alltid som 24-timmarsklocka (TT:MM), aldrig AM/PM.
 
