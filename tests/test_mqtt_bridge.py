@@ -56,15 +56,6 @@ def test_laddlage_ur_overstyrningarna():
     assert mqtt_bridge.car_mode("tesla", {"tesla_hold": "on", "tesla_force_amps": "16"}) == "Ladda nu"     # tvång går före spärr
 
 
-def test_hemma_borta_ar_en_valjare():
-    """#557: värmekortet visar Hemma och Borta. Hemkomsttiden sätts i appen och knappen behåller den."""
-    topic, p = mqtt_bridge.away_select_payload()
-    assert topic == "homeassistant/select/energywizard/energywizard_away_mode/config"
-    assert p["options"] == ["Hemma", "Borta"] and p["default_entity_id"] == "select.energywizard_away_mode"
-    assert p["command_topic"] == "energywizard/select/away/set" and p["json_attributes_topic"].endswith("/attributes")
-    json.dumps(p)
-
-
 def test_knapparna_sätter_samma_overstyrningar_som_appen():
     got = {}
     assert mqtt_bridge.apply_car_mode("tesla", "Ladda nu", 16, got.__setitem__) is True

@@ -15,7 +15,6 @@ import homeassistant as H
 from webauth import session_key
 from local_sql import local_sql
 import timed_override   # #397: varmvatten "Till" med tid
-import away_mode       # #557: Hemma/Borta, samma bortaläge som motorn läser
 
 TZ = ZoneInfo("Europe/Stockholm")
 try:
@@ -1010,24 +1009,6 @@ def _aux_heat():
         return None
 
 
-def _away_status() -> dict:
-    """Bortaläget ur system_settings, och varför frostskyddet inte skickas till pumpen."""
-    try:
-        import shadow
-        with ENGINE.connect() as c:
-            row = c.execute(text("SELECT away_mode_enabled, away_return_date FROM system_settings WHERE id = 1")).mappings().first()
-            manual = c.execute(text("SELECT mode FROM overrides WHERE device = 'pump_smart_mode'")).scalar()
-        enabled = bool(row and row.get("away_mode_enabled"))
-        back = row.get("away_return_date") if row else None
-        if isinstance(back, dt.datetime) and back.tzinfo is None:
-            back = back.replace(tzinfo=TZ)
-        why = away_mode.block_reason(away=enabled, shadow=bool(shadow.active()), manual=str(manual) == "manual")
-        return {"away": enabled, "away_return": back.isoformat() if back else None, "away_why": why}
-    except Exception as e:
-        print(f"⚠️ bortaläge: {e}", flush=True)
-        return {"away": False, "away_return": None, "away_why": ""}
-
-
 @app.get("/api/home")
 def home():
     st = states()
@@ -1035,8 +1016,7 @@ def home():
     cfg = get_settings_row()
     return {"ok": True,
             "heat": {"inside": num(st, "sensor.smartbox_inomhustemp"), "target": num(st, "sensor.smartbox_maltemperatur"), "outside": num(st, "sensor.smartbox_utetemperatur"), "mode": ov.get("heat", "auto"),
-                     "pump_w": num(st, "sensor.smartbox_effekt_varmepump"), "price_mode": val(st, "sensor.smartbox_lage"), "cop": num(st, "sensor.smartbox_cop"), "temp_cheap": cfg.get("temp_cheap"), "temp_expensive": cfg.get("temp_expensive"), "aux": _aux_heat(),
-                     **_away_status()},
+                     "pump_w": num(st, "sensor.smartbox_effekt_varmepump"), "price_mode": val(st, "sensor.smartbox_lage"), "cop": num(st, "sensor.smartbox_cop"), "temp_cheap": cfg.get("temp_cheap"), "temp_expensive": cfg.get("temp_expensive"), "aux": _aux_heat()},
             "water": {"temp": num(st, "sensor.smartbox_varmvatten"), "mode": ov.get("hotwater", "auto"),
                       "until": intval(ov.get("hotwater_until")) or None if ov.get("hotwater") == "on" else None},
             "spa": {"bath_suggestion": _spa_bath_suggestion(), "bath_windows": _spa_bath_listing(), "bath_mode": (ew_settings.get("spa_bath_mode") if ew_settings else None) or "bath", "temp": spa_temps(st)[0], "target": spa_temps(st)[1], "heater": spa_temps(st)[2],
@@ -1051,29 +1031,7 @@ def home():
 async def home_action(what: str, request: Request):
     body = await request.json()
     v = body.get("value")
-    if what != "away":
-        logact(request, f"Hus: {what} → {v}")
-    if what == "away":
-        if _role(request) != "owner":
-            raise HTTPException(403, "Bara ägaren kan sätta Hemma eller Borta")
-        now = dt.datetime.now(TZ)
-        try:
-            with ENGINE.connect() as c:
-                current = c.execute(text("SELECT away_return_date FROM system_settings WHERE id = 1")).scalar()
-            new_return = away_mode.KEEP if "return" not in body else away_mode.parse_return(body.get("return"), now)
-            nxt = away_mode.transition(v, current, new_return)
-        except ValueError as e:
-            raise HTTPException(400, str(e))
-        if nxt is None:
-            raise HTTPException(400, "Ogiltigt läge")
-        with ENGINE.begin() as c:
-            c.execute(text("UPDATE system_settings SET away_mode_enabled = :on, away_return_date = :back WHERE id = 1"),
-                      {"on": nxt[0], "back": nxt[1]})
-        line = away_mode.journal(nxt[0], nxt[1])
-        logact(request, line)
-        status = _away_status()
-        msg = f"{line} {status['away_why']}" if status["away_why"] else line
-        return {"ok": True, "msg": msg, **status}
+    logact(request, f"Hus: {what} → {v}")
     if what in ("heat", "hotwater"):
         if v not in ("auto", "on", "off"):
             raise HTTPException(400, "Ogiltigt läge")

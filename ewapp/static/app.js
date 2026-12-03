@@ -197,49 +197,12 @@ function auxNote(a) {
   const wk = a.week_min >= 60 ? `${Math.floor(a.week_min / 60)} h ${a.week_min % 60} min` : `${a.week_min || 0} min`;
   return a.today_min || a.week_min ? `<div class="note">Tillsats idag ${t} · 7 dagar ${wk}</div>` : "";
 }
-function awayParts(iso) {
-  const d = new Date(iso);
-  if (!iso || Number.isNaN(d.getTime())) return null;
-  const g = Object.fromEntries(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
-  return g;
-}
-function awayStamp(iso) {
-  const g = awayParts(iso);
-  return g ? `${g.year}-${g.month}-${g.day} ${g.hour}:${g.minute}` : "";
-}
-function awayLocal(iso) {
-  const g = awayParts(iso);
-  return g ? `${g.year}-${g.month}-${g.day}T${g.hour}:${g.minute}` : "";
-}
-function awayCard(h) {
-  const when = h.away && h.away_return ? ` Hemkomst ${awayStamp(h.away_return)}.` : "";
-  const note = h.away ? `Borta.${when} Huset frostskyddas på 15 °C. Varmvatten och spabad vilar.` : "Hemma. Värme, varmvatten och spabad följer planen.";
-  const why = h.away_why ? `<div class="note limnote">${esc(h.away_why)}</div>` : "";
-  const edit = h.away ? `<div class="tilelink"><button class="link" data-a="awayback" style="padding:0;font-size:.82rem">${h.away_return ? "Ändra hemkomst" : "Ange hemkomst"}</button></div>` : "";
-  return `<section class="card tile wide"><h4>Hemma eller borta</h4><div class="note">${note}</div>${why}${edit}${seg("away", h.away ? "borta" : "hemma", [["hemma", "Hemma"], ["borta", "Borta"]])}</section>`;
-}
-function awaySheet() {
-  const cur = H && H.heat ? awayLocal(H.heat.away_return) : "";
-  sheet(`<h3>Borta</h3><div class="note">Huset frostskyddas på 15 °C. Varmvatten och spabad vilar, och bilens kupévärme startar inte. Hemkomsttiden är svensk tid: då värms huset upp innan du är tillbaka.</div>
-    <label class="note">Hemkomst, svensk tid <input type="datetime-local" id="awayat" value="${esc(cur)}"></label>
-    <button class="big" data-v="save">Spara</button><button class="mini" data-v="open">Utan hemkomsttid</button>`);
-  $("#sheet").onclick = async (e) => {
-    const bt = e.target.closest("[data-v]");
-    if (!bt) { if (e.target.id === "sheet") closeSheet(); return; }
-    const raw = bt.dataset.v === "open" ? "" : ($("#awayat") && $("#awayat").value);
-    if (raw && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw)) return toast("Hemkomsttiden går inte att läsa");
-    closeSheet();
-    try { const r = await api("home/away", { value: "borta", return: raw || "" }); toast(r.msg); H = await api("home"); render(); }
-    catch (er) { toast(er.message); }
-  };
-}
 function pageHus() {
   if (!H) return `<div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div>`;
   const h = H.heat, w = H.water, sp = H.spa, pw = H.power;
   const pct = pw.limit_kw && pw.total_w != null ? Math.min(100, (pw.total_w / 1000 / pw.limit_kw) * 100) : 0;
   return `<div class="page"><div class="grid2">
   <section class="card tile"><h4>Värme inne <button class="link" data-a="rooms" style="padding:0 0 0 6px;font-size:.8rem">alla rum</button></h4><div class="v">${f1(h.inside)}<small> °C</small></div><div class="note">Mål ${f1(h.target)}° · ute ${f1(h.outside, 0)}° · pump ${h.pump_w != null ? Math.round(h.pump_w) : "–"} W</div>${auxNote(h.aux)}${seg("heat", h.mode, [["auto", "Auto"], ["on", "Varm"], ["off", "Sänkt"]])}</section>
-  ${awayCard(h)}
   <section class="card tile"><h4>Varmvatten</h4><div class="v">${f1(w.temp, 0)}<small> °C</small></div><div class="note">COP ${f1(h.cop)}${w.until ? ` · Auto om ${hwLeft(w.until)}` : ""}</div>${seg("hotwater", w.mode, [["auto", "Auto"], ["on", "Till"], ["off", "Från"]])}</section>
   <section class="card tile wide"><h4>Spabad</h4><div class="v">${f1(sp.temp)}<small> °C</small></div><div class="note">Mål ${f1(sp.target)}° · ${esc(sp.heater || "")}${sp.error && sp.error !== "None" ? ` · ${esc(sp.error)}` : ""}</div>
     <div class="tilelink"><button class="link" data-a="spaready" style="padding:0;font-size:.82rem">${sp.ready_at ? `Klart ${esc(sp.ready_at)} (${f1(sp.ready_temp)}°) – ändra` : "Ställ in: klart kl…"}</button>${ROLE !== "guest" ? ` · <button class="link" data-a="spabath" style="padding:0;font-size:.82rem">Badtider${(sp.bath_windows || []).some((w) => w.on) ? ` (${(sp.bath_windows || []).filter((w) => w.on).length})` : ""}</button>` : ""}</div><div class="seg"><button data-a="spa" data-k="spa_auto" data-v="1" class="${!sp.force_heat && !sp.eco ? "on" : ""}" title="Följer sitt eget schema, som Home Assistant styr">Auto</button><button data-a="spa" data-k="spa_heat" data-v="${sp.force_heat ? 0 : 1}" class="${sp.force_heat ? "on" : ""}">Värm nu</button><button data-a="spa" data-k="spa_eco" data-v="${sp.eco ? 0 : 1}" class="${sp.eco ? "on" : ""}">Eco</button></div></section>
@@ -1037,7 +1000,6 @@ document.addEventListener("click", async (e) => {
   if (a === "cardata") return carDataSheet(c);
   if (a === "battery") return batterySheet();
   if (a === "home" && b.dataset.k === "hotwater" && v === "on") return hotwaterSheet();     // #397: välj hur länge
-  if ((a === "home" && b.dataset.k === "away" && v === "borta") || a === "awayback") return awaySheet();
   if (a === "home") { buzz(); try { const r = await api("home/" + b.dataset.k, { value: v }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } return; }
   if (a === "spabath") { spaBathSheet(); return; }
   if (a === "sendlog") {                    // #559: den sanerade loggen till utvecklarna, och en referens att skriva i ärendet
