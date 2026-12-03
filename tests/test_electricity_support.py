@@ -31,6 +31,81 @@ def test_estimate_caps_measured_grid_import_and_clamps_rate():
     assert support.estimate_kr(1.75, None) is None
 
 
+def test_rate_is_the_covered_part_of_the_average_without_the_cap():
+    assert support.rate_kr_per_kwh(1.75) == pytest.approx(0.225)
+    assert support.rate_kr_per_kwh(1.50) == 0
+    assert support.rate_kr_per_kwh(1.20) == 0
+    assert support.rate_kr_per_kwh(None) is None
+    assert support.rate_kr_per_kwh(float("nan")) is None
+
+
+def test_marginal_rate_stops_at_the_cap_and_outside_the_months():
+    moment = datetime.fromisoformat("2026-12-03T12:00:00+01:00")
+    se = {"country": "SE", "area": "SE3"}
+    assert support.marginal_rate(se, moment, 1.75, 100) == pytest.approx(0.225)
+    assert support.marginal_rate(se, moment, 1.75, None) == pytest.approx(0.225)
+    assert support.marginal_rate(se, moment, 1.75, 5000) == 0
+    assert support.marginal_rate(se, moment, None, 100) == 0
+    assert support.marginal_rate({"country": "SE", "area": "SE4"}, datetime.fromisoformat("2027-01-15T12:00:00+01:00"), 1.75, 10) == 0
+
+
+def test_average_from_starts_weights_complete_quarters_and_rejects_gaps():
+    start = datetime(2026, 12, 1, 23, tzinfo=timezone.utc)
+    rows = [(start + timedelta(minutes=15 * i), 1.0 if i < 2 else 3.0) for i in range(4)]
+    end = start + timedelta(hours=1)
+    assert support.average_from_starts(rows, start, end) == pytest.approx(2.0)
+    assert support.average_from_starts(rows, start, start + timedelta(minutes=30)) == pytest.approx(1.0)
+    assert support.average_from_starts(rows[:1], start, start + timedelta(minutes=10)) == pytest.approx(1.0)
+    assert support.average_from_starts(rows[:1], start, start + timedelta(minutes=30)) is None
+    hourly = [(start, 1.0), (start + timedelta(hours=1), 3.0)]
+    assert support.average_from_starts(hourly, start, start + timedelta(minutes=90)) == pytest.approx((3600 + 3 * 1800) / 5400)
+    assert support.average_from_starts(rows[:2], start, end) is None
+    assert support.average_from_starts([], start, end) is None
+    gapped = [rows[0], rows[2], rows[3]]
+    assert support.average_from_starts(gapped, start, end) is None
+
+
+def test_discount_follows_a_complete_series_and_ignores_other_months(monkeypatch):
+    import nordpool
+    now = datetime.fromisoformat("2026-12-01T00:30:00+01:00")
+    start, end = support.month_to_date(now)
+    rows = [(start, 1.0), (start + timedelta(minutes=15), 3.0)]
+    seen = {}
+
+    def execute(statement, params):
+        seen["sql"] = str(statement)
+        seen["params"] = params
+        return SimpleNamespace(fetchall=lambda: rows)
+
+    monkeypatch.setattr(nordpool, "cost_settings", lambda: {"country": "SE", "area": "SE3"})
+    monkeypatch.setattr(support, "spot_average", lambda *args: None)
+    monkeypatch.setattr(support, "grid_import", lambda *args: (120.0, 1.0))
+    conn = SimpleNamespace(execute=execute, rollback=lambda: None)
+    assert support.discount_kr_per_kwh(conn, now) == pytest.approx(0.45)
+    monkeypatch.setattr(support, "spot_average", lambda *args: 1.75)
+    assert support.discount_kr_per_kwh(SimpleNamespace(execute=lambda *a, **k: (_ for _ in ()).throw(AssertionError("db"))), now) == pytest.approx(0.225)
+    monkeypatch.setattr(support, "spot_average", lambda *args: None)
+    assert "elpriser" in seen["sql"] and seen["params"]["b"] == end
+
+    monkeypatch.setattr(support, "grid_import", lambda *args: (5000.0, 1.0))
+    assert support.discount_kr_per_kwh(conn, now) == 0
+
+    def unavailable(*args):
+        raise RuntimeError("sensor_log missing")
+
+    monkeypatch.setattr(support, "grid_import", unavailable)
+    rolled = {"n": 0}
+    conn.rollback = lambda: rolled.__setitem__("n", rolled["n"] + 1)
+    assert support.discount_kr_per_kwh(conn, now) == pytest.approx(0.45)
+    assert rolled["n"] == 1
+
+    assert support.average_from_starts(rows[:1], start, end) is None
+    monkeypatch.setattr(support, "grid_import", lambda *args: (_ for _ in ()).throw(AssertionError("no average")))
+    assert support.discount_kr_per_kwh(SimpleNamespace(execute=lambda *a, **k: SimpleNamespace(fetchall=lambda: rows[:1])), now) == 0
+    assert support.discount_kr_per_kwh(SimpleNamespace(execute=lambda *a, **k: (_ for _ in ()).throw(AssertionError("query"))),
+                                       datetime.fromisoformat("2027-01-02T00:30:00+01:00")) == 0
+
+
 def test_spot_average_uses_area_and_elapsed_time_across_dst(monkeypatch):
     start = datetime(2026, 10, 24, 22, tzinfo=timezone.utc)
     day = date(2026, 10, 25)  # Stockholm has 25 hours on this day.
