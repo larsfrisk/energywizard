@@ -1636,13 +1636,19 @@ def _solar_payback_settings():
 @app.get("/api/solar-payback")
 async def api_solar_payback(request: Request):
     """Solcellernas nytta månad för månad, per år och totalt, med återbetalning (#599, #602).
-    Inskrivna månader går före EnergyWizards egna mätvärden. Beräkningen och formlerna finns i smartbox/solar_payback.py."""
+    Inskrivna månader går före EnergyWizards egna mätvärden. Beräkningen och formlerna finns i smartbox/solar_payback.py.
+    Elstödet (#606) läggs på efter databasen, som en egen rad, och skrivs inte in i de frysta månaderna."""
     import solar_payback
+    import electricity_support
+    import nordpool
     from datetime import datetime
     role, _ = AUTH.session(request)
-    today = datetime.now(installation_timezone()).date()
+    now = datetime.now(installation_timezone())
     with ENGINE.begin() as c:
-        out = solar_payback.build(c, _solar_payback_settings(), today)
+        out = solar_payback.build(c, _solar_payback_settings(), now.date())
+    rates = await asyncio.to_thread(
+        electricity_support.rates_for, [m["month"] for m in out["months"]], nordpool.cost_settings(), now)
+    solar_payback.apply_support(out, rates)
     out.update(ok=True, owner=(role == "owner"), csv_columns=solar_payback.CSV_COLUMNS)
     return out
 

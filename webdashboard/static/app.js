@@ -934,6 +934,9 @@ async function renderSolarPayback() {
     const row = (title, benefit, parts) => `<div style="padding:7px 0;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px"><span>${title}</span><b data-noi18n>${SPB_KR(benefit)}</b></div>
       <div class="note" style="margin-top:2px;line-height:1.5">${parts.join(" · ")}</div></div>`;
     const src = (m) => `<span>${m.source === "history" ? "Inskriven" : "Uppmätt"}</span>` + (m.open ? ` <span>(pågår)</span>` : "") + (m.scaled ? ` <span>lucka uppskalad</span>` : "");
+    const supportPart = (x) => x.support_kr == null ? [] : [kv("Elstöd", SPB_KR(x.support_kr))];
+    const supportNote = (d.months || []).some((m) => Object.prototype.hasOwnProperty.call(m, "support_kr"))
+      ? `<div class="note" style="margin-top:8px;line-height:1.5"><span>Elstöd är en uppskattning för månader där det kan gälla.</span> <span>Egenanvänd el som ryms under taket på 5 000 kWh köpt el får inget stöd, så den raden dras av från nyttan.</span> <span>Stödet betalas ut separat och timpriserna för styrningen ändras inte.</span>${d.support_pending ? " <span>Spotpriserna saknades för minst en sådan månad, och den är räknad utan elstöd.</span>" : ""}</div>` : "";
     box.innerHTML = `<h2>💰 Återbetalning</h2>
       <div class="grid" style="margin:10px 0 12px">
         ${statTile("💰 Nytta hittills", SPB_KR(sm.total_kr), `<span data-noi18n>${SPB_N(sm.months)}</span> <span>månader sedan</span> <span data-noi18n>${esc(d.start_date || "")}</span>`)}
@@ -946,13 +949,14 @@ async function renderSolarPayback() {
       <h3 style="margin:14px 0 6px;font-size:1rem">Per år</h3>
       ${sm.years.map((y) => row(`<b data-noi18n>${esc(y.year)}</b>${y.months < 12 ? ` <small><span data-noi18n>(${y.months}</span> <span>månader</span><span data-noi18n>)</span></small>` : ""}`, y.benefit_kr,
         [kv("Producerat", SPB_N(y.produced_kwh) + " kWh"), kv("Sålt", SPB_N(y.sold_kwh) + " kWh"), kv("Egenanvänt", SPB_N(y.own_kwh) + " kWh" + (y.own_pct != null ? ` (${SPB_N(y.own_pct)} %)` : "")),
-          kv("Besparing", SPB_KR(y.saving_kr)), kv("Intäkt", SPB_KR(y.income_kr)), kv("Skattereduktion", SPB_KR(y.tax_credit_kr))])).join("")}
+          kv("Besparing", SPB_KR(y.saving_kr)), kv("Intäkt", SPB_KR(y.income_kr)), kv("Skattereduktion", SPB_KR(y.tax_credit_kr)), ...supportPart(y)])).join("")}
       <details style="margin-top:12px"><summary>Månad för månad</summary><div style="max-height:460px;overflow-y:auto">
         ${d.months.slice().reverse().map((m) => row(`<b data-noi18n>${esc(m.month)}</b> <small>${src(m)}</small>`, m.benefit_kr,
           [kv("Producerat", SPB_N(m.produced_kwh) + " kWh"), kv("Sålt", SPB_N(m.sold_kwh) + " kWh"), kv("Egenanvänt", SPB_N(m.own_kwh) + " kWh"),
-            kv("Besparing", SPB_KR(m.saving_kr)), kv("Intäkt", SPB_KR(m.income_kr)), kv("Skattereduktion", SPB_KR(m.tax_credit_kr))])).join("")}</div></details>
+            kv("Besparing", SPB_KR(m.saving_kr)), kv("Intäkt", SPB_KR(m.income_kr)), kv("Skattereduktion", SPB_KR(m.tax_credit_kr)), ...supportPart(m)])).join("")}</div></details>
       ${cal}
-      <div class="note" style="margin-top:8px;line-height:1.5">Nytta = besparing på egenanvänd el + intäkt för såld el (med nätnytta) + skattereduktion. Fasta avgifter och effektavgift räknas inte, eftersom du betalar dem med eller utan solceller. Egenanvänd el är producerat minus sålt. Egna mätvärden värderas minut för minut med dina elpris- och avgiftsinställningar, så håll dem aktuella. Färdiga månader sparas och ändras inte när du ändrar inställningarna.</div>
+      <div class="note" style="margin-top:8px;line-height:1.5">Nytta = besparing på egenanvänd el + intäkt för såld el (med nätnytta) + skattereduktion. När elstöd visas ingår den raden också. Fasta avgifter och effektavgift räknas inte, eftersom du betalar dem med eller utan solceller. Egenanvänd el är producerat minus sålt. Egna mätvärden värderas minut för minut med dina elpris- och avgiftsinställningar, så håll dem aktuella. Färdiga månader sparas och ändras inte när du ändrar inställningarna.</div>
+      ${supportNote}
       ${form}`;
     const el = document.getElementById("spbchart");
     if (el && d.months.length && window.echarts) {
