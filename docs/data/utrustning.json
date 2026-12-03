@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-02",
- "installations": 95,
+ "updated": "2026-12-03",
+ "installations": 93,
  "equipment": {
   "heatpump": [
    {
@@ -40,10 +40,6 @@
   ],
   "solar": [
    {
-    "name": "Growatt",
-    "n": 4
-   },
-   {
     "name": "Huawei",
     "n": 4
    },
@@ -53,6 +49,10 @@
    },
    {
     "name": "GoodWe",
+    "n": 3
+   },
+   {
+    "name": "Growatt",
     "n": 3
    },
    {
@@ -195,7 +195,7 @@
    },
    {
     "name": "Kia",
-    "n": 4
+    "n": 5
    },
    {
     "name": "Škoda",
@@ -245,7 +245,7 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 24
+    "n": 25
    },
    {
     "name": "HomeWizard",
