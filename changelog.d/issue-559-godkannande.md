@@ -1,0 +1,1 @@
+- **Fullständig logg på begäran frågar om du vill (#559).** En administratör kan be om de senaste 14 dygnens sanerade logg. Den skickas då, om du inte kryssar i *Kräv mitt godkännande* under Inställningar. Då väntar appen och webben på att du skickar eller avvisar. Avvisa skickar ingenting. Loggen raderas efter 7 dagar.

@@ -87,6 +87,10 @@ def _db():
         # #559: felsökningsinfo som användaren skickat med ett tryck, med en kort referens att nämna i ett ärende
         conn.execute("""CREATE TABLE IF NOT EXISTS support_bundles (
             ref TEXT PRIMARY KEY, received_at TEXT, house TEXT, version TEXT, text TEXT)""")
+        # #559: en administratör ber om den fullständiga loggen. Huset hämtar sin egen rad och skickar eller avvisar.
+        conn.execute("""CREATE TABLE IF NOT EXISTS log_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, house TEXT,
+            admin TEXT, status TEXT, ref TEXT)""")
         conn.execute(news.SCHEMA)
         conn.execute(news.SENDS_SCHEMA)
         # Vem som hämtat supportutdrag (granskningslogg)
@@ -645,7 +649,17 @@ async def error_groups(request: Request, days: int = 14):
 
 
 BUNDLE_TTL_DAYS = 7
+REQUEST_TTL_DAYS = 7
 _REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"        # utan 0/O/1/I/L som går att blanda ihop
+
+
+def _hex_id(value: str, length: int) -> bool:
+    return len(value) == length and all(c in "0123456789abcdef" for c in value)
+
+
+def _expire_log_requests(c, now: datetime) -> None:
+    cutoff = (now - timedelta(days=REQUEST_TTL_DAYS)).isoformat()
+    c.execute("UPDATE log_requests SET status = 'expired' WHERE status = 'pending' AND created_at < ?", (cutoff,))
 
 
 def _new_ref(conn) -> str:
@@ -657,21 +671,120 @@ def _new_ref(conn) -> str:
     raise RuntimeError("kunde inte skapa en unik referens")
 
 
+@app.post("/api/log-request")
+async def create_log_request(request: Request):
+    """En administratör ber ett känt hus om den fullständiga loggen. Bara de åtta tecken som redan syns i utdragen.
+    Träffar det flera hus, eller inget, skrivs ingenting."""
+    admin = _admin_name(request)
+    if ADMINS and admin is None:
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    prefix = str(body.get("house") or "").strip().lower()
+    if not _hex_id(prefix, 8):
+        return JSONResponse({"error": "ange husets åtta tecken"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    with _db() as c:
+        _expire_log_requests(c, now)
+        matches = [str(r[0]).lower() for r in c.execute(
+            "SELECT house FROM known_houses WHERE lower(house) LIKE ?", (prefix + "%",))]
+        if len(matches) != 1:
+            c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                      (now.isoformat(), admin or "(utan nyckel)", "log-request",
+                       f"{prefix} {'flera hus' if len(matches) > 1 else 'okänt'}"[:200]))
+            return JSONResponse({"error": "flera hus har samma början" if len(matches) > 1 else "okänt hus"},
+                                status_code=409 if len(matches) > 1 else 404)
+        house = matches[0]
+        row = c.execute("SELECT id FROM log_requests WHERE house = ? AND status = 'pending' ORDER BY id DESC LIMIT 1", (house,)).fetchone()
+        if row:
+            return {"ok": True, "id": row[0], "already": True}
+        cur = c.execute("INSERT INTO log_requests (created_at, house, admin, status, ref) VALUES (?, ?, ?, 'pending', '')",
+                        (now.isoformat(), house, admin or "(utan nyckel)"))
+        c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                  (now.isoformat(), admin or "(utan nyckel)", "log-request", f"{prefix} begärd"[:200]))
+        return {"ok": True, "id": cur.lastrowid, "already": False}
+
+
+@app.get("/api/log-request")
+async def poll_log_request(house: str = ""):
+    """Huset frågar om någon bett om dess logg. Bara den egna hashen, och bara att en begäran finns. Ingen loggtext."""
+    house = house.strip().lower()
+    if not _hex_id(house, 16):
+        return JSONResponse({"error": "ogiltigt hus"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    with _db() as c:
+        _expire_log_requests(c, now)
+        row = c.execute(
+            "SELECT id, created_at FROM log_requests WHERE house = ? AND status = 'pending' ORDER BY id DESC LIMIT 1",
+            (house,)).fetchone()
+    if not row:
+        return {"id": None}
+    return {"id": row[0], "created_at": row[1]}
+
+
+@app.post("/api/log-request/answer")
+async def answer_log_request(request: Request):
+    """Huset avvisar sin egen begäran. Ingen logg lagras. Ett annat hus kan inte avvisa den."""
+    try:
+        body = await request.json()
+        rid = int(body.get("id"))
+    except Exception:
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    house = str(body.get("house") or "").strip().lower()
+    if not _hex_id(house, 16) or str(body.get("decision") or "") != "deny":
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    with _db() as c:
+        row = c.execute("SELECT house, status FROM log_requests WHERE id = ?", (rid,)).fetchone()
+        if not row or str(row[0]).lower() != house:
+            return JSONResponse({"error": "finns inte"}, status_code=404)
+        if row[1] == "denied":
+            return {"ok": True, "status": "denied"}
+        if row[1] != "pending":
+            return JSONResponse({"error": "begäran är inte öppen"}, status_code=409)
+        c.execute("UPDATE log_requests SET status = 'denied' WHERE id = ?", (rid,))
+        c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                  (now.isoformat(), "(huset)", "log-request", f"{house[:8]} avvisad"[:200]))
+    return {"ok": True, "status": "denied"}
+
+
 @app.post("/ingest/support-bundle")
 async def ingest_support_bundle(request: Request):
-    """Felsökningsinfo som användaren själv skickat (knappen Skicka felsökningsinfo). Saneras igen här (skydd i två lager),
-    sparas i 7 dagar och får en referens som användaren skriver i ärendet. Ingen annan än administratörerna kan läsa den."""
+    """Felsökningsinfo som användaren själv skickat (knappen Skicka felsökningsinfo), eller den fullständiga loggen när
+    huset svarar på en begäran (request_id). Saneras igen här (skydd i två lager), sparas i 7 dagar och får en referens.
+    Ingen annan än administratörerna kan läsa den. En begäran kan bara fyllas av samma hus, och bara en gång."""
     from datetime import timedelta
     body = await request.json()
     text = log_scrub.scrub(str(body.get("text") or "")[:400000])
     if not text.strip():
         return JSONResponse({"error": "tom logg"}, status_code=400)
+    house = _str_field(body, "house", 64).lower()
+    rid = None
+    if body.get("request_id") is not None:
+        try:
+            rid = int(body.get("request_id"))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
     now = datetime.now(timezone.utc)
     with _db() as c:
+        if rid is not None:
+            row = c.execute("SELECT house, status, ref FROM log_requests WHERE id = ?", (rid,)).fetchone()
+            if not row or str(row[0]).lower() != house:
+                return JSONResponse({"error": "finns inte"}, status_code=404)
+            if row[1] == "fulfilled" and row[2]:
+                return {"ok": True, "ref": row[2], "expires_days": BUNDLE_TTL_DAYS}
+            if row[1] != "pending":
+                return JSONResponse({"error": "begäran är inte öppen"}, status_code=409)
         c.execute("DELETE FROM support_bundles WHERE received_at < ?", ((now - timedelta(days=BUNDLE_TTL_DAYS)).isoformat(),))
         ref = _new_ref(c)
         c.execute("INSERT INTO support_bundles (ref, received_at, house, version, text) VALUES (?, ?, ?, ?, ?)",
-                  (ref, now.isoformat(), _str_field(body, "house", 64), _str_field(body, "version", 64), text))
+                  (ref, now.isoformat(), house, _str_field(body, "version", 64), text))
+        if rid is not None:
+            c.execute("UPDATE log_requests SET status = 'fulfilled', ref = ? WHERE id = ?", (ref, rid))
+            c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                      (now.isoformat(), "(huset)", "log-request", f"{house[:8]} skickad {ref}"[:200]))
     return {"ok": True, "ref": ref, "expires_days": BUNDLE_TTL_DAYS}
 
 
@@ -730,13 +843,26 @@ ADMIN_LOGS_HTML = """<!doctype html><html lang="sv"><head><meta charset="utf-8">
 <style>body{font:15px system-ui;margin:16px;max-width:900px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f4f4;padding:10px;border-radius:8px}
 details{margin:10px 0}small{color:#666}input{padding:6px}</style></head><body>
 <h1>Supportutdrag</h1>
-<p><small>Sanerade felrader från installationerna. Varje hämtning loggas med ditt namn. Dela inte sidan eller nyckeln.</small></p>
+<p><small>Sanerade felrader från installationerna. Varje hämtning loggas med ditt namn. Dela inte sidan eller nyckeln. Begär fullständig logg skickar ingen text härifrån: huset hämtar begäran själv.</small></p>
 <form id="f"><input id="t" type="password" placeholder="Din nyckel" autocomplete="off" size="40"> <button>Visa</button></form>
 <div id="out"></div>
 <script>
 const q = new URLSearchParams(location.search);
 const out = document.getElementById("out"), tok = document.getElementById("t");
 tok.value = sessionStorage.getItem("ewk") || "";
+function askButton(house) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = "Begär fullständig logg";
+  btn.style.margin = "6px 0";
+  btn.onclick = async (ev) => {
+    ev.preventDefault();
+    const rr = await fetch("api/log-request", {method: "POST", headers: {"X-Stats-Token": tok.value, "Content-Type": "application/json"}, body: JSON.stringify({house: house})});
+    const j = await rr.json().catch(() => ({}));
+    btn.textContent = rr.ok ? (j.already ? "En begäran väntar redan" : "Begärd") : (j.error || ("Fel " + rr.status));
+  };
+  return btn;
+}
 async function go() {
   out.textContent = "Hämtar…";
   if (q.get("ref")) {
@@ -745,7 +871,7 @@ async function go() {
     sessionStorage.setItem("ewk", tok.value);
     const b = await rr.json(); out.textContent = "";
     const h = document.createElement("p"); h.textContent = b.ref + " · " + b.received_at.slice(0, 16).replace("T", " ") + " UTC · hus " + b.house + " · " + b.version;
-    const pre = document.createElement("pre"); pre.textContent = b.text; out.append(h, pre); return;
+    const pre = document.createElement("pre"); pre.textContent = b.text; out.append(h, askButton(b.house), pre); return;
   }
   const u = "api/support?" + new URLSearchParams({module: q.get("module") || "", error_type: q.get("error_type") || ""});
   const r = await fetch(u, {headers: {"X-Stats-Token": tok.value}});
@@ -757,7 +883,7 @@ async function go() {
     const el = document.createElement("details"); el.open = out.children.length === 0;
     const sm = document.createElement("summary"); sm.textContent = i.received_at.slice(0, 16).replace("T", " ") + " UTC · hus " + i.house + " · " + i.version;
     const pre = document.createElement("pre"); pre.textContent = i.support;
-    el.append(sm, pre); out.append(el);
+    el.append(sm, pre, askButton(i.house)); out.append(el);
   }
 }
 document.getElementById("f").onsubmit = (e) => { e.preventDefault(); go(); };

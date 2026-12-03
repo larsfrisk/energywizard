@@ -61,6 +61,11 @@ Samlaren (telemetry-collector) har en egen nyckel per administratör: `STATS_TOK
 Loggen (2 dygn, sanerad) ligger i samlaren i 7 dagar och läses av administratörerna på `https://<samlaren>/telemetry/admin/logs?ref=EW-7K3F2`
 (eller `GET /api/bundle?ref=…` med nyckeln). Varje uppslag loggas i granskningsloggen.
 
+**Fullständig logg på begäran (#559):** på samma sida finns *Begär fullständig logg* vid husets åtta tecken. Huset hämtar begäran
+(högst var 15:e minut) och skickar de senaste 14 dygnen, sanerade. Som standard går den då iväg. Inställningen *Kräv mitt godkännande*
+(Inställningar, av som standard) gör att appen och webben frågar ägaren, och att inget skickas förrän hen trycker Skicka. Avvisa skickar
+ingen text. En begäran som inte besvarats försvinner efter 7 dagar. Ett annat hus kan inte läsa eller fylla begäran.
+
 De automatiska felärendena på GitHub innehåller inget loggutdrag, bara en länk till sidan ovan. Ärendena är publika, och ett
 utdrag ur någons hem ska inte vara det även om det är sanerat.
 

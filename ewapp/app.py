@@ -1277,6 +1277,44 @@ def support_send(request: Request):
         raise HTTPException(502, "Kunde inte skicka felsökningsinfon") from None
 
 
+@app.get("/api/support-approval")
+def support_approval_get(request: Request):
+    """#559: om en begärd fullständig logg ska fråga ägaren, och om en begäran väntar."""
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan se det här")
+    import support_bundle
+    return {"ok": True, "approval_required": support_bundle.approval_required(), "pending": support_bundle.pending()}
+
+
+@app.post("/api/support-approval")
+async def support_approval_set(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan ändra det här")
+    import support_bundle
+    body = await request.json()
+    support_bundle.set_approval_required(bool(body.get("approval_required")))
+    return {"ok": True, "approval_required": support_bundle.approval_required(), "pending": support_bundle.pending()}
+
+
+@app.post("/api/support/request")
+async def support_request_answer(request: Request):
+    """Ägaren skickar eller avvisar en begärd fullständig logg. Avvisa skickar ingen text."""
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan svara på begäran")
+    import telemetry
+    body = await request.json()
+    try:
+        hc = HC.load_house_config(HOUSE_CONFIG_PATH)
+    except Exception:
+        hc = {}
+    try:
+        return telemetry.answer_log_request(hc, str(body.get("decision") or ""))
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from None
+    except Exception:
+        raise HTTPException(502, "Kunde inte svara på begäran") from None
+
+
 # ---- Veckobrevet (news_signup.py): valfri anmälan med e-post, bara ägaren ----
 @app.get("/api/news/issues")
 def news_issues(request: Request, lang: str = "sv"):
