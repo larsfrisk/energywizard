@@ -2,6 +2,12 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## Kommande
+- **Ledtid för värmen: börvärdet byts före prisskiftet.** NIBE styr på gradminuter och kompressorn svarar 30 minuter till 2 h 40 min efter ett
+  börvärdesbyte, så att byta först när priset byter kostar timmar på fel nivå. `heat_lead_minutes` sänker börvärdet så många minuter före dyr el
+  (golvvakten gäller som vanligt), `heat_lead_up_minutes` höjer det före billig el (rampen styr takten uppåt). Båda är av tills de sätts;
+  60 minuter är en bra start.
+
 ## 1.2.207 (2026-12-02)
 - **Tidslinjens "nu"-linje hamnar rätt timme.** Linjen och skuggningen av kommande timmar placerades på samma klockslag ett eller två dygn fram, eftersom klockslagen upprepas över dygnen. Nu används timmens plats i stället.
 

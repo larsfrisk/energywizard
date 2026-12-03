@@ -1204,11 +1204,28 @@ class GlobalPriorityManager:
                 glide_h = 3.0
             glide = (actions["pump_mode"] == "EXPENSIVE" and ml_hz[0] is not None and 0 <= float(ml_hz[0]) <= glide_h
                      and low2 >= fb_floor)
+            # Ledtid (2026-12-03, Lars): NIBE styr på gradminuter och kompressorn svarar 30 min-2 h 40 min efter ett börvärdesbyte.
+            # Utan ledtid byter EW börvärde först när priset byter. heat_lead_minutes sänker börvärdet så många minuter FÖRE dyrt,
+            # heat_lead_up_minutes höjer det FÖRE billigt (rampen styr takten uppåt). Golvvakten gäller som vanligt. Av när 0/saknas.
+            lead = None
+            try:
+                lead_dn = float(state.get('heat_lead_minutes') or 0.0) / 60.0
+                lead_up = float(state.get('heat_lead_up_minutes') or 0.0) / 60.0
+                if actions["pump_mode"] == "CHEAP" and lead_dn > 0 and ml_hz[1] is not None and 0 <= float(ml_hz[1]) <= lead_dn:
+                    lead = ("ned", float(ml_hz[1]))
+                elif actions["pump_mode"] == "EXPENSIVE" and lead_up > 0 and ml_hz[0] is not None and 0 <= float(ml_hz[0]) <= lead_up:
+                    lead = ("upp", float(ml_hz[0]))
+            except (TypeError, ValueError):
+                lead = None
             if low2 < fb_floor + 0.4 and glide:
                 fb_sp = fb_floor
                 fb_why = f"Nära golvet men billig el om {float(ml_hz[0]):.1f} h, huset får glida, de två kallaste rummen {low2:.1f} °C"
             elif low2 < fb_floor + 0.4:
                 fb_sp, fb_why = fb_floor + 1.0, f"Nära golvet, de två kallaste rummen {low2:.1f} °C"
+            elif lead and lead[0] == "ned" and indoor_temp >= fb_floor + 0.5:
+                fb_sp, fb_why = fb_lo, f"Ledtid: dyrt om {lead[1] * 60:.0f} min, sänker i förväg (kompressorn släpar), {indoor_temp:.1f} °C inne"
+            elif lead and lead[0] == "upp" and indoor_temp < indoor_max - 0.5:
+                fb_sp, fb_why = fb_hi, f"Ledtid: billigt om {lead[1] * 60:.0f} min, höjer i förväg (kompressorn släpar), {indoor_temp:.1f} °C inne"
             elif ml_w and ml_hz[0] is not None:
                 import heat_ml
                 hours = ml_hz[1] if actions["pump_mode"] == "CHEAP" else ml_hz[0]
