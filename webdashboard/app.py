@@ -1993,12 +1993,53 @@ async def api_consumption():
                            "extra": [x for x in _json_list(lb.get("extra_w")) if isinstance(x, dict) and x.get("name")]} if lb else None)}
 
 
+def _consumption_history():
+    """Inskrivna månader för årsförbrukningen (#603). Sparas i /data/energywizard.json."""
+    stored = ew_settings.get("consumption_year")
+    if not isinstance(stored, dict):
+        return []
+    history = stored.get("history") or []
+    return [row for row in history if isinstance(row, dict)]
+
+
 @app.get("/api/consumption-year")
-async def api_consumption_year(year: int = 0):
-    """Årets förbrukning (#603): köpt och använd el per månad, fördelning och ett spann för hela året."""
+async def api_consumption_year(request: Request, year: int = 0):
+    """Årets förbrukning (#603): köpt och använd el per månad, fördelning och ett spann för hela året.
+    Inskrivna månader från fakturorna går före mätningen i de fält som är ifyllda."""
     import year_use
+    role, _ = AUTH.session(request)
+    history = _consumption_history()
     with ENGINE.connect() as c:
-        return year_use.load(c, year or None)
+        out = year_use.load(c, year or None, history=history)
+    out.update(owner=(role == "owner"), csv_columns=year_use.CSV_COLUMNS, history_months=len(history))
+    return out
+
+
+@app.post("/api/consumption-year/history")
+async def api_consumption_year_history(request: Request):
+    """Läser in månader ur mallens CSV. replace=true ersätter allt inskrivet, annars läggs månaderna till."""
+    import year_use
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren kan läsa in månader"}, status_code=403)
+    body = await request.json()
+    text_in = str(body.get("csv") or "")
+    if len(text_in) > 400_000:
+        return JSONResponse({"detail": "Filen är för stor"}, status_code=400)
+    rows, errors = year_use.parse_history_csv(text_in)
+    if body.get("preview"):
+        return {"ok": True, "preview": True, "rows": len(rows), "errors": errors,
+                "first": rows[0]["manad"] if rows else None, "last": rows[-1]["manad"] if rows else None}
+    if not rows:
+        return JSONResponse({"detail": errors[0] if errors else "Inga månader att läsa in", "errors": errors}, status_code=400)
+    kept = [] if body.get("replace") else [row for row in _consumption_history() if row.get("manad") not in {item["manad"] for item in rows}]
+    merged = sorted(kept + rows, key=lambda row: row["manad"])
+    if len(merged) > year_use.MAX_HISTORY:
+        return JSONResponse({"detail": "För många månader"}, status_code=400)
+    ew_settings.update(consumption_year={"history": merged})
+    return {"ok": True, "rows": len(rows), "errors": errors, "total": len(merged)}
+
+
 async def api_pump_modes(hours: int = 24):
     """Värmepumpens driftläge per tiominuters ruta ur sensor_log: tillsats 2 > tillsats 1 > varmvatten > värme > vilar.
     Tillsatsen kommer från Husdatas register för Add heat step 1/2 (Thermia Diplomat); saknas de visas inget tillsatsläge."""

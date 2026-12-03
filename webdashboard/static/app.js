@@ -1279,6 +1279,7 @@ async function mountCapacityTariff(slotId) {
 }
 
 const _MONTHS = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+const _YEAR_SOURCE = { measured: "Uppmätt", entered: "Inskriven", mixed: "Båda" };
 function yearUseHtml(d) {
   const years = d.years && d.years.length ? d.years : [d.year];
   const buttons = years.map((y) => `<button type="button" data-y="${y}" class="${y === d.year ? "on" : ""}">${y}</button>`).join("");
@@ -1288,30 +1289,47 @@ function yearUseHtml(d) {
       : `${fmt(d.forecast.low, 0, "")}–${fmt(d.forecast.high, 0, " kWh")}`)
     : "–";
   const cell = (v) => v == null ? "–" : fmt(v, 0, "");
+  const parts = d.parts || {};
+  const showHot = (d.months || []).some((m) => m.hot_water_kwh != null) || parts.hot_water_kwh != null;
   const rows = (d.months || []).map((m) => `<tr>
     <td>${_MONTHS[m.month - 1]}</td><td>${cell(m.used_kwh)}</td><td>${cell(m.bought_kwh)}</td>
-    <td>${cell(m.ev_kwh)}</td><td>${cell(m.pump_kwh)}</td><td>${cell(m.spa_kwh)}</td><td>${cell(m.other_kwh)}</td></tr>`).join("");
-  const parts = d.parts || {};
-  const partSum = ["ev_kwh", "pump_kwh", "spa_kwh", "other_kwh"].reduce((s, k) => s + (parts[k] || 0), 0) || 1;
-  const winter = (d.winters || []).map((w) => `<div class="note">${esc(w.label)}: ${w.months.map((m) => `${_MONTHS[m.month - 1]} ${cell(m.used_kwh)}`).join(" · ")}</div>`).join("");
+    <td>${cell(m.ev_kwh)}</td><td>${cell(m.pump_kwh)}</td>${showHot ? `<td>${cell(m.hot_water_kwh)}</td>` : ""}
+    <td>${cell(m.spa_kwh)}</td><td>${cell(m.other_kwh)}</td><td>${m.source ? _YEAR_SOURCE[m.source] || "" : "–"}</td></tr>`).join("");
+  const partKeys = ["ev_kwh", "pump_kwh", "spa_kwh", "other_kwh"].concat(showHot ? ["hot_water_kwh"] : []);
+  const partSum = partKeys.reduce((s, k) => s + (parts[k] || 0), 0) || 1;
+  const winterMark = (m) => m.source === "entered" ? " inskriven" : m.source === "mixed" ? " båda" : "";
+  const winter = (d.winters || []).map((w) => `<div class="note">${esc(w.label)}: ${w.months.map((m) => `${_MONTHS[m.month - 1]} ${cell(m.used_kwh)}${winterMark(m)}`).join(" · ")}</div>`).join("");
+  const written = d.history_months ? ` ${d.history_months} månader är inskrivna.` : "";
+  const form = d.owner ? `<details style="margin-top:12px"><summary>Läs in månader från fakturorna</summary>
+      <div class="note" style="margin-top:8px">Ladda ner mallen och fyll i en rad per månad från nätbolagets och elhandlarens fakturor. Det är för tiden innan EnergyWizard mätte, eller för att rätta en månad. Ett ifyllt fält går före mätningen. En tom cell lämnar mätningen orörd och blir inte noll. Du kan också klistra in raderna direkt nedan.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center"><button class="icobtn" id="yuhtemplate" type="button">⬇️ Ladda ner mall</button>
+        <input type="file" id="yuhfile" accept=".csv,.txt,text/csv,text/plain"></div>
+      <textarea id="yuhcsv" rows="6" style="width:100%;margin-top:8px;font-family:monospace;font-size:.8rem" placeholder="manad;anvant_kwh;kopt_kwh;elbil_kwh;varmepump_kwh;varmvatten_kwh;spabad_kwh;ovrigt_kwh"></textarea>
+      <div class="note" id="yuhmsg" style="margin-top:6px"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="icobtn" id="yuhcheck" type="button">Kontrollera</button><button class="icobtn" id="yuhload" type="button">Läs in</button>
+        <label style="display:flex;gap:6px;align-items:center;font-size:.85rem"><input type="checkbox" id="yuhreplace"> Ersätt alla tidigare inskrivna månader</label></div></details>` : "";
   return `<div class="card" style="margin-bottom:16px">
     <h2>📅 <span>Årets förbrukning</span></h2>
     <div class="seg" id="yearpick" style="margin:8px 0">${buttons}</div>
     <div class="grid">
       ${statTile("Hittills", fmt(d.used_kwh, 0, " kWh"), "använd el")}
       ${statTile("Köpt", fmt(d.bought_kwh, 0, " kWh"))}
-      ${statTile("Prognos för hela året", forecast)}
+      ${statTile("Prognos för hela året", forecast, d.forecast ? "uppskattning" : "")}
     </div>
-    <div class="note" style="margin-top:8px">En månad utan mätning är tom, inte noll. Prognosen jämför årets färdiga månader med samma månader tidigare år och visar lägsta och högsta. Fördelningen finns bara från den dag den började loggas.</div>
+    <div class="note" style="margin-top:8px">En månad utan uppgift är tom, inte noll. Uppmätt kommer från EnergyWizard. Inskriven kommer från fakturorna och går före mätningen i de fält som är ifyllda. Båda betyder att månaden har både mätning och inskrivna tal. Prognosen är en uppskattning: den jämför årets färdiga månader med samma månader tidigare år och visar lägsta och högsta.${written}</div>
     <div style="margin-top:10px">
       ${barRow("🚗 Elbil", (parts.ev_kwh || 0) / partSum * 100, fmt(parts.ev_kwh, 0, " kWh"))}
       ${barRow("♨️ Värmepump", (parts.pump_kwh || 0) / partSum * 100, fmt(parts.pump_kwh, 0, " kWh"))}
+      ${showHot ? barRow("🚿 Varmvatten", (parts.hot_water_kwh || 0) / partSum * 100, fmt(parts.hot_water_kwh, 0, " kWh")) : ""}
       ${barRow("🛁 Spabad", (parts.spa_kwh || 0) / partSum * 100, fmt(parts.spa_kwh, 0, " kWh"))}
       ${barRow("❓ Övrigt", (parts.other_kwh || 0) / partSum * 100, fmt(parts.other_kwh, 0, " kWh"))}
     </div>
+    <div style="overflow-x:auto">
     <table style="width:100%;margin-top:12px;font-size:.85rem;border-collapse:collapse">
-      <thead><tr><th></th><th>Använt</th><th>Köpt</th><th>Elbil</th><th>Värmepump</th><th>Spabad</th><th>Övrigt</th></tr></thead>
+      <thead><tr><th></th><th>Använt</th><th>Köpt</th><th>Elbil</th><th>Värmepump</th>${showHot ? "<th>Varmvatten</th>" : ""}<th>Spabad</th><th>Övrigt</th><th>Källa</th></tr></thead>
       <tbody>${rows}</tbody></table>
+    </div>
+    ${form}
     <h2 style="margin-top:14px">Vinter, november till mars</h2>
     ${winter || `<div class="note">Ingen vinter är loggad än.</div>`}
   </div>`;
@@ -1324,6 +1342,35 @@ async function mountYearUse(year) {
   if (!d || !d.ok) { slot.innerHTML = `<div class="note">Kunde inte läsa årets förbrukning.</div>`; return; }
   slot.innerHTML = yearUseHtml(d);
   slot.querySelectorAll("#yearpick button").forEach((b) => { b.onclick = () => mountYearUse(b.dataset.y); });
+  const csvBox = slot.querySelector("#yuhcsv");
+  if (!csvBox) return;
+  const msg = slot.querySelector("#yuhmsg");
+  const send = async (preview) => {
+    const csv = csvBox.value;
+    if (!csv.trim()) { msg.textContent = "Välj en fil eller klistra in raderna först."; return; }
+    try {
+      const r = await postJSON("api/consumption-year/history", { csv, preview, replace: slot.querySelector("#yuhreplace").checked });
+      const errs = (r.errors || []).slice(0, 5).join(" · ");
+      const text = (preview ? `${r.rows} månader kan läsas in${r.first ? ` (${r.first} till ${r.last})` : ""}.` : `Läste in ${r.rows} månader.`) + (errs ? " " + errs : "");
+      msg.textContent = text;
+      if (!preview) { toast(text); mountYearUse(d.year); }
+    } catch (e) { msg.textContent = e.message; }
+  };
+  slot.querySelector("#yuhcheck").onclick = () => send(true);
+  slot.querySelector("#yuhload").onclick = () => send(false);
+  slot.querySelector("#yuhfile").onchange = (ev) => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => { csvBox.value = String(rd.result); send(true); };
+    rd.readAsText(f);
+  };
+  slot.querySelector("#yuhtemplate").onclick = () => {
+    const columns = d.csv_columns || ["manad", "anvant_kwh", "kopt_kwh", "elbil_kwh", "varmepump_kwh", "varmvatten_kwh", "spabad_kwh", "ovrigt_kwh"];
+    const blob = new Blob(["\ufeff" + columns.join(";") + "\n2024-01;1820,5;1640;210;980;140;0;490\n"], { type: "text/csv" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arsforbrukning_manader.csv"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
 }
 async function renderElforbrukning() {
   const d = await loadPage("api/consumption", (d) => {
