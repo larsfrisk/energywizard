@@ -58,4 +58,4 @@ runs:
           ${{ runner.temp }}/image-audit/*.json
           ${{ runner.temp }}/image-audit/requirements.txt
         if-no-files-found: warn
-        retention-days: 14
+        retention-days: 3

@@ -57,7 +57,7 @@ jobs:
             ${{ runner.temp }}/dhi-vex/*.log
             ${{ runner.temp }}/dhi-vex/*.pub
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 3
   runtime:
     needs: signatures
     strategy:
@@ -102,4 +102,4 @@ jobs:
             ${{ runner.temp }}/dhi-audit/**/*.json
             ${{ runner.temp }}/dhi-audit/**/requirements.txt
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 3

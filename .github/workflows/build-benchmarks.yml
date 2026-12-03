@@ -33,6 +33,7 @@ jobs:
           name: audit-tooling-${{ matrix.arch }}
           path: ${{ runner.temp }}/tooling.json
           if-no-files-found: error
+          retention-days: 3
 
   builders:
     # Privileged builders only see trusted same-repository code, never fork PRs.
@@ -72,4 +73,4 @@ jobs:
             ${{ runner.temp }}/builder-benchmark/**/*.json
             ${{ runner.temp }}/builder-benchmark/**/requirements.txt
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
