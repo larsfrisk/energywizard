@@ -34,6 +34,7 @@ import electric_heat
 import house_config
 from public_errors import validation_message
 from local_sql import local_sql, installation_timezone
+import pump_duty
 import car_log
 import pump
 from image_updates import ImageUpdates
@@ -1290,6 +1291,7 @@ async def overview(request: Request):
         ov = _overrides(c, ("heat", "hotwater"))
         cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "legionella_days", "legionella_temp"))
         leg_last = _legionella_last(c, cfg.get("legionella_temp"))
+        duty_today = _pump_duty_today(c)
     is_high_load = _is_high_load_time(row["sthlm_time"])
     import nordpool
     high_load_source = nordpool.high_load_window()["source"]
@@ -1323,11 +1325,32 @@ async def overview(request: Request):
         "sthlm_time": str(row["sthlm_time"]),
         "price_24h": [{"t": r[0].isoformat(), "p": float(r[1])} for r in price_hist],
         "heat_battery": _heat_battery(row),
-        "pump": _pump_block(row),
+        "pump": _pump_block(row, duty_today),
     }
 
 
-def _pump_block(row):
+def _pump_duty_today(conn):
+    """#644: dagens kWh per läge. En minutrad är effekt i W, så summan delad med 60 000 är kWh.
+    Saknas kolumnen (motorn skapar den vid start) visas ingen uppdelning."""
+    try:
+        row = conn.execute(text(local_sql("""
+            SELECT coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'heat'), 0) / 60000.0,
+                   coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'hot_water'), 0) / 60000.0,
+                   coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'other'), 0) / 60000.0,
+                   count(pump_duty)
+            FROM sensor_log
+            WHERE timestamp >= date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__
+        """))).fetchone()
+    except Exception:
+        conn.rollback()
+        return None
+    if not row or not row[3]:
+        return None
+    return {"heat_kwh": round(float(row[0]), 2), "hot_water_kwh": round(float(row[1]), 2),
+            "other_kwh": round(float(row[2]), 2)}
+
+
+def _pump_block(row, duty_today=None):
     """Värmepumpens mätvärden för Värmepump-fliken. COP (uppmätt) = producerad värme / använd el senaste timmen ur pumpens
     egen energilogg (NIBE); den skattade COP:n (cop) räknas av motorn ur framledning och brinetemperatur."""
     produced, used = _n(row.get("heat_produced_kwh_1h")), _n(row.get("electric_used_kwh_1h"))
@@ -1337,7 +1360,9 @@ def _pump_block(row):
             "compressor_power_w": _n(row.get("compressor_power_w")),
             "heat_produced_kwh_1h": produced, "electric_used_kwh_1h": used,
             "cop_1h": round(produced / used, 1) if produced is not None and used is not None and used >= 0.05 else None,
-            "cop_est": _n(row.get("cop"))}
+            "cop_est": _n(row.get("cop")),
+            "duty": row.get("pump_duty") if row.get("pump_duty") in ("heat", "hot_water", "other") else None,
+            "today": duty_today}
 
 
 @app.get("/api/updates")
@@ -2000,25 +2025,44 @@ async def api_consumption_year(year: int = 0):
     with ENGINE.connect() as c:
         return year_use.load(c, year or None)
 async def api_pump_modes(hours: int = 24):
-    """Värmepumpens driftläge per tiominuters ruta ur sensor_log: tillsats 2 > tillsats 1 > varmvatten > värme > vilar.
-    Tillsatsen kommer från Husdatas register för Add heat step 1/2 (Thermia Diplomat); saknas de visas inget tillsatsläge."""
+    """Värmepumpens driftläge per tiominuters ruta ur sensor_log: tillsats 2 > tillsats 1 > varmvatten > värme > övrigt > vilar.
+    Tillsatsen kommer från Husdatas register för Add heat step 1/2 (Thermia Diplomat); saknas de visas inget tillsatsläge.
+    #644: när pump_duty finns väljs värme, varmvatten eller övrigt efter den el som dragits i rutan."""
     hours = max(1, min(int(hours), 72))
     q = """SELECT (floor(extract(epoch FROM timestamp) / 600) * 600)::bigint t,
                   {aux}
                   max(hotwater_valve * compressor_running) hw, max(compressor_running) comp, {n}
            FROM sensor_log WHERE timestamp > now() - make_interval(hours => :h) GROUP BY 1 ORDER BY 1"""
+    duty_q = """SELECT (floor(extract(epoch FROM timestamp) / 600) * 600)::bigint t,
+                  max(add_heat_2), max(add_heat_1), max(add_heat_pct),
+                  coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'heat'), 0),
+                  coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'hot_water'), 0),
+                  coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'other'), 0),
+                  count(pump_duty),
+                  max(hotwater_valve * compressor_running), max(compressor_running), count(add_heat_1)
+           FROM sensor_log WHERE timestamp > now() - make_interval(hours => :h) GROUP BY 1 ORDER BY 1"""
     with ENGINE.connect() as c:
         try:
-            rows = c.execute(text(q.format(aux="max(add_heat_2) a2, max(add_heat_1) a1, max(add_heat_pct) pct,",
-                                           n="count(add_heat_1) n_add")), {"h": hours}).fetchall()
-        except Exception:          # kolumnerna skapas av motorn vid första loggningen efter uppdateringen
+            rows = [("duty", *r) for r in c.execute(text(duty_q), {"h": hours}).fetchall()]
+        except Exception:          # pump_duty eller tillsatskolumnerna skapas av motorn efter uppdateringen
             c.rollback()
-            rows = [(t, None, None, None, hw, comp, 0) for t, hw, comp, _ in
-                    c.execute(text(q.format(aux="", n="0")), {"h": hours}).fetchall()]
+            try:
+                rows = [("aux", *r) for r in c.execute(text(q.format(
+                    aux="max(add_heat_2) a2, max(add_heat_1) a1, max(add_heat_pct) pct,",
+                    n="count(add_heat_1) n_add")), {"h": hours}).fetchall()]
+            except Exception:
+                c.rollback()
+                rows = [("plain", t, None, None, None, hw, comp, 0) for t, hw, comp, _ in
+                        c.execute(text(q.format(aux="", n="0")), {"h": hours}).fetchall()]
     out, have_add = [], False
-    for t, a2, a1, pct, hw, comp, n_add in rows:
+    for row in rows:
+        if row[0] == "duty":
+            _, t, a2, a1, pct, heat_w, hw_w, oth_w, n_duty, hw, comp, n_add = row
+            mode = pump_duty.slot_mode(a2, a1, heat_w, hw_w, oth_w, n_duty, hw, comp)
+        else:
+            _, t, a2, a1, pct, hw, comp, n_add = row
+            mode = pump_duty.slot_mode(a2, a1, 0, 0, 0, 0, hw, comp)
         have_add = have_add or bool(n_add)
-        mode = ("aux2" if a2 else "aux1" if a1 else "hotwater" if hw else "heat" if comp else "idle")
         out.append({"t": int(t), "m": mode, "pct": _n(pct) if mode in ("aux1", "aux2") else None})
     # Tillsatsen senaste sju dygnen: tid, uppskattad energi (steg 1 = 3 kW, steg 1+2 = 6 kW, Thermias tillsatssteg) och kostnad
     aux = None

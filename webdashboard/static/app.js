@@ -2276,23 +2276,28 @@ function pumpCardHtml(p) {
   if (!p) return "";
   const tiles = [];
   const tile = (label, value) => tiles.push(`<div><div class="note">${label}</div><div style="font-size:1.25rem;font-weight:700">${value}</div></div>`);
+  const dutyName = { heat: "Värme", hot_water: "Varmvatten", other: "Övrigt" };
   if (p.compressor_running != null) tile("Kompressor", Number(p.compressor_running) ? "Går" : "Vilar");
+  if (p.duty && dutyName[p.duty]) tile("Drift", dutyName[p.duty]);
   if (p.compressor_frequency_hz != null) tile("Frekvens", `${fmt(p.compressor_frequency_hz, 0, "")} Hz`);
   if (p.compressor_power_w != null) tile("El in", `${fmt(p.compressor_power_w, 0, "")} W`);
   if (p.forward_temp != null) tile("Framledning", fmt(p.forward_temp, 1, "°C"));
   if (p.return_temp != null) tile("Retur", fmt(p.return_temp, 1, "°C"));
   if (p.cop_1h != null) tile("COP, senaste timmen", fmt(p.cop_1h, 1, ""));
   else if (p.cop_est != null) tile("COP (skattad)", fmt(p.cop_est, 1, ""));
-  if (!tiles.length) return "";
+  if (!tiles.length && !p.today) return "";
   const hour = p.heat_produced_kwh_1h != null && p.electric_used_kwh_1h != null
     ? `<div class="note" style="margin-top:10px">Senaste timmen: ${fmt(p.heat_produced_kwh_1h, 2, "")} kWh värme för ${fmt(p.electric_used_kwh_1h, 2, "")} kWh el (pumpens egen energilogg).</div>` : "";
+  const today = p.today;
+  const todayLine = today
+    ? `<div class="note" style="margin-top:10px">Idag: ${fmt(today.heat_kwh, 1, "")} kWh värme, ${fmt(today.hot_water_kwh, 1, "")} kWh varmvatten, ${fmt(today.other_kwh, 1, "")} kWh övrigt.</div>` : "";
   return `<div class="card" style="margin-bottom:16px"><h2>📈 Just nu</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:8px">${tiles.join("")}</div>${hour}</div>`;
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:8px">${tiles.join("")}</div>${hour}${todayLine}</div>`;
 }
 
 // Driftläge som färgremsa: en ruta per tio minuter. Tillsatsen (elpatron) är röd så att den syns direkt.
 const PUMP_MODES = { aux2: ["Tillsats 2", "#b91c1c"], aux1: ["Tillsats 1", "#f97316"], hotwater: ["Varmvatten", "#2563eb"],
-                     heat: ["Värme", "#16a34a"], idle: ["Vilar", "#9ca3af"] };
+                     heat: ["Värme", "#16a34a"], other: ["Övrigt", "#64748b"], idle: ["Vilar", "#9ca3af"] };
 async function loadPumpModes() {
   const el = document.getElementById("pumpmodes");
   if (!el) return;
@@ -2311,7 +2316,7 @@ async function loadPumpModes() {
     }
     const lab = (t) => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
     const dur = (s) => (s >= 3600 ? Math.floor(s / 3600) + " h " : "") + Math.round((s % 3600) / 60) + " min";
-    const legend = Object.keys(PUMP_MODES).filter((k) => k !== "aux2" || d.has_aux).map((k) =>
+    const legend = Object.keys(PUMP_MODES).filter((k) => (k !== "aux2" || d.has_aux) && (k !== "other" || secs[k])).map((k) =>
       `<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PUMP_MODES[k][1]};margin-right:4px"></span>${PUMP_MODES[k][0]}${secs[k] ? " " + dur(secs[k]) : ""}</span>`).join("");
     const aw = d.aux_week, awh = aw ? (aw.minutes >= 60 ? Math.floor(aw.minutes / 60) + " h " : "") + (aw.minutes % 60) + " min" : "";
     const auxLine = aw ? `<div style="margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:${aw.minutes ? "rgba(239,68,68,.12)" : "rgba(34,197,94,.12)"}">
