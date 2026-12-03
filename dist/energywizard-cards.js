@@ -24,7 +24,7 @@ const EW_VERSION = "0.1.0";
 const EW_TEXT = {
   sv: { now: "Nu", plan: "Plan", cars: "Bilar", cheap: "billigt", dear: "dyrt", unknown: "okänt", noData: "Ingen data från EnergyWizard än.",
         missing: (e) => `Hittar inte ${e}. Är EnergyWizard uppdaterad och kopplad till Home Assistant?`, stale: "Gammal data", clock: "Klocka", skyline: "Skyline",
-        heat: "Värme", water: "Varmvatten", outdoor: "Ute", setpoint: "Börvärde", within: "inom", cheapUntil: (h) => `Billigt till ${h}`, dearUntil: (h) => `Dyrt till ${h}`, thenCheap: "sedan billigt", thenDear: "sedan dyrt", noHeat: "Ingen värmedata än.", noPlan: "Inget planerat pass", plannedAt: "Planerad laddning", battery: "Laddnivå", notCharging: "Laddar inte", modes: { "Auto": "Auto", "Ladda nu": "Ladda nu", "Pausa": "Pausa" }, modeHint: "Auto = AI-schemat styr. Ladda nu laddar tills bilen är full eller kabeln dras ur.",
+        heat: "Värme", water: "Varmvatten", outdoor: "Ute", setpoint: "Börvärde", within: "inom", cheapUntil: (h) => `Billigt till ${h}`, dearUntil: (h) => `Dyrt till ${h}`, thenCheap: "sedan billigt", thenDear: "sedan dyrt", noHeat: "Ingen värmedata än.", noPlan: "Inget planerat pass", plannedAt: "Planerad laddning", battery: "Laddnivå", notCharging: "Laddar inte", modes: { "Auto": "Auto", "Ladda nu": "Ladda nu", "Pausa": "Pausa" }, modeHint: "Auto = AI-schemat styr. Ladda nu laddar tills bilen är full eller kabeln dras ur.", away: { "Hemma": "Hemma", "Borta": "Borta" }, awayHint: "Borta frostskyddar huset på 15 °C. Varmvatten och spabad vilar. Hemkomsttiden ställs i appen.",
         perKwh: "kWh", price: "Pris nu", cheapest: "Billigast", dearest: "Dyrast", sun: "Sol", charging: "Laddar", noCars: "Inga elbilar i installationen.",
         why: "Varför", house: "Hemmet", ago: (m) => `${m} min sedan`,
         bathTitle: "Varmvatten och spabad", spa: "Spabad", nextBath: "Nästa badtid", bathingUntil: "Badar till",
@@ -42,7 +42,7 @@ const EW_TEXT = {
         batPlan: { charge: "Laddar", discharge: "Laddar ur", hold: "Sparar", idle: "Vilar", export: "Säljer", auto: "Självförbrukning", standby: "Standby" } },
   en: { now: "Now", plan: "Plan", cars: "Cars", cheap: "cheap", dear: "expensive", unknown: "unknown", noData: "No data from EnergyWizard yet.",
         missing: (e) => `Cannot find ${e}. Is EnergyWizard updated and connected to Home Assistant?`, stale: "Old data", clock: "Clock", skyline: "Skyline",
-        heat: "Heating", water: "Hot water", outdoor: "Outdoors", setpoint: "Setpoint", within: "within", cheapUntil: (h) => `Cheap until ${h}`, dearUntil: (h) => `Expensive until ${h}`, thenCheap: "then cheap", thenDear: "then expensive", noHeat: "No heating data yet.", noPlan: "No planned session", plannedAt: "Planned charging", battery: "Charge level", notCharging: "Not charging", modes: { "Auto": "Auto", "Ladda nu": "Charge now", "Pausa": "Pause" }, modeHint: "Auto = the AI plan decides. Charge now charges until the car is full or the cable is unplugged.",
+        heat: "Heating", water: "Hot water", outdoor: "Outdoors", setpoint: "Setpoint", within: "within", cheapUntil: (h) => `Cheap until ${h}`, dearUntil: (h) => `Expensive until ${h}`, thenCheap: "then cheap", thenDear: "then expensive", noHeat: "No heating data yet.", noPlan: "No planned session", plannedAt: "Planned charging", battery: "Charge level", notCharging: "Not charging", modes: { "Auto": "Auto", "Ladda nu": "Charge now", "Pausa": "Pause" }, modeHint: "Auto = the AI plan decides. Charge now charges until the car is full or the cable is unplugged.", away: { "Hemma": "Home", "Borta": "Away" }, awayHint: "Away frost-protects the house at 15 °C. Hot water and the spa rest. The return time is set in the app.",
         perKwh: "kWh", price: "Price now", cheapest: "Cheapest", dearest: "Most expensive", sun: "Sun", charging: "Charging", noCars: "No EVs in the installation.",
         why: "Why", house: "House", ago: (m) => `${m} min ago`,
         bathTitle: "Hot water and spa", spa: "Spa", nextBath: "Next bath", bathingUntil: "Bathing until",
@@ -365,13 +365,30 @@ function priceStrip(slots, wins, unit, t, H = 120) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Elpris">${g}</svg>`;
 }
 
-// Värme: termostatratt (inomhus, bandet mellan golv och tak) och dygnets billiga/dyra pass. Läser bara; styrning sker i EnergyWizard.
+// Värme: termostatratt (inomhus, bandet mellan golv och tak) och dygnets billiga/dyra pass.
+// Hemma/Borta visas när MQTT-väljaren finns (#557). Utan den, eller med controls: false, läser kortet bara.
 class EnergyWizardHeatCard extends EnergyWizardBase {
   static getStubConfig() { return { entity: "sensor.energywizard_kort" }; }
+  set hass(hass) {
+    this._hass = hass;
+    const st = hass && hass.states ? hass.states[this._config.entity] : null;
+    const away = hass && hass.states ? hass.states["select.energywizard_away_mode"] : null;
+    const key = (st ? st.last_updated + "|" + (st.attributes && st.attributes.ts) : "missing")
+      + "|" + (away ? away.state + "|" + ((away.attributes && away.attributes.why) || "") : "");
+    if (key !== this._key) { this._key = key; this._render(); }
+  }
   _title(t) { return t.heat; }
+  _away(t) {
+    const sel = this._hass && this._hass.states ? this._hass.states["select.energywizard_away_mode"] : null;
+    if (!sel || !sel.attributes || !Array.isArray(sel.attributes.options) || this._config.controls === false) return "";
+    const why = sel.attributes.why ? `<div class="why">${esc(sel.attributes.why)}</div>` : `<div class="why">${esc(t.awayHint || "")}</div>`;
+    const buttons = sel.attributes.options.map((o) => `<button class="${o === sel.state ? "on" : ""}" data-select="select.energywizard_away_mode" data-option="${esc(o)}">${esc((t.away && t.away[o]) || o)}</button>`).join("");
+    return `<div class="seg" style="justify-content:flex-start;padding:8px 0 2px">${buttons}</div>${why}`;
+  }
   _body(a, t, unit) {
+    const away = this._away(t);
     const h = a.heat;
-    if (!h || h.indoor == null) return `<div class="msg">${esc(t.noHeat)}</div>`;
+    if (!h || h.indoor == null) return `${away}<div class="msg">${esc(t.noHeat)}</div>`;
     const lo = Math.min(15, (h.floor == null ? 15 : h.floor) - 2), hi = Math.max(25, (h.max == null ? 25 : h.max) + 2);
     const A0 = 135, SW = 270, cx = 150, cy = 140, R = 104;
     const ang = (v) => A0 + SW * ((Math.min(Math.max(v, lo), hi) - lo) / (hi - lo));
@@ -400,7 +417,7 @@ class EnergyWizardHeatCard extends EnergyWizardBase {
     if (cur) { const sw = rows.find((s) => s[0] > cur[0] && s[3] !== cur[3]);
       if (sw) nextTxt = (cur[3] === "E" ? t.dearUntil : t.cheapUntil)(hhmm(sw[0])) + ", " + (cur[3] === "E" ? t.thenCheap : t.thenDear); }
     const strip = priceStrip(a.slots || [], [], unit, t, 110);
-    return `${dial}<div class="why" style="text-align:center">${facts}</div>${water}${strip}${nextTxt ? `<div class="why">${esc(nextTxt)}</div>` : ""}`;
+    return `${dial}<div class="why" style="text-align:center">${facts}</div>${water}${away}${strip}${nextTxt ? `<div class="why">${esc(nextTxt)}</div>` : ""}`;
   }
 }
 
@@ -549,7 +566,7 @@ if (!window.customCards.some((c) => c.type === "energywizard-house-card")) {
 console.info(`%c EnergyWizard %c ${EW_VERSION} `, "background:#f5b301;color:#000;font-weight:700;border-radius:3px 0 0 3px", "background:#333;color:#fff;border-radius:0 3px 3px 0");
 
 for (const [type, name, description] of [
-  ["energywizard-heat-card", "EnergyWizard: Värme", "Termostatratt med inomhustemperatur och band, varmvatten och dygnets billiga och dyra pass."],
+  ["energywizard-heat-card", "EnergyWizard: Värme", "Termostatratt med inomhustemperatur och band, varmvatten, dygnets billiga och dyra pass, och Hemma eller Borta när väljaren finns."],
   ["energywizard-car-card", "EnergyWizard: Bil", "Laddnivå, status och planerade laddpass över elpriset, per bil."],
   ["energywizard-economy-card", "EnergyWizard: Ekonomi", "Köpt och såld el idag, 7 dagar och månad, med snittpris, sparat genom tajmning och mot självförbrukning."],
   ["energywizard-battery-card", "EnergyWizard: Sol och batteri", "Solproduktion nu och prognos, batteriets laddnivå och om planen laddar, sparar eller laddar ur."],

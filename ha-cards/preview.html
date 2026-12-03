@@ -60,6 +60,9 @@ if (!q.get("missing") && q.get("controls") !== "0") {
   const opts = ["Auto", "Ladda nu", "Pausa"];
   states["select.energywizard_ev_nissan_mode"] = { state: "Auto", attributes: { options: opts } };
   states["select.energywizard_ev_tesla_mode"] = { state: "Ladda nu", attributes: { options: opts } };
+  const awayWhy = q.get("why") === "manual" ? "Pumpen står i manuellt driftläge, så frostskyddet på 15 °C skickas inte."
+    : q.get("why") === "shadow" ? "Skuggläge är på, så börvärdet skrivs inte till pumpen." : "";
+  states["select.energywizard_away_mode"] = { state: q.get("away") === "borta" ? "Borta" : "Hemma", attributes: { options: ["Hemma", "Borta"], why: awayWhy } };
 }
 el.hass = { language: q.get("lang") || "sv", states, callService: (d, s, data) => console.log("callService", d, s, JSON.stringify(data)) };
 </script></body></html>

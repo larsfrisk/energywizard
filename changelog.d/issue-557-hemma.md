@@ -1,0 +1,1 @@
+- **Hemma och Borta (#557).** Appen, webben och värmekortet kan sätta bortaläget. Huset frostskyddas på 15 °C, varmvatten och spabad vilar, och en hemkomsttid gör att huset värms upp innan du är tillbaka. Står pumpen i manuellt läge, eller är skuggläge på, syns varför börvärdet inte skickas.

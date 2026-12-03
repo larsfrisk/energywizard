@@ -74,7 +74,7 @@ type: custom:energywizard-battery-card
 type: custom:energywizard-bath-card
 ```
 
-Korten läser bara. Styrning (starta, pausa, strategi) sker i EnergyWizard.
+Bil-kortet visar Auto, Ladda nu och Pausa när `select.energywizard_ev_<bil>_mode` finns. Värme-kortet visar Hemma och Borta när `select.energywizard_away_mode` finns. Båda kräver MQTT. `controls: false` döljer knapparna. Hemkomsttiden för Borta ställs i appen.
 
 Tider visas alltid som 24-timmarsklocka (TT:MM), aldrig AM/PM.
 

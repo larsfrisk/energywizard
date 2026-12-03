@@ -2325,6 +2325,14 @@ async function loadPumpModes() {
   } catch (e) { el.querySelector(".note").textContent = "Kunde inte läsa driftläget."; }
 }
 
+function awayParts(iso) {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return null;
+  return Object.fromEntries(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+}
+function awayStamp(iso) { const g = awayParts(iso); return g ? `${g.year}-${g.month}-${g.day} ${g.hour}:${g.minute}` : ""; }
+function awayLocal(iso) { const g = awayParts(iso); return g ? `${g.year}-${g.month}-${g.day}T${g.hour}:${g.minute}` : ""; }
+
 async function renderVarmepump() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
@@ -2365,6 +2373,14 @@ async function renderVarmepump() {
         <div class="note">Värmepumpens eget legionellaprogram, om den har ett, ställs på pumpen.</div>
       </div>
     </div>
+    <div class="card" style="margin-bottom:16px">
+      <h2>🏠 Hemma eller borta</h2>
+      <div class="note" style="margin-bottom:8px">${d.away ? `Borta${d.away_return ? ". Hemkomst " + awayStamp(d.away_return) : ""}. Huset frostskyddas på 15 °C. Varmvatten och spabad vilar, och bilens kupévärme startar inte.` : "Hemma. Värme, varmvatten och spabad följer planen. Borta frostskyddar huset på 15 °C."}</div>
+      ${d.away_why ? `<div class="note" style="margin-bottom:8px">${esc(d.away_why)}</div>` : ""}
+      <div class="seg" id="awayseg"><button data-away="hemma" class="${d.away ? "" : "on"}">Hemma</button><button data-away="borta" class="${d.away ? "on" : ""}">Borta</button></div>
+      <div class="numfield" id="awayback" style="margin-top:10px;${d.away ? "" : "display:none"}">Hemkomst, svensk tid: <input type="datetime-local" id="awayat" value="${esc(awayLocal(d.away_return))}">
+        <button class="icobtn" id="awaysave">Spara tiden</button></div>
+    </div>
     <div class="card">
       <h2>🎯 Måltemperatur (Auto-läget)</h2>
       <div class="note">Vid billig el / Auto: ${fmt(d.temp_cheap, 1, "°C")} · Vid dyr el: ${fmt(d.temp_expensive, 1, "°C")}</div>
@@ -2379,6 +2395,18 @@ async function renderVarmepump() {
       <div class="note">Tomt = standard (en grad under dyrt-temperaturen och en över billigt-temperaturen). Tillåtet 15–25 °C. Innetemperaturen hålls ändå mellan golvet och maxgränsen.</div>
     </div>`;
   document.querySelectorAll("#heatseg button").forEach(b => b.onclick = () => postAction("api/home-action/heat", { value: b.dataset.m }).then(renderVarmepump));
+  document.querySelectorAll("#awayseg button").forEach((b) => b.onclick = async () => {
+    const body = b.dataset.away === "borta" ? { value: "borta" } : { value: "hemma" };
+    try { await postAction("api/home-action/away", body); } catch (e) { return; }
+    renderVarmepump();
+  });
+  const awaySave = document.getElementById("awaysave");
+  if (awaySave) awaySave.onclick = async () => {
+    const raw = document.getElementById("awayat").value;
+    if (raw && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw)) { toast("Hemkomsttiden går inte att läsa"); return; }
+    try { await postAction("api/home-action/away", { value: "borta", return: raw || "" }); } catch (e) { return; }
+    renderVarmepump();
+  };
   document.querySelectorAll("#hotwaterseg button").forEach(b => b.onclick = () => postAction("api/home-action/hotwater", { value: b.dataset.m }).then(renderVarmepump));
   api("api/hw-ml").then((r) => document.querySelectorAll("#hwmlseg button").forEach((b) => b.classList.toggle("on", b.dataset.hw === r.mode))).catch(() => {});
   document.querySelectorAll("#hwmlseg button").forEach((b) => b.onclick = async () => {

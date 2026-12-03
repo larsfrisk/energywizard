@@ -1287,8 +1287,9 @@ async def overview(request: Request):
             return {"ok": False, "error": "Ingen data i sensor_log än"}
         mode = str(row.get("active_mode") or "").upper()
         target_room = shown_indoor_target(_n(row.get("target_room_temp")), _temp_target(c, mode))
-        ov = _overrides(c, ("heat", "hotwater"))
-        cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "legionella_days", "legionella_temp"))
+        ov = _overrides(c, ("heat", "hotwater", "pump_smart_mode"))
+        cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "legionella_days", "legionella_temp",
+                                "away_mode_enabled", "away_return_date"))
         leg_last = _legionella_last(c, cfg.get("legionella_temp"))
     is_high_load = _is_high_load_time(row["sthlm_time"])
     import nordpool
@@ -1298,6 +1299,7 @@ async def overview(request: Request):
         "ok": True,
         "mode": mode,
         "heat_mode": ov.get("heat", "auto"), "hotwater_mode": ov.get("hotwater", "auto"),
+        **_away_view(cfg, ov),
         "temp_cheap": _n(cfg.get("temp_cheap")), "temp_expensive": _n(cfg.get("temp_expensive")),
         "legionella_days": _n(cfg.get("legionella_days")) or 14, "legionella_temp": _n(cfg.get("legionella_temp")) or 60.0,
         "legionella_last": leg_last.isoformat() if leg_last else None,
@@ -1325,6 +1327,19 @@ async def overview(request: Request):
         "heat_battery": _heat_battery(row),
         "pump": _pump_block(row),
     }
+
+
+def _away_view(cfg, ov) -> dict:
+    """Bortaläget för värmesidan. Hemkomsttiden är den motorn redan använder."""
+    import away_mode
+    import shadow
+    enabled = bool(cfg.get("away_mode_enabled"))
+    back = cfg.get("away_return_date")
+    if getattr(back, "tzinfo", None) is None and back is not None:
+        back = back.replace(tzinfo=zoneinfo.ZoneInfo("Europe/Stockholm"))
+    return {"away": enabled, "away_return": back.isoformat() if back is not None else None,
+            "away_why": away_mode.block_reason(away=enabled, shadow=bool(shadow.active()),
+                                               manual=ov.get("pump_smart_mode") == "manual")}
 
 
 def _pump_block(row):
@@ -2300,7 +2315,7 @@ async def proxy_home_action(what: str, request: Request):
     """Spabad-sidan: spa_heat/spa_auto/spa_eco, Värmepump-sidan: heat/hotwater - ewapp:s
     /api/home/{what}. Eget pathnamn (inte /api/home/{what}) så det inte krockar med en
     egen framtida webdashboard-endpoint under /api/home."""
-    if what not in ("heat", "hotwater", "spa_heat", "spa_auto", "spa_eco", "spa_ready"):
+    if what not in ("heat", "hotwater", "spa_heat", "spa_auto", "spa_eco", "spa_ready", "away"):
         return JSONResponse({"detail": "Okänd åtgärd"}, status_code=404)
     body = await request.json()
     return await _ewapp_proxy(f"/api/home/{what}", body)
