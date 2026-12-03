@@ -43,13 +43,17 @@ def compute(conn, now=None):
         sun = solar_days.load(conn, now)
     except Exception:
         sun = None
-    water = None
     try:
         house = house_config.load_house_config(os.environ.get("HOUSE_CONFIG_PATH", "/house_config.yaml"))
-        if hot_water_runtime.selected(house):
-            water = hot_water_status.read(conn, now.timestamp())
+        show_hot_water = hot_water_runtime.selected(house)
     except Exception:
-        conn.rollback()
+        show_hot_water = False
+    water = None
+    if show_hot_water:
+        try:
+            water = hot_water_status.read(conn, now.timestamp())
+        except Exception:
+            conn.rollback()
     cost = nordpool.cost_settings()
     brief = plan_brief.build_brief(now, [(r[0], float(r[1])) for r in prices if r[1] is not None],
                                    [tuple(r) for r in ev_rows], nordpool.calculate_day_strategy,

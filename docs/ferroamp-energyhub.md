@@ -41,8 +41,8 @@ startup, shutdown and release after an ambiguous Modbus write. It requires
 `mqtt_control_verified: true` and successful MQTT handback before the first power
 write after startup or before another write after uncertain control. A matching
 MQTT execution result confirms the handback, with up to 15 seconds after publication.
-Set `battery.modbus.verify_timeout_s: 8`
-to match ZenAI's register verification window. This mode allows 100 W of register
+Set `battery.modbus.verify_timeout_s: 8` if the installation needs a longer
+register verification window. This mode allows 100 W of register
 rounding in the requested direction for charge/discharge. Once the verified Modbus
 setpoint has had 60 seconds to settle, fresh under-delivery and a still-valid planner
 decision allow one MQTT retry at the same power. Wrong-direction, excessive or stale
@@ -79,9 +79,11 @@ username/password fields. The global shadow and explicit live/exclusive-owner fl
 apply to either channel. The existing Settings scope indicator reports MQTT exceptions
 as well. Near-zero standby retains its separate verification and power bound.
 
-Each request publishes once, non-retained, with a unique transaction ID. Matching
-non-retained response **and** result acknowledgements establish protocol completion;
-neither establishes physical delivery or Modbus reference verification. The command
+Each request publishes once, non-retained, with a unique transaction ID. In
+MQTT-only mode, matching non-retained response **and** result acknowledgements
+establish protocol completion. Split mode requires a matching non-retained execution
+result. Protocol completion does not establish physical delivery or Modbus reference
+verification. The command
 tracker keeps its existing 120-second measured-response settling period, so a delayed
 BMS response does not fail after a few seconds.
 
@@ -89,8 +91,8 @@ A private atomic journal and process lock record an attempt before publishing. L
 matching completion can reconcile the same transaction in the running process.
 An unresolved command blocks further power commands, including after a restart.
 After 2 minutes by default, the control-loop watchdog logs the stall and sends a fresh MQTT
-`auto` release once the broker subscriptions are ready. Both matching acknowledgements
-must arrive before EnergyWizard resumes scheduling. Unconfirmed releases can be retried
+`auto` release once the broker subscriptions are ready. The configured transport's
+completion condition must be met before EnergyWizard resumes scheduling. Unconfirmed releases can be retried
 at most once per 5 minutes by default, using a new transaction ID each time. Both
 intervals are read from `battery.mqtt` on the normal configuration reload. The journal retains
 the original blocked transaction ID during recovery. Corrupt journals, mismatched
