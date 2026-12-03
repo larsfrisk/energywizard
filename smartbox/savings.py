@@ -14,6 +14,9 @@ fakturan (om priserna inte redan är inklusive moms). En dag då vi köpte dyrar
 
 Dygnen räknas i svensk tid. daily_rows() läser databasen; build_day()/summarize_periods() är rena och testas i
 tests/test_savings.py.
+
+Elstödet (#606) läggs på som en egen post i Sparat, bara i månader där det kan gälla. Jämförelsen mot ett vanligt
+hushåll ändras inte, och inte heller elräkningens köpt minus sålt.
 """
 
 from local_sql import local_sql
@@ -162,7 +165,8 @@ def total_benefit(conn, today):
     """Hela nyttan sedan start, post för post (startsidan): prisstyrning av köpt el, solel som huset använt (värderad till vad den
     hade kostat att köpa: moms, nätavgift, skatt), såld solel, och därav sol till elbil och spabad. Posterna för sol finns bara
     om huset har solceller. Summan lägger ihop posterna (sol till elbil/spa är en del av solelen och räknas inte dubbelt).
-    Prisstyrningen är det EnergyWizard styr; solposterna är vad solcellerna ger, med eller utan styrning. Cachas i tio minuter."""
+    Prisstyrningen är det EnergyWizard styr; solposterna är vad solcellerna ger, med eller utan styrning.
+    Uppskattat elstöd för köpt el är en egen post när det kan gälla (#606). Cachas i tio minuter."""
     import time as _t
     now = _t.time()
     if _benefit_cache["val"] is not None and _benefit_cache["day"] == today and now - _benefit_cache["t"] < ALL_TTL_S:
@@ -205,6 +209,7 @@ def total_benefit(conn, today):
             pass
     val = {"since": timing.get("since"), "days": timing["days"], "items": items, "flexible": flexible,
            "total_kr": round(sum(i["kr"] for i in items), 0)}
+    val = fold_support(val, _remember_support(conn, today, timing.get("since")))
     _benefit_cache.update(t=now, day=today, val=val)
     return val
 
@@ -427,3 +432,289 @@ def history_fill(conn, today, days=4000):
 def history_cached():
     """(köpt/sålt-rader, tajmningsrader) ur cachen, aldrig blockerande. (None, None) tills bakgrundstråden har fyllt den."""
     return _hist_cache["money"], _hist_cache["timing"]
+
+
+# ---- Elstöd i Sparat (#606) ----------------------------------------------------------------------------------------
+# Ersättningen är lika många öre per köpt kWh. Skillnaden mot ett vanligt hushåll är därför densamma, och elräkningens
+# köpt minus sålt rörs inte. Beloppet läggs på som en egen post. Saknas spotpriset räknas den månaden inte som noll.
+
+_support_cache = {"t": 0.0, "day": None, "val": None}
+_support_job = {"running": False}
+
+
+def _support_now(today):
+    from datetime import datetime
+    import electricity_support as es
+    now = datetime.now(es.STOCKHOLM)
+    if now.date().isoformat() == today:
+        return now
+    return datetime.fromisoformat(today + "T12:00:00").replace(tzinfo=es.STOCKHOLM)
+
+
+def _support_months(now, since, only_current):
+    """Månader t.o.m. now där förslaget finns. En månad som tog slut innan since hoppas över."""
+    from datetime import date
+    import electricity_support as es
+    today = now.astimezone(es.STOCKHOLM).date()
+    current = f"{today.year:04d}-{today.month:02d}"
+    names = [current] if only_current else ["2026-10", "2026-11", "2026-12"]
+    since_d = None
+    if since:
+        try:
+            since_d = date.fromisoformat(str(since)[:10])
+        except ValueError:
+            since_d = None
+    out = []
+    for name in names:
+        if len(name) != 7:
+            continue
+        try:
+            y, m = int(name[:4]), int(name[5:7])
+            first = date(y, m, 1)
+        except ValueError:
+            continue
+        nxt = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
+        if first > today or name > current:
+            continue
+        if since_d and since_d >= nxt:
+            continue
+        out.append(name)
+    return out
+
+
+def _support_bounds(month, now):
+    """Innevarande månad stannar vid now, samma fönster som uppskattningen på Ekonomisidan. En avslutad månad är hel."""
+    from datetime import date, datetime, time, timezone
+    import electricity_support as es
+    if now.astimezone(es.STOCKHOLM).strftime("%Y-%m") == month:
+        return es.month_to_date(now)
+    y, m = int(month[:4]), int(month[5:7])
+    nxt = date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)
+    start = datetime.combine(date(y, m, 1), time.min, es.STOCKHOLM).astimezone(timezone.utc)
+    end = datetime.combine(nxt, time.min, es.STOCKHOLM).astimezone(timezone.utc)
+    return start, end
+
+
+def _support_probe(month, now):
+    from datetime import date, datetime, time
+    import electricity_support as es
+    if now.astimezone(es.STOCKHOLM).strftime("%Y-%m") == month:
+        return now
+    y, m = int(month[:4]), int(month[5:7])
+    return datetime.combine(date(y, m, 15), time(12), es.STOCKHOLM)
+
+
+def support_estimate(conn, settings, now, since=None, average=None, only_current=False):
+    """Uppskattat elstöd för köpt el. ``na`` när ingen månad kan gälla.
+
+    Innevarande månad är hittills. En månad utan spotpris eller utan mätning blir None och pending,
+    inte noll. ``partial`` betyder att bara innevarande månad efterfrågades, så kr sedan start lämnas tom.
+    """
+    import math
+    import electricity_support as es
+    months = []
+    for month in _support_months(now, since, only_current):
+        try:
+            if es.eligible_area(settings, _support_probe(month, now)):
+                months.append(month)
+        except (TypeError, KeyError, ValueError):
+            continue
+    if not months:
+        return {"na": True}
+    avg_fn = average or es.spot_average
+    by, pending, kwh_sum, counted = {}, False, 0.0, False
+    for month in months:
+        start, end = _support_bounds(month, now)
+        if end <= start:
+            by[month] = None
+            pending = True
+            continue
+        imported = None
+        try:
+            raw, _cov = es.grid_import(conn, start, end)
+            imported = None if raw is None else float(raw)
+            if imported is None or not math.isfinite(imported):
+                imported = None
+        except Exception:
+            imported = None
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        if imported is None:
+            by[month] = None
+            pending = True
+            continue
+        try:
+            avg = avg_fn(settings.get("area"), start, end)
+        except Exception:
+            avg = None
+        kr = es.estimate_kr(avg, imported)
+        by[month] = kr
+        if kr is None:
+            pending = True
+        else:
+            counted = True
+            kwh_sum += min(max(imported, 0.0), es.IMPORT_CAP_KWH)
+    known = [v for v in by.values() if v is not None]
+    current = now.astimezone(es.STOCKHOLM).strftime("%Y-%m")
+    return {
+        "na": False,
+        "partial": bool(only_current),
+        "kr": None if only_current or not known else round(sum(known), 2),
+        "kwh": None if only_current or not counted else round(kwh_sum, 1),
+        "month_kr": by.get(current) if current in by else None,
+        "pending": pending,
+        "by_month": by,
+    }
+
+
+def _store_support(today, est):
+    import time as _t
+    cur = _support_cache["val"]
+    if est.get("partial") and cur and not cur.get("partial") and not cur.get("na") and _support_cache["day"] == today:
+        if est.get("month_kr") is not None:
+            merged = dict(cur)
+            merged["month_kr"] = est["month_kr"]
+            by = dict(cur.get("by_month") or {})
+            by.update(est.get("by_month") or {})
+            merged["by_month"] = by
+            _support_cache.update(t=_t.time(), day=today, val=merged)
+        return
+    _support_cache.update(t=_t.time(), day=today, val=est)
+
+
+def _support_fresh(today):
+    import time as _t
+    val = _support_cache["val"]
+    if val is None or _support_cache["day"] != today:
+        return False
+    waiting = val.get("pending") and not val.get("kr") and not val.get("month_kr")
+    return _t.time() - _support_cache["t"] < (600 if waiting else ALL_TTL_S)
+
+
+def read_support(today):
+    """Senaste uppskattningen för today, eller None när den saknas, är gammal eller inte gäller."""
+    val = _support_cache["val"]
+    if not val or val.get("na") or _support_cache["day"] != today:
+        return None
+    return val
+
+
+def support_waiting(today, settings, now):
+    """Sant när månaden kan ha stöd men siffran inte är hämtad än."""
+    if _support_cache["val"] is not None and _support_cache["day"] == today:
+        return False
+    try:
+        import electricity_support as es
+        return es.eligible_area(settings, now) is not None
+    except Exception:
+        return False
+
+
+def _remember_support(conn, today, since):
+    try:
+        import nordpool
+        est = support_estimate(conn, nordpool.cost_settings(), _support_now(today), since=since)
+    except Exception:
+        est = {"na": False, "partial": False, "pending": True, "kr": None, "kwh": None, "month_kr": None, "by_month": {}}
+    _store_support(today, est)
+    return est
+
+
+def kick_support(engine, settings, now, only_current=True):
+    """Hämtar stödet i en tråd. Anropet väntar inte på nätet."""
+    import threading
+    import electricity_support as es
+    today = now.astimezone(es.STOCKHOLM).date().isoformat()
+    if _support_fresh(today) or _support_job["running"]:
+        return
+    _support_job["running"] = True
+
+    def run():
+        try:
+            with engine.connect() as c:
+                est = support_estimate(c, settings, now, only_current=only_current)
+            _store_support(today, est)
+        except Exception:
+            _store_support(today, {"na": False, "partial": True, "pending": True, "kr": None, "kwh": None,
+                                   "month_kr": None, "by_month": {}})
+        finally:
+            _support_job["running"] = False
+
+    threading.Thread(target=run, daemon=True, name="support-savings").start()
+
+
+def fold_support(benefit, estimate):
+    """Egen post i nyttan. Tajmningsposten och det inskickade dictet ändras inte.
+    Noll kronor ger ingen rad. Saknas priset markeras perioden som väntande."""
+    if not benefit or not estimate or estimate.get("na") or estimate.get("partial"):
+        return benefit
+    out = dict(benefit)
+    out["items"] = [dict(i) for i in (benefit.get("items") or [])]
+    out["support_pending"] = bool(estimate.get("pending"))
+    kr = estimate.get("kr")
+    if kr:
+        shown = round(float(kr), 0)
+        if shown:
+            kwh = estimate.get("kwh")
+            out["items"].append({"key": "support", "kr": shown, "kwh": round(float(kwh), 0) if kwh else 0})
+            out["total_kr"] = round(sum(i["kr"] for i in out["items"]), 0)
+    return out
+
+
+def periods_with_support(periods, estimate):
+    """Månad och sedan start får support_kr. saved_kr är fortfarande bara tajmningen.
+    Idag och 7 dagar rörs inte, eftersom stödet är ett månadsbelopp."""
+    if not periods or not estimate or estimate.get("na"):
+        return periods
+    out = dict(periods)
+    month_kr = estimate.get("month_kr")
+    if month_kr and isinstance(out.get("month"), dict):
+        out["month"] = {**out["month"], "support_kr": month_kr}
+    if not estimate.get("partial"):
+        total = estimate.get("kr")
+        if total and isinstance(out.get("all"), dict):
+            out["all"] = {**out["all"], "support_kr": total}
+    if estimate.get("pending"):
+        out["support_pending"] = True
+    return out
+
+
+def history_with_support(history, estimate):
+    """Månads- och årsvyerna får stödet på sin tajmningspost. En ofärdig historik lämnas orörd."""
+    if not history or history.get("pending") or not estimate or estimate.get("na") or estimate.get("partial"):
+        return history
+    by = estimate.get("by_month") or {}
+    if not by:
+        return history
+
+    def add(bucket, keys):
+        known = [by[k] for k in keys if k in by and by[k] is not None]
+        missing = any(k in by and by[k] is None for k in keys)
+        if not known and not missing:
+            return bucket
+        timing = dict(bucket.get("timing") or {})
+        if known:
+            timing["support_kr"] = round(sum(known), 2)
+        if missing:
+            timing["support_pending"] = True
+        return {**bucket, "timing": timing}
+
+    out = dict(history)
+    out["months"] = [add(b, [b.get("key")]) for b in history.get("months") or []]
+    out["years"] = [add(b, [k for k in by if str(k).startswith(str(b.get("key")))]) for b in history.get("years") or []]
+    return out
+
+
+def present_periods(periods, today, settings, now):
+    est = read_support(today)
+    out = periods_with_support(periods, est)
+    if est is None and support_waiting(today, settings, now):
+        out = dict(out)
+        out["support_pending"] = True
+    return out
+
+
+def present_history(history, today):
+    return history_with_support(history, read_support(today))

@@ -13,7 +13,7 @@
  * Ekonomi: type: custom:energywizard-economy-card
  *   period: today                        # today | week | month, startperiod (valfritt)
  *   Läser eco på samma sensor: köpt och såld el, sparat genom tajmning,
- *   och sparat mot batteriet i självförbrukning.
+ *   uppskattat elstöd på månaden när det finns, och sparat mot batteriet i självförbrukning.
  * Sol och batteri: type: custom:energywizard-battery-card
  *   Läser solar (produktion och prognos) och batt (laddnivå, effekt, plan) på samma sensor.
  *
@@ -33,7 +33,8 @@ const EW_TEXT = {
         days: ["mån", "tis", "ons", "tor", "fre", "lör", "sön"],
         economy: "Ekonomi", today: "Idag", week: "7 dagar", month: "Månad", bought: "Köpt el", sold: "Såld el", net: "Netto",
         netHint: "köpt minus sålt", avgFees: "snittpris inklusive avgifter", avgSold: "snittpris",
-        savedTiming: "Sparat genom tajmning", cheaper: (p) => `${p} % billigare än ett vanligt hushåll`,
+        savedTiming: "Sparat genom tajmning", savedWithSupport: "Sparat", timingShort: "genom tajmning", supportEstimate: "uppskattat elstöd",
+        cheaper: (p) => `${p} % billigare än ett vanligt hushåll`,
         savedBat: "Mot självförbrukning", noEco: "Ingen ekonomidata än. Uppdatera EnergyWizard.",
         ecoNote: "Samma siffror som Ekonomisidan. Dagar utan pris eller effekt räknas inte.",
         solarBattery: "Sol och batteri", sunNow: "Sol nu", forecastToday: "Prognos idag", forecastTomorrow: "Imorgon",
@@ -51,7 +52,8 @@ const EW_TEXT = {
         days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
         economy: "Economy", today: "Today", week: "7 days", month: "Month", bought: "Electricity bought", sold: "Electricity sold", net: "Net",
         netHint: "bought minus sold", avgFees: "average price including fees", avgSold: "average price",
-        savedTiming: "Saved by timing", cheaper: (p) => `${p}% cheaper than an ordinary household`,
+        savedTiming: "Saved by timing", savedWithSupport: "Saved", timingShort: "by timing", supportEstimate: "estimated electricity support",
+        cheaper: (p) => `${p}% cheaper than an ordinary household`,
         savedBat: "Versus self-consumption", noEco: "No economy data yet. Update EnergyWizard.",
         ecoNote: "The same figures as the Economy page. Days without a price or power are not counted as zero.",
         solarBattery: "Solar and battery", sunNow: "Solar now", forecastToday: "Forecast today", forecastTomorrow: "Tomorrow",
@@ -468,7 +470,13 @@ class EnergyWizardEconomyCard extends EnergyWizardBase {
     html += row(t.bought, esc(kr(p.buy)), bought);
     html += row(t.sold, esc(kr(p.sell)), sold);
     html += row(t.net, esc(kr(p.net)), esc(t.netHint));
-    html += row(t.savedTiming, esc(kr(p.saved, true)), pct, tone(p.saved));
+    if (p.support) {
+      const sum = (p.saved || 0) + p.support;
+      const parts = [];
+      if (p.saved != null) parts.push(esc(kr(p.saved, true)) + " " + esc(t.timingShort));
+      parts.push(esc(kr(p.support, true)) + " " + esc(t.supportEstimate));
+      html += row(t.savedWithSupport, esc(kr(sum, true)), parts.join(" · "), tone(sum));
+    } else html += row(t.savedTiming, esc(kr(p.saved, true)), pct, tone(p.saved));
     if (p.bat != null) html += row(t.savedBat, esc(kr(p.bat, true)), "", tone(p.bat));
     return html + `<div class="why">${esc(t.ecoNote)}</div>`;
   }

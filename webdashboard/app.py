@@ -1605,8 +1605,8 @@ async def api_economy():
             "symbol": settings["symbol"], "money_days": money[-31:],
             "electricity_support_area": eligible_area(settings, now),
             "money": savings.money_periods(money, today, everything_money),
-            "timing": savings.summarize_periods(timing, today, everything),
-            "history": savings.history_buckets(long_money, long_timing, today)}
+            "timing": savings.present_periods(savings.summarize_periods(timing, today, everything), today, settings, now),
+            "history": savings.present_history(savings.history_buckets(long_money, long_timing, today), today)}
 
 
 @app.get("/api/economy/electricity-support")
@@ -1737,14 +1737,17 @@ async def api_easee_history_save(request: Request):
 async def api_savings():
     """Besparingskortet: per dag de senaste ~40 dygnen + Idag / 7 dagar / Månad. Samma formel
     som den publika sidan och HA-sensorn - se smartbox/savings.py."""
+    import nordpool
     import savings
     from datetime import datetime
     import zoneinfo
-    today = datetime.now(zoneinfo.ZoneInfo("Europe/Stockholm")).date().isoformat()
+    now = datetime.now(zoneinfo.ZoneInfo("Europe/Stockholm"))
+    today = now.date().isoformat()
     with ENGINE.connect() as c:
         rows = savings.daily_rows(c, days=40)
         everything, benefit = savings.cached(c, today)       # bakgrundstråd, blockerar inte sidan
-    return {"ok": True, "today": today, "days": rows[-31:], "periods": savings.summarize_periods(rows, today, everything),
+    return {"ok": True, "today": today, "days": rows[-31:],
+            "periods": savings.present_periods(savings.summarize_periods(rows, today, everything), today, nordpool.cost_settings(), now),
             "benefit": benefit}
 
 
