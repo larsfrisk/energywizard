@@ -4,8 +4,8 @@ Utan MQTT publicerar ha_publisher.py sina sensorer via HA:s REST-API: de saknar 
 och försvinner när HA startar om (tills nästa minut). Med en MQTT-broker inställd (Inställningar -> Home Assistant via
 MQTT, eller MQTT_HOST m.fl.) blir samma sensorer riktiga entiteter under enheten "EnergyWizard", och två brytare
 går att styra från HA: Skuggläge och Automatisk exportstyrning. Varje bil får en väljare, Laddläge (Auto,
-Ladda nu, Pausa), och huset får Hemma eller borta. Bil-kortet, Hemmet-kortet och Värme-kortet (ha-cards/)
-visar dem som knappar (#557).
+Ladda nu, Pausa), huset får Hemma eller borta och en påslagen värmepump får Värme: läge (Auto, Varm,
+Sänkt). Bil-kortet, Hemmet-kortet och Värme-kortet (ha-cards/) visar dem som knappar (#557).
 
 - Samma entitets-id som förut (sensor.smartbox_* via default_entity_id/object_id), så befintliga dashboards fungerar.
   De gamla REST-entiteterna tas bort en gång innan discovery skickas, annars skulle HA ge de nya ett _2-suffix.
@@ -193,6 +193,42 @@ def away_block(overrides: dict, shadow_on: bool) -> str:
     return "shadow" if shadow_on else ""
 
 
+HEAT_MODES = ("Auto", "Varm", "Sänkt")
+HEAT_VALUES = {"Auto": "auto", "Varm": "on", "Sänkt": "off"}
+
+
+def heat_enabled() -> bool:
+    """Värmepumpen är påslagen i installationen. Annars publiceras ingen väljare."""
+    try:
+        import house_config
+        hp = house_config.load_house_config(_HOUSE_CFG).get("heat_pump") or {}
+        return hp.get("enabled") is True
+    except Exception:
+        return False
+
+
+def heat_select_payload() -> tuple:
+    """(topic, payload) för värmens läge. Samma tre lägen som appens knappar. Ren funktion."""
+    oid = "energywizard_heat_mode"
+    return f"{PREFIX}/select/{BASE}/{oid}/config", {
+        "name": "Värme: läge", "unique_id": oid, "object_id": oid, "default_entity_id": f"select.{oid}",
+        "icon": "mdi:thermostat", "options": list(HEAT_MODES), "state_topic": f"{BASE}/select/heat/state",
+        "json_attributes_topic": f"{BASE}/select/heat/attributes", "command_topic": f"{BASE}/select/heat/set",
+        "availability_topic": AVAIL, "device": DEVICE}
+
+
+def heat_mode(overrides: dict) -> str:
+    """Värmens läge ur överstyrningen heat: on = Varm, off = Sänkt, annars Auto."""
+    return {v: k for k, v in HEAT_VALUES.items()}.get(str(overrides.get("heat") or "auto").lower(), "Auto")
+
+
+def heat_block(overrides: dict, shadow_on: bool) -> str:
+    """Varför läget inte når pumpen, eller tomt när det gör det. manual vinner: motorn ignorerar heat då."""
+    if str(overrides.get("pump_smart_mode") or "auto").lower() == "manual":
+        return "manual"
+    return "shadow" if shadow_on else ""
+
+
 def apply_away_mode(option: str, set_away) -> bool:
     """Samma inställning som appens knappar. False om alternativet är okänt."""
     if option == "Borta":
@@ -211,6 +247,16 @@ def set_away_enabled(on: bool) -> None:
     with logger.get_db() as conn, conn.cursor() as cur:
         cur.execute("UPDATE system_settings SET away_mode_enabled = %s WHERE id = 1", (bool(on),))
         conn.commit()
+
+
+def apply_heat_mode(option: str, set_override) -> bool:
+    """Samma överstyrning som appens värmeknappar (heat = auto/on/off). False om alternativet är okänt."""
+    value = HEAT_VALUES.get(option)
+    if value is None:
+        return False
+    set_override("heat", value)
+    print(f"📡 MQTT: värme {option} (från Home Assistant)")
+    return True
 
 
 def remember_command(txt: str, get_db=None) -> None:
@@ -241,6 +287,20 @@ def _publish_away(client):
                        retain=True)
     except Exception as e:
         print(f"⚠️ MQTT bortaläge: {e}")
+
+
+def _publish_heat(client):
+    if not heat_enabled():
+        return
+    try:
+        import logger
+        import shadow
+        ov = logger.get_all_overrides()
+        client.publish(f"{BASE}/select/heat/state", heat_mode(ov), retain=True)
+        client.publish(f"{BASE}/select/heat/attributes",
+                       json.dumps({"blocked": heat_block(ov, shadow.active())}, ensure_ascii=False), retain=True)
+    except Exception as e:
+        print(f"⚠️ MQTT värmestatus: {e}")
 
 
 def _publish_car_states(client):
@@ -276,6 +336,10 @@ def _connect(cfg):
         topic, payload = away_select_payload()
         client.publish(topic, json.dumps(payload, ensure_ascii=False), retain=True)
         client.subscribe(f"{BASE}/select/away/set")
+        if heat_enabled():
+            topic, payload = heat_select_payload()
+            client.publish(topic, json.dumps(payload, ensure_ascii=False), retain=True)
+            client.subscribe(f"{BASE}/select/heat/set")
         _status(True, f"Ansluten till {cfg['host']}:{cfg['port']}")
         print(f"📡 MQTT: ansluten till {cfg['host']}:{cfg['port']} - EnergyWizard syns som enhet i Home Assistant")
 
@@ -288,12 +352,21 @@ def _connect(cfg):
                     remember_command(f"Hemma eller borta: {option}")
                 _publish_away(client)          # okänt alternativ: väljaren hoppar tillbaka, med orsaken om läget inte skickas
                 return
+            if len(parts) == 4 and parts[1] == "select" and parts[2] == "heat":
+                import logger
+                option = msg.payload.decode().strip()
+                if apply_heat_mode(option, logger.set_override):
+                    remember_command(f"Värme: {option}")
+                _publish_heat(client)          # okänt alternativ: väljaren hoppar tillbaka, med orsaken om läget inte når pumpen
+                return
             if len(parts) == 4 and parts[1] == "select" and parts[2].startswith("ev_"):
                 cid = parts[2][3:]
                 spec = {c[0]: c for c in cars()}.get(cid)
                 if spec:
                     import logger
-                    if apply_car_mode(cid, msg.payload.decode().strip(), spec[2], logger.set_override):
+                    option = msg.payload.decode().strip()
+                    if apply_car_mode(cid, option, spec[2], logger.set_override):
+                        remember_command(f"{spec[1]}: laddläge {option}")
                         _publish_car_states(client)
                 return
             key = parts[2]
@@ -361,4 +434,5 @@ def publish(entities: dict) -> bool:
         c.publish(f"{BASE}/switch/{key}/state", "ON" if _switch_state(key) else "OFF", retain=True)
     _publish_car_states(c)
     _publish_away(c)
+    _publish_heat(c)
     return True

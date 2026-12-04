@@ -27,6 +27,8 @@ const EW_TEXT = {
         heat: "Värme", water: "Varmvatten", outdoor: "Ute", setpoint: "Börvärde", within: "inom", cheapUntil: (h) => `Billigt till ${h}`, dearUntil: (h) => `Dyrt till ${h}`, thenCheap: "sedan billigt", thenDear: "sedan dyrt", noHeat: "Ingen värmedata än.", noPlan: "Inget planerat pass", plannedAt: "Planerad laddning", battery: "Laddnivå", notCharging: "Laddar inte", modes: { "Auto": "Auto", "Ladda nu": "Ladda nu", "Pausa": "Pausa" }, modeHint: "Auto = AI-schemat styr. Ladda nu laddar tills bilen är full eller kabeln dras ur.",
         awayModes: { "Hemma": "Hemma", "Borta": "Borta" }, awayHint: "Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Hemma följer planen igen.",
         awayWhy: { manual: "Pumpen står i manuellt driftläge. Frostskyddet skickas inte till pumpen förrän det är av.", shadow: "Skuggläge är på. Läget sparas, men börvärdena skickas inte." },
+        heatModes: { "Auto": "Auto", "Varm": "Varm", "Sänkt": "Sänkt" }, heatHint: "Auto följer elpriset. Varm håller börvärdet för billig el, Sänkt det för dyr el.",
+        heatWhy: { manual: "Pumpen står i manuellt driftläge. Auto, Varm och Sänkt gäller inte förrän det är av.", shadow: "Skuggläge är på. Läget sparas i planen, men börvärdet skickas inte till pumpen." },
         cmdFailed: "Kommandot gick inte att utföra.",
         perKwh: "kWh", price: "Pris nu", cheapest: "Billigast", dearest: "Dyrast", sun: "Sol", charging: "Laddar", noCars: "Inga elbilar i installationen.",
         why: "Varför", house: "Hemmet", ago: (m) => `${m} min sedan`,
@@ -48,6 +50,8 @@ const EW_TEXT = {
         heat: "Heating", water: "Hot water", outdoor: "Outdoors", setpoint: "Setpoint", within: "within", cheapUntil: (h) => `Cheap until ${h}`, dearUntil: (h) => `Expensive until ${h}`, thenCheap: "then cheap", thenDear: "then expensive", noHeat: "No heating data yet.", noPlan: "No planned session", plannedAt: "Planned charging", battery: "Charge level", notCharging: "Not charging", modes: { "Auto": "Auto", "Ladda nu": "Charge now", "Pausa": "Pause" }, modeHint: "Auto = the AI plan decides. Charge now charges until the car is full or the cable is unplugged.",
         awayModes: { "Hemma": "Home", "Borta": "Away" }, awayHint: "Away frost-protects the house at 15 °C, turns off hot water and lets the spa cool. Home follows the plan again.",
         awayWhy: { manual: "The pump is in manual mode. Frost protection is not sent to the pump until that is off.", shadow: "Shadow mode is on. The mode is saved, but the setpoints are not sent." },
+        heatModes: { "Auto": "Auto", "Varm": "Warm", "Sänkt": "Lowered" }, heatHint: "Auto follows the electricity price. Warm keeps the cheap setpoint, Lowered the expensive one.",
+        heatWhy: { manual: "The pump is in manual mode. Auto, Warm and Lowered do nothing until that is off.", shadow: "Shadow mode is on. The mode is saved in the plan, but the setpoint is not sent to the pump." },
         cmdFailed: "The command could not be carried out.",
         perKwh: "kWh", price: "Price now", cheapest: "Cheapest", dearest: "Most expensive", sun: "Sun", charging: "Charging", noCars: "No EVs in the installation.",
         why: "Why", house: "House", ago: (m) => `${m} min ago`,
@@ -410,7 +414,8 @@ function priceStrip(slots, wins, unit, t, H = 120) {
 }
 
 // Värme: termostatratt (inomhus, bandet mellan golv och tak) och dygnets billiga/dyra pass.
-// Med MQTT visar kortet Hemma och Borta från select.energywizard_away_mode (#557). Utan väljaren läser det bara.
+// Med MQTT visar kortet Auto, Varm och Sänkt från select.energywizard_heat_mode och Hemma och Borta från
+// select.energywizard_away_mode (#557). Utan väljarna läser det bara.
 class EnergyWizardHeatCard extends EnergyWizardBase {
   static getStubConfig() { return { entity: "sensor.energywizard_kort" }; }
   _title(t) { return t.heat; }
@@ -436,6 +441,10 @@ class EnergyWizardHeatCard extends EnergyWizardBase {
     g += `<text x="${cx}" y="${cy + 12}" text-anchor="middle" font-size="46" font-weight="300">${f1(h.indoor)}°</text>`
       + `<text class="m" x="${cx}" y="${cy + 38}" text-anchor="middle" font-size="12">${hasBand ? esc(t.within) + " " + f1(h.floor) + "–" + f1(h.max) + " °C" : ""}</text>`;
     const dial = `<svg viewBox="0 0 300 250" role="img" aria-label="${esc(t.heat)}">${g}</svg>`;
+    const sel = this._hass && this._hass.states ? this._hass.states["select.energywizard_heat_mode"] : null;
+    const heatCtl = sel && sel.attributes && Array.isArray(sel.attributes.options) && this._config.controls !== false
+      ? `<div class="seg" style="justify-content:flex-start;padding:8px 0 2px">${sel.attributes.options.map((o) => `<button class="${o === sel.state ? "on" : ""}" data-select="select.energywizard_heat_mode" data-option="${esc(o)}">${esc((t.heatModes && t.heatModes[o]) || o)}</button>`).join("")}</div>
+         <div class="why" style="margin-top:2px">${esc((sel.attributes.blocked && t.heatWhy && t.heatWhy[sel.attributes.blocked]) || t.heatHint)}</div>` : "";
     const facts = [h.outdoor != null ? `${esc(t.outdoor)} ${f1(h.outdoor)} °C` : "", h.setpoint != null ? `${esc(t.setpoint)} ${f1(h.setpoint)} °C` : "",
       h.cop ? `COP ${f1(h.cop)}` : ""].filter(Boolean).join(" · ");
     const water = h.water != null ? `<div class="row"><span class="dot ${h.water >= (h.water_set || 99) - 3 ? "on" : ""}"></span><div style="flex:1"><div class="n">💧 ${esc(t.water)}</div></div><div class="n">${h.water} °C${h.water_set ? ` <span class="d">/ ${h.water_set}</span>` : ""}</div></div>` : "";
@@ -446,7 +455,7 @@ class EnergyWizardHeatCard extends EnergyWizardBase {
     if (cur) { const sw = rows.find((s) => s[0] > cur[0] && s[3] !== cur[3]);
       if (sw) nextTxt = (cur[3] === "E" ? t.dearUntil : t.cheapUntil)(hhmm(sw[0])) + ", " + (cur[3] === "E" ? t.thenCheap : t.thenDear); }
     const strip = priceStrip(a.slots || [], [], unit, t, 110);
-    return `${dial}${ctl}<div class="why" style="text-align:center">${facts}</div>${water}${strip}${nextTxt ? `<div class="why">${esc(nextTxt)}</div>` : ""}`;
+    return `${dial}${heatCtl}${ctl}<div class="why" style="text-align:center">${facts}</div>${water}${strip}${nextTxt ? `<div class="why">${esc(nextTxt)}</div>` : ""}`;
   }
 }
 
