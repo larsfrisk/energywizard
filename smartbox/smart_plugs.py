@@ -2,6 +2,9 @@
 
 A configured power sensor can report standby. ``standby_off: true`` may switch
 that plug off. Otherwise the reading never switches the plug.
+
+While EnergyWizard itself holds a plug off, the last finite watts read while it
+was on estimate energy and money not used. The estimate never switches a plug.
 """
 from datetime import datetime
 import math
@@ -27,6 +30,10 @@ def watts(snapshot):
     return None
 
 
+AVOID_GAP_S = 180
+AVOID_LOG_KWH = 0.1
+
+
 def policy_price(spot,strategy,at,transform):
     if not finite(spot) or not isinstance(strategy,dict) or strategy.get('price_fallback') is not False:return None
     price=transform(spot,at)
@@ -35,7 +42,7 @@ def policy_price(spot,strategy,at,transform):
 
 class Controller:
     def __init__(self,config):
-        self.devices=[];self.state={};self.standby={}
+        self.devices=[];self.state={};self.standby={};self.avoided={}
         if not isinstance(config,dict) or config.get('enabled') is not True:return
         devices=config.get('devices',[])
         if not isinstance(devices,list) or len(devices)>32:raise ValueError('At most 32 smart plugs supported')
@@ -93,6 +100,8 @@ class Controller:
                 reading=power(sensor)
             except Exception:
                 identity,reading=None,None
+            if identity and identity[0]=='on' and finite(reading):
+                self.avoided.setdefault(entity, {})['last_w']=reading
             low=bool(identity and identity[0]=='on' and finite(reading) and reading<=device['standby_w'])
             prev=self.standby.get(entity)
             if not low:
@@ -106,6 +115,40 @@ class Controller:
                 else:noted=True
             self.standby[entity]={'since':since,'noted':noted}
 
+    def _drop_avoided_cursor(self, entity):
+        slot=self.avoided.get(entity)
+        if slot:slot.pop('at', None)
+
+    def _accrue(self, entity, now, price):
+        """Add estimated kWh and money for an owned off. A long gap is not backfilled."""
+        slot=self.avoided.get(entity)
+        if not slot or not finite(slot.get('last_w')) or not finite(now):
+            self._drop_avoided_cursor(entity)
+            return
+        if not finite(price):
+            slot['at']=now
+            return
+        at=slot.get('at')
+        if not finite(at) or now<at or now-at>AVOID_GAP_S:
+            slot['at']=now
+            return
+        kwh=slot['last_w']/1000.0*(now-at)/3600.0
+        slot['kwh']=float(slot.get('kwh') or 0)+kwh
+        slot['money']=float(slot.get('money') or 0)+kwh*price
+        slot['at']=now
+
+    def _skip_avoided(self, now):
+        """A missing price moves the cursor forward and adds nothing."""
+        if not finite(now):return
+        for entity, previous in list(self.state.items()):
+            identity=previous.get('identity') if isinstance(previous, dict) else None
+            if (previous and previous.get('owned') and not previous.get('paused')
+                    and isinstance(identity, tuple) and identity and identity[0]=='off'):
+                slot=self.avoided.get(entity)
+                if slot:slot['at']=now
+            else:
+                self._drop_avoided_cursor(entity)
+
     def tick(self,price,now,read,write,shadow=False,cut=(),power=None,record=None):
         """read is a fresh HA GET; write returns the changed state, never an ACK.
 
@@ -115,29 +158,43 @@ class Controller:
         Standby is a log line unless standby_off is set. Shadow mode never writes.
         A plug switched off for standby stays off when the price falls. A presence off
         is switched back on once presence no longer wants it off and the price is not high.
+        Avoided energy is an estimate from the last on-reading. It never writes.
         """
         self._note_standby(now,read,power,record)
         if shadow:
             self.state.clear()
+            for entity in list(self.avoided):
+                self._drop_avoided_cursor(entity)
             return
-        if not finite(price) or not finite(now):return
+        if not finite(price) or not finite(now):
+            self._skip_avoided(now)
+            return
         cutting=set(cut)
         for device in self.devices:
             entity=device['entity']
             previous=self.state.get(entity)
-            if previous and previous.get('paused'):continue
+            if previous and previous.get('paused'):
+                self._drop_avoided_cursor(entity)
+                continue
             try:identity=self.identity(read(entity))
             except Exception:identity=None
             if identity and datetime.fromisoformat(identity[2]).timestamp()>now+5:identity=None
             if identity is None:
                 if previous:self.state[entity]={'paused':True}
+                self._drop_avoided_cursor(entity)
                 continue
             if previous is None:
                 self.state[entity]={'identity':identity,'since':now,'owned':False}
+                self._drop_avoided_cursor(entity)
                 continue
             if identity!=previous['identity'] or now<previous['since']:
                 self.state[entity]={'paused':True}
+                self._drop_avoided_cursor(entity)
                 continue
+            if previous.get('owned') and identity[0]=='off':
+                self._accrue(entity, now, price)
+            else:
+                self._drop_avoided_cursor(entity)
             turn_on=None
             reason=None
             if identity[0]=='on' and entity in cutting and now-previous['since']>=device['on_s']:
@@ -164,12 +221,15 @@ class Controller:
             # A failed/ambiguous transport may have changed the relay. Do not
             # retry it or infer restoration authority from the next observation.
             self.state[entity]={'paused':True}
+            self._drop_avoided_cursor(entity)
             try:changed=self.identity(write(entity,turn_on))
             except Exception:continue
             expected='on' if turn_on else 'off'
             if changed and changed[0]==expected and changed[1]!=identity[1]:
                 nxt={'identity':changed,'since':now,'owned':not turn_on}
-                if reason and not turn_on:nxt['reason']=reason
+                if reason and not turn_on:
+                    nxt['reason']=reason
+                    self.avoided.setdefault(entity, {})['at']=now
                 self.state[entity]=nxt
 
 
@@ -208,3 +268,17 @@ def run(controller,price,now,cut=()):
             observed=state.get('identity',('unknown',))[0]
             why=f" for {state['reason']}" if state.get('reason') else ''
             print(f"Smart plug {entity}: observed {observed}{why}")
+    for entity, shown, money in avoided_notes(controller):
+        print(f'Smart plug {entity}: avoided about {shown:.2f} kWh, about {money:.2f}')
+
+
+def avoided_notes(controller):
+    """Log lines once avoided energy has grown by ``AVOID_LOG_KWH``. Totals stay put."""
+    notes=[]
+    for entity, slot in controller.avoided.items():
+        shown=float(slot.get('kwh') or 0)
+        printed=float(slot.get('printed') or 0)
+        if shown-printed+1e-12>=AVOID_LOG_KWH:
+            notes.append((entity, shown, float(slot.get('money') or 0)))
+            slot['printed']=shown
+    return notes

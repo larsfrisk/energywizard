@@ -945,7 +945,7 @@ SETTING_UPDATES = {column: text(f"UPDATE system_settings SET {column} = :v WHERE
 
 def get_settings_row() -> dict:
     with ENGINE.connect() as c:
-        row = c.execute(text("SELECT " + ", ".join(SETTING_RULES) + ", spa_force_heat, spa_schedule_enabled, spa_target_datetime, spa_target_temp FROM system_settings WHERE id = 1")).mappings().first()
+        row = c.execute(text("SELECT " + ", ".join(SETTING_RULES) + ", spa_force_heat, spa_schedule_enabled, spa_target_datetime, spa_target_temp, away_mode_enabled FROM system_settings WHERE id = 1")).mappings().first()
     return dict(row) if row else {}
 
 
@@ -991,6 +991,16 @@ def spa_bath_set(request: Request, body: dict):
     return {"ok": True, "msg": spa_bath.summary(saved, mode)}
 
 
+def _away_why(ov: dict) -> str:
+    """Samma orsak som MQTT-väljaren: manuellt driftläge, annars skuggläge, annars tomt. Får inte fälla Hus-sidan."""
+    try:
+        import mqtt_bridge
+        import shadow
+        return mqtt_bridge.away_block(ov, shadow.active())
+    except Exception:
+        return ""
+
+
 def _aux_heat():
     """Värmepumpens tillsats (elpatron) ur sensor_log: {on, steps, pct, today_min} eller None om pumpen inte rapporterar den."""
     try:
@@ -1015,6 +1025,7 @@ def home():
     ov = overrides()
     cfg = get_settings_row()
     return {"ok": True,
+            "away": bool(cfg.get("away_mode_enabled")), "away_why": _away_why(ov),
             "heat": {"inside": num(st, "sensor.smartbox_inomhustemp"), "target": num(st, "sensor.smartbox_maltemperatur"), "outside": num(st, "sensor.smartbox_utetemperatur"), "mode": ov.get("heat", "auto"),
                      "pump_w": num(st, "sensor.smartbox_effekt_varmepump"), "price_mode": val(st, "sensor.smartbox_lage"), "cop": num(st, "sensor.smartbox_cop"), "temp_cheap": cfg.get("temp_cheap"), "temp_expensive": cfg.get("temp_expensive"), "aux": _aux_heat()},
             "water": {"temp": num(st, "sensor.smartbox_varmvatten"), "mode": ov.get("hotwater", "auto"),
@@ -1054,6 +1065,12 @@ async def home_action(what: str, request: Request):
     if what == "spa_eco":
         set_override("spa_force_eco", "on" if v else "auto")
         return {"ok": True, "msg": "Spabad: Eco på" if v else "Spabad: Eco av"}
+    if what == "away":
+        if v not in ("home", "away"):
+            raise HTTPException(400, "Ogiltigt läge")
+        with ENGINE.begin() as c:
+            c.execute(text("UPDATE system_settings SET away_mode_enabled = :v WHERE id = 1"), {"v": v == "away"})
+        return {"ok": True, "msg": "Borta: huset frostskyddas till 15 °C" if v == "away" else "Hemma: planen styr igen"}
     raise HTTPException(404, "Okänd åtgärd")
 
 

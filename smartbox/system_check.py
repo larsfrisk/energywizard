@@ -24,6 +24,7 @@ _LABELS = {
     "inside_temp": "Innetemperatur (bil)", "outside_temp": "Utetemperatur (bil)", "range": "Räckvidd", "enable_switch": "Påslagsbrytare",
     "smart_plug": "Smart kontakt", "mode_select": "Lägesväljare", "circuit_limit": "Kretsgräns", "charging_amps": "Laddström (bilen)",
     "compressor": "Kompressor", "curve_offset": "Kurvförskjutning", "tracker": "Position", "lock": "Lås",
+    "vehicle_entity": "Inkopplad bil",
 }
 _SECTIONS = (("heat_pump", "Värmepump"), ("spa", "Spabad"), ("solar", "Solceller"), ("battery", "Batteri"), ("power_meter", "Elmätare"))
 _ENTITY = re.compile(r"^[a-z_]+\.[A-Za-z0-9_\-]+$")
@@ -198,6 +199,22 @@ def check_entities(cfg: dict, states: dict, now: datetime | None = None) -> list
                 citems.append(evaluate(path, ent, states, now))
         add(name, items)
         add(f"Laddbox, {name}", citems)
+    nested_ids = set()
+    for ev in cfg.get("evs") or []:
+        ch = ev.get("charger") if isinstance(ev, dict) else None
+        if isinstance(ch, dict) and ch.get("id") is not None:
+            nested_ids.add(ch.get("id"))
+            nested_ids.add(str(ch.get("id")))
+    for i, ch in enumerate(cfg.get("chargers") or []):
+        if not isinstance(ch, dict) or ch.get("id") in nested_ids or str(ch.get("id")) in nested_ids:
+            continue
+        seen, items = set(), []
+        for path, ent in _walk(ch):
+            if ent in seen:
+                continue
+            seen.add(ent)
+            items.append(evaluate(path, ent, states, now))
+        add(f"Laddbox, {ch.get('id') or i + 1}", items)
     for i, ap in enumerate(cfg.get("appliances") or []):
         ent = ap.get("entity") if isinstance(ap, dict) else None
         if _is_entity(ent):
