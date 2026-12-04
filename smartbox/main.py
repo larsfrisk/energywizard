@@ -57,6 +57,7 @@ import spa_error_watch     # nytt fel från spabadet (Gecko: error-sensorn) -> n
 import spa_filter          # #447: filtercykeln vilar på dyr el, skugga tills control är true
 import plug_presence
 import electric_heat_control  # #431: prisstyrning av elvärme med egen termostat (zoner), skugga tills control är true
+import night_charge          # #645: laddbox som bara kan på/av, de billigaste timmarna under natten
 import ev_handshake      # Generisk laddar-handskakning (vilken fysisk laddare hör till vilken bil)
 import decision_summary  # Vad görs nu och varför, per enhet (ur gpm.py:s logg)
 import solar_write_guard # Hur ofta exportgränsen får skrivas (flashminnet i växelriktaren)
@@ -210,6 +211,9 @@ except ValueError as e:
 _electric_heat = electric_heat_control.Controller(house_cfg.get("electric_heat"))
 if _electric_heat.zones:
     print(f"Elvärme: {len(_electric_heat.zones)} zoner, styrning {'på' if _electric_heat.control else 'av (skugga)'}")
+_night_charge = night_charge.Controller(house_cfg.get("night_charge"))
+if _night_charge.boxes:
+    print(f"Nattladdning: {len(_night_charge.boxes)} boxar, styrning {'på' if _night_charge.control else 'av (skugga)'}")
 car_drivers = house_config.build_car_drivers(house_cfg)
 charger_drivers = house_config.build_charger_drivers(house_cfg)
 physical_charger_drivers = house_config.build_physical_charger_drivers(house_cfg)
@@ -3243,6 +3247,20 @@ while True:
                         print("Elvärme: " + "; ".join(electric_heat_run))
                 except Exception as _ehe:
                     print(f"Elvärme hoppade över: {_ehe}")
+
+            if _night_charge.boxes:
+                try:
+                    def _night_price(t, _buy=nordpool.planning_buy_price, _spot=nordpool.get_price_at):
+                        spot = _spot(t)
+                        return None if spot is None else _buy(spot, t)
+                    night_run = _night_charge.tick(
+                        now, _night_price, ev_fuse_cap_a, homeassistant._get_raw_state,
+                        homeassistant.call_service, shadow.record, shadow.active(),
+                        homeassistant.get_power_w)
+                    if night_run and _night_charge.control and not shadow.active():
+                        print("Nattladdning: " + "; ".join(night_run))
+                except Exception as _nce:
+                    print(f"Nattladdning hoppade över: {_nce}")
 
             # ── LAST-NEDBRYTNING: förklara husets effekt med det vi FAKTISKT mäter ────────
             # total = elbil + värmepump + spa + OFÖRKLARAT (ugn/bastu/tvätt/…).
