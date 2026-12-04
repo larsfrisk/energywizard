@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.210 (2026-12-04)
+- **FoxESS H3 loggar ett skuggrecept utan att skriva register (#395).** När Home Assistant kan läsa batteriet men inte har lägen kan samarbetsläget tala om självförbrukning (44000 = 0 och 41000 = 0) och håll utan urladdning (41008 = 0 i 30 sekunder). Laddning, urladdning och vila tigs, eftersom receptet inte kan uttrycka dem. Installationens egna soc-gränser och urladdningsström namnges inte. Inga register skrivs. En FoxESS som redan har lägen styrs som förut.
+- **Hemma och Borta i appen, på webben och i Home Assistant-korten (#557).** Hus-sidan och värmepumpssidan har Hemma och Borta. Med MQTT påslaget får huset väljaren `select.energywizard_away_mode`, och Hemmet-kortet och Värme-kortet visar den som knappar. Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Utan väljaren, eller med `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, står det varför börvärdet inte skickas. Kommandot skrivs i Historik.
+- **Batteriet köper till spotpris minus elstöd och säljer till spotpris (#606).** I en månad där stödet kan gälla räknar batteriets plan köpet lägre med stödet per kWh, medan försäljningen är oförändrad. Det gör att batteriet laddar mer på billiga timmar och säljer mer när priset är högt. Vilka timmar som är billiga och dyra för värme, spabad och elbil ändras inte.
+
 ## 1.2.209 (2026-12-04)
 - **Smarta pluggar räknar undviken el (#217).** En plugg som EnergyWizard själv har stängt av, och som har en effektgivare, räknar uppskattad kWh och kostnad ur senaste effekten medan den var på. Saknas effekt eller pris, eller är glappet längre än tre minuter, räknas det glappet inte. Styrningen ändras inte. Räkningen nollställs vid omstart.
 
