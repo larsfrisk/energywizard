@@ -297,13 +297,28 @@ def update_states():
 def _fail(text: str, err) -> None:
     """Fångat undantag i en skrivfunktion: nätverksfel mot HA (nere, omstart, ogiltig adress, timeout) är drift, inte ett
     programfel - ⚠️ så att de inte blir GitHub-ärenden (#588-#595: ConnectionError och InvalidURL i toggle_spa_plug,
-    set_gecko_*, set_solaredge_limit). Övriga fel förblir ❌."""
+    set_gecko_*, set_solaredge_limit). Övriga fel förblir ❌.
+
+    #629: HTTPError delas upp. 5xx (502/503/504 när HA eller Supervisor-proxyn startar om, typiskt vid nattens
+    uppdatering eller säkerhetskopia) är drift. 4xx är ett riktigt fel i anropet och förblir ❌, nu med HA:s eget svar så
+    att det går att se vilken entitet eller vilket värde HA avvisade."""
+    status = None
     try:
         net = isinstance(err, (requests.ConnectionError, requests.Timeout, requests.exceptions.InvalidURL,
                                requests.exceptions.InvalidSchema, requests.exceptions.MissingSchema,
                                requests.exceptions.ChunkedEncodingError, ConnectionError, TimeoutError))   # HTTPError (401/500) är OSError, men inte drift
+        if isinstance(err, requests.HTTPError) and getattr(err, "response", None) is not None:
+            status = int(err.response.status_code)
+            net = net or status >= 500
     except Exception:
         net = False
+    if status is not None and not net:
+        try:
+            body = " ".join(str(err.response.text or "").split())[:200]
+        except Exception:
+            body = ""
+        if body:
+            text = f"{text} (HA svarade {status}: {body})"
     print(f"{'⚠️' if net else '❌'} {text}")
 
 

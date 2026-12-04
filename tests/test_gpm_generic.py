@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "smartbox")))
 
 from gpm import GlobalPriorityManager
+import electricity_support
 
 
 def test_helt_tomt_state_kraschar_inte():
@@ -154,3 +155,48 @@ def test_space_heat_price_uses_current_price_instead_of_locked_mode(monkeypatch)
         actions = engine.evaluate({**state, 'current_price': price})
         assert actions['pump_mode'] == 'EXPENSIVE'
         assert actions['space_heat_price_high'] is high
+
+
+def _comfort_state(**extra):
+    now = datetime(2026, 12, 3, 17, tzinfo=timezone.utc)
+    state = {
+        "now": now, "current_price": 3.0, "dynamic_limit": 0.5, "hysteresis": 0.05,
+        "all_prices": [0.4] * 80 + [3.0] * 16, "car_ids": [], "has_spa": True,
+        "spa_temp": 34.0, "spa_normal_temp": 34.0, "spa_max_temp": 40.0,
+        "indoor_temp": 21.0, "indoor_min": 19.0, "indoor_max": 22.5, "indoor_low2": 21.0,
+        "temp_cheap": 22.0, "temp_expensive": 20.0, "heat_feedback": "av",
+        "outdoor_avg_5d": 2.0, "outdoor_temp": 2.0, "avg_net_w": 0, "pv_power_w": 0,
+    }
+    state.update(extra)
+    return state
+
+
+def test_elstod_sanker_komforten_mindre_men_timmen_ar_lika_dyr():
+    """Dyr timme förblir dyr. Börvärdet och badet ger av mindre när stödet är 0,225 kr/kWh."""
+    plain = _engine().evaluate(_comfort_state())
+    eased = _engine().evaluate(_comfort_state(support_rate=0.225))
+    assert plain["pump_mode"] == "EXPENSIVE" and eased["pump_mode"] == "EXPENSIVE"
+    assert plain["pump_target_temp"] == 20.0
+    assert eased["pump_target_temp"] == electricity_support.comfort_setpoint(22, 20, 3.0, 0.225)
+    assert 20.0 < eased["pump_target_temp"] < 22.0
+    assert plain["spa_target"] == 32.0
+    assert eased["spa_target"] == electricity_support.comfort_setpoint(34, 32, 3.0, 0.225)
+    assert 32.0 < eased["spa_target"] < 34.0
+    assert any("Timpriserna för schemat är desamma" in line for line in eased["log"])
+
+
+def test_elstod_andrar_inte_en_billig_timme():
+    plain = _engine().evaluate(_comfort_state(current_price=0.3, all_prices=[0.3] * 96))
+    eased = _engine().evaluate(_comfort_state(current_price=0.3, all_prices=[0.3] * 96, support_rate=0.225))
+    assert plain["pump_mode"] == eased["pump_mode"] == "CHEAP"
+    assert plain["pump_target_temp"] == eased["pump_target_temp"] == 22.0
+    assert plain["spa_target"] == eased["spa_target"]
+
+
+def test_elstod_galler_rumsaterkopplingen_och_hus_utan_innegivare():
+    feedback = _engine().evaluate(_comfort_state(heat_feedback="på", support_rate=0.225))
+    assert feedback["pump_mode"] == "EXPENSIVE"
+    assert feedback["pump_target_temp"] == electricity_support.comfort_setpoint(22, 19, 3.0, 0.225)
+    bare = _engine().evaluate(_comfort_state(indoor_temp=None, indoor_low2=None, heat_feedback="av", support_rate=0.225))
+    assert bare["pump_mode"] == "EXPENSIVE"
+    assert bare["pump_target_temp"] == electricity_support.comfort_setpoint(22, 20, 3.0, 0.225)
