@@ -68,6 +68,7 @@ import growatt_shadow    # Growatt hybrid: skuggrecept, skriver inga register (#
 import saj_shadow        # SAJ H2: skuggrecept, skriver inga register (#395)
 import alphaess_shadow   # AlphaESS SMILE: skuggrecept, skriver inga register (#395)
 import foxess_shadow     # FoxESS H3: skuggrecept, skriver inga register (#395)
+import deye_shadow       # Deye hybrid och Sunsynk: skuggrecept, skriver inga register (#395)
 import battery_limits
 import ew_journal
 import battery_commands
@@ -2606,6 +2607,10 @@ while True:
                     if _fox:
                         gpm_actions["log"].append(f"🔋 (BATTERI): {_fox}")
                         print(f"🔋 {_fox}")
+                    _deye = deye_shadow.observation((house_cfg.get("battery") or {}).get("shadow_recipe"), _bstate, battery_cfg)
+                    if _deye:
+                        gpm_actions["log"].append(f"🔋 (BATTERI): {_deye}")
+                        print(f"🔋 {_deye}")
                     battery_driver.set_balancing(_bdec.get("rule") == "balance")
                     if battery_control.keepalive_allowed(_bdec.get("rule"), _battery.get("last")) and not system_test.active():
                         battery_driver.refresh()       # håller pågående tvångsladdning och reservnivåns håll vid liv (Solis RC m.fl.)

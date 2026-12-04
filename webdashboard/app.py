@@ -2724,6 +2724,8 @@ def _build_house_config_yaml(sel: dict) -> str:
                 lines.append("  shadow_recipe: alphaess_smile   # #395 AlphaESS SMILE, bara en loggrad. Skriver inga register.")
             if battery.get("shadow_recipe") == "foxess_h3":
                 lines.append("  shadow_recipe: foxess_h3   # #395 FoxESS H3, bara en loggrad. Skriver inga register.")
+            if battery.get("shadow_recipe") == "deye_hybrid":
+                lines.append("  shadow_recipe: deye_hybrid   # #395 Deye hybrid och Sunsynk, bara en loggrad. Skriver inga register.")
         lines.append("  entities:")
         battery_entities = (battery.get("entities") or gs.get("entities") or {}).copy()
         if battery.get("soc_entity"):
