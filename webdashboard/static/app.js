@@ -1230,7 +1230,8 @@ async function renderLogg() {
   const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(cur) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select>`;
   main.innerHTML = `<div class="card" style="margin-bottom:16px">
       <h2>📜 Logg</h2>
-      <div class="note">Allt EnergyWizard läser in, bestämmer (med orsak), skickar till dina enheter, aviserar och får för fel - från motorn, appen och webben. Sparas i ditt hus i två veckor och lämnar det aldrig av sig själv.</div>
+      <div class="note">Allt EnergyWizard läser in, bestämmer (med orsak), skickar till dina enheter, aviserar och får för fel - från motorn, appen och webben. Sparas i ditt hus i två veckor. Den lämnar huset bara när du skickar den, eller när en administratör ber om den fullständiga loggen (Inställningar kan kräva ditt godkännande först).</div>
+      <div id="lgreq"></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center">
         ${sel("lgh", [[1, "Senaste timmen"], [6, "6 timmar"], [24, "Dygnet"], [72, "3 dygn"], [336, "14 dygn"]], loggF.hours)}
         ${sel("lgl", [["", "Alla nivåer"], ["fel", "Fel"], ["varning", "Varningar"], ["notis", "Notiser"], ["info", "Info"]], loggF.lvl)}
@@ -1262,6 +1263,7 @@ async function renderLogg() {
   let t = null; document.getElementById("lgq").oninput = () => { clearTimeout(t); t = setTimeout(load, 350); };
   document.getElementById("lgdl").onclick = () => { location.href = "api/journal/download?days=2"; };
   // #559: skickar den sanerade loggen till utvecklarna och visar en referens att skriva i ärendet (loggen läggs aldrig publikt)
+  api("api/support-approval").then((d) => paintLogRequest(document.getElementById("lgreq"), d)).catch(() => {});
   document.getElementById("lgsend").onclick = async () => {
     if (!confirm("Skickar loggen (2 dygn, sanerad) till EnergyWizards utvecklare. Den raderas efter 7 dagar och kan bara läsas av dem. Du får en referens att skriva i ärendet. Fortsätta?")) return;
     toast("Skickar…");
@@ -1965,6 +1967,23 @@ async function mountPhoneSetting() {
   };
 }
 
+function paintLogRequest(el, d) {
+  if (!el) return;
+  if (!d || !d.pending) { el.innerHTML = ""; return; }
+  el.innerHTML = `<div class="note" style="margin-top:8px">En administratör har bett om den fullständiga loggen (14 dygn, sanerad). Den raderas efter 7 dagar.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="icobtn" type="button" data-loganswer="send">Skicka loggen</button><button class="icobtn" type="button" data-loganswer="deny">Avvisa</button></div>`;
+  el.querySelectorAll("[data-loganswer]").forEach((b) => b.onclick = () => answerLogRequest(b.dataset.loganswer));
+}
+
+async function answerLogRequest(decision) {
+  if (decision === "send" && !confirm("Skickar den fullständiga loggen (14 dygn, sanerad) till EnergyWizards utvecklare. Den raderas efter 7 dagar och kan bara läsas av dem. Fortsätta?")) return;
+  try {
+    const r = await postJSON("api/support/request", { decision });
+    toast(r.ref ? "Skickat: " + r.ref : "Begäran är avvisad");
+    document.querySelectorAll("#lgreq, #supportreq").forEach((el) => { el.innerHTML = ""; });
+  } catch (e) { toast(e.message || "Kunde inte svara på begäran"); }
+}
+
 async function mountSupportDiag() {
   const cb = document.getElementById("supporttoggle");
   if (!cb) return;
@@ -1977,6 +1996,20 @@ async function mountSupportDiag() {
       await postJSON("api/support-diag", { enabled: cb.checked });
       toast(cb.checked ? "Felsökningsutdrag är på" : "Felsökningsutdrag är av");
     } catch (e) { cb.checked = !cb.checked; toast(e.message); }
+  };
+  const ask = document.getElementById("supportapproval");
+  if (!ask) return;
+  try {
+    const d = await api("api/support-approval");
+    ask.checked = !!(d && d.approval_required);
+    paintLogRequest(document.getElementById("supportreq"), d);
+  } catch (e) { ask.checked = false; }
+  ask.onchange = async () => {
+    try {
+      const d = await postJSON("api/support-approval", { approval_required: ask.checked });
+      toast(ask.checked ? "Kräv mitt godkännande är på" : "Kräv mitt godkännande är av");
+      paintLogRequest(document.getElementById("supportreq"), d);
+    } catch (e) { ask.checked = !ask.checked; toast(e.message); }
   };
 }
 
@@ -2953,6 +2986,11 @@ async function renderInstallningar() {
         <div style="font-size:1.1rem;font-weight:700">🩺 Felsökningsutdrag vid fel</div>
         <div class="note" style="margin-top:4px;line-height:1.5"><span>När något går fel skickas ett</span> <b>sanerat</b> <span>utdrag (senaste felloggrader utan entiteter/IP) till utvecklaren tillsammans med felrapporten, så att auto-ärenden på GitHub blir begripliga. På som standard. Stäng av om du inte vill skicka mer än felklass + var i koden.</span></div></div>
         <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supporttoggle"><span class="slider"></span></label></div>
+      <div class="togglerow" style="align-items:flex-start;gap:14px;margin-top:14px"><div>
+        <div style="font-size:1.1rem;font-weight:700">Kräv mitt godkännande</div>
+        <div class="note" style="margin-top:4px;line-height:1.5">När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.</div></div>
+        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supportapproval"><span class="slider"></span></label></div>
+      <div id="supportreq"></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="snapshotstatuscard">
       <h2>Planernas ögonblicksbilder</h2>

@@ -14,7 +14,9 @@ Vad som skickas (och bara det):
   - tidsstämpel och git-commit-hash (grov versionsindikator)
   - i dygnsrapporten: vad prisstyrningen sparat innevarande månad och sedan start (samma siffra som besparingskortet,
     savings.py), avrundat till hela tiotal i installationens valuta (Emils beslut 2026-12-01)
-Inget annat skickas - inga elpriser, ingen sensorhistorik, ingen plats.
+  - en sanerad logg för de senaste 14 dygnen, bara när en administratör bett om den (#559). Saknas inställningen
+    skickas den då. "Kräv mitt godkännande" gör att inget skickas förrän ägaren godkänt.
+Inget annat skickas - inga elpriser, ingen sensorhistorik i dygnsrapporten, ingen plats.
 
 Fail-safe med flit: ett nätverksfel eller en trasig collector får ALDRIG
 störa huvudloopen i main.py - varje publik funktion fångar allt och loggar
@@ -39,6 +41,7 @@ OPT_IN = True
 ENDPOINT = "https://energywizzard.profitalgos.com/telemetry"      # fast: telemetrin är obligatorisk (2026-11-06)
 SNAPSHOT_EVERY = timedelta(hours=24)        # daglig signal: samlaren räknar "aktiva" som hörda de senaste 3 dygnen
 _last_snapshot: datetime | None = None
+_last_log_poll: datetime | None = None
 
 _ERROR_SEEN: dict[str, datetime] = {}  # (modul, feltyp) -> senast skickad, i minnet räcker - processen kör kontinuerligt
 
@@ -281,21 +284,113 @@ def maybe_send_daily(cfg: dict, now: datetime | None = None) -> None:
     threading.Thread(target=send_driver_snapshot, args=(cfg, True), daemon=True, name="telemetry-daily").start()
 
 
-def send_support_bundle(text: str, cfg: dict | None = None) -> str:
+def send_support_bundle(text: str, cfg: dict | None = None, request_id: int | None = None) -> str:
     """Skickar felsökningsloggen som användaren själv valt att skicka (knappen Skicka felsökningsinfo, #559) och ger tillbaka
-    en referens, t.ex. EW-7K3F2, att skriva i ärendet. Saneras här (log_scrub) och igen i samlaren, sparas 7 dagar och kan bara
-    läsas av administratörerna. Till skillnad från telemetrin kastar den fel: användaren tryckte på en knapp och ska få veta."""
+    en referens, t.ex. EW-7K3F2, att skriva i ärendet. request_id fyller en begäran från en administratör, och bara då.
+    Saneras här (log_scrub) och igen i samlaren, sparas 7 dagar och kan bara läsas av administratörerna. Till skillnad från
+    telemetrin kastar den fel: användaren tryckte på en knapp och ska få veta."""
     import log_scrub
     body = log_scrub.scrub(str(text or ""))[-300000:]
     if not body.strip():
         raise ValueError("Loggen är tom")
-    r = requests.post(f"{ENDPOINT}/ingest/support-bundle", timeout=25,
-                      json={"house": house_hash(cfg), "version": _software_version(), "text": body})
+    payload = {"house": house_hash(cfg), "version": _software_version(), "text": body}
+    if request_id is not None:
+        payload["request_id"] = int(request_id)
+    r = requests.post(f"{ENDPOINT}/ingest/support-bundle", timeout=25, json=payload)
     r.raise_for_status()
     ref = (r.json() or {}).get("ref")
     if not ref:
         raise RuntimeError("Samlaren gav ingen referens")
     return str(ref)
+
+
+def _full_log_text() -> str:
+    """De dygn som finns kvar i husets logg (14), som text. Saneras när den skickas."""
+    import ew_journal
+    from database_engine import engine
+    with engine.connect() as c:
+        return ew_journal.export_text(c, ew_journal.KEEP_DAYS)
+
+
+def _note_log_request(msg: str) -> None:
+    try:
+        import ew_journal
+        ew_journal.add(msg, mod="telemetry.log_request")
+    except Exception:
+        print(msg)
+
+
+def _poll_log_request(cfg: dict) -> None:
+    """Hämtar en väntande begäran för det här huset. Utan godkännandekrav skickas loggen. Med kravet sparas begäran
+    tills ägaren svarar. Ett annat hus syns inte, och en tom lista tar bort en begäran som gått ut. Ett nätfel
+    lämnar begäran orörd och stör inte huvudloopen."""
+    try:
+        _poll_log_request_once(cfg)
+    except Exception as e:
+        print(f"ℹ️ Begäran om logg kunde inte hämtas, fortsätter ändå: {e}")
+
+
+def _poll_log_request_once(cfg: dict) -> None:
+    import support_bundle
+    house = house_hash(cfg)
+    if not house or len(house) != 16:
+        return
+    r = requests.get(f"{ENDPOINT}/api/log-request", params={"house": house}, timeout=8)
+    r.raise_for_status()
+    data = r.json() or {}
+    rid = data.get("id")
+    if not rid:
+        if support_bundle.pending():
+            support_bundle.clear_pending()
+        return
+    rid = int(rid)
+    if support_bundle.approval_required():
+        cur = support_bundle.pending()
+        if not cur or int(cur["id"]) != rid:
+            support_bundle.set_pending(rid, str(data.get("created_at") or ""))
+            _note_log_request("En administratör har bett om den fullständiga loggen. Godkänn eller avvisa under Inställningar.")
+        return
+    text = _full_log_text()
+    if not str(text or "").strip():
+        return
+    ref = send_support_bundle(text, cfg, request_id=rid)
+    support_bundle.clear_pending()
+    _note_log_request(f"Skickade den fullständiga loggen på begäran. Referens {ref}.")
+
+
+def maybe_poll_log_request(cfg: dict, now: datetime | None = None) -> None:
+    """Högst var 15:e minut, i en egen tråd, så att en långsam samlare inte bromsar huvudloopen."""
+    global _last_log_poll
+    now = now or datetime.now(timezone.utc)
+    if not ENDPOINT:
+        return
+    if _last_log_poll is not None and now - _last_log_poll < timedelta(minutes=15):
+        return
+    _last_log_poll = now
+    import threading
+    threading.Thread(target=_poll_log_request, args=(cfg,), daemon=True, name="telemetry-log-request").start()
+
+
+def answer_log_request(cfg: dict | None, decision: str) -> dict:
+    """Ägarens svar på en väntande begäran. send skickar den sanerade loggen. deny skickar ingen text."""
+    import support_bundle
+    waiting = support_bundle.pending()
+    if not waiting:
+        raise ValueError("Ingen begäran väntar")
+    decision = str(decision or "")
+    if decision == "deny":
+        r = requests.post(f"{ENDPOINT}/api/log-request/answer", timeout=15,
+                          json={"house": house_hash(cfg), "id": int(waiting["id"]), "decision": "deny"})
+        r.raise_for_status()
+        support_bundle.clear_pending()
+        _note_log_request("Avvisade begäran om den fullständiga loggen.")
+        return {"ok": True, "decision": "deny"}
+    if decision != "send":
+        raise ValueError("Ogiltigt svar")
+    ref = send_support_bundle(_full_log_text(), cfg, request_id=int(waiting["id"]))
+    support_bundle.clear_pending()
+    _note_log_request(f"Skickade den fullständiga loggen efter godkännande. Referens {ref}.")
+    return {"ok": True, "ref": ref, "decision": "send"}
 
 
 SAVINGS_STEP = 10            # besparingen avrundas till hela tiotal (kr/€): en ungefärlig siffra, aldrig öres-exakt

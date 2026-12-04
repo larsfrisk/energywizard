@@ -764,6 +764,44 @@ async def api_support_send(request: Request):
         return JSONResponse({"error": "Kunde inte skicka felsökningsinfon"}, status_code=502)
 
 
+@app.get("/api/support-approval")
+async def support_approval_get(request: Request):
+    """#559: om en begärd fullständig logg ska fråga ägaren, och om en begäran väntar."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren kan se det här"}, status_code=403)
+    import support_bundle
+    return {"ok": True, "approval_required": support_bundle.approval_required(), "pending": support_bundle.pending()}
+
+
+@app.post("/api/support-approval")
+async def support_approval_set(request: Request):
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren kan ändra det här"}, status_code=403)
+    import support_bundle
+    body = await request.json()
+    support_bundle.set_approval_required(bool(body.get("approval_required")))
+    return {"ok": True, "approval_required": support_bundle.approval_required(), "pending": support_bundle.pending(), "message": "Sparat"}
+
+
+@app.post("/api/support/request")
+async def api_support_request(request: Request):
+    """Ägaren skickar eller avvisar en begärd fullständig logg. Avvisa skickar ingen text."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren kan svara på begäran"}, status_code=403)
+    import telemetry
+    body = await request.json()
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+    except Exception:
+        cfg = {}
+    try:
+        return telemetry.answer_log_request(cfg, str(body.get("decision") or ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=409)
+    except Exception:
+        return JSONResponse({"error": "Kunde inte svara på begäran"}, status_code=502)
+
+
 @app.get("/api/journal/download")
 async def api_journal_download(request: Request, days: float = 2):
     """Supportfil: hela loggen de senaste dygnen som text - att bifoga i en issue (granska den först)."""

@@ -3,7 +3,8 @@
 Varje rad som skrivs ut (inläsningar, beslut med orsak, kommandon till enheter, notiser, varningar och fel) sparas i
 husets egen databas (tabellen ew_journal) med tid, källa (motor/app/webb), nivå och var i koden den kom ifrån. Ohanterade
 undantag sparas med hela förloppet. Användaren läser, söker och laddar ner loggen själv (webben: Logg; appen:
-Inställningar -> Logg) - till exempel för att bifoga i en issue. Loggen lämnar aldrig huset av sig själv.
+Inställningar -> Logg) - till exempel för att bifoga i en issue. Den lämnar huset bara när ägaren skickar den, eller när
+en administratör bett om den fullständiga loggen och ägaren inte krävt att få godkänna först (#559).
 
 Skrivningen sker i en bakgrundstråd i omgångar, så att en långsam databas aldrig bromsar motorn. Sparas KEEP_DAYS dygn.
 """

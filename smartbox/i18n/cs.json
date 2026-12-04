@@ -2513,6 +2513,16 @@
   "utdrag (senaste felloggrader utan entiteter/IP) till utvecklaren tillsammans med felrapporten, så att auto-ärenden på GitHub blir begripliga. På som standard. Stäng av om du inte vill skicka mer än felklass + var i koden.": "výpis (poslední chybové řádky protokolu bez entit/IP adres) vývojáři spolu s hlášením chyby, aby byla automatická hlášení na GitHubu srozumitelná. Ve výchozím nastavení zapnuto. Vypněte, pokud chcete odesílat pouze třídu chyby a místo v kódu.",
   "Felsökningsutdrag är på": "Diagnostické výpisy jsou zapnuté",
   "Felsökningsutdrag är av": "Diagnostické výpisy jsou vypnuté",
+  "Kräv mitt godkännande": "Vyžadovat mé schválení",
+  "När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.": "Když správce požádá o úplný protokol (14 dní, očištěný), odešle se hned. Zaškrtněte, pokud se vás má aplikace nejdřív zeptat. Protokol se smaže po 7 dnech.",
+  "En administratör har bett om den fullständiga loggen (14 dygn, sanerad). Den raderas efter 7 dagar.": "Správce požádal o úplný protokol (14 dní, očištěný). Smaže se po 7 dnech.",
+  "Skicka loggen": "Odeslat protokol",
+  "Avvisa": "Odmítnout",
+  "Begäran är avvisad": "Žádost byla odmítnuta",
+  "Kräv mitt godkännande är på": "Vyžadovat mé schválení je zapnuto",
+  "Kräv mitt godkännande är av": "Vyžadovat mé schválení je vypnuto",
+  "Skickar den fullständiga loggen (14 dygn, sanerad) till EnergyWizards utvecklare. Den raderas efter 7 dagar och kan bara läsas av dem. Fortsätta?": "Odešle úplný protokol (14 dní, očištěný) vývojářům EnergyWizard. Smaže se po 7 dnech a mohou ho číst jen oni. Pokračovat?",
+  "Allt EnergyWizard läser in, bestämmer (med orsak), skickar till dina enheter, aviserar och får för fel - från motorn, appen och webben. Sparas i ditt hus i två veckor. Den lämnar huset bara när du skickar den, eller när en administratör ber om den fullständiga loggen (Inställningar kan kräva ditt godkännande först).": "Vše, co EnergyWizard načte, rozhodne (s důvodem), odešle zařízením, oznámí a kde nastane chyba - z jádra, aplikace i webu. Ukládá se u vás dva týdny. Dům opustí jen když ho odešlete, nebo když správce požádá o úplný protokol (v Nastavení můžete vyžadovat své schválení).",
   "Varmvatten: stopp # °C och start # °C fäster inte, pumpen visar stopp # °C och start # °C": "Teplá voda: stop # °C a start # °C se neuloží, čerpadlo ukazuje stop # °C a start # °C",
   "Varmvatten: stopp # °C och start # °C fäste inte, pumpen visar stopp # °C och start # °C": "Teplá voda: stop # °C a start # °C se neuložily, čerpadlo ukazuje stop # °C a start # °C",
   "Slutar försöka tills målet ändras": "Přestává to zkoušet, dokud se cíl nezmění",
@@ -3369,5 +3379,8 @@
  "Misstänkt dubblett:": "Podezření na duplicitu:",
  "Sparat (prisstyrning)": "Ušetřeno (řízení podle ceny)",
  "denna månad": "tento měsíc",
- "skickas från nästa version": "odesílá se od další verze"
+ "skickas från nästa version": "odesílá se od další verze",
+ "Kunde inte svara på begäran": "Na žádost se nepodařilo odpovědět",
+ "Bara ägaren kan se det här": "Toto vidí jen vlastník",
+ "Bara ägaren kan svara på begäran": "Na žádost může odpovědět jen vlastník"
 }

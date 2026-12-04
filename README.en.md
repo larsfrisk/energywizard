@@ -165,7 +165,8 @@ Sent once a day and at start, to `https://energywizzard.profitalgos.com/telemetr
 - **Errors:** where in the code an error happened (`module.function`) and its type (e.g. `ConnectionError`), at most once a day per error. **Never the error message**, as it can contain addresses or names. Errors are collected and automatically become issues here on GitHub (label `auto-fel`), with nothing that identifies a house.
 - Version number and a timestamp.
 
-Never: names, addresses, location, other measurements, electricity prices, fees or history. See `smartbox/telemetry.py` for exactly
+Never in the daily report: names, addresses, location, other measurements, electricity prices, fees or history.
+A sanitized log of the last 14 days is sent only when an administrator has asked for it. It goes out by default. Under Settings you can require the app to ask you first. See `smartbox/telemetry.py` for exactly
 what is sent.
 
 ## 🌍 Translate
