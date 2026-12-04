@@ -231,11 +231,18 @@ function gridViz(net) {
 }
 // ---- Hem (Just nu) --------------------------------------------------------------------------------------------------------------
 const SVP = [["today", "Idag"], ["week", "7 d"], ["month", "Månad"], ["all", "Totalt"]];
+function svShown(p) {                                      // månad och totalt kan bära elstödet ovanpå tajmningen
+  const support = p && p.support_kr ? p.support_kr : 0;
+  return {kr: ((p && p.saved_kr) || 0) + support, support};
+}
 function svLine() {                                       // besparingen på en rad – bara ägaren (servern svarar hidden för andra)
   if (!SV || !SV.ok) return "";
-  const p = SV.periods[svPeriod] || SV.periods.week, pos = p.saved_kr >= 0;
-  return `<section class="card svline"><div><h4>Sparat mot ett vanligt hushåll</h4><div class="v" style="color:${pos ? "var(--acc)" : "var(--bad)"}">${p.saved_kr > 0 ? "+" : p.saved_kr < 0 ? "−" : ""}${f1(Math.abs(p.saved_kr), 0)}<small> ${moneyUnit()}${p.pct != null ? ` (${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} %)` : ""}</small></div></div>
-    <div class="seg">${SVP.map(([k, l]) => `<button data-a="svp" data-v="${k}" class="${k === svPeriod ? "on" : ""}">${l}</button>`).join("")}</div>${svSince()}</section>`;
+  const p = SV.periods[svPeriod] || SV.periods.week, shown = svShown(p), pos = shown.kr >= 0;
+  const pct = !shown.support && p.pct != null ? ` (${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} %)` : "";
+  const extra = shown.support ? ` · varav ${f1(shown.support, 0)} elstöd` : pct;
+  const pending = !shown.support && (svPeriod === "month" || svPeriod === "all") && SV.periods.support_pending ? `<div class="note" style="flex-basis:100%">Elstödet är inte inräknat än.</div>` : "";
+  return `<section class="card svline"><div><h4>${shown.support ? "Sparat" : "Sparat mot ett vanligt hushåll"}</h4><div class="v" style="color:${pos ? "var(--acc)" : "var(--bad)"}">${shown.kr > 0 ? "+" : shown.kr < 0 ? "−" : ""}${f1(Math.abs(shown.kr), 0)}<small> ${moneyUnit()}${extra}</small></div></div>
+    <div class="seg">${SVP.map(([k, l]) => `<button data-a="svp" data-v="${k}" class="${k === svPeriod ? "on" : ""}">${l}</button>`).join("")}</div>${pending}${svSince()}</section>`;
 }
 function svSince() {                                      // sparat sedan EnergyWizard startade, alltid synligt (samma för alla)
   const a = SV && SV.periods && SV.periods.all;
@@ -244,7 +251,7 @@ function svSince() {                                      // sparat sedan Energy
   const v = b ? b.total_kr : a.saved_kr, lbl = b ? "Total nytta sedan start" : "Sedan start";
   return `<div class="note" style="flex-basis:100%">${lbl}${a.since ? " (" + a.since + ")" : ""}: <b style="color:${v >= 0 ? "var(--acc)" : "var(--bad)"}">${v > 0 ? "+" : v < 0 ? "−" : ""}${f1(Math.abs(v), 0)} ${moneyUnit()}</b>${b ? ` <button class="link" data-a="benefit">Se alla poster</button>` : ""}</div>`;
 }
-const BEN_LBL = { timing: ["Prisstyrning av köpt el", "jämfört med ett vanligt hushåll utan styrning"], solar_self: ["Solel som huset använt", "värderad till vad den hade kostat att köpa"], solar_sold: ["Såld solel", "intäkt för el som exporterats"] };
+const BEN_LBL = { timing: ["Prisstyrning av köpt el", "jämfört med ett vanligt hushåll utan styrning"], solar_self: ["Solel som huset använt", "värderad till vad den hade kostat att köpa"], solar_sold: ["Såld solel", "intäkt för el som exporterats"], support: ["Uppskattat elstöd", "ersättning för köpt el, betalas ut separat"] };
 function benefitSheet() {
   const b = SV && SV.benefit; if (!b) return;
   const sg = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
@@ -253,6 +260,7 @@ function benefitSheet() {
     ${b.items.map((it) => `<div class="plrow"><div class="plw"><b>${sg(it.kr)}${f1(Math.abs(it.kr), 0)}</b></div><div><b>${BEN_LBL[it.key] ? BEN_LBL[it.key][0] : it.key}</b><div class="note">${BEN_LBL[it.key] ? BEN_LBL[it.key][1] : ""}${it.kwh ? " · " + f1(it.kwh, 0) + " kWh" : ""}</div></div></div>`).join("")}
     ${b.flexible ? `<div class="note" style="margin-top:6px">Varav sol som gick till elbil och spabad: ${f1(b.flexible.kr, 0)} ${moneyUnit()} (${f1(b.flexible.ev_kwh, 0)} kWh elbil, ${f1(b.flexible.spa_kwh, 0)} kWh spabad).</div>` : ""}
     <div class="note" style="margin-top:6px">Prisstyrningen är det EnergyWizard styr. Solposterna är vad solcellerna ger, med eller utan styrning, och summan lägger ihop alla poster.</div>
+    ${b.support_pending ? `<div class="note" style="margin-top:6px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : ""}
     <button class="mini" data-a="closesheet">Stäng</button>`);
 }
 function svBattery() {                                   // #398: vad styrningen gav utöver batteriet i självförbrukningsläge
@@ -332,9 +340,9 @@ function quickGrid(s, g, net, flowShown) {             // flowShown: nät och so
   else { const c = nextCheap(); tiles.push(qt('data-a="tab" data-v="plan"', "Billigast", c ? `${hh(c.t)}` : "–", c ? `${f1(c.avg, 2)} ${moneyUnit()}/kWh` : "")); }
   if (SV && SV.ok) {                                      // besparingen som ruta; tryck = nästa period (idag → 7 d → månad)
     const ks = SVP.map(([k]) => k), i = Math.max(0, ks.indexOf(svPeriod)), p = SV.periods[svPeriod] || SV.periods.week, nxt = ks[(i + 1) % ks.length];
-    const lbl = (SVP.find(([k]) => k === svPeriod) || [, ""])[1];
-    tiles.push(qt(`data-a="svp" data-v="${nxt}"`, `Sparat · ${lbl}`, `<span style="color:${p.saved_kr >= 0 ? "var(--acc)" : "var(--bad)"}">${p.saved_kr > 0 ? "+" : p.saved_kr < 0 ? "−" : ""}${f1(Math.abs(p.saved_kr), 0)}</span><small> ${moneyUnit()}</small>`,
-      svBattery() || (p.pct != null ? `${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} % billigare` : "")));
+    const lbl = (SVP.find(([k]) => k === svPeriod) || [, ""])[1], shown = svShown(p);
+    tiles.push(qt(`data-a="svp" data-v="${nxt}"`, `Sparat · ${lbl}`, `<span style="color:${shown.kr >= 0 ? "var(--acc)" : "var(--bad)"}">${shown.kr > 0 ? "+" : shown.kr < 0 ? "−" : ""}${f1(Math.abs(shown.kr), 0)}</span><small> ${moneyUnit()}</small>`,
+      shown.support ? `varav ${f1(shown.support, 0)} elstöd` : (svBattery() || (p.pct != null ? `${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} % billigare` : ""))));
   }
   if (EN && EN.today_kwh != null) tiles.push(qt('data-a="tab" data-v="historik"', "Idag", `${f1(EN.today_kwh, 0)}<small> kWh</small>`, "förbrukat hittills"));
   return `<div class="qgrid">${tiles.join("")}</div>`;

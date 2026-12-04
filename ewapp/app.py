@@ -1247,8 +1247,11 @@ def savings_api(request: Request):
             print(f"⚠️ Jämförelse mot självförbrukning: {e}")
             c.rollback()
         everything, benefit = savings.cached(c, today)       # bakgrundstråd, blockerar inte sidan
-    return {"ok": True, "today": today, "periods": savings.summarize_periods(rows, today, everything), "battery_vs_selfuse": battery,
-            "benefit": benefit}
+    import nordpool
+    now = dt.datetime.now(TZ)
+    return {"ok": True, "today": today,
+            "periods": savings.present_periods(savings.summarize_periods(rows, today, everything), today, nordpool.cost_settings(), now),
+            "battery_vs_selfuse": battery, "benefit": benefit}
 
 
 @app.get("/api/plan")

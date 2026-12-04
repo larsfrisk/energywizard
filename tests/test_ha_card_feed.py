@@ -148,6 +148,12 @@ def test_ekonomi_perioder_utan_dagar_ar_inte_noll():
     assert eco["week"] == {"buy_kwh": None, "buy": None, "buy_avg": None, "sell_kwh": None, "sell": None,
                            "sell_avg": None, "net": None, "saved": None, "pct": None, "bat": None}
     assert eco["month"]["sell_avg"] is None and eco["month"]["bat"] == 0.0 and eco["month"]["saved"] == 9.0
+    assert "support" not in eco["month"] and "support" not in eco["today"]
+    shown = ha_card_feed.with_month_support(eco, 225)
+    assert shown["month"]["support"] == 225 and shown["month"]["saved"] == 9.0
+    assert "support" not in eco["month"] and "support" not in shown["today"]
+    assert ha_card_feed.with_month_support(eco, 0) is eco
+    assert ha_card_feed.with_month_support(eco, None) is eco
     assert ha_card_feed.pack_economy(None, None, None) is None
     _, a = ha_card_feed.build(FLOW, PC, now=NOW, economy=eco)
     assert a["eco"]["today"]["buy"] == 25.0 and "all" not in a["eco"]

@@ -53,7 +53,8 @@ try { savingsPeriod = localStorage.getItem("ew_savings_period") || "week"; } cat
 // Sparat sedan EnergyWizard startade, alltid synligt under siffran (samma för alla installationer), med alla poster
 const BENEFIT_LABELS = { timing: ["Prisstyrning av köpt el", "jämfört med ett vanligt hushåll utan styrning"],
   solar_self: ["Solel som huset använt", "värderad till vad den hade kostat att köpa"],
-  solar_sold: ["Såld solel", "intäkt för el som exporterats"] };
+  solar_sold: ["Såld solel", "intäkt för el som exporterats"],
+  support: ["Uppskattat elstöd", "ersättning för köpt el, betalas ut separat"] };
 function savingsSinceStart(d) {
   const b = d.benefit, a = d.periods && d.periods.all;
   const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
@@ -66,7 +67,8 @@ function savingsSinceStart(d) {
     return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="note">Total nytta sedan start${b.since ? " (" + b.since + ")" : ""}</span>
       <div style="font-size:1.5rem;font-weight:800;color:${col(b.total_kr)};font-variant-numeric:tabular-nums">${sgn(b.total_kr)}${Math.abs(b.total_kr).toLocaleString("sv-SE")} ${moneyUnit()}</div>
       <div style="margin-top:6px">${rows}</div>${flex}
-      <div class="note" style="margin-top:4px">Prisstyrningen är det EnergyWizard styr. Solposterna är vad solcellerna ger, med eller utan styrning, och summan lägger ihop alla poster.</div></div>`;
+      <div class="note" style="margin-top:4px">Prisstyrningen är det EnergyWizard styr. Solposterna är vad solcellerna ger, med eller utan styrning, och summan lägger ihop alla poster.</div>
+      ${b.support_pending ? `<div class="note" style="margin-top:4px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : ""}</div>`;
   }
   if (!a || !a.days) return "";
   return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="note">Sparat sedan start${a.since ? " (" + a.since + ")" : ""}</span>
@@ -76,21 +78,27 @@ function savingsSinceStart(d) {
 
 function savingsCardHtml(d) {
   const p = d.periods[savingsPeriod] || d.periods.week;
-  const pos = p.saved_kr >= 0;
-  const sign = p.saved_kr > 0 ? "+" : p.saved_kr < 0 ? "−" : "";
-  const kr = `${sign}${Math.abs(p.saved_kr).toFixed(0)} ${moneyUnit()}`;
-  const pct = p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "";
+  const support = p.support_kr ? p.support_kr : 0;
+  const shown = p.saved_kr + support;
+  const pos = shown >= 0;
+  const sign = shown > 0 ? "+" : shown < 0 ? "−" : "";
+  const kr = `${sign}${Math.abs(shown).toFixed(0)} ${moneyUnit()}`;
+  const pct = !support && p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "";
   const sub = p.days
     ? `${p.kwh.toFixed(0)} kWh köpt för ${p.paid_kr.toFixed(0)} ${moneyUnit()}, mot ${(p.paid_kr + p.saved_kr).toFixed(0)} ${moneyUnit()} i ett vanligt hushåll utan styrning (inkl. moms)${p.days > 1 ? ` · ${p.days} dagar med data` : ""}`
-    : "Ingen mätdata för perioden än.";
+    : (support ? "" : "Ingen mätdata för perioden än.");
+  const supportNote = support
+    ? `<div class="note"><span>Varav</span> <span data-noi18n>${Number(p.saved_kr).toFixed(0)} ${moneyUnit()}</span> <span>genom tajmning och</span> <span data-noi18n>${Number(p.support_kr).toFixed(0)} ${moneyUnit()}</span> <span>uppskattat elstöd. Elstödet betalas ut separat och timpriserna för styrningen ändras inte.</span></div>`
+    : ((savingsPeriod === "month" || savingsPeriod === "all") && d.periods.support_pending ? `<div class="note">Elstödet är inte inräknat än.</div>` : "");
   return `
     <div class="card" id="savingscard">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <h2 style="margin:0">💰 Sparat genom smart tajmning</h2>
+        <h2 style="margin:0">💰 ${support ? "Sparat" : "Sparat genom smart tajmning"}</h2>
         <div class="seg" id="savingsseg">${SAVINGS_PERIODS.map(([k, l]) => `<button data-p="${k}" class="${k === savingsPeriod ? "on" : ""}">${l}</button>`).join("")}</div>
       </div>
       <div style="font-size:2.1rem;font-weight:800;margin-top:10px;color:${pos ? "var(--acc)" : "var(--bad)"};font-variant-numeric:tabular-nums">${kr}${pct}</div>
       <div class="note">${sub}</div>
+      ${supportNote}
       ${savingsSinceStart(d)}
       <div id="savingsbars" style="height:90px;margin-top:8px"></div>
     </div>`;
@@ -139,7 +147,7 @@ function savingsBars(elId, days, height, onPick) {
   new ResizeObserver(() => chart.resize()).observe(el);
 }
 
-async function mountSavings(slotId) {
+async function mountSavings(slotId, again) {
   const slot = document.getElementById(slotId);
   if (!slot) return;
   let d;
@@ -156,6 +164,7 @@ async function mountSavings(slotId) {
     });
   };
   draw();
+  if (!again && d.periods && d.periods.support_pending) setTimeout(() => { if (document.getElementById(slotId)) mountSavings(slotId, true); }, 4000);
   return d;
 }
 
@@ -1074,6 +1083,20 @@ async function renderSolarForecastSettings() {
 
 let econPeriod = "today";
 let econHistKey = "";
+let econSupportRetried = false;
+
+function econSavedTile(t, money) {
+  const support = t.support_kr ? t.support_kr : 0;
+  const pending = t.support_pending ? (support ? `<span>En månad saknade spotpris och är inte med.</span>` : `<span>Elstödet är inte inräknat än.</span>`) : "";
+  if (t.saved_kr == null && !support) return statTile("🎯 Sparat genom tajmning", "–", pending);
+  if (!support) {
+    const pct = t.pct != null ? `${t.pct.toFixed(0)} % billigare än ett vanligt hushåll` : "";
+    return statTile("🎯 Sparat genom tajmning", (t.saved_kr >= 0 ? "+" : "") + money(t.saved_kr), [pct, pending].filter(Boolean).join(" · "));
+  }
+  const sum = (t.saved_kr || 0) + support;
+  const sub = `<span>tajmning</span> <span data-noi18n>${money(t.saved_kr || 0)}</span> · <span>uppskattat elstöd</span> <span data-noi18n>${money(support)}</span>${pending ? " · " + pending : ""}`;
+  return statTile("🎯 Sparat", (sum >= 0 ? "+" : "") + money(sum), sub);
+}
 
 function electricitySupportHtml(d) {
   if (!d.available) return '<div class="note">Elstödet kan inte beräknas just nu.</div>';
@@ -1125,7 +1148,7 @@ async function renderEkonomi() {
       ${statTile("🧾 Köpt el", money(m.cost), `${fmt(m.bought_kwh, 1, " kWh")}${avgPaid}`)}
       ${statTile("☀️ Såld el", money(m.income), `${fmt(m.sold_kwh, 1, " kWh")}${avgSold}`)}
       ${statTile("💰 Netto", money(m.net), econPeriod === "all" ? `köpt minus sålt · ${m.days} dagar med data` : "köpt minus sålt")}
-      ${statTile("🎯 Sparat genom tajmning", t.saved_kr != null ? (t.saved_kr >= 0 ? "+" : "") + money(t.saved_kr) : "–", t.pct != null ? `${t.pct.toFixed(0)} % billigare än ett vanligt hushåll` : "")}
+      ${econSavedTile(t, money)}
     </div>
     ${d.electricity_support_area ? `<div class="card" style="margin-bottom:16px">
       <h2><span>Uppskattat elstöd denna månad</span> · <span data-noi18n>${esc(d.electricity_support_area)}</span></h2>
@@ -1148,6 +1171,10 @@ async function renderEkonomi() {
     <div class="note" style="margin-top:10px">Beloppen räknas minut för minut med dina inställningar under Inställningar → Elpris och avgifter (${esc(label)}).${econPeriod === "all" && m.since ? ` <span data-noi18n>(${esc(m.since)})</span>` : ""}</div>`;
   });
   if (!d) return;
+  if (d.timing && d.timing.support_pending && !econSupportRetried) {
+    econSupportRetried = true;
+    setTimeout(() => { if (document.getElementById("electricity-support-calculate") || document.getElementById("econcostbars")) renderEkonomi(); }, 4000);
+  }
   const supportButton = document.getElementById("electricity-support-calculate");
   if (supportButton) supportButton.onclick = async () => {
     const result = document.getElementById("electricity-support-result");
