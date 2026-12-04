@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.222 (2026-12-04)
+- **NIBE: värme, varmvatten och aktuell effekt (#644).** En NIBE i Home Assistant som har driftprioritering och momentan effekt visar på värmepumpssidan vilket läge som går, effekten just nu och hur många kWh som gått till värme, varmvatten och övrigt idag. Under 100 W räknas som övrigt. Nästa skanning kopplar givarna. En pump som redan är sparad får samma uppdelning när `duty` och `power_w` står under värmepumpens entiteter.
+
 ## 1.2.221 (2026-12-04)
 - **Ferroamp och NIBE.** Valbart delat Ferroamp-kommandoläge med verifierad återlämning och uppföljning av levererad effekt. NIBE får valbar styrning av rumsuppvärmning via gradminuter och bättre återhämtning för schemalagt varmvatten.
 - **Batteriplan och översikt.** Beräknat elstöd kan väljas i batteriplaneringen. Planen visar kommande varmvattenkörningar och Nuläget visar batteriets schema.
