@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.218 (2026-12-04)
+- **Solcellernas återbetalning visar elstödet som en egen rad (#606).** I en månad där stödet kan gälla dras egenanvänd el som ryms under taket på 5 000 kWh av från nyttan, eftersom stödet bara betalas för köpt el. Raden är en uppskattning. Timpriserna för styrningen är desamma.
+- **Sparat räknar in elstödet (#606).** I en månad där stödet kan gälla läggs den uppskattade ersättningen för köpt el till på Sparat, som en egen del. Jämförelsen mot ett vanligt hushåll är densamma. Saknas spotpris räknas den månaden inte som noll. Timpriserna för styrningen ändras inte.
+
 ## 1.2.217 (2026-12-04)
 - **Zendure Solarflow loggar ett skuggrecept utan att skriva (#395).** När Home Assistant kan läsa batteriet men inte har lägen kan samarbetsläget säga vilka värden den lokala API:n skulle fått: självförbrukning, håll, eller laddning och urladdning bara på hela effekten. En delad effekt tigs. Ingenting skrivs.
 
