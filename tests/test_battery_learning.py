@@ -209,3 +209,19 @@ def test_utfall_anvands_och_forklaras():
     assert _apply({}, {"use": {}})["load_bias"] == 1.0
     txt = _describe(model)
     assert "förbrukningen blev 12 % högre" in txt and "solen blev 15 % lägre" in txt
+def test_battery_dashboard_line_translates_without_losing_model_values():
+    from battery_learning import describe
+    from i18n_py import tr
+
+    model = {"use": {"efficiency": .8, "capacity_kwh": 17.7, "charge_kw": 1.1,
+                     "solar_factor": dict.fromkeys(range(6), 1), "load_profile": {1: .5},
+                     "load_bias": 1.25, "solar_bias": .7}, "learned": {"discharge_kw": .5}}
+    message = ("Planen: självförbrukning. Elpris 5.30 kr/kWh. "
+               "Planen räknar med uppskattat högkostnadsskydd. " + describe(model)
+               + " Igår sparade batteriet -11 kr (uppmätt).")
+    english = tr(message, "en")
+    for fragment in ("self-consumption", "Electricity price 5.30 kr/kWh", "efficiency 80%",
+                     "usable capacity 17.7 kWh", "charging at 1.1 kW", "discharge rate 0.5 kW",
+                     "corrected for 6 hours", "median hourly household consumption", "25% higher",
+                     "30% lower", "Yesterday the battery saved -11 kr"):
+        assert fragment in english

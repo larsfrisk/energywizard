@@ -115,6 +115,14 @@ class Runtime:
     def _new_controller(self, driver, saved):
         return BoostController(driver, lambda: saved, self._cycle_save, context_id=self.context)
 
+    def heating_expected(self, now):
+        """A confirmed boost is still within its authorized window."""
+        if self.report['state'] != 'active' or self.report.get('recovery_required'):
+            return False
+        cycle = self.controller.state
+        started = cycle['attempted_at']
+        return started <= now < min(cycle['end'], cycle['deadline'], started + cycle['max_runtime_s'])
+
     def tick(self, house, driver, observation, *, now, shadow, manual, away, hygiene, guard_ok,
              manual_request=None, hygiene_target_c=None):
         """Called serially by main. No implicit ownership takeover or recovery."""
@@ -177,6 +185,12 @@ class Runtime:
                     self._save(cycle={})
                     self.controller = self._new_controller(driver, {})
             if self.recovery_blocked:
+                c = self.controller
+                if (c.state.get('phase') == 'start_pending'
+                        and c.reconcile_expired_start(now, c._read())):
+                    self.recovery_blocked = False
+                    self.report = c.status()
+                    return self.report
                 self.report = {'state': 'recovery_required'}
                 return self.report
             c = self.controller
@@ -219,11 +233,19 @@ class Runtime:
                 hygiene = False  # This explicit boost owner executes the bounded hygiene request.
             if not c.state and not (manual or away or hygiene or cancel or force or manual_on) and guard_ok and now >= self.retry_at:
                 demand_state, demand = derive(self.state['demand'], observation, now=now,
-                    policy=policy, last_trigger_at=self.state.get('last_trigger_at'))
+                    policy=policy, last_trigger_at=self.state.get('last_trigger_at'), recover_overdue=True)
                 self._save(demand=demand_state)
+                previous_state = self.report['state']
                 self.report = {'state': demand['state']}
                 if demand['request'] is not None:
-                    plan = propose(self.prices(now), **demand['request'])
+                    try:
+                        plan = propose(self.prices(now), **demand['request'])
+                    except Exception as exc:
+                        # This path reads planning inputs only. A later tick can
+                        # retry without replaying an actuator command.
+                        if previous_state != 'schedule_unavailable':
+                            print(f'Hot-water price planning failed ({type(exc).__name__})')
+                        plan = {'state': 'unavailable'}
                     if plan['state'] == 'proposed':
                         stamp = lambda key: datetime.fromisoformat(plan[key]).timestamp()
                         c.arm(now=now, start=stamp('start'), end=stamp('end'), deadline=stamp('deadline'),
@@ -240,7 +262,8 @@ class Runtime:
                 self.report = {'state': 'precedence_blocked'}
             elif not guard_ok:
                 self.report = {'state': 'guard_blocked'}
-        except Exception:
+        except Exception as exc:
             self.failed = True  # No fail-open legacy writer or raw exception data.
+            print(f'Hot-water runtime blocked ({type(exc).__name__})')
             self.report = {'state': 'unavailable'}
         return self.report

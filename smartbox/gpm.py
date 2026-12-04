@@ -378,14 +378,13 @@ class GlobalPriorityManager:
         # aldrig kraschar. Produktionen skickar alltid aware now; detta skyddar default/test-vägen.
         if now.tzinfo is None:
             now = now.replace(tzinfo=timezone.utc)
-        price = state.get('current_price', 0.0)
         # FIX: current_price kan vara explicit None i state (nordpool.get_price_info
         # returnerar None när det saknas pris i DB för aktuell kvart; main.py sätter
         # nyckeln oberoende av det). .get()'s default gäller bara vid SAKNAD nyckel,
         # så None når sig till jämförelser som `price < 0` nedan (#208) → TypeError.
         # Normalisera till det avsedda fallback-värdet 0.0.
-        if price is None:
-            price = 0.0
+        current_price = state.get('current_price')
+        price = current_price if current_price is not None else 0.0
         # EKONOMISKT OPTIMUM vid minuspris: paid_to_import = djupt minuspris där den verkliga
         # köpkostnaden (nordpool.full_buy_cost - moms+nätavgift+skatt, källoberoende formel)
         # blir negativ → maxa nätuttag + strypa solen (importera allt → max betalning).
@@ -440,6 +439,7 @@ class GlobalPriorityManager:
             "pump_target_temp": pump_target,
             "water_target_temp": state.get('water_target_normal', 50.0) if base_pump_mode == "CHEAP" else (state.get('water_target_normal', 50.0) - 10.0),
             "pump_mode": base_pump_mode,
+            "space_heat_price_high": current_price is not None and price_cmp >= dyn_limit + hysteresis,
             "spa_solar_boost_active": False,
             "pump_run_water": False,
             "solar_limit_pct": 100,

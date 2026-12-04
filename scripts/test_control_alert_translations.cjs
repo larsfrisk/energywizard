@@ -14,6 +14,21 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '
     vm.runInContext(app.slice(app.indexOf('function pageHem()'),app.indexOf('async function spaBathSheet()')),ctx);
     const mobile=ctx.pageHem();
     const web=fs.readFileSync('webdashboard/static/app.js','utf8');
+    vm.runInContext(web.slice(web.indexOf('function batteryUpcomingHtml('),web.indexOf('async function mountFlow(')),ctx);
+    const upcoming=ctx.batteryUpcomingHtml([{title:'🔋 Batteriet laddar ur och säljer',
+      start:'2026-11-27T08:00:00+01:00',end:'2026-11-27T09:15:00+01:00'}]);
+    assert(/\b0?8:00\b/.test(upcoming) && /\b0?9:15\b/.test(upcoming) && upcoming.includes('data-noi18n'),upcoming);
+    assert(ctx.batteryUpcomingHtml([{start:'invalid',end:'invalid'}]) === '');
+    if (lang !== 'sv') {
+      for (const sample of ['Köp', 'Sälj', 'Tillsats 1', 'Hus: heat → auto', 'Testa ditt system',
+        'Batteri: Ladda ur', 'Värmepump, drivrutinens läsning', 'Innetemperatur',
+        '26 läsningar kontrollerade: 21 fungerar, 5 varningar, 0 fel. Styrning: allt som provades fungerade.',
+        'till 35 %', 'spotpris 5,92 kr/kWh']) {
+        const translated=tr(sample);
+        assert.notEqual(translated,sample,`${lang}: ${sample}`);
+        assert(!/spotpris|läsningar kontrollerade|Styrning:/.test(translated),translated);
+      }
+    }
     const start=web.indexOf('r.alerts.map((a) =>');
     const desktop=vm.runInContext(web.slice(start,web.indexOf('.join("")',start)+'.join("")'.length),ctx);
     for(const html of [mobile,desktop]) {

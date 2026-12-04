@@ -51,7 +51,11 @@ Stored full import prices supply the existing contiguous-window planner. Demand
 anchors and independently confirmed real trigger times persist across cycles.
 Trigger age can exceed 36 hours (including the personal 42-hour setting); its
 fixed deadline stays unchanged, while each price search covers at most the next
-36 hours. Missing prices do not force an immediate start or move the anchor.
+36 hours. Missing or temporarily unreadable prices defer scheduling and are
+retried. If the original deadline can no longer fit a cycle, the runtime looks
+for a priced window within the configured comfort window ahead. It keeps the
+original demand anchor and recorded trigger, and still requires fresh
+temperature, electrical headroom and the usual start and ownership checks.
 No battery forecast reservation is injected: the existing household baseline may
 already include hot water. No dedicated heater electrical meter is required here.
 

@@ -4,6 +4,7 @@ Appen (`/api/plan`), webben (`/api/plan`) och Core (som publicerar den i Core-AP
 identisk kod. Nu gör alla tre samma anrop. `compute` bygger ingen ny plan, den beskriver motorns (smartbox/plan_brief.py).
 """
 from datetime import datetime
+import os
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Stockholm")
@@ -23,6 +24,9 @@ def compute(conn, now=None):
     """Planen som {"headline", "items", "note", "solar_days", ...} (brief + solprognos), JSON-säker. `now` styr vad som räknas som framåt (standard: nu)."""
     import nordpool
     import plan_brief
+    import house_config
+    import hot_water_runtime
+    import hot_water_status
     from sqlalchemy import text
     now = now or datetime.now(TZ)
     prices = load_prices(conn)
@@ -39,9 +43,21 @@ def compute(conn, now=None):
         sun = solar_days.load(conn, now)
     except Exception:
         sun = None
+    try:
+        house = house_config.load_house_config(os.environ.get("HOUSE_CONFIG_PATH", "/house_config.yaml"))
+        show_hot_water = hot_water_runtime.selected(house)
+    except Exception:
+        show_hot_water = False
+    water = None
+    if show_hot_water:
+        try:
+            water = hot_water_status.read(conn, now.timestamp())
+        except Exception:
+            conn.rollback()
     cost = nordpool.cost_settings()
     brief = plan_brief.build_brief(now, [(r[0], float(r[1])) for r in prices if r[1] is not None],
                                    [tuple(r) for r in ev_rows], nordpool.calculate_day_strategy,
                                    int(ch[0]) if ch and ch[0] else 8, mode_row[0] if mode_row else None,
-                                   battery_rows=[tuple(r) for r in bat_rows], currency=cost["currency"], symbol=cost["symbol"])
+                                   battery_rows=[tuple(r) for r in bat_rows], currency=cost["currency"], symbol=cost["symbol"],
+                                   hot_water=water)
     return {**brief, "solar_days": sun}

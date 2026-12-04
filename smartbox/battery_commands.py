@@ -135,7 +135,9 @@ def apply(tracker,driver,intent,power_w,now=None):
     try:
         cls=type(driver)
         kind=_DRIVER_KINDS.get((cls.__module__,cls.__name__),'unknown')
-        if kind == 'ferroamp_modbus' and getattr(driver, 'command_transport', 'modbus') == 'mqtt':
+        transport = getattr(driver, 'command_transport', 'modbus')
+        if kind == 'ferroamp_modbus' and (transport == 'mqtt' or
+                                          (transport == 'modbus_mqtt_auto' and intent == 'auto')):
             kind = 'ferroamp_mqtt'
         command_id=tracker.begin(intent,power_w,now,driver_kind=kind)
     except Exception:command_id=None

@@ -247,7 +247,9 @@ html[data-ambient][data-tod=night] body { background: radial-gradient(900px 520p
 .page.t1 .hxsum, .page.t1 .plnote, .page.t1 .tile .note { display:none; }
 .page.t2 .plrow .note, .page.t2 .latest { display:none; } .page.t2 .svline h4 { display:none; }
 .page.t3 .ljquick .mini:nth-child(3) { display:none; } .page.t3 .ljquick { grid-template-columns:repeat(3, minmax(0, 1fr)); } .page.t3 .plrow:nth-of-type(n+5) { display:none; }
-.page.t4 .plannow .pnrow:nth-child(n+3) { display:none; }   /* två beslutsrader står kvar (nu + nästa) */ .page.t4 .plrow:nth-of-type(n+4) { display:none; }
+.page.t4 .plannow .pnrow:nth-child(n+3) { display:none; }   /* två beslutsrader står kvar (nu + nästa) */
+.page.t4 :not(.planlist) > .plrow:nth-of-type(n+4),
+.page.t4 .planlist > .plrow ~ .plrow ~ .plrow { display:none; }
 .pccard .ewpc{max-width:min(300px,72vw,28dvh)} .pccard .ewpc-strip{margin-top:8px} .pccard .ewpc-legend{margin-top:6px}
 /* 2026-11-06: klockan krympte med kompaktnivåerna och texten i mitten hade minsta storlekar i rem (som växer med
    telefonens textstorlek) - den blev liten och texten trängdes ut över ringen. Nu: storlek efter skärmens bredd och
@@ -370,6 +372,8 @@ html:not([data-classic]) .pnrow2 { display:grid; grid-template-columns:84px 1fr;
 html:not([data-classic]) .pnrow2:first-child { border-top:0; padding-top:2px; }
 html:not([data-classic]) .pnrow2 .pnk { color:var(--mut); }
 html:not([data-classic]) .greet .gprice { font-size:.85rem; color:var(--txt); }
+.greet .gprice { display:flex; flex-wrap:wrap; column-gap:12px; row-gap:2px; }
+.gprice > span { white-space:nowrap; }
 html:not([data-classic]) .ljquick .night { border-color:var(--line); color:var(--txt); background:var(--card); }
 /* #394: Ladda nu - välj mål */
 .cn-tg { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-top:12px; }

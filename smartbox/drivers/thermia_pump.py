@@ -266,6 +266,7 @@ def _write_holding(reg_addr, value, retries=3):
     if shadow.active():                       # skuggläge: pumpen rörs inte, åtgärden loggas
         shadow.record("Thermia (Husdata) register", f"{reg_addr} = {value}")
         return True
+    rejected = None                           # pumpens felsvar (Modbus-undantag), om den svarade med ett
     for attempt in range(retries):
         client = _get_client()
         if client:
@@ -287,7 +288,11 @@ def _write_holding(reg_addr, value, retries=3):
                 elif not res.isError():
                     return True
                 else:
-                    print(f"⚠️ Husdata: Fick fel från värmepumpen vid skrivning till register {reg_addr} (Försök {attempt+1})")
+                    rejected = _describe_error(res)
+                    print(f"⚠️ Husdata: Fick fel från värmepumpen vid skrivning till register {reg_addr}: {rejected} "
+                          f"(Försök {attempt+1})")
+            except _READ_TRANSPORT_ERRORS as e:
+                print(f"⚠️ Husdata: Nätverksfel vid skrivning till {reg_addr} (Modbus): {e} (Försök {attempt+1})")
             except Exception as e:
                 print(f"⚠️ Husdata: Oväntat fel vid skrivning till {reg_addr} (Modbus): {e} (Försök {attempt+1})")
             finally:
@@ -297,8 +302,27 @@ def _write_holding(reg_addr, value, retries=3):
         
         if attempt < retries - 1:
             time.sleep(2)
-    print(f"❌ Husdata: Misslyckades att skriva till register {reg_addr} efter {retries} försök.")
+    # #660: pumpen eller H66:an gick inte att nå (nätverk, inget svar) är drift och blir ⚠️, inte ett programfel. Bara
+    # ett felsvar från pumpen själv (avvisat värde eller register) är ❌, och då med pumpens felkod så att det går att rätta.
+    if rejected is None:
+        print(f"⚠️ Husdata: Kunde inte skriva till register {reg_addr} efter {retries} försök: värmepumpen svarade inte "
+              f"(nätverk eller H66).")
+    else:
+        print(f"❌ Husdata: Värmepumpen avvisade skrivningen av {value} till register {reg_addr} ({rejected}).")
     return False
+
+
+def _describe_error(res) -> str:
+    """Pumpens felsvar som text: Modbus-undantagets kod (1 = otillåten funktion, 2 = otillåtet register, 3 = otillåtet
+    värde, 4 = enhetsfel, 6 = upptagen). Aldrig ett fel i sig."""
+    code = getattr(res, "exception_code", None)
+    names = {1: "otillåten funktion", 2: "otillåtet register", 3: "otillåtet värde", 4: "fel i enheten", 6: "upptagen"}
+    try:
+        if code is not None:
+            return f"Modbus-undantag {int(code)}: {names.get(int(code), 'okänt')}"
+    except (TypeError, ValueError):
+        pass
+    return str(res)[:120]
 
 # Gränser per skrivbart register (råvärde = värde x 10). Pumpen anger dem själv på H66:ans startsida
 # ("Setting between: 30 and 65"); de läses därifrån (_live_limits). Tabellen är reserv när sidan inte går att läsa och

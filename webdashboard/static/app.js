@@ -336,7 +336,7 @@ function planCardHtml(d) {
   const row = (i, hidden) => `
     <div class="planrow"${hidden ? " hidden" : ""} style="display:flex;flex-wrap:wrap;column-gap:14px;row-gap:2px;padding:9px 0;border-top:1px solid var(--line)${i.active ? ";font-weight:600" : ""}">
       <div style="flex:0 0 auto;min-width:150px;white-space:nowrap;font-variant-numeric:tabular-nums">${i.active ? `<span class="badge on" style="margin-right:6px">Nu</span>` : ""}${esc(i.when)}</div>
-      <div style="flex:1 1 240px;min-width:0"><div>${esc(i.title)}</div><div class="note">${esc(i.detail)}</div></div>
+      <div style="flex:1 1 240px;min-width:0"><div>${esc(i.title)}</div><div class="note">${String(i.detail || "").split(" · ").map(part => `<span>${esc(part)}</span>`).join(" · ")}</div></div>
     </div>`;
   const SHOW = 4;
   const rows = d.items.slice(0, 12).map((i, k) => row(i, k >= SHOW)).join("")
@@ -373,6 +373,17 @@ const FLOW_COL = { sol: "#fbbf24", nat: "#38bdf8", natut: "#22d3a0", batteri: "#
 const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 let flowTimer = null;
 
+function batteryUpcomingHtml(items) {
+  return (items || []).map((item) => {
+    const dates = new Intl.DateTimeFormat(({sv:"sv-SE", en:"en-GB", cs:"cs-CZ"})[window.I18N?.lang] || "sv-SE", {
+      timeZone: "Europe/Stockholm", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    const start = new Date(item.start), end = new Date(item.end);
+    if (!Number.isFinite(+start) || !Number.isFinite(+end) || end <= start) return "";
+    return `<div class="note"><span>${item.active ? "Pågår enligt planen" : "Nästa planerade pass"}</span> · <span>${esc(item.title)}</span> · <span data-noi18n>${esc(dates.formatRange(start, end))}</span></div>`;
+  }).join("");
+}
+
 async function mountFlow(slotId) {
   let drawing = false;
   const draw = async () => {
@@ -382,8 +393,9 @@ async function mountFlow(slotId) {
     drawing = true;
     let d; try { d = await api("api/flow"); } catch (e) { return; } finally { drawing = false; }
     if (document.getElementById(slotId) !== slot) return;
-    if (!d.ok) { slot.innerHTML = ""; return; }
-    const whyRows = d.nodes.filter((n) => d.why[n.key]).map((n) => `<div style="display:flex;gap:10px;align-items:baseline;padding-top:8px;border-top:1px solid var(--line)"><span>${esc(n.icon)}</span><div><b>${esc(n.label)}</b> <span class="note" style="font-size:.9rem">${esc(d.why[n.key])}</span></div></div>`).join("");
+    if (!d.ok) return;
+    const batteryUpcoming = batteryUpcomingHtml(d.battery_plan);
+    const whyRows = d.nodes.filter((n) => d.why[n.key] || (n.key === "batteri" && batteryUpcoming)).map((n) => `<div style="display:flex;gap:10px;align-items:baseline;padding-top:8px;border-top:1px solid var(--line)"><span>${esc(n.icon)}</span><div><b>${esc(n.label)}</b> <span class="note" style="font-size:.9rem">${esc(d.why[n.key] || "")}</span>${n.key === "batteri" ? batteryUpcoming : ""}</div></div>`).join("");
     // #166: batterisensorn verkar ha omvänt tecken (huset räknas negativt) - föreslå att vända det
     const bs = d.battery_sign, kw = (w) => (w / 1000).toFixed(1).replace(".", ",");
     const parts = bs ? `Sol ${kw(bs.pv_w)} + nät ${kw(bs.net_w)}${bs.battery_w != null ? ` − batteri ${kw(bs.battery_w)}` : ""} = ${kw(bs.house_w)} kW.` : "";
@@ -393,9 +405,6 @@ async function mountFlow(slotId) {
         ${bs.battery_implausible ? "" : bs.flip_ok ? ` Batteriets effekt verkar ha omvänt tecken: vänt blir huset ${kw(bs.house_w_flipped)} kW.
           ${bs.locked ? "Tecknet är låst i house_config.yaml (battery.power_invert) - ändra det där." : `<br><button class="icobtn" id="batinv" style="margin-top:8px">Vänd tecknet på batteriets effekt</button>`}`
         : ` Någon av givarna visar fel: kontrollera att nätets effekt är + när du köper och − när du säljer, att solcellerna visar produktionen${bs.battery_w != null ? " och att batteriet är + när det laddar" : ""}, och att enheten (W eller kW) stämmer.`}</div>`;
-    if (!slot.querySelector(".flow-graphic")) {
-      slot.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0">⚡ Just nu</h2><span class="note flow-time"></span></div><div class="flow-graphic"></div><div class="flow-notes"></div></div>`;
-    }
     const stamp = slot.querySelector(".flow-time");
     if (stamp.textContent !== (d.ts || "")) stamp.textContent = d.ts || "";
     if (window.EWLiveFlow) EWLiveFlow.update(slot.querySelector(".flow-graphic"), d, {
@@ -487,6 +496,14 @@ async function mountTimeline(slotId) {
   timelineChart("timelinechart", d);
 }
 
+function rightNowCard() {
+  return `<div id="flowslot" class="card" style="margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0">⚡ Just nu</h2><span class="note flow-time"></span></div>
+    <div class="flow-graphic"></div>
+    <div class="flow-notes"></div>
+  </div>`;
+}
+
 async function renderOversikt() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
@@ -513,14 +530,19 @@ async function renderOversikt() {
   main.innerHTML = `
     <div class="card" style="margin-bottom:16px">
       <div class="dhead" style="font-size:1.15rem;font-weight:700">${emoji} ${decisionHeadlineHtml(d.decision)}</div>
-      <div class="note" style="margin-top:4px">💸 ${fmtKrOre(d.price)}/kWh · 🌡️ Inne ${fmt(d.indoor_temp, 1, "°C")} (mål ${fmt(d.indoor_target, 1, "")}) · 🌳 Ute ${fmt(d.outdoor_temp, 1, "°C")}</div>
+      <div class="note heat-pump-readings">
+        💸 <span><b>Spotpris</b> ${fmt(d.price, 2, " " + moneyUnit() + "/kWh")}</span>
+        · <span><b>Totalt pris</b> ${fmt(d.total_purchase_price, 2, " " + moneyUnit() + "/kWh")}</span>
+        · <span>🌡️ <span>Inne</span> ${fmt(d.indoor_temp, 1, "°C")} (<span>mål</span> ${fmt(d.indoor_target, 1, "")})</span>
+        · <span>🌳 <span>Ute</span> ${fmt(d.outdoor_temp, 1, "°C")}</span>
+      </div>
     </div>
     ${(d.ftw_problems || []).map((s) => `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
       <b>⚠️ Växelriktaren svarar inte (FTW-drivrutinen ${esc(s.driver)}, ${esc(s.host || "")}:${esc(String(s.port || ""))})</b>
       <div class="note" style="margin-top:6px;line-height:1.5">Därför saknas sol och batteri på Översikt, Solceller och Historik. Fel: ${esc(s.error || "inget svar")}.<br>
       Kontrollera IP-adress och port i Inställningar → Skanna mitt Home Assistant (FTW-drivrutin), och att växelriktarens lokala gränssnitt är påslaget
       (Fronius: <i>Solar API</i> för port 80 eller <i>Modbus TCP</i> för port 502 i växelriktarens webbsida). Får du data i Home Assistant redan kan du i stället välja de entiteterna och ingen FTW-drivrutin.</div></div>`).join("")}
-    <div id="flowslot" style="margin-bottom:16px"></div>
+    ${rightNowCard()}
     <div id="planslot" style="margin-bottom:16px"></div>
     <div id="savingsslot" style="margin-bottom:16px"></div>
     ${tariffRow ? `<div class="card" style="margin-bottom:16px"><span class="note">${tariffRow}</span></div>` : ""}
@@ -881,11 +903,10 @@ async function renderSolceller() {
         <h2 style="margin:0">🤖 Automatisk exportstyrning</h2>
         <div style="margin-top:6px;font-weight:600">${!d.auto_export ? "Av – du styr exportgränsen själv" : d.ai_limit ? "Aktiv nu: minuspris, solelen används hemma i stället för att säljas" : "På – väntar på minuspris (exporten är fri)"}</div></div>
         <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="solarauto" ${d.auto_export ? "checked" : ""}><span class="slider"></span></label></div>
-      <div class="note" style="margin-top:10px;line-height:1.5"><b>Vad den gör:</b> när elpriset blir negativt får du betala för att sälja.
-        Då sänker EnergyWizard växelriktarens exportgräns steg för steg så att nästan ingenting går ut på nätet, och huset använder solen själv.
-        Vid minuspris laddas också elbilen och spabadet gärna med den gratis elen. När priset blir positivt igen släpps gränsen till 100 %.</div>
-      <div class="note" style="margin-top:8px;line-height:1.5"><b>Det här kan du göra:</b> låta automatiken sköta allt (rekommenderas),
-        eller stänga av den och sätta en egen gräns nedan, t.ex. om elnätsbolaget kräver en exportgräns.</div>
+      <div class="note" style="margin-top:10px;line-height:1.5"><b>Vad den gör:</b> <span>När elpriset blir negativt får du betala för att sälja.</span>
+        <span>Då sänker EnergyWizard växelriktarens exportgräns steg för steg så att nästan ingenting går ut på nätet, och huset använder solen själv.</span>
+        <span>Vid minuspris laddas också elbilen och spabadet gärna med den gratis elen.</span> <span>När priset blir positivt igen släpps gränsen till 100 %.</span></div>
+      <div class="note" style="margin-top:8px;line-height:1.5"><b>Det här kan du göra:</b> <span>Låt automatiken sköta exporten eller stäng av den för att ställa in en egen gräns nedan.</span></div>
       <div class="togglerow" style="margin-top:10px"><span>Avisera när exporten begränsas</span><label class="switch"><input type="checkbox" id="solarnotify" ${d.notify ? "checked" : ""}><span class="slider"></span></label></div>
     </div>
     <div class="card${d.ai_limit ? " row-disabled" : ""}" style="margin-bottom:16px">
@@ -1113,6 +1134,63 @@ function electricitySupportHtml(d) {
     ${partial}${d.estimate_kr == null ? '<div class="note">Elstödet kan inte beräknas just nu.</div>' : ""}`;
 }
 
+function arbitragePairHtml(pair) {
+  if (!pair) return '<div class="note">Inget prispar hittades för de kommande 24 timmarna.</div>';
+  const when = value => new Date(value).toLocaleString(({sv:"sv-SE", en:"en-GB", cs:"cs-CZ"})[window.I18N?.lang] || "sv-SE", {
+    timeZone: "Europe/Stockholm", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+  });
+  return `<div><span>Köp</span> <b data-noi18n>${esc(when(pair.buy_start))}</b> · <span data-noi18n>${fmt(pair.buy_spot, 2, " kr/kWh")}</span>
+    · <span>Sälj</span> <b data-noi18n>${esc(when(pair.sell_start))}</b> · <span data-noi18n>${fmt(pair.sell_spot, 2, " kr/kWh")}</span></div>
+    <div class="note">Spotpriser utan moms</div>
+    <div class="note"><span>Köpkostnad inklusive avgifter</span> <span data-noi18n>${fmt(pair.buy_cost, 2, " kr/kWh")}</span>
+      · <span>Nettointäkt från export</span> <span data-noi18n>${fmt(pair.sell_income, 2, " kr/kWh")}</span></div>
+    <div class="note"><span>Slitage per köpt kWh</span> <span data-noi18n>${fmt(pair.wear_kr, 2, " kr")}</span></div>
+    <div><span>Marginal utan stöd per köpt kWh</span> <b data-noi18n>${fmt(pair.margin, 2, " kr")}</b></div>
+    <div class="note"><span>Nödvändig nettointäkt utan stöd</span> <span data-noi18n>${fmt(pair.break_even_sell, 2, " kr/kWh")}</span></div>
+    ${pair.margin_with_credit == null ? "" : `
+      <div><span>Marginal med uppskattat stöd per köpt kWh</span> <b data-noi18n>${fmt(pair.margin_with_credit, 2, " kr")}</b></div>
+      <div class="note"><span>Nödvändig nettointäkt med stöd</span> <span data-noi18n>${fmt(pair.break_even_sell_with_credit, 2, " kr/kWh")}</span></div>`}`;
+}
+
+async function mountArbitragePreview() {
+  const panel = document.getElementById("arbitrage-preview");
+  if (!panel) return;
+  try {
+    const d = await api("api/economy/arbitrage");
+    if (!panel.isConnected) return;
+    const status = {
+      outside_period: "Högkostnadsskyddet gäller inte denna månad. Ordinarie priser används.",
+      missing: "Underlaget för elstöd saknas. Ordinarie priser används.",
+      estimate: "Scenariot förutsätter att laddningen berättigar till elstöd och att det finns utrymme under taket.",
+    }[d.credit_status];
+    panel.innerHTML = `<div class="note">Rådgivande analys av publicerade priser de närmaste 24 timmarna.</div>
+      ${d.writable ? `<form style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">
+        <label><input type="checkbox" role="switch" name="enabled"${d.enabled ? " checked" : ""}> Visa arbitrageanalys</label>
+        <label><input type="checkbox" role="switch" name="support"${d.mode === "support" ? " checked" : ""}> Inkludera uppskattat högkostnadsskydd</label>
+        <button class="icobtn" type="submit">Spara</button><span class="note" role="status"></span>
+      </form>` : ""}
+      ${d.enabled ? arbitragePairHtml(d.pair) : ""}
+      ${status ? `<div class="note">${esc(status)}</div>` : ""}
+      ${d.credit_status === "estimate" && d.coverage < 1 ? `<div class="note"><span>Mättäckning</span> <span data-noi18n>${fmt(d.coverage * 100, 1, " %")}</span></div>` : ""}`;
+    const form = panel.querySelector("form");
+    if (form) form.onsubmit = async event => {
+      event.preventDefault();
+      const button = form.querySelector("button");
+      button.disabled = true;
+      try {
+        await postJSON("api/economy/arbitrage", {enabled: form.elements.enabled.checked, mode: form.elements.support.checked ? "support" : "standard"});
+        panel.textContent = "Laddar…";
+        await mountArbitragePreview();
+      } catch (_) {
+        form.querySelector("[role=status]").textContent = "Kunde inte spara.";
+        button.disabled = false;
+      }
+    };
+  } catch (_) {
+    panel.textContent = "Kunde inte läsa arbitrageanalysen.";
+  }
+}
+
 async function renderEkonomi() {
   const d = await loadPage("api/economy", (d) => {
     const longView = econPeriod === "months" || econPeriod === "years";
@@ -1161,6 +1239,9 @@ async function renderEkonomi() {
       <div id="electricity-support-result" aria-live="polite" style="margin-top:8px"></div>
       <button class="icobtn" id="electricity-support-calculate" style="margin-top:8px">Beräkna elstöd</button>
     </div>` : ""}
+    <div class="card" style="margin-bottom:16px">
+      <h2>Batteriarbitrage</h2><div id="arbitrage-preview">Laddar…</div>
+    </div>
     <div class="card" style="margin-bottom:16px"><h2>💸 ${costTitle}</h2>
       <div class="note">${costNote}</div>
       <div id="econcostbars" style="height:220px;margin-top:10px"></div></div>
@@ -1175,6 +1256,7 @@ async function renderEkonomi() {
     <div class="note" style="margin-top:10px">Beloppen räknas minut för minut med dina inställningar under Inställningar → Elpris och avgifter (${esc(label)}).${econPeriod === "all" && m.since ? ` <span data-noi18n>(${esc(m.since)})</span>` : ""}</div>`;
   });
   if (!d) return;
+  mountArbitragePreview();
   if (d.timing && d.timing.support_pending && !econSupportRetried) {
     econSupportRetried = true;
     setTimeout(() => { if (document.getElementById("electricity-support-calculate") || document.getElementById("econcostbars")) renderEkonomi(); }, 4000);
@@ -2370,7 +2452,29 @@ async function mountBatteryPlanSettings() {
   draw();
   const cb = document.getElementById("batexport");
   cb.checked = d.allow_export;
-  cb.onchange = () => postJSON("api/battery-plan-settings", { allow_export: cb.checked }).catch(() => { cb.checked = !cb.checked; });
+  const support = document.getElementById("batsupportarbitrage");
+  support.checked = d.support_arbitrage;
+  support.disabled = !cb.checked;
+  cb.onchange = async () => {
+    try {
+      await postJSON("api/battery-plan-settings", { allow_export: cb.checked });
+      support.disabled = !cb.checked;
+    } catch (_) {
+      cb.checked = !cb.checked;
+    }
+  };
+  support.onchange = async () => {
+    support.disabled = true;
+    try {
+      await postJSON("api/battery-plan-settings", { support_arbitrage: support.checked });
+      toast("Sparat - gäller från nästa plan (inom 15 min)");
+    } catch (e) {
+      support.checked = !support.checked;
+      toast(e.message);
+    } finally {
+      support.disabled = !cb.checked;
+    }
+  };
   for (const [id, key] of [["batnormalmax", "normal_max_soc"], ["batreservebuffer", "discharge_buffer_soc"]]) {
     const input = document.getElementById(id);
     input.value = d[key];
@@ -2439,7 +2543,7 @@ async function loadPumpModes() {
     const lab = (t) => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
     const dur = (s) => (s >= 3600 ? Math.floor(s / 3600) + " h " : "") + Math.round((s % 3600) / 60) + " min";
     const legend = Object.keys(PUMP_MODES).filter((k) => k !== "aux2" || d.has_aux).map((k) =>
-      `<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PUMP_MODES[k][1]};margin-right:4px"></span>${PUMP_MODES[k][0]}${secs[k] ? " " + dur(secs[k]) : ""}</span>`).join("");
+      `<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PUMP_MODES[k][1]};margin-right:4px"></span><span>${PUMP_MODES[k][0]}</span>${secs[k] ? " " + dur(secs[k]) : ""}</span>`).join("");
     const aw = d.aux_week, awh = aw ? (aw.minutes >= 60 ? Math.floor(aw.minutes / 60) + " h " : "") + (aw.minutes % 60) + " min" : "";
     const auxLine = aw ? `<div style="margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:${aw.minutes ? "rgba(239,68,68,.12)" : "rgba(34,197,94,.12)"}">
       <b>Tillsats senaste 7 dagarna: ${aw.minutes ? awh : "ingen"}</b>${aw.minutes ? ` <span class="note">· ca ${aw.kwh.toLocaleString("sv-SE")} kWh · ca ${aw.cost.toLocaleString("sv-SE")} ${moneyUnit()} (uppskattat)</span>` : ""}
@@ -2596,8 +2700,8 @@ const SYS_ICON = { ok: "✅", warn: "⚠️", fail: "❌" };
 function sysReadsHtml(reads) {
   return (reads || []).map((g) => {
     const n = g.items.length, ok = g.items.filter((i) => i.status === "ok").length;
-    return `<details${g.worst !== "ok" ? " open" : ""} style="margin:4px 0"><summary style="cursor:pointer">${SYS_ICON[g.worst] || ""} <b data-noi18n>${esc(g.device)}</b> <span class="note" data-noi18n>${ok}/${n}</span></summary>
-      ${g.items.map((i) => `<div class="setrow" style="padding:3px 0 3px 22px;gap:10px"><span data-noi18n>${SYS_ICON[i.status] || ""} ${esc(i.label)}</span><span class="note" data-noi18n>${esc(i.note || "")}</span></div>`).join("")}</details>`;
+    return `<details${g.worst !== "ok" ? " open" : ""} style="margin:4px 0"><summary style="cursor:pointer">${SYS_ICON[g.worst] || ""} <b>${esc(g.device)}</b> <span class="note" data-noi18n>${ok}/${n}</span></summary>
+      ${g.items.map((i) => `<div class="setrow" style="padding:3px 0 3px 22px;gap:10px"><span>${SYS_ICON[i.status] || ""} <span>${esc(i.label)}</span></span> <span class="note">${esc(i.note || "")}</span></div>`).join("")}</details>`;
   }).join("");
 }
 async function systemTestCard(host, opts) {
@@ -2608,13 +2712,13 @@ async function systemTestCard(host, opts) {
   try { d = await api("api/system_test"); } catch (e) { host.innerHTML = ""; return; }
   const st = opts.fresh ? null : (d.status || null), running = !opts.fresh && (!!(st && st.state === "running") || d.requested);
   const icon = (r) => r.ok === true ? "✅" : r.ok === false ? "❌" : "➖";
-  const steps = ((st && st.steps) || []).map((r) => `<div class="setrow" style="gap:10px"><span>${icon(r)} <b data-noi18n>${esc(r.name)}</b></span><span class="note" data-noi18n>${esc(r.note || "")}</span></div>`).join("");
+  const steps = ((st && st.steps) || []).map((r) => `<div class="setrow" style="gap:10px"><span>${icon(r)} <b>${esc(r.name)}</b></span> <span class="note">${esc(r.note || "")}</span></div>`).join("");
   const reads = sysReadsHtml(st && st.reads);
   let body;
   if (running) {
     body = `<div class="note" style="margin-bottom:6px"><span>Testet pågår. Låt installationen vara, det tar några minuter.</span></div>${reads ? `<div style="margin-top:8px"><b>Läsningar</b></div>${reads}` : ""}${steps ? `<div style="margin-top:8px"><b>Styrning</b></div>${steps}` : ""}`;
   } else if (st && (st.state === "done" || st.state === "failed")) {
-    body = `<div style="font-weight:700;margin-bottom:6px" data-noi18n>${esc(st.summary || "")}</div>
+    body = `<div style="font-weight:700;margin-bottom:6px">${esc(st.summary || "")}</div>
       ${reads ? `<div style="margin-top:8px"><b>Läsningar</b></div>${reads}` : ""}${steps ? `<div style="margin-top:8px"><b>Styrning</b></div>${steps}` : ""}
       ${steps ? '<div class="note" style="margin-top:6px"><span>Det som ändrades under testet har satts tillbaka.</span></div>' : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="icobtn" id="systestagain">Kör om testet</button><button class="icobtn" id="systestsend">Skicka resultatet till utvecklaren</button></div><div class="note" id="systestref"></div>`;
@@ -3074,6 +3178,11 @@ async function renderInstallningar() {
       <div class="note">Styrd urladdning stoppas vid reservnivån plus denna marginal.</div>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="batexport">
         <span>Tillåt batteriet att sälja till nätet när planen räknar med en lönsam försäljning.<br><span class="note">Av: batteriet täcker bara husets egen förbrukning. Solelen kan fortfarande säljas.</span></span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" role="switch" id="batsupportarbitrage">
+        <span>Handla med uppskattat högkostnadsskydd<br>
+          <span class="note">Påverkar den aktiva batteriplanen. Beräkningen förutsätter att laddning för återförsäljning omfattas av stödet.</span><br>
+          <span class="note">Ordinarie priser används utanför stödperioden och när underlaget för stöd saknas.</span>
+        </span></label>
     </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
@@ -3632,6 +3741,34 @@ function setupHA(total, prev) {
     });
 }
 
+function showRunningVersion(running, status = "unknown") {
+  const badge = document.getElementById("running-version");
+  if (!running) { badge.hidden = true; return; }
+  const labels = {
+    up_to_date: "Du kör senaste versionen",
+    update_available: "Ny version tillgänglig",
+    unknown: "Versionsstatus okänd",
+  };
+  const label = `${running} · ${I18N.tr(labels[status] || labels.unknown)}`;
+  badge.textContent = /^[0-9a-f]{40}$/.test(running) ? running.slice(0, 7) : running;
+  badge.dataset.running = running;
+  badge.dataset.status = status;
+  badge.title = label;
+  badge.setAttribute("aria-label", label);
+  badge.hidden = false;
+}
+
+async function refreshRunningVersion() {
+  if (document.hidden || !document.getElementById("shell").classList.contains("on")) return;
+  const badge = document.getElementById("running-version");
+  try {
+    const version = await api("api/version");
+    showRunningVersion(version.running || badge.dataset.running, version.status);
+  } catch (_) {
+    showRunningVersion(badge.dataset.running);
+  }
+}
+
 async function boot() {
   const st = await setupStatus();
   const total = st && st.supervisor ? 2 : 3;
@@ -3645,6 +3782,8 @@ async function boot() {
     moneySymbol = me.currency_symbol || "kr";
     if (st && me.role === "owner" && !st.ha_ok && !st.supervisor) { setupHA(total, st.ha_url); return; }
     showShell();
+    showRunningVersion(me.version);
+    refreshRunningVersion();
     if (me.role === "owner") showSponsorBanner();
     if (st && me.role === "owner" && !st.devices_chosen) { openPage("installningar"); return; }
     // Flottkonto (#265): default_page=installationer — aldrig ägarens översikt.
@@ -3675,3 +3814,4 @@ document.getElementById("menubtn").onclick = () => {
 document.getElementById("sidebarbackdrop").onclick = closeMobileMenu;
 
 boot();
+setInterval(refreshRunningVersion, 60000);

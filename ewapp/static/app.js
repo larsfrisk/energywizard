@@ -338,7 +338,7 @@ function quickGrid(s, g, net, flowShown) {             // flowShown: nät och so
   if (flowShown) { /* billigaste timmen syns i planen under */ }
   else if (b && b.soc != null) tiles.push(qt('data-a="insights"', "Batteri", `${b.soc}<small> %</small>`, b.w == null ? "" : b.w > 30 ? `laddar ${f1(b.w / 1000)} kW` : b.w < -30 ? `laddar ur ${f1(-b.w / 1000)} kW` : "vilar"));
   else { const c = nextCheap(); tiles.push(qt('data-a="tab" data-v="plan"', "Billigast", c ? `${hh(c.t)}` : "–", c ? `${f1(c.avg, 2)} ${moneyUnit()}/kWh` : "")); }
-  if (SV && SV.ok) {                                      // besparingen som ruta; tryck = nästa period (idag → 7 d → månad)
+  if (ER() === "owner" && SV && SV.ok) {                  // besparingen som ruta; tryck = nästa period (idag → 7 d → månad)
     const ks = SVP.map(([k]) => k), i = Math.max(0, ks.indexOf(svPeriod)), p = SV.periods[svPeriod] || SV.periods.week, nxt = ks[(i + 1) % ks.length];
     const lbl = (SVP.find(([k]) => k === svPeriod) || [, ""])[1], shown = svShown(p);
     tiles.push(qt(`data-a="svp" data-v="${nxt}"`, `Sparat · ${lbl}`, `<span style="color:${shown.kr >= 0 ? "var(--acc)" : "var(--bad)"}">${shown.kr > 0 ? "+" : shown.kr < 0 ? "−" : ""}${f1(Math.abs(shown.kr), 0)}</span><small> ${moneyUnit()}</small>`,
@@ -461,10 +461,11 @@ let planView = LS.get("ew_plan_view", "plan");
 function planList() {
   if (!PL) return `<div class="note" style="text-align:center">Laddar…</div>`;
   const items = PL.items || [];
+  const kpis = EN?.solar && EN.grid ? quickGrid(EN.solar, EN.grid, EN.grid.net_w, false) : "";
   const sd = PL.solar_days, f = (v) => v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(".", ",");
   const sun = sd && sd.today_kwh != null ? `<div class="note">☀️ Sol idag ${f(sd.today_kwh)} kWh${sd.today_left_kwh != null ? ` (${f(sd.today_left_kwh)} kvar)` : ""}${sd.tomorrow_kwh != null ? ` · imorgon ${f(sd.tomorrow_kwh)} kWh` : ""}</div>` : "";
   const clock = window.EWPlanView && PC && PC.slots && PC.slots.length ? `<section class="card pccard"><div id="pcslot"></div></section>` : "";
-  return `${clock}<section class="card planlist"><div class="planhead">${(PL.headline_parts || [PL.headline]).map(part => `<span>${esc(part)}</span>`).join("")}</div>${sun}${items.slice(0, 5).map((i) => `<div class="plrow ${i.active ? "on" : ""}"><div class="plw">${i.active ? '<span class="chip ok">Nu</span> ' : ""}${esc(i.when)}</div><div><b>${esc(i.title)}</b><div class="note">${esc(i.detail)}</div></div></div>`).join("")}${items.length > 5 ? `<button class="link" data-a="planall" style="padding:0;font-size:.82rem;text-align:left">+${items.length - 5} till</button>` : ""}<div class="note plnote">${esc(PL.note)}</div></section>`;
+  return `<section class="card planlist"><div class="planhead">${(PL.headline_parts || [PL.headline]).map(part => `<span>${esc(part)}</span>`).join("")}</div>${kpis}${sun}${items.slice(0, 5).map((i) => `<div class="plrow ${i.active ? "on" : ""}"><div class="plw">${i.active ? '<span class="chip ok">Nu</span> ' : ""}${esc(i.when)}</div><div><b>${esc(i.title)}</b><div class="note">${esc(i.detail)}</div></div></div>`).join("")}${items.length > 5 ? `<button class="link" data-a="planall" style="padding:0;font-size:.82rem;text-align:left">+${items.length - 5} till</button>` : ""}<div class="note plnote">${esc(PL.note)}</div></section>${clock}`;
 }
 function pagePlan() {
   const seg = `<div class="seg"><button data-a="planview" data-v="plan" class="${planView === "plan" ? "on" : ""}">Planen</button><button data-a="planview" data-v="schema" class="${planView === "schema" ? "on" : ""}">Laddschema</button></div>`;
@@ -657,9 +658,10 @@ function updateSheet() {
 }
 // unslop 2026-11: överst priset just nu och hur det ligger (i stället för en slumpad rad)
 function priceLine() {
-  const g = EN && EN.grid; if (!g || g.price == null) return "";
-  const lv = g.level || "", col = lv === "billigt" ? "var(--acc)" : lv === "dyrt" ? "var(--warn)" : "var(--txt)";
-  return `<span class="gl gprice"><strong style="color:${col};font-weight:500">${esc(lv ? lv[0].toUpperCase() + lv.slice(1) : "Elpris")} just nu</strong> · ${f1(g.price, 2)} kr/kWh</span>`;
+  const g = EN && EN.grid; if (!g) return "";
+  const perKwh = value => value == null ? f1(value) : `${f1(value, 2)} ${moneyUnit()}/kWh`;
+  return `<span class="gl gprice"><span><strong>Spotpris</strong> ${perKwh(g.spot_price)}</span>
+    <span><strong>Totalt pris</strong> ${perKwh(g.total_purchase_price)}</span></span>`;
 }
 const CL = () => LS.get("ew_style", "new") === "classic";   // Inställningar → Appen → Stil: Ny (standard) eller Klassisk (före unslop)
 function render() {
@@ -672,7 +674,7 @@ function render() {
   // Scrollar sidan (stor text, tscroll) ska omritningen var 5:e sekund inte kasta en tillbaka till toppen
   const _oldPg = document.querySelector(".page"), _keepScroll = _oldPg && _oldPg.dataset.p === page ? _oldPg.scrollTop : 0;
   const _oldDay = document.querySelector(".dayscroll"), _keepDay = _oldDay ? _oldDay.scrollLeft : null;
-  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${priceLine()}${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button></div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${body}`;
+  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button></div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${body}`;
   let tb = $("#tabs"); if (!tb) { tb = document.createElement("nav"); tb.id = "tabs"; tb.className = "tabs"; document.body.insertBefore(tb, $("#toast")); }
   tb.style.setProperty("--ntabs", tabs.length);
   tb.innerHTML = tabs.map(([k, l]) => `<button class="tab ${page === k ? "on" : ""}" data-a="tab" data-v="${k}">${ICON[k]}<span>${l}</span></button>`).join("");
@@ -726,7 +728,7 @@ async function hardReload() {
   try { if ("serviceWorker" in navigator) { (await navigator.serviceWorker.getRegistrations()).forEach((r) => r.unregister()); } if (window.caches) { (await caches.keys()).forEach((k) => caches.delete(k)); } } catch {}
   location.reload();
 }
-let doneShortcut = false, grAt = 0;
+let doneShortcut = false, grAt = 0, greetingPending = false;
 // #394: "Ladda nu" frågar efter mål - laddningen avslutas av sig själv vid målet, urdragen kabel eller efter 24 h
 // #396: husbatteriet - "Toppa nu till X %" när EnergyWizard styr batteriet
 function batterySheet() {
@@ -785,7 +787,18 @@ function runShortcut() {                              // genvägar från ikonens
   if (["windows_on", "windows_off", "goodnight"].includes(q) && can("lights")) { api("lights", { action: q }).then((r) => toast(r.msg)).catch((e) => toast(e.message)); return; }
   const m = /^(.+)_start$/.exec(q); if (m && S && S.cars.some((c) => c.key === m[1]) && can("start")) chargeNowSheet(m[1]);
 }
-async function loadGreeting() { if (Date.now() - grAt < 120000) return; grAt = Date.now(); try { GR = await api("greeting?lang=" + I18N.lang + (ROLE === "owner" && VIEWAS ? "&as=" + VIEWAS : "")); render(); } catch {} }
+async function loadGreeting() {
+  if (greetingPending || Date.now() - grAt < 120000) return;
+  greetingPending = true;
+  try {
+    const greeting = await api("greeting?lang=" + I18N.lang + (ROLE === "owner" && VIEWAS ? "&as=" + VIEWAS : ""));
+    grAt = greeting.weather ? Date.now() : 0;
+    GR = {...greeting, weather: greeting.weather || GR?.weather || ""};
+    if (!sheetOpen()) render();
+  } catch {} finally {
+    greetingPending = false;
+  }
+}
 async function loadClock() {           // planklockan på Hem och Plan - högst en gång i minuten
   if (Date.now() - PCAt < 60000) return;
   const pc = await api("planclock").catch(() => null);
@@ -795,13 +808,26 @@ async function load() {
   try {
     if (page === "bil") S = await api("state"); else if (!S) S = await api("state");
     ROLE = (S && S.role) || ROLE; ME = (S && S.user) || ME; document.body.classList.toggle("guest", ROLE === "guest");
+    loadGreeting();
     if (page === "hus") H = await api("home");
     if (page === "hem") { if (!S || Date.now() - (S._t || 0) > 30000) { S = await api("state").catch(() => S); if (S) S._t = Date.now(); }
       [EN, PL, SV, FL] = await Promise.all([api("energy"), api("plan").catch(() => PL), ER() === "owner" ? api("savings").catch(() => null) : null, api("flow").catch(() => FL)]); if (!LJ && can("lights")) LJ = await api("lights").catch(() => null); await loadClock(); }
     if (ER() === "owner" && Date.now() - newsAt > 600000) { newsAt = Date.now(); api("news").then((d) => { const ch = !NEWS || NEWS.status !== d.status || NEWS.dismissed !== d.dismissed; NEWS = d; if (ch) render(); }).catch(() => {}); }
     if (Date.now() - updAt > 3600000) { updAt = Date.now(); api("update-status").then((d) => { UPD = d; render(); }).catch(() => {}); }
     if (page === "bil" && Date.now() - ecAt > 300000) { ecAt = Date.now(); api("ev-cost").then((d) => { EC = d; if (page === "bil") render(); }).catch(() => {}); }
-    if (page === "plan") { PL = await api("plan").catch(() => PL); if (!SCH) SCH = await api("schedule"); if (!CLIM) CLIM = await api("schedule/climate").catch(() => CLIM); await loadClock(); }
+    if (page === "plan") {
+      if (planView === "plan") {
+        [PL, EN, SV] = await Promise.all([
+          api("plan").catch(() => PL), api("energy").catch(() => EN),
+          ER() === "owner" ? api("savings").catch(() => SV) : null,
+        ]);
+      } else {
+        PL = await api("plan").catch(() => PL);
+      }
+      if (!SCH) SCH = await api("schedule");
+      if (!CLIM) CLIM = await api("schedule/climate").catch(() => CLIM);
+      await loadClock();
+    }
     if (page === "nyheter") { api("news/issues?lang=" + I18N.lang).then((d) => { const ch = !NF || JSON.stringify(NF) !== JSON.stringify(d.issues); NF = d.issues; if (ch && page === "nyheter") render(); }).catch(() => { if (!NF) { NF = []; if (page === "nyheter") render(); } });
       if (ER() === "owner") api("news").then((d) => { const ch = !NEWS || NEWS.status !== d.status; NEWS = d; if (ch && page === "nyheter") render(); }).catch(() => {}); }
     if (page === "historik") {
@@ -811,7 +837,7 @@ async function load() {
       if (!EN) EN = await api("energy").catch(() => null);
     }
     if (!(sheetOpen())) render();
-    checkVersion(); loadGreeting(); openStream();
+    checkVersion(); openStream();
     if (!doneShortcut) { doneShortcut = true; runShortcut(); }
   } catch (e) { if (!S && !H) showLogin(); }
 }
@@ -869,7 +895,7 @@ async function logSheet(first = true) {
   const draw = (per) => {
     const pages = Math.max(1, Math.ceil(d.rows.length / per)); logPage = Math.min(logPage, pages - 1);
     const rows = d.rows.slice(logPage * per, logPage * per + per);
-    sheet(`<h3>Familjelogg</h3>${rows.map((r) => `<div class="setrow"><span><b>${esc(r.who)}</b> ${esc(r.txt)}</span><span class="note">${esc(r.t)}</span></div>`).join("") || '<div class="note">Inget loggat än.</div>'}${pages > 1 ? `<div class="seg"><button data-pg="-1" ${logPage === 0 ? "disabled" : ""}>‹</button><button disabled>${logPage + 1} / ${pages}</button><button data-pg="1" ${logPage >= pages - 1 ? "disabled" : ""}>›</button></div>` : ""}`);
+    sheet(`<h3>Familjelogg</h3>${rows.map((r) => `<div class="setrow"><span><b>${esc(r.who)}</b> <span>${esc(r.txt)}</span></span><span class="note">${esc(r.t)}</span></div>`).join("") || '<div class="note">Inget loggat än.</div>'}${pages > 1 ? `<div class="seg"><button data-pg="-1" ${logPage === 0 ? "disabled" : ""}>‹</button><button disabled>${logPage + 1} / ${pages}</button><button data-pg="1" ${logPage >= pages - 1 ? "disabled" : ""}>›</button></div>` : ""}`);
   };
   fitSheet(draw, sheetRows(190, 78));
   $("#sheet").onclick = (e) => { if (e.target.id === "sheet") return closeSheet(); const b = e.target.closest("[data-pg]"); if (b) { logPage += +b.dataset.pg; logSheet(false); } };

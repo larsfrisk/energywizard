@@ -6,6 +6,14 @@ import subprocess
 import pytest
 import ev_hold
 import control_alerts
+
+
+def test_hub_maintenance_is_informational_and_has_no_generic_warning():
+    cards = control_alerts.build({'battery_follow': json.dumps({'status': 'maintenance', 'text': 'stale warning'})})
+    assert cards == [{
+        'device': 'Husbatteriet', 'title': 'Batteriunderhåll',
+        'text': 'EnergyHub rapporterar att batteriunderhåll pågår.', 'hint': '', 'level': 'info',
+    }]
 from i18n_py import tr
 
 

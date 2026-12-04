@@ -19,6 +19,10 @@ TOL_W = 150            # under så här mycket effekt räknas batteriet som stil
 FULL_SOC = 98
 
 
+def target_tolerance_w(power_w):
+    return min(500.0, max(100.0, power_w * .2), power_w * .5)
+
+
 def _kw(w):
     return f"{abs(w) / 1000:.1f} kW" if abs(w) >= 1000 else f"{abs(w):.0f} W"
 

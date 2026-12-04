@@ -18,7 +18,7 @@ def _number(value):
     return float(value)
 
 
-def derive(saved, observation, *, now, policy, last_trigger_at=None):
+def derive(saved, observation, *, now, policy, last_trigger_at=None, recover_overdue=False):
     """Return (new state, advisory demand) without writes or inferred trigger success.
 
     last_trigger_at is externally supplied actual accepted-command history,
@@ -87,15 +87,25 @@ def derive(saved, observation, *, now, policy, last_trigger_at=None):
     earliest = now
     if "last_trigger_at" in state and not (comfort and policy["comfort_bypasses_interval"]):
         earliest = max(earliest, state["last_trigger_at"] + policy["min_trigger_interval_s"])
-    if earliest + duration > deadline:
-        return state, {"state": "deadline_missed" if now + duration > deadline else "interval_conflict",
+    missed = now + duration > deadline
+    if earliest + duration > deadline and not (missed and recover_overdue):
+        return state, {"state": "deadline_missed" if missed else "interval_conflict",
                        "deadline": deadline, "request": None}
     iso = lambda value: datetime.fromtimestamp(value, timezone.utc).isoformat()
     # Trigger spacing/age can exceed the planner's bounded price horizon (the
     # personal migration uses 42 hours). Preserve the fixed demand deadline;
     # search only the next 36 hours, without inventing unavailable prices.
-    planning_deadline = min(deadline, now + 36 * 3600)
-    return state, {"state": "comfort_due" if comfort else "age_window", "deadline": deadline,
+    # A missed deadline must not prevent every future normal cycle. Search a
+    # bounded recovery window while retaining the original deadline and trigger.
+    if missed:
+        planning_deadline = now + numeric["comfort_window_s"]
+        if earliest + duration > planning_deadline:
+            return state, {"state": "deadline_missed", "deadline": deadline, "request": None}
+    else:
+        planning_deadline = deadline
+    # Round the horizon inward when serializing it to an ISO timestamp.
+    planning_deadline = min(planning_deadline, int(now + 36 * 3600))
+    return state, {"state": "deadline_missed" if missed else "comfort_due" if comfort else "age_window", "deadline": deadline,
                    "history_known": "last_trigger_at" in state,
                    "request": {"now": iso(now), "earliest": iso(earliest), "deadline": iso(planning_deadline),
                                "duration_min": policy["duration_min"], "electrical_power_kw": policy["electrical_power_kw"]}}

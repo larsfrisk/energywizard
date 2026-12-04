@@ -131,3 +131,24 @@ def test_dokumenterar_motorns_nuvarande_regel_jamn_billig_natt_ger_inget_billigt
     hourly = [0.30] * 8 + [2.0] * 16
     items = heat_items(_prices(hourly), DAY, nordpool.calculate_day_strategy, 8, current_mode="EXPENSIVE")
     assert [i["mode"] for i in items] == ["EXPENSIVE"]
+def test_plan_lists_only_current_confirmed_hot_water_windows():
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    from plan_brief import build_brief
+
+    now = datetime(2026, 11, 26, 22, tzinfo=ZoneInfo("Europe/Stockholm"))
+    start = now + timedelta(hours=2)
+    status = {"fresh": True, "state": "planned", "start": start.timestamp(),
+              "end": (start + timedelta(hours=2, minutes=30)).timestamp()}
+
+    def items(at, water):
+        return build_brief(at, [], [], lambda *args: None, hot_water=water)["items"]
+
+    row, = items(now, status)
+    assert row["kind"] == "hot_water" and not row["active"]
+    assert row["start"] == "2026-11-27T00:00:00+01:00"
+    assert row["end"] == "2026-11-27T02:30:00+01:00"
+    assert not items(now, {**status, "fresh": False})
+    assert not items(now, {**status, "state": "start_pending"})
+    assert not items(start + timedelta(minutes=5), status)
+    assert items(start + timedelta(minutes=5), {**status, "state": "active"})[0]["active"]

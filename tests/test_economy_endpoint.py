@@ -92,6 +92,83 @@ def test_electricity_support_uses_one_window_and_leaves_bill_totals_separate(mon
     assert windows["import"] == windows["spot"]
 
 
+def test_arbitrage_switches_are_owner_writable_and_validated(monkeypatch):
+    mod = _app()
+    store = {}
+    monkeypatch.setattr(mod.ew_settings, "update", lambda **values: store.update(values))
+    monkeypatch.setattr(mod.ew_settings, "get", lambda key: store.get(key))
+    request = MagicMock()
+    request.json = lambda: None
+    monkeypatch.setattr(mod.AUTH, "session", lambda request: ("guest", "guest"))
+    assert asyncio.run(mod.save_arbitrage_settings(request)).status_code == 403
+    assert store == {}
+    monkeypatch.setattr(mod.AUTH, "session", lambda request: ("owner", "owner"))
+    assert mod.api_arbitrage_preview(request)["enabled"] is False
+
+    async def body():
+        return {"enabled": True, "mode": "invalid"}
+
+    request.json = body
+    assert asyncio.run(mod.save_arbitrage_settings(request)).status_code == 400
+
+    async def selected():
+        return {"enabled": True, "mode": "support"}
+
+    request.json = selected
+    assert asyncio.run(mod.save_arbitrage_settings(request)) == {"ok": True}
+    assert store == {"arbitrage_preview": {"enabled": True, "mode": "support"}}
+
+
+def test_arbitrage_support_mode_falls_back_outside_support_months(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import electricity_support
+
+    mod = _app()
+    request = MagicMock()
+    monkeypatch.setattr(mod.AUTH, "session", lambda request: ("owner", "owner"))
+    monkeypatch.setattr(mod.ew_settings, "get", lambda key: {"enabled": True, "mode": "support"} if key == "arbitrage_preview" else None)
+    monkeypatch.setattr(mod, "_ev_house_cfg", lambda: {"battery": {"enabled": True, "control": "styr", "cycle_cost": 0.70}})
+    price_time = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    quarter = timedelta(minutes=15)
+    conn = MagicMock()
+    conn.execute.return_value.all.return_value = [
+        (price_time, price_time + quarter, 1.0),
+        (price_time + quarter, price_time + 2 * quarter, 5.0),
+    ]
+    engine = MagicMock()
+    engine.connect.return_value.__enter__.return_value = conn
+    monkeypatch.setattr(mod, "ENGINE", engine)
+    monkeypatch.setattr(electricity_support, "eligible_area", lambda *args: None)
+    price_fetch = MagicMock()
+    monkeypatch.setattr(electricity_support, "spot_average", price_fetch)
+    result = mod.api_arbitrage_preview(request)
+    assert result["credit_status"] == "outside_period"
+    assert result["pair"]["margin_with_credit"] is None
+    assert round(result["pair"]["wear_kr"], 2) == 0.63
+    price_fetch.assert_not_called()
+
+
+def test_live_support_switch_is_separate_owner_only_and_defaults_off(monkeypatch):
+    mod = _app()
+    store = {}
+    monkeypatch.setattr(mod.ew_settings, "load", lambda: dict(store))
+    monkeypatch.setattr(mod.ew_settings, "update", lambda **values: store.update(values))
+    monkeypatch.setattr(mod.house_config, "load_house_config", lambda path: {})
+    request = MagicMock()
+    assert asyncio.run(mod.api_battery_plan_settings())["support_arbitrage"] is False
+
+    async def selected():
+        return {"support_arbitrage": True}
+
+    request.json = selected
+    monkeypatch.setattr(mod.AUTH, "session", lambda r: ("guest", "guest"))
+    assert asyncio.run(mod.api_battery_plan_settings_save(request)).status_code == 403
+    monkeypatch.setattr(mod.AUTH, "session", lambda r: ("owner", "owner"))
+    assert asyncio.run(mod.api_battery_plan_settings_save(request))["ok"]
+    assert store == {"battery_support_arbitrage": True}
+    assert asyncio.run(mod.api_battery_plan_settings())["support_arbitrage"] is True
+
+
 def test_elstod_ligger_pa_sparat_och_inte_pa_rakningen(monkeypatch):
     """#606: månad och totalt får stödets kronor. Köpt, sålt och netto är elräkningen och rörs inte."""
     import time
