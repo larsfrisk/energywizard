@@ -1397,12 +1397,19 @@ while True:
                 update_check.notify_if_new()                # en avisering per ny version (kollas högst var sjätte timme)
             except Exception:
                 pass
+            def _support_rate_now():
+                try:
+                    import electricity_support
+                    return electricity_support.cached_rate(nordpool.cost_settings(), now)
+                except Exception:
+                    return None
             async def fetch_heavy_data():
                 return await asyncio.gather(
                     asyncio.to_thread(heat_pump_driver.read_sensors),
-                    asyncio.to_thread(nordpool.get_price_info, cfg["cheap_hours_count"])
+                    asyncio.to_thread(nordpool.get_price_info, cfg["cheap_hours_count"]),
+                    asyncio.to_thread(_support_rate_now),
                 )
-            pump_data, price_tuple = asyncio.run(fetch_heavy_data())
+            pump_data, price_tuple, support_rate = asyncio.run(fetch_heavy_data())
             _hw_data = pump_data or {}
             if hot_water_driver is not heat_pump_driver and hot_water_runtime.selected(house_cfg):
                 try:
@@ -2391,6 +2398,7 @@ while True:
                 'hw_probability': max_hw_prob, 'away_recovering': away_recovering,
                 'hw_profile': hw_profile, 'hw_ml': _ew_settings.get('hw_ml'),      # ML-styrt varmvatten (hw_ml.py)
                 'temp_cheap': cfg.get("temp_cheap", 22.0), 'temp_expensive': cfg.get("temp_expensive", 20.0),
+                'support_rate': support_rate,   # kr/kWh, elstöd (#606). Saknas: komfortavvägningen är som förut.
                 'heat_feedback': _ew_settings.get("heat_feedback", "av"), 'heat_feedback_boost': float(_ew_settings.get("heat_feedback_boost", 1.0) or 1.0),
                 'heat_feedback_min_sp': _ew_settings.get("heat_feedback_min_sp"), 'heat_feedback_max_sp': _ew_settings.get("heat_feedback_max_sp"),
                 'heat_ramp_minutes': _ew_settings.get("heat_ramp_minutes"), 'heat_ramp_step': _ew_settings.get("heat_ramp_step"), 'heat_ramp_step_cold': _ew_settings.get("heat_ramp_step_cold"),

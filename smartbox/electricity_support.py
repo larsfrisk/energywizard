@@ -1,4 +1,7 @@
-"""Month-to-date estimate under the Swedish government proposal KN2026/02195."""
+"""Month-to-date estimate under the Swedish government proposal KN2026/02195.
+
+The same flat rate is what a saved kWh is worth less when heat or the spa gives up
+comfort (#606). It is not a change to which hours the schedule calls cheap."""
 from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 import math
@@ -217,3 +220,73 @@ def estimate_kr(avg, imported_kwh):
     if avg is None or imported_kwh is None:
         return None
     return round(max(0, avg - THRESHOLD) * COVERED_SHARE * min(imported_kwh, IMPORT_CAP_KWH), 2)
+
+
+def rate_from_average(avg):
+    """kr/kWh the support pays on bought electricity. None when the average is unknown.
+    Zero when the month is at or under the threshold."""
+    if avg is None:
+        return None
+    try:
+        avg = float(avg)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(avg):
+        return None
+    return max(0.0, avg - THRESHOLD) * COVERED_SHARE
+
+
+def comfort_setpoint(comfort_c, saving_c, price, rate):
+    """Setpoint once this hour has already been chosen.
+
+    ``comfort_c`` is the temperature when comfort wins. ``saving_c`` is how far it
+    may fall to save electricity. The caller picked the hour from the raw hourly
+    prices; this only changes how far comfort yields. The support pays ``rate``
+    kr on every bought kWh, so a saved kWh is worth that much less and the drop
+    shrinks by ``rate / price``. No usable rate, or a missing price, leaves
+    ``saving_c``.
+    """
+    try:
+        comfort, saving = float(comfort_c), float(saving_c)
+    except (TypeError, ValueError):
+        return saving_c
+    if not (math.isfinite(comfort) and math.isfinite(saving)):
+        return saving_c
+    drop = comfort - saving
+    if drop <= 0 or rate is None or price is None:
+        return saving
+    try:
+        price_f, rate_f = float(price), float(rate)
+    except (TypeError, ValueError):
+        return saving
+    if not (math.isfinite(price_f) and math.isfinite(rate_f)) or rate_f <= 0 or price_f <= 0:
+        return saving
+    kept = max(0.0, price_f - rate_f) / price_f
+    return round(comfort - drop * kept, 1)
+
+
+_rate_cache = {}
+
+
+def cached_rate(settings, now, ttl_s=1800, average=None):
+    """kr/kWh for the month ``now`` falls in, or None when the support cannot apply
+    or the spot series is missing. A known rate is reused for ``ttl_s`` seconds.
+    A miss is reused for ten minutes so the control loop does not wait on the
+    network every minute."""
+    area = eligible_area(settings, now)
+    if area is None:
+        return None
+    month = now.astimezone(STOCKHOLM).date().replace(day=1)
+    key = (area, month)
+    hit = _rate_cache.get(key)
+    now_m = monotonic()
+    if hit and now_m - hit[0] < hit[2]:
+        return hit[1]
+    start, end = month_to_date(now)
+    try:
+        avg = (average or spot_average)(area, start, end)
+    except Exception:
+        avg = None
+    rate = rate_from_average(avg)
+    _rate_cache[key] = (now_m, rate, ttl_s if rate is not None else min(600.0, float(ttl_s)))
+    return rate
