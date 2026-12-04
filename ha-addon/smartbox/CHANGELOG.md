@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.216 (2026-12-04)
+- **Knappar i Värme-kortet i Home Assistant (#557): Auto, Varm och Sänkt.** Med MQTT påslaget och en påslagen värmepump får huset väljaren `select.energywizard_heat_mode`, och kortet visar den som knappar. De sätter samma läge som appens knappar. Utan väljaren, eller med `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, står det varför börvärdet inte skickas. Kommandot skrivs i Historik som Home Assistant.
+
 ## 1.2.215 (2026-12-04)
 - **Ledtid för värmen: börvärdet byts före prisskiftet (#689).** Värmepumpen styr på gradminuter och kompressorn svarar först en halvtimme till flera timmar efter ett börvärdesbyte. Under Värmepump kan börvärdet sänkas ett antal minuter före dyr el och höjas före billig el. Båda är av tills de fylls i. Golvvakten, rampen och tillsatsvakten gäller som vanligt.
 
