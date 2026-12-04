@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.220 (2026-12-04)
+- **Årets förbrukning kan fyllas i från fakturorna (#603).** Läs in månader för tiden innan EnergyWizard mätte. Ett ifyllt fält går före mätningen, en tom cell lämnas tom, och sidan skiljer på uppmätt, inskrivet och uppskattat.
+
 ## 1.2.219 (2026-12-04)
 - **Fullständig logg på begäran frågar om du vill (#559).** En administratör kan be om de senaste 14 dygnens sanerade logg. Den skickas då, om du inte kryssar i *Kräv mitt godkännande* under Inställningar. Då väntar appen och webben på att du skickar eller avvisar. Avvisa skickar ingenting. Loggen raderas efter 7 dagar.
 
