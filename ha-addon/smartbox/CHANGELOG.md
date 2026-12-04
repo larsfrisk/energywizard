@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.221 (2026-12-04)
+- **Ferroamp och NIBE.** Valbart delat Ferroamp-kommandoläge med verifierad återlämning och uppföljning av levererad effekt. NIBE får valbar styrning av rumsuppvärmning via gradminuter och bättre återhämtning för schemalagt varmvatten.
+- **Batteriplan och översikt.** Beräknat elstöd kan väljas i batteriplaneringen. Planen visar kommande varmvattenkörningar och Nuläget visar batteriets schema.
+
 ## 1.2.220 (2026-12-04)
 - **Årets förbrukning kan fyllas i från fakturorna (#603).** Läs in månader för tiden innan EnergyWizard mätte. Ett ifyllt fält går före mätningen, en tom cell lämnas tom, och sidan skiljer på uppmätt, inskrivet och uppskattat.
 
