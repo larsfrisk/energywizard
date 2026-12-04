@@ -24,6 +24,9 @@ does not require myUplink credentials or automatically fall back to the cloud.
   outdoor 1, supply 5, return 7, hot-water top 8, room 26 and compressor state 1100.
   Match the returned register type/address, not a guessed local variable ID. Missing
   sensors stay unknown. Other models require explicit bindings; no shared map is assumed.
+- Read the operating priority (common register 1028, "Operating prioritisation", FC04, u8: 10 off, 20 hot water, 30 heat,
+  40 pool, 60 cooling) on the same presets and report it as `operating_priority` and `hotwater_valve` (1 = hot water, 0 = anything
+  else, unknown for a missing register or an unlisted value). The overview and the heat model use it to tell hot water from space heating.
 - Support configured room target, water start/stop, heating-season threshold and
   operating-mode writes. No write bindings or operating-mode values are supplied
   automatically. Every real write reads current metadata, validates writability,
