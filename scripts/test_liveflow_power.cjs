@@ -6,7 +6,7 @@ const ctx = vm.createContext({ window: {} });
 vm.runInContext(fs.readFileSync('smartbox/static/liveflow.js', 'utf8'), ctx);
 const flow = ctx.window.EWLiveFlow;
 const card = (html, key) => html.match(new RegExp(`<g data-flow-key="card-${key}"[\\s\\S]*?</g>`))[0];
-const texts = (g) => Array.from(g.matchAll(/<text[^>]*font-size="([\d.]+)"[^>]*>([\s\S]*?)<\/text>/g), (m) => ({ fs: +m[1], t: m[2].replace(/<[^>]+>/g, '') }));
+const texts = (g) => Array.from(g.matchAll(/<text[^>]*font-size="([\d.]+)"[^>]*>([\s\S]*?)<\/text>/g), (m) => ({ fs: +m[1], t: m[2].replace(/<\/?tspan[^>]*>/g, '') }));
 const nodes = (pumpW, aux) => [
   { key: 'varmepump', label: 'Värmepump', icon: '🌡️', role: 'load', w: pumpW, active: pumpW > 0,
     detail: `${pumpW > 0 ? 'Går' : 'Vilar'} · inne 22.2 °C · ${aux}` },
