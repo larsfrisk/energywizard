@@ -57,6 +57,7 @@ import spa_error_watch     # nytt fel från spabadet (Gecko: error-sensorn) -> n
 import spa_filter          # #447: filtercykeln vilar på dyr el, skugga tills control är true
 import plug_presence
 import electric_heat_control  # #431: prisstyrning av elvärme med egen termostat (zoner), skugga tills control är true
+import night_charge          # #645: laddbox som bara kan på/av, de billigaste timmarna under natten
 import ev_handshake      # Generisk laddar-handskakning (vilken fysisk laddare hör till vilken bil)
 import decision_summary  # Vad görs nu och varför, per enhet (ur gpm.py:s logg)
 import solar_write_guard # Hur ofta exportgränsen får skrivas (flashminnet i växelriktaren)
@@ -66,6 +67,8 @@ import sofar_shadow      # Sofar HYD: skuggrecept, skriver inga register (#395)
 import growatt_shadow    # Growatt hybrid: skuggrecept, skriver inga register (#395)
 import saj_shadow        # SAJ H2: skuggrecept, skriver inga register (#395)
 import alphaess_shadow   # AlphaESS SMILE: skuggrecept, skriver inga register (#395)
+import foxess_shadow     # FoxESS H3: skuggrecept, skriver inga register (#395)
+import deye_shadow       # Deye hybrid och Sunsynk: skuggrecept, skriver inga register (#395)
 import zendure_shadow    # Zendure Solarflow: skuggrecept, skriver ingenting (#395)
 import battery_limits
 import ew_journal
@@ -210,10 +213,16 @@ except ValueError as e:
 _electric_heat = electric_heat_control.Controller(house_cfg.get("electric_heat"))
 if _electric_heat.zones:
     print(f"Elvärme: {len(_electric_heat.zones)} zoner, styrning {'på' if _electric_heat.control else 'av (skugga)'}")
+_night_charge = night_charge.Controller(house_cfg.get("night_charge"))
+if _night_charge.boxes:
+    print(f"Nattladdning: {len(_night_charge.boxes)} boxar, styrning {'på' if _night_charge.control else 'av (skugga)'}")
 car_drivers = house_config.build_car_drivers(house_cfg)
 charger_drivers = house_config.build_charger_drivers(house_cfg)
 physical_charger_drivers = house_config.build_physical_charger_drivers(house_cfg)
 default_car_per_charger = house_config.build_default_car_per_charger(house_cfg)
+_charger_vehicle_entities = house_config.charger_vehicle_entities(house_cfg)
+_car_names = {ev["id"]: (ev.get("name") or ev["id"]) for ev in (house_cfg.get("evs") or []) if ev.get("id")}
+_last_vehicle_sig = [None]
 def _build_or_null(name, build, null):
     """En felaktig inställning för en enhet (t.ex. fel port till NIBE:s lokala API) ska inte stoppa hela motorn i en
     omstartsloop: logga tydligt och kör vidare utan just den enheten."""
@@ -298,6 +307,13 @@ def _system_test_ctx():
         drv = physical_charger_drivers.get(ch.get("id")) or physical_charger_drivers.get(str(ch.get("id")))
         if drv is not None and ch.get("id") is not None:
             chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ev.get('name') or ev.get('id')})",
+                                       "connected": lambda st: charger_connected(st)}
+    for ch in house_cfg.get("chargers") or []:
+        if not isinstance(ch, dict) or ch.get("id") is None or str(ch["id"]) in chargers:
+            continue
+        drv = physical_charger_drivers.get(ch.get("id")) or physical_charger_drivers.get(str(ch.get("id")))
+        if drv is not None:
+            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ch['id']})",
                                        "connected": lambda st: charger_connected(st)}
     return {"house_cfg": house_cfg, "states": lambda: homeassistant._states_cache,
             "battery": None if isinstance(battery_driver, house_config.NullBatteryDriver) else
@@ -1387,12 +1403,19 @@ while True:
                 update_check.notify_if_new()                # en avisering per ny version (kollas högst var sjätte timme)
             except Exception:
                 pass
+            def _support_rate_now():
+                try:
+                    import electricity_support
+                    return electricity_support.cached_rate(nordpool.cost_settings(), now)
+                except Exception:
+                    return None
             async def fetch_heavy_data():
                 return await asyncio.gather(
                     asyncio.to_thread(heat_pump_driver.read_sensors),
-                    asyncio.to_thread(nordpool.get_price_info, cfg["cheap_hours_count"])
+                    asyncio.to_thread(nordpool.get_price_info, cfg["cheap_hours_count"]),
+                    asyncio.to_thread(_support_rate_now),
                 )
-            pump_data, price_tuple = asyncio.run(fetch_heavy_data())
+            pump_data, price_tuple, support_rate = asyncio.run(fetch_heavy_data())
             _hw_data = pump_data or {}
             if hot_water_driver is not heat_pump_driver and hot_water_runtime.selected(house_cfg):
                 try:
@@ -1595,6 +1618,17 @@ while True:
             ev_allocations = ev_handshake.resolve_charger_allocations(
                 physical_charger_connected, car_plugged, ev_allocations, default_car_per_charger
             )
+            if _charger_vehicle_entities:
+                # Entiteten namnger bilen. Den vinner över både hemmabilen i configen och handskakningens gissning.
+                _named = {pid: ev_handshake.car_id_from_name(homeassistant._get_raw_state(ent), _car_names)
+                          for pid, ent in _charger_vehicle_entities.items()}
+                ev_allocations = ev_handshake.apply_named_vehicles(ev_allocations, _named)
+                _vsig = tuple(sorted((str(pid), car or "") for pid, car in _named.items()))
+                if _last_vehicle_sig[0] is not None and _vsig != _last_vehicle_sig[0]:
+                    force_ev_plan_recalc = True
+                    _who = ", ".join(f"{pid}={car or 'ingen'}" for pid, car in _vsig)
+                    print(f"🔌 Laddboxens bil ändrades ({_who}). Räknar om laddplanen.")
+                _last_vehicle_sig[0] = _vsig
 
             car_charger_id = {}
             car_charger_data = {}
@@ -2370,6 +2404,7 @@ while True:
                 'hw_probability': max_hw_prob, 'away_recovering': away_recovering,
                 'hw_profile': hw_profile, 'hw_ml': _ew_settings.get('hw_ml'),      # ML-styrt varmvatten (hw_ml.py)
                 'temp_cheap': cfg.get("temp_cheap", 22.0), 'temp_expensive': cfg.get("temp_expensive", 20.0),
+                'support_rate': support_rate,   # kr/kWh, elstöd (#606). Saknas: komfortavvägningen är som förut.
                 'heat_feedback': _ew_settings.get("heat_feedback", "av"), 'heat_feedback_boost': float(_ew_settings.get("heat_feedback_boost", 1.0) or 1.0),
                 'heat_feedback_min_sp': _ew_settings.get("heat_feedback_min_sp"), 'heat_feedback_max_sp': _ew_settings.get("heat_feedback_max_sp"),
                 'heat_ramp_minutes': _ew_settings.get("heat_ramp_minutes"), 'heat_ramp_step': _ew_settings.get("heat_ramp_step"), 'heat_ramp_step_cold': _ew_settings.get("heat_ramp_step_cold"),
@@ -2569,6 +2604,14 @@ while True:
                     if _alpha:
                         gpm_actions["log"].append(f"🔋 (BATTERI): {_alpha}")
                         print(f"🔋 {_alpha}")
+                    _fox = foxess_shadow.observation((house_cfg.get("battery") or {}).get("shadow_recipe"), _bstate, battery_cfg)
+                    if _fox:
+                        gpm_actions["log"].append(f"🔋 (BATTERI): {_fox}")
+                        print(f"🔋 {_fox}")
+                    _deye = deye_shadow.observation((house_cfg.get("battery") or {}).get("shadow_recipe"), _bstate, battery_cfg)
+                    if _deye:
+                        gpm_actions["log"].append(f"🔋 (BATTERI): {_deye}")
+                        print(f"🔋 {_deye}")
                     _zendure = zendure_shadow.observation((house_cfg.get("battery") or {}).get("shadow_recipe"), _bstate, battery_cfg)
                     if _zendure:
                         gpm_actions["log"].append(f"🔋 (BATTERI): {_zendure}")
@@ -3214,6 +3257,20 @@ while True:
                         print("Elvärme: " + "; ".join(electric_heat_run))
                 except Exception as _ehe:
                     print(f"Elvärme hoppade över: {_ehe}")
+
+            if _night_charge.boxes:
+                try:
+                    def _night_price(t, _buy=nordpool.planning_buy_price, _spot=nordpool.get_price_at):
+                        spot = _spot(t)
+                        return None if spot is None else _buy(spot, t)
+                    night_run = _night_charge.tick(
+                        now, _night_price, ev_fuse_cap_a, homeassistant._get_raw_state,
+                        homeassistant.call_service, shadow.record, shadow.active(),
+                        homeassistant.get_power_w)
+                    if night_run and _night_charge.control and not shadow.active():
+                        print("Nattladdning: " + "; ".join(night_run))
+                except Exception as _nce:
+                    print(f"Nattladdning hoppade över: {_nce}")
 
             # ── LAST-NEDBRYTNING: förklara husets effekt med det vi FAKTISKT mäter ────────
             # total = elbil + värmepump + spa + OFÖRKLARAT (ugn/bastu/tvätt/…).
