@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.212 (2026-12-04)
+- **Kostnad per del och varmvatten på årets förbrukning (#603).** Elbil, värmepump, spabad, varmvatten och övrigt visar köpt el och vad den kostade de minuterna. Saknas priset är kostnaden tom. Varmvatten kommer från sin egen mätare och tas ur övrigt.
+- **Värmepumpens driftläge syns igen.** Sidan frågade motorn, men frågan hade tappat bort sig när årsförbrukningen lades till.
+- **Värmen och spabadet räknar elstödet som ett lägre pris (#606).** I en månad där stödet kan gälla är en sparad kilowattimme värd stödet mindre, så börvärdet sänks inte lika långt när elen redan är dyr. Vilka timmar som är billiga och dyra är desamma.
+
 ## 1.2.211 (2026-12-04)
 - **Laddboxen kopplas till bilen som entiteten namnger (#597).** En valfri entitet per laddbox, `vehicle_entity`, har bilens id eller namn som tillstånd. Den kopplingen gäller, och en tom entitet betyder att ingen bil är känd. EnergyWizard räknar om laddplanen när värdet ändras. Laddboxar kan ligga i en egen lista, `chargers`, i stället för under en bil. Utan entiteten är kopplingen som förut.
 
