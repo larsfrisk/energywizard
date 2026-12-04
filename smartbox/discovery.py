@@ -231,7 +231,22 @@ def _nibe_bt_entities(ents) -> dict:
                               f"{x.get('n') or ''} {x['e']}", re.I)), None)
     if off:
         out["curve_offset"] = off
-    return out if len([k for k in out if k not in ("degree_minutes", "compressor", "curve_offset")]) >= 2 else {}
+    # #644: minst två temperaturgivare krävs fortfarande. Driftprioritering (14950) och momentan effekt (22130)
+    # delas bara upp när pumpen redan känns igen. En energimätare i kWh är inte den momentana effekten.
+    if len([k for k in out if k not in ("degree_minutes", "compressor", "curve_offset")]) < 2:
+        return {}
+    def blob(x):
+        return f"{x.get('n') or ''} {x['e']}"
+    duty = next((x["e"] for x in ents if x["e"].startswith("sensor.")
+                 and re.search(r"[(_]14950\b|driftprioritering|operating.?priorit", blob(x), re.I)), None)
+    if duty:
+        out["duty"] = duty
+    power = next((x["e"] for x in ents if x["e"].startswith("sensor.")
+                  and re.search(r"[(_]22130\b|momentan.{0,24}effekt|current used power", blob(x), re.I)
+                  and not re.search(r"kwh|energi|energy|ackum|total|produc", blob(x), re.I)), None)
+    if power and "power_w" not in out:
+        out["power_w"] = power
+    return out
 
 
 def _is_temperature(x) -> bool:
