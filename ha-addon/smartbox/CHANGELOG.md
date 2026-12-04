@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.217 (2026-12-04)
+- **Zendure Solarflow loggar ett skuggrecept utan att skriva (#395).** När Home Assistant kan läsa batteriet men inte har lägen kan samarbetsläget säga vilka värden den lokala API:n skulle fått: självförbrukning, håll, eller laddning och urladdning bara på hela effekten. En delad effekt tigs. Ingenting skrivs.
+
 ## 1.2.216 (2026-12-04)
 - **Knappar i Värme-kortet i Home Assistant (#557): Auto, Varm och Sänkt.** Med MQTT påslaget och en påslagen värmepump får huset väljaren `select.energywizard_heat_mode`, och kortet visar den som knappar. De sätter samma läge som appens knappar. Utan väljaren, eller med `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, står det varför börvärdet inte skickas. Kommandot skrivs i Historik som Home Assistant.
 
