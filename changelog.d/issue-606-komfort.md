@@ -1,1 +1,0 @@
-- **Värmen och spabadet räknar elstödet som ett lägre pris (#606).** I en månad där stödet kan gälla är en sparad kilowattimme värd stödet mindre, så börvärdet sänks inte lika långt när elen redan är dyr. Vilka timmar som är billiga och dyra är desamma.

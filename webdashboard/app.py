@@ -406,7 +406,8 @@ async def api_hw_ml_save(request: Request):
 async def api_heat_feedback():
     """Rumsåterkoppling för värmepumpen (gpm.py Prio 5b): av / skugga / på."""
     st = ew_settings.load()
-    return {"mode": st.get("heat_feedback") or "av", "min_sp": st.get("heat_feedback_min_sp"), "max_sp": st.get("heat_feedback_max_sp")}
+    return {"mode": st.get("heat_feedback") or "av", "min_sp": st.get("heat_feedback_min_sp"), "max_sp": st.get("heat_feedback_max_sp"),
+            "lead_min": st.get("heat_lead_minutes"), "lead_up_min": st.get("heat_lead_up_minutes")}
 
 
 @app.post("/api/heat-feedback")
@@ -433,6 +434,19 @@ async def api_heat_feedback_save(request: Request):
             if not 15.0 <= v <= 25.0:
                 return JSONResponse({"detail": "Börvärdet ska vara 15–25 °C"}, status_code=400)
             upd[f"heat_feedback_{k}"] = v
+    for k, key in (("lead_min", "heat_lead_minutes"), ("lead_up_min", "heat_lead_up_minutes")):   # minuter före prisskiftet, 0–240 (tomt = av)
+        if k in body:
+            v = body[k]
+            if v in (None, ""):
+                upd[key] = None
+                continue
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                return JSONResponse({"detail": "Ledtiden ska vara ett tal"}, status_code=400)
+            if not 0.0 <= v <= 240.0:
+                return JSONResponse({"detail": "Ledtiden ska vara 0–240 minuter"}, status_code=400)
+            upd[key] = v
     lo, hi = upd.get("heat_feedback_min_sp", ew_settings.get("heat_feedback_min_sp")), upd.get("heat_feedback_max_sp", ew_settings.get("heat_feedback_max_sp"))
     if lo is not None and hi is not None and lo > hi:
         return JSONResponse({"detail": "Lägsta börvärdet kan inte vara högre än högsta"}, status_code=400)
@@ -2770,6 +2784,8 @@ def _build_house_config_yaml(sel: dict) -> str:
                 lines.append("  shadow_recipe: foxess_h3   # #395 FoxESS H3, bara en loggrad. Skriver inga register.")
             if battery.get("shadow_recipe") == "deye_hybrid":
                 lines.append("  shadow_recipe: deye_hybrid   # #395 Deye hybrid och Sunsynk, bara en loggrad. Skriver inga register.")
+            if battery.get("shadow_recipe") == "zendure_solarflow":
+                lines.append("  shadow_recipe: zendure_solarflow   # #395 Zendure Solarflow, bara en loggrad. Skriver ingenting.")
         lines.append("  entities:")
         battery_entities = (battery.get("entities") or gs.get("entities") or {}).copy()
         if battery.get("soc_entity"):
