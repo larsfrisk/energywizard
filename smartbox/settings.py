@@ -12,6 +12,9 @@ DB_NAME = os.environ.get("POSTGRES_DB")
 from psycopg_pool import ConnectionPool, PoolTimeout
 
 _pool = None
+# #716-#719: en anslutning som aldrig svarar (databasen nere, nätet borta) ska ge fel efter några sekunder, inte hänga
+# huvudloopen tills operativsystemets TCP-gräns (flera minuter). Keepalive upptäcker en tyst död anslutning.
+CONNECT_OPTS = "connect_timeout=10 keepalives=1 keepalives_idle=60 keepalives_interval=10 keepalives_count=3"
 
 
 def _no_prepare(conn):
@@ -26,7 +29,7 @@ def get_db_pool():
     if _pool is None:
         # #457: en anslutning som Postgres redan stängt (omstart, avbruten session) slängs innan frågan.
         _pool = ConnectionPool(
-            f"host={DB_HOST} user={DB_USER} password={DB_PASS} dbname={DB_NAME}",
+            f"host={DB_HOST} user={DB_USER} password={DB_PASS} dbname={DB_NAME} " + CONNECT_OPTS,
             min_size=1, max_size=20, open=True, check=ConnectionPool.check_connection, configure=_no_prepare)
     return _pool
 

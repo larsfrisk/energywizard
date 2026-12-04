@@ -3124,9 +3124,13 @@ async function runDiscovery(ev, cached) {
   let html = "";
 
   const scannedAt = d.scanned_at ? new Date(d.scanned_at * 1000).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-  html += `<div class="card" style="margin-bottom:16px"><h2>🚗 <span>Bilar hittade i Home Assistant</span> (${d.cars.length})</h2>
+  html += `<div class="card" style="margin-bottom:16px"><h2>🚗 <span>${cached ? "Bilar i senaste skanningen" : "Bilar hittade i Home Assistant"}</span> (${d.cars.length})</h2>
     <div class="note"><span>${cached ? "Sparat skanningsresultat" : "Ny skanning"}</span>${scannedAt ? ` · ${esc(scannedAt)}` : ""}. <span>EnergyWizard använder bilarnas givare från house_config.yaml.</span></div>
     <button type="button" class="icobtn" id="rescanbtn" style="margin-top:8px">Skanna mitt Home Assistant</button>`;
+  // #604: ett sparat skanningsresultat kan vara gammalt (givare från första skanningen) och såg ut som bilarnas aktuella
+  // inställning. Bilarna som gäller står i rutan "Bilar i house_config.yaml" överst; den sparade skanningen fälls ihop.
+  if (cached && d.cars.length) html += `<details style="margin-top:10px"><summary>Visa bilarna från den sparade skanningen</summary>
+    <div class="note">Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Bilar i house_config.yaml överst.</div>`;
   d.cars.forEach((c, i) => {
     html += `<div class="note" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
       <label><input type="checkbox" class="car-pick" data-i="${i}" checked> <b data-noi18n>${esc(c.device_name)}</b></label> ${driverTag(c)}<br>
@@ -3137,6 +3141,7 @@ async function runDiscovery(ev, cached) {
       <div class="car-learned" data-i="${i}"></div>
     </div>`;
   });
+  if (cached && d.cars.length) html += `</details>`;
   if (!d.cars.length) html += `<div class="note">Inga bilar hittades.</div>`;
   html += `<div id="learned-other"></div></div>`;
 
