@@ -1,7 +1,7 @@
 from unittest.mock import Mock
 
 import pytest
-from smart_plugs import Controller,run,policy_price,watts
+from smart_plugs import AVOID_GAP_S,Controller,avoided_notes,run,policy_price,watts
 
 T=1794528000.
 
@@ -491,3 +491,132 @@ def test_adapter_presence_cut_respects_shadow(monkeypatch):
     run(c,.2,T+300,('switch.tv',))
     post.assert_not_called()
     assert c.state=={}
+
+
+def _off_after(c, watts, price=3):
+    """Turn switch.tv off for price and return the owned-off instant."""
+    read = Mock(return_value=snapshot())
+    write = Mock(return_value=snapshot('off', 'ew-off'))
+    power = Mock(return_value=watts)
+    c.tick(price, T, read, write, power=power)
+    c.tick(price, T + 300, read, write, power=power)
+    assert write.call_args_list == [(('switch.tv', False),)]
+    read.return_value = snapshot('off', 'ew-off')
+    return read, write, power
+
+
+def test_avoided_energy_follows_the_last_on_reading_and_the_current_price():
+    c = Controller(config(power='sensor.tv_power'))
+    read, write, power = _off_after(c, 1000)
+    power.return_value = 0
+    c.tick(2, T + 360, read, write, power=power)
+    slot = c.avoided['switch.tv']
+    assert slot['last_w'] == 1000
+    assert slot['kwh'] == pytest.approx(1000 / 1000 * 60 / 3600)
+    assert slot['money'] == pytest.approx(slot['kwh'] * 2)
+    c.tick(4, T + 420, read, write, power=power)
+    assert slot['kwh'] == pytest.approx(1000 / 1000 * 120 / 3600)
+    assert slot['money'] == pytest.approx(1000 / 1000 * 60 / 3600 * 2 + 1000 / 1000 * 60 / 3600 * 4)
+    write.assert_called_once()
+
+
+def test_long_gap_missing_price_unknown_power_and_an_off_plug_add_nothing():
+    c = Controller(config(power='sensor.tv_power'))
+    read, write, power = _off_after(c, 1000)
+    c.tick(3, T + 300 + AVOID_GAP_S + 1, read, write, power=power)
+    assert c.avoided['switch.tv'].get('kwh', 0) == 0
+    c.tick(3, T + 300 + AVOID_GAP_S + 61, read, write, power=power)
+    assert c.avoided['switch.tv']['kwh'] == pytest.approx(1000 / 1000 * 60 / 3600)
+    held = c.avoided['switch.tv']['kwh']
+    c.tick(None, T + 300 + AVOID_GAP_S + 121, read, write, power=power)
+    c.tick(3, T + 300 + AVOID_GAP_S + 181, read, write, power=power)
+    assert c.avoided['switch.tv']['kwh'] == pytest.approx(held + 1000 / 1000 * 60 / 3600)
+    blank = Controller(config(power='sensor.tv_power'))
+    bread, bwrite, bpower = _off_after(blank, None)
+    blank.tick(3, T + 360, bread, bwrite, power=bpower)
+    assert blank.avoided.get('switch.tv', {}).get('kwh', 0) == 0
+    idle = Controller(config(power='sensor.tv_power'))
+    iread = Mock(return_value=snapshot('off'))
+    iwrite = Mock()
+    idle.tick(3, T, iread, iwrite, power=lambda _e: 1000)
+    idle.tick(3, T + 60, iread, iwrite, power=lambda _e: 1000)
+    iwrite.assert_not_called()
+    assert idle.avoided.get('switch.tv', {}).get('kwh', 0) == 0
+    zero = Controller(config(power='sensor.tv_power'))
+    zread, zwrite, zpower = _off_after(zero, 0)
+    zero.tick(3, T + 360, zread, zwrite, power=zpower)
+    assert zero.avoided['switch.tv'].get('kwh', 0) == 0
+
+
+def test_manual_change_shadow_and_restore_stop_the_estimate():
+    c = Controller(config(power='sensor.tv_power'))
+    read, write, power = _off_after(c, 500, price=3)
+    c.tick(3, T + 360, read, write, power=power)
+    held = c.avoided['switch.tv']['kwh']
+    read.return_value = snapshot('on', 'manual')
+    c.tick(3, T + 420, read, write, power=power)
+    assert c.state['switch.tv']['paused']
+    assert c.avoided['switch.tv']['kwh'] == pytest.approx(held)
+    write.assert_called_once()
+    shadow = Controller(config(power='sensor.tv_power'))
+    sread, swrite, spower = _off_after(shadow, 500, price=3)
+    shadow.tick(3, T + 360, sread, swrite, power=spower)
+    held = shadow.avoided['switch.tv']['kwh']
+    shadow.tick(3, T + 420, sread, swrite, power=spower, shadow=True)
+    assert shadow.state == {}
+    assert shadow.avoided['switch.tv']['kwh'] == pytest.approx(held)
+    shadow.tick(3, T + 480, sread, swrite, power=spower)
+    assert shadow.avoided['switch.tv']['kwh'] == pytest.approx(held)
+    back = Controller(config(power='sensor.tv_power'))
+    bread, bwrite, bpower = _off_after(back, 500, price=3)
+    for step in (360, 420, 480, 540):
+        back.tick(3, T + step, bread, bwrite, power=bpower)
+    held = back.avoided['switch.tv']['kwh']
+    bwrite.return_value = snapshot('on', 'ew-on')
+    back.tick(0.5, T + 600, bread, bwrite, power=bpower)
+    bwrite.assert_called_with('switch.tv', True)
+    stopped = back.avoided['switch.tv']['kwh']
+    assert stopped == pytest.approx(held + 500 / 1000 * 60 / 3600)
+    bread.return_value = snapshot('on', 'ew-on')
+    back.tick(0.5, T + 660, bread, bwrite, power=lambda _e: 500)
+    assert back.avoided['switch.tv']['kwh'] == pytest.approx(stopped)
+
+
+def test_negative_price_reduces_the_money_and_keeps_the_energy():
+    c = Controller(config(power='sensor.tv_power'))
+    read, write, power = _off_after(c, 1000, price=3)
+    c.tick(-2, T + 360, read, write, power=power)
+    slot = c.avoided['switch.tv']
+    assert slot['kwh'] == pytest.approx(1000 / 1000 * 60 / 3600)
+    assert slot['money'] == pytest.approx(slot['kwh'] * -2)
+    assert avoided_notes(c) == []
+
+
+def test_adapter_prints_avoided_energy_without_switching_again(monkeypatch, capsys):
+    import homeassistant as ha
+    import shadow
+    monkeypatch.setattr(shadow, 'active', lambda: False)
+    phase = {'off': False}
+
+    def get(url, **kwargs):
+        assert kwargs['verify'] == ha._VERIFY and kwargs['timeout'] == 5
+        if url.endswith('/sensor.tv_power'):
+            body = {'entity_id': 'sensor.tv_power', 'state': '0' if phase['off'] else '1000',
+                    'attributes': {'unit_of_measurement': 'W'}}
+        else:
+            body = snapshot('off', 'ew-off') if phase['off'] else snapshot()
+        return Mock(json=Mock(return_value=body), raise_for_status=Mock())
+
+    def post(url, **kwargs):
+        phase['off'] = True
+        return Mock(json=Mock(return_value=[snapshot('off', 'ew-off')]), raise_for_status=Mock())
+
+    monkeypatch.setattr(ha.requests, 'get', Mock(side_effect=get))
+    monkeypatch.setattr(ha.requests, 'post', Mock(side_effect=post))
+    c = Controller(config(power='sensor.tv_power'))
+    for step in range(0, 661, 60):
+        run(c, 3, T + step)
+    out = capsys.readouterr().out
+    assert 'Smart plug switch.tv: avoided about 0.10 kWh, about 0.30' in out
+    assert out.count('avoided about') == 1
+    assert ha.requests.post.call_count == 1
