@@ -36,6 +36,7 @@ entity: sensor.energywizard_kort   # valfritt, det här är standard
 title: Hemmet                      # valfritt
 tab: now                           # now | plan | cars, startflik (valfritt)
 language: sv                       # sv | en, annars HA:s språk
+controls: true                     # false döljer knapparna
 ```
 
 **Hemmet** har tre flikar:
@@ -44,6 +45,8 @@ language: sv                       # sv | en, annars HA:s språk
 - **Plan**: dygnets elpris kvart för kvart som en klocka (som i appen) eller som staplar, med bilens laddning och solprognosen.
 - **Bilar**: varje bil med laddnivå, effekt och status.
 
+Med MQTT påslaget (Inställningar → Home Assistant via MQTT) får huset väljaren `select.energywizard_away_mode`. **Nu**-fliken visar den som **Hemma** och **Borta**, samma lägen som i appen. Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Saknas väljaren, eller `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, visas varför börvärdet inte skickas.
+
 **Värme** och **Bil** läggs till på samma sätt:
 
 ```yaml
@@ -51,7 +54,7 @@ type: custom:energywizard-heat-card
 controls: true      # false döljer knapparna
 ```
 
-Med MQTT påslaget (Inställningar → Home Assistant via MQTT) och en påslagen värmepump får huset väljaren `select.energywizard_heat_mode`. Kortet visar den som **Auto**, **Varm** och **Sänkt**, samma lägen som i appen. Saknas väljaren, eller `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, visas varför börvärdet inte skickas.
+Med MQTT påslaget (Inställningar → Home Assistant via MQTT) och en påslagen värmepump får huset väljaren `select.energywizard_heat_mode`. Kortet visar den som **Auto**, **Varm** och **Sänkt**, samma lägen som i appen. Värme-kortet visar också samma **Hemma** och **Borta** när den väljaren finns. Saknas väljarna, eller `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, visas varför börvärdet inte skickas.
 
 ```yaml
 type: custom:energywizard-car-card
@@ -77,7 +80,7 @@ type: custom:energywizard-battery-card
 type: custom:energywizard-bath-card
 ```
 
-Bil-kortet och Värme-kortet kan visa knappar när deras MQTT-väljare finns. Övriga kort läser bara.
+Bil-kortet kan visa Ladda nu, Pausa och Auto när bilens MQTT-väljare finns. Hemmet och Värme kan visa Hemma och Borta, och Värme dessutom Auto, Varm och Sänkt. Övriga kort läser bara.
 
 Tider visas alltid som 24-timmarsklocka (TT:MM), aldrig AM/PM.
 
@@ -86,7 +89,7 @@ Tider visas alltid som 24-timmarsklocka (TT:MM), aldrig AM/PM.
 Källan är `ha-cards/energywizard-cards.js`. Efter en ändring kopieras den till `dist/` (det är den filen HACS hämtar), annars stoppar testet `tests/test_ha_cards_dist.py`.
 
 `preview.html` visar kortet med exempeldata, utan Home Assistant. Öppna den i en webbläsare. Parametrar: `?theme=light`,
-`?tab=plan`, `?lang=en`, `?empty=1` (ingen data), `?missing=1` (sensorn saknas).
+`?tab=plan`, `?lang=en`, `?empty=1` (ingen data), `?missing=1` (sensorn saknas), `?away=Borta`, `?blocked=shadow` eller `?blocked=manual`, `?fail=1` (kommandot misslyckas), `?controls=0` (inga knappar).
 
 ?card=heat, ?card=car, ?card=economy, ?card=battery och ?card=bath visar de andra korten. `?period=week` och `?nobat=1` hör till ekonomikortet.
 

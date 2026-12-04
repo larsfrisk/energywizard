@@ -60,7 +60,15 @@ if (!q.get("missing") && q.get("controls") !== "0") {
   const opts = ["Auto", "Ladda nu", "Pausa"];
   states["select.energywizard_ev_nissan_mode"] = { state: "Auto", attributes: { options: opts } };
   states["select.energywizard_ev_tesla_mode"] = { state: "Ladda nu", attributes: { options: opts } };
+  states["select.energywizard_away_mode"] = { state: q.get("away") || "Hemma", attributes: { options: ["Hemma", "Borta"], blocked: q.get("blocked") || "" } };
   states["select.energywizard_heat_mode"] = { state: q.get("heatmode") || "Varm", attributes: { options: ["Auto", "Varm", "Sänkt"], blocked: q.get("blocked") || "" } };
 }
-el.hass = { language: q.get("lang") || "sv", states, callService: (d, s, data) => console.log("callService", d, s, JSON.stringify(data)) };
+function callService(d, s, data) {
+  console.log("callService", d, s, JSON.stringify(data));
+  if (q.get("fail") === "1") throw new Error("Brokern svarade inte");
+  const st = states[data.entity_id];
+  if (st && data.option) st.state = data.option;
+  el.hass = { language: q.get("lang") || "sv", states, callService };
+}
+el.hass = { language: q.get("lang") || "sv", states, callService };
 </script></body></html>
