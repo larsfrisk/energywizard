@@ -77,6 +77,10 @@ class BatteryDriver(ABC):
         fjärrstyrning släpper av sig själv efter en tidsgräns (t.ex. Solis RC). Standard: inget."""
         return False
 
+    def watchdog(self) -> bool:
+        """Return True if a recovery release invalidated the last applied intent."""
+        return False
+
 
 # Märkesoberoende avsikter (battery_control.py fattar besluten, drivrutinen översätter):
 INTENTS = {

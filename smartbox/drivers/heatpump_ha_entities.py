@@ -26,6 +26,7 @@ drivrutinen bara, och styrningen svarar ärligt False.
 import re
 
 from drivers.host import homeassistant
+from drivers import pump_duty
 from drivers.heatpump import HeatPumpDriver
 
 _READ = ("indoor_temp", "outdoor_temp", "forward_temp", "return_temp", "water_temp", "degree_minutes")
@@ -93,7 +94,6 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
         """#644: en ensam effektgivare och driftprioritering. Flera givare summeras som förut, utan gissad fördelning."""
         if len(self._power) != 1 or not self._e.get("duty"):
             return None
-        import pump_duty
         return pump_duty.assign(pump_duty.classify(homeassistant._get_raw_state(self._e["duty"])), watts)
 
     def set_room_temp(self, target_c: float) -> bool:
