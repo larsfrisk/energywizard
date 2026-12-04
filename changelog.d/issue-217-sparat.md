@@ -1,1 +1,0 @@
-- **Smarta pluggar räknar undviken el (#217).** En plugg som EnergyWizard själv har stängt av, och som har en effektgivare, räknar uppskattad kWh och kostnad ur senaste effekten medan den var på. Saknas effekt eller pris, eller är glappet längre än tre minuter, räknas det glappet inte. Styrningen ändras inte. Räkningen nollställs vid omstart.

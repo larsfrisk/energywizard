@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.209 (2026-12-04)
+- **Smarta pluggar räknar undviken el (#217).** En plugg som EnergyWizard själv har stängt av, och som har en effektgivare, räknar uppskattad kWh och kostnad ur senaste effekten medan den var på. Saknas effekt eller pris, eller är glappet längre än tre minuter, räknas det glappet inte. Styrningen ändras inte. Räkningen nollställs vid omstart.
+
 ## 1.2.208 (2026-12-04)
 - **Inga falsklarm om att huvudloopen står still (#643, #716-#720).** Frös containern, sov datorn eller hoppade klockan
   (NTP) rapporterades det som ett stillestånd på en slumpmässig rad. Vakttråden mäter nu sitt eget varv med den monotona
