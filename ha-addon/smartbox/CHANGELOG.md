@@ -4,8 +4,8 @@
 
 ## Kommande
 - **NIBE: varmvattenladdning syns som varmvatten, inte som husvärme.** Den lokala NIBE-drivrutinen läser nu pumpens driftprioritet
-  (register 1028, "Operating prioritisation"). Översiktens Värmepump-ruta skriver "varmvatten" och Varmvatten-rutan lyser när pumpen
-  laddar varmvatten, och driftläge-remsan på Värmepump-sidan visar det. Värmemodellen (värmekapaciteten) kan dessutom hoppa över
+  (register 1028, "Operating prioritisation"). Under varmvatten släcks Värmepump-rutan i översikten och säger "varmvatten", och elen visas på
+  Varmvatten-rutan i stället för att se ut som husvärme. Driftläge-remsan på Värmepump-sidan visar det också. Värmemodellen (värmekapaciteten) kan dessutom hoppa över
   varmvattentimmarna, vilket den inte kunde för NIBE förut. Okänt värde eller saknat register ger "okänt", inte husvärme.
 
 ## 1.2.208 (2026-12-04)

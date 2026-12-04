@@ -107,17 +107,18 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
         # annars ser det ut som husvärme.
         hw_valve = _f(r.get("hotwater_valve"))
         running_hw = hw_valve is not None and hw_valve > 0 and ((comp or 0) > 0 or kw > 0.1)
-        add("varmepump", "Värmepump", "🌡️", kw * 1000.0, (comp or 0) > 0 or kw > 0.1,
+        # Går pumpen på varmvatten värmer den inte huset: Värmepump-rutan släcks och säger "varmvatten", elen visas på Varmvatten-rutan.
+        add("varmepump", "Värmepump", "🌡️", kw * 1000.0, ((comp or 0) > 0 or kw > 0.1) and not running_hw,
             # #184: utan kompressorgivare vet vi inte om pumpen går - då står inget läge (förut "Vilar")
-            " · ".join(p for p in ("Går" if (comp or 0) > 0 or kw > 0.1 else "Vilar" if comp is not None else "",
-                                   "varmvatten" if running_hw else "",
+            " · ".join(p for p in ("varmvatten" if running_hw else
+                                   "Går" if (comp or 0) > 0 or kw > 0.1 else "Vilar" if comp is not None else "",
                                    f"inne {indoor:.1f} °C" if indoor is not None else "", aux) if p),
             "varmepump")
         wt = _f(r.get("water_temp"))
         if wt is not None:
             # Uppmätt läge går före EW:s egen begäran när pumpen rapporterar det
             heating_water = (comp or 0) > 0 and (hw_valve > 0 if hw_valve is not None else _f(r.get("water_mode")) == WATER_ON)
-            add("varmvatten", "Varmvatten", "💧", None, heating_water,
+            add("varmvatten", "Varmvatten", "💧", kw * 1000.0 if running_hw else None, heating_water,
                 f"{wt:.0f} °C" + (" · värms" if heating_water else ""), "varmepump")
 
     spa_t = _f(r.get("spa_temp"))

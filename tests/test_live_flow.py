@@ -27,10 +27,13 @@ def test_varmvatten_syns_nar_pumpen_rapporterar_det():
     row = {"compressor_running": 1, "compressor_power_kw": 1.4, "indoor_temp": 21.3, "water_temp": 47.5}
     node = lambda r, k: next(n for n in live_flow.nodes(r)["nodes"] if n["key"] == k)
     hw = dict(row, hotwater_valve=1)
-    assert "varmvatten" in node(hw, "varmepump")["detail"] and node(hw, "varmvatten")["active"] is True
+    assert node(hw, "varmepump")["detail"].startswith("varmvatten") and node(hw, "varmvatten")["active"] is True
+    assert node(hw, "varmepump")["active"] is False                                  # ingen husvärme-indikering under varmvatten
+    assert node(hw, "varmvatten")["w"] == 1400                                       # elen visas på Varmvatten-rutan
     assert "· värms" in node(hw, "varmvatten")["detail"]
     heat = dict(row, hotwater_valve=0)
     assert "varmvatten" not in node(heat, "varmepump")["detail"] and node(heat, "varmvatten")["active"] is False
+    assert node(heat, "varmepump")["active"] is True and node(heat, "varmepump")["detail"].startswith("Går")
     assert "varmvatten" not in node(row, "varmepump")["detail"]                      # utan givare som förut
     # uppmätt läge går före EW:s begäran: begärd varmvattenproduktion men pumpen värmer huset
     assert node(dict(heat, water_mode=2), "varmvatten")["active"] is False
