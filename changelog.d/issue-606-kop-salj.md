@@ -1,0 +1,1 @@
+- **Batteriet köper till spotpris minus elstöd och säljer till spotpris (#606).** I en månad där stödet kan gälla räknar batteriets plan köpet lägre med stödet per kWh, medan försäljningen är oförändrad. Det gör att batteriet laddar mer på billiga timmar och säljer mer när priset är högt. Vilka timmar som är billiga och dyra för värme, spabad och elbil ändras inte.

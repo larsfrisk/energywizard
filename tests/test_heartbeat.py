@@ -222,3 +222,57 @@ time.sleep(0.8)
     assert "hung_network_call" in out                                       # funktionen den hänger i
     assert "RECOVER" in out                                                 # och att det löste sig när livstecknet kom tillbaka
     assert "/" not in out.split("RECOVER")[0].replace("STALL ", "").replace("STACK ", "")   # inga sökvägar
+
+
+# --- #643, #716-#720: en frusen process eller ett klockhopp är inget stillestånd i loopen ---
+
+def _watch_mono(path, walls, monos, every_s=heartbeat.WATCH_EVERY_S):
+    """Som _watch, men med en monoton klocka. walls/monos: första värdet läses före första varvet."""
+    stalls = []
+    w, m = iter(walls), iter(monos)
+    n = {"i": 0}
+
+    def stop():
+        n["i"] += 1
+        return n["i"] > len(walls) - 1
+    heartbeat.watch(stalls.append, None, path=path, every_s=every_s, clock=lambda: next(w), sleep=lambda s: None,
+                    main_frame=lambda: sys._getframe(), stop=stop, mono=lambda: next(m))
+    return stalls
+
+
+def test_paused_tells_a_frozen_process_or_clock_jump_from_a_normal_round():
+    assert not heartbeat.paused(30, 30)
+    assert not heartbeat.paused(31.5, 30.2)
+    assert heartbeat.paused(1200, 1200)              # processen frös i 20 min (containern pausad, VM:en stod still)
+    assert heartbeat.paused(1230, 30)                # väggklockan hoppade fram (NTP) eller datorn sov
+    assert heartbeat.paused(-600, 30)                # väggklockan hoppade bakåt
+
+
+def test_a_frozen_process_is_not_reported_as_a_stall(tmp_path):
+    p = str(tmp_path / "hb.json")
+    heartbeat.beat(path=p)
+    t0 = time.time()
+    # processen frös i 20 min: både väggklockan och den monotona gick, men vakttråden kom inte till tals
+    assert _watch_mono(p, [t0, t0 + 1200], [0, 1200]) == []
+
+
+def test_a_clock_jump_is_not_reported_as_a_stall(tmp_path):
+    p = str(tmp_path / "hb.json")
+    heartbeat.beat(path=p)
+    t0 = time.time()
+    assert _watch_mono(p, [t0, t0 + 3600], [0, 30]) == []          # NTP flyttade klockan en timme fram på ett varv
+
+
+def test_a_real_stall_is_still_reported_with_the_monotonic_clock(tmp_path):
+    p = str(tmp_path / "hb.json")
+    heartbeat.beat(path=p)
+    t0 = time.time()
+    walls = [t0 + i * 30 for i in range(0, 40)]
+    monos = [i * 30 for i in range(0, 40)]
+    stalls = _watch_mono(p, walls, monos)                          # varven går som de ska, loopen ger inget livstecken
+    assert len(stalls) == 1
+
+
+def test_the_engine_watcher_uses_the_monotonic_clock():
+    src = (ROOT / "smartbox/heartbeat.py").read_text()
+    assert '"mono": time.monotonic' in src

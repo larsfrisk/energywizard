@@ -54,7 +54,7 @@ def test_andra_gatewayforsoket_ar_ocksa_varning(capsys, monkeypatch):
     assert "❌" not in o and o.count("⚠️") == 2
 
 
-@pytest.mark.parametrize("status", [401, 404, 500])
+@pytest.mark.parametrize("status", [401, 404])   # 500 är drift sedan 7f0c5de, se test_ha_http_error_629.py
 def test_http_status_som_kravs_ar_kvar_som_fel(capsys, status):
     response = requests.Response()
     response.status_code = status

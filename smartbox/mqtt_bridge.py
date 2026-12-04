@@ -3,8 +3,9 @@
 Utan MQTT publicerar ha_publisher.py sina sensorer via HA:s REST-API: de saknar unikt id, går inte att redigera i HA
 och försvinner när HA startar om (tills nästa minut). Med en MQTT-broker inställd (Inställningar -> Home Assistant via
 MQTT, eller MQTT_HOST m.fl.) blir samma sensorer riktiga entiteter under enheten "EnergyWizard", och två brytare
-går att styra från HA: Skuggläge och Automatisk exportstyrning. Varje bil får dessutom en väljare, Laddläge (Auto,
-Ladda nu, Pausa), som EnergyWizards Bil-kort (ha-cards/) visar som knappar (#557).
+går att styra från HA: Skuggläge och Automatisk exportstyrning. Varje bil får en väljare, Laddläge (Auto,
+Ladda nu, Pausa), och huset får Hemma eller borta. Bil-kortet, Hemmet-kortet och Värme-kortet (ha-cards/)
+visar dem som knappar (#557).
 
 - Samma entitets-id som förut (sensor.smartbox_* via default_entity_id/object_id), så befintliga dashboards fungerar.
   De gamla REST-entiteterna tas bort en gång innan discovery skickas, annars skulle HA ge de nya ett _2-suffix.
@@ -167,6 +168,81 @@ def apply_car_mode(cid: str, option: str, max_a: int, set_override) -> bool:
     return True
 
 
+AWAY_MODES = ("Hemma", "Borta")
+
+
+def away_select_payload() -> tuple:
+    """(topic, payload) för Hemma/Borta. Samma inställning som appens knappar (away_mode_enabled). Ren funktion."""
+    oid = "energywizard_away_mode"
+    return f"{PREFIX}/select/{BASE}/{oid}/config", {
+        "name": "Hemma eller borta", "unique_id": oid, "object_id": oid, "default_entity_id": f"select.{oid}",
+        "icon": "mdi:home-export-outline", "options": list(AWAY_MODES), "state_topic": f"{BASE}/select/away/state",
+        "json_attributes_topic": f"{BASE}/select/away/attributes", "command_topic": f"{BASE}/select/away/set",
+        "availability_topic": AVAIL, "device": DEVICE}
+
+
+def away_label(enabled) -> str:
+    """Borta när bortaläget är på, annars Hemma."""
+    return "Borta" if enabled else "Hemma"
+
+
+def away_block(overrides: dict, shadow_on: bool) -> str:
+    """Varför börvärdet inte skickas, eller tomt när det gör det. manual vinner: motorn skriver inte pumpens mål då."""
+    if str((overrides or {}).get("pump_smart_mode") or "auto").lower() == "manual":
+        return "manual"
+    return "shadow" if shadow_on else ""
+
+
+def apply_away_mode(option: str, set_away) -> bool:
+    """Samma inställning som appens knappar. False om alternativet är okänt."""
+    if option == "Borta":
+        set_away(True)
+    elif option == "Hemma":
+        set_away(False)
+    else:
+        return False
+    print(f"📡 MQTT: {option} (från Home Assistant)")
+    return True
+
+
+def set_away_enabled(on: bool) -> None:
+    """Skriver away_mode_enabled. Hemkomstdatumet lämnas: är det satt värmer motorn upp innan och slår av själv."""
+    import logger
+    with logger.get_db() as conn, conn.cursor() as cur:
+        cur.execute("UPDATE system_settings SET away_mode_enabled = %s WHERE id = 1", (bool(on),))
+        conn.commit()
+
+
+def remember_command(txt: str, get_db=None) -> None:
+    """Skriver kommandot i Historik (ew_log) med avsändaren Home Assistant. Får aldrig fälla MQTT."""
+    line = str(txt)[:200]
+    try:
+        db = get_db
+        if db is None:
+            import logger
+            db = logger.get_db
+        with db() as conn, conn.cursor() as cur:
+            cur.execute("CREATE TABLE IF NOT EXISTS ew_log (id BIGSERIAL PRIMARY KEY, ts TIMESTAMPTZ DEFAULT NOW(), usr TEXT, txt TEXT)")
+            cur.execute("INSERT INTO ew_log (usr, txt) VALUES (%s, %s)", ("Home Assistant", line))
+            conn.commit()
+    except Exception as e:
+        print(f"⚠️ MQTT-logg: {e}")
+
+
+def _publish_away(client):
+    try:
+        import logger
+        import settings
+        import shadow
+        on = bool(settings.get_settings().get("away_mode_enabled"))
+        client.publish(f"{BASE}/select/away/state", away_label(on), retain=True)
+        client.publish(f"{BASE}/select/away/attributes",
+                       json.dumps({"blocked": away_block(logger.get_all_overrides(), shadow.active())}, ensure_ascii=False),
+                       retain=True)
+    except Exception as e:
+        print(f"⚠️ MQTT bortaläge: {e}")
+
+
 def _publish_car_states(client):
     try:
         import logger
@@ -197,12 +273,21 @@ def _connect(cfg):
             topic, payload = car_select_payload(cid, name)
             client.publish(topic, json.dumps(payload, ensure_ascii=False), retain=True)
             client.subscribe(f"{BASE}/select/ev_{cid}/set")
+        topic, payload = away_select_payload()
+        client.publish(topic, json.dumps(payload, ensure_ascii=False), retain=True)
+        client.subscribe(f"{BASE}/select/away/set")
         _status(True, f"Ansluten till {cfg['host']}:{cfg['port']}")
         print(f"📡 MQTT: ansluten till {cfg['host']}:{cfg['port']} - EnergyWizard syns som enhet i Home Assistant")
 
     def on_message(client, userdata, msg):
         try:
             parts = msg.topic.split("/")
+            if len(parts) == 4 and parts[1] == "select" and parts[2] == "away":
+                option = msg.payload.decode().strip()
+                if apply_away_mode(option, set_away_enabled):
+                    remember_command(f"Hemma eller borta: {option}")
+                _publish_away(client)          # okänt alternativ: väljaren hoppar tillbaka, med orsaken om läget inte skickas
+                return
             if len(parts) == 4 and parts[1] == "select" and parts[2].startswith("ev_"):
                 cid = parts[2][3:]
                 spec = {c[0]: c for c in cars()}.get(cid)
@@ -275,4 +360,5 @@ def publish(entities: dict) -> bool:
     for key in SWITCHES:
         c.publish(f"{BASE}/switch/{key}/state", "ON" if _switch_state(key) else "OFF", retain=True)
     _publish_car_states(c)
+    _publish_away(c)
     return True

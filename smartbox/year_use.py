@@ -7,6 +7,11 @@ utan sampel saknas. Den räknas inte som noll.
 Prognosen för resten av året jämför årets färdiga månader med samma månader tidigare år.
 Varje tidigare år ger ett utfall. Lägsta och högsta är spannet. Saknas en månad i ett
 tidigare år hoppas det året över, i stället för att saknaden blir noll.
+
+Köpt el och kostnad per del (elbil, värmepump, spabad, varmvatten, övrigt) följer samma
+minuter: den minutens andel av husets el som köptes, gånger vad en köpt kWh kostade då.
+En minut utan pris lämnar kostnaden tom. Pris noll är ett riktigt pris. Varmvatten kommer
+från sin egen mätare och tas ur övrigt, så det inte räknas två gånger.
 """
 from datetime import datetime
 
@@ -19,6 +24,8 @@ from energy_history import SWE, _HOUSE, _OK
 _DT = "LEAST(COALESCE(EXTRACT(EPOCH FROM lead(timestamp) OVER (ORDER BY timestamp) - timestamp), 60), 300)"
 _MONTH = "date_trunc('month', timestamp AT TIME ZONE __EW_TIMEZONE__)"      # installationens tidszon (local_sql), inte en fast
 _PARTS = ("ev", "pump", "spa", "other")
+_COST_PARTS = ("ev", "pump", "spa", "hot_water", "other")
+_KNOWN = 0.95
 
 
 def _kwh(value):
@@ -76,6 +83,100 @@ def winters(monthly, year):
     return out
 
 
+def split_hot_water(other_w, hot_w):
+    """Varmvatten med egen mätare tas ur övrigt. Saknas mätvärdet lämnas övrigt orört.
+    Övrigt går inte under noll. Visar mätaren mer än övrigt syns det ändå, så effekten inte försvinner."""
+    if hot_w is None:
+        return other_w, None
+    hot = max(0.0, float(hot_w))
+    if other_w is None:
+        return None, hot
+    return max(0.0, float(other_w) - hot), hot
+
+
+def grid_fraction(used_w, bought_w):
+    """Andel av den minuten som köptes. Köpt el över husets användning blir inte mer än hela."""
+    used = 0.0 if used_w is None else max(0.0, float(used_w))
+    bought = 0.0 if bought_w is None else max(0.0, float(bought_w))
+    if used <= 0 or bought <= 0:
+        return 0.0
+    return min(1.0, bought / used)
+
+
+def finish_part(ws, known_ws, bought_ws, cost, unpriced_ws, seen):
+    """Wattsekunder till kWh, köpt kWh och kr. Saknas delen är svaret None, inte noll.
+    Köpt el och kostnad kräver att nästan hela energin har en sensorad. En minut som
+    köpte el utan pris lämnar kostnaden tom. Pris noll ger kostnaden noll."""
+    if not seen:
+        return None
+    ws = float(ws or 0)
+    kwh = round(ws / 3.6e6, 1)
+    if ws <= 0:
+        return {"kwh": 0.0, "bought_kwh": 0.0, "cost_kr": 0.0}
+    if float(known_ws or 0) < _KNOWN * ws:
+        return {"kwh": kwh, "bought_kwh": None, "cost_kr": None}
+    bought = round((float(bought_ws or 0) + float(unpriced_ws or 0)) / 3.6e6, 1)
+    if float(unpriced_ws or 0) > 0:
+        return {"kwh": kwh, "bought_kwh": bought, "cost_kr": None}
+    return {"kwh": kwh, "bought_kwh": bought, "cost_kr": round(float(cost or 0) / 3.6e6, 2)}
+
+
+def value_samples(samples):
+    """Minuter till månadens köpta el och kostnad per del.
+
+    Varje sampel: month (år, månad), dt i sekunder, used_w, bought_w, price (kr/kWh eller
+    None), sensor (True när en sensorad finns), ev, pump, spa, other, hot_water. Effekt
+    None betyder att delen inte mättes den minuten."""
+    buckets = {}
+    for sample in samples:
+        dt = float(sample.get("dt") or 0)
+        if dt <= 0:
+            continue
+        other, hot = split_hot_water(sample.get("other"), sample.get("hot_water"))
+        watts = {"ev": sample.get("ev"), "pump": sample.get("pump"), "spa": sample.get("spa"),
+                 "hot_water": hot, "other": other}
+        known = bool(sample.get("sensor"))
+        price = sample.get("price")
+        frac = grid_fraction(sample.get("used_w"), sample.get("bought_w")) if known else 0.0
+        for name, power in watts.items():
+            if power is None:
+                continue
+            ws = max(0.0, float(power)) * dt
+            bucket = buckets.setdefault((sample["month"], name), [0.0, 0.0, 0.0, 0.0, 0.0])
+            bucket[0] += ws
+            if not known:
+                continue
+            bucket[1] += ws
+            if price is None:
+                if frac > 0:
+                    bucket[4] += ws * frac
+            else:
+                bucket[2] += ws * frac
+                bucket[3] += ws * frac * float(price)
+    out = {}
+    for (month, name), (ws, known_ws, bought_ws, cost, unpriced) in buckets.items():
+        out.setdefault(month, {})[name] = finish_part(ws, known_ws, bought_ws, cost, unpriced, True)
+    return out
+
+
+def _money_total(valued, year, name, field, kwh_map):
+    """Årssumma. En månad med energi men utan belopp gör hela året tomt, så luckan inte blir en för låg summa."""
+    total = 0.0
+    any_value = False
+    for month in range(1, 13):
+        kwh = kwh_map.get((year, month))
+        entry = (valued.get((year, month)) or {}).get(name) if valued else None
+        if kwh is None and (entry is None or not entry.get("kwh")):
+            continue
+        if entry is None or entry.get(field) is None:
+            return None
+        total += entry[field]
+        any_value = True
+    if not any_value:
+        return None
+    return round(total, 2 if field == "cost_kr" else 1)
+
+
 def _rows(conn, sql, start, end):
     return conn.execute(text(local_sql(sql)), {"start": start, "end": end}).fetchall()
 
@@ -118,9 +219,35 @@ def _month_key(value):
     return value.year, value.month
 
 
-def assemble(meter, parts, year, now):
-    """Bygger svaret ur månadsraderna. meter: (månad, använd, köpt). parts: (månad, elbil, pump, spa, övrigt)."""
+def _apply_hot_water(part_maps, valued, year):
+    """Byter ut övrigt mot övrigt utan varmvatten de månader varmvatten är mätt."""
+    hot_map = {}
+    if not valued:
+        return hot_map
+    for month in range(1, 13):
+        key = (year, month)
+        cell = valued.get(key) or {}
+        hot = cell.get("hot_water")
+        if not hot or hot.get("kwh") is None:
+            continue
+        hot_map[key] = hot["kwh"]
+        other = cell.get("other")
+        if other and other.get("kwh") is not None:
+            part_maps["other"][key] = other["kwh"]
+    return hot_map
+
+
+def _month_costs(valued, key):
+    cell = valued.get(key) or {}
+    return {name: {"bought_kwh": entry.get("bought_kwh"), "cost_kr": entry.get("cost_kr")}
+            for name in _COST_PARTS if (entry := cell.get(name))}
+
+
+def assemble(meter, parts, year, now, valued=None):
+    """Bygger svaret ur månadsraderna. meter: (månad, använd, köpt). parts: (månad, elbil, pump, spa, övrigt).
+    valued är value_samples: köpt el, kostnad och varmvatten per månad. Utan den saknas de, de blir inte noll."""
     now = now.astimezone(SWE)
+    valued = valued or {}
     used = {}
     bought = {}
     for row in meter:
@@ -140,22 +267,28 @@ def assemble(meter, parts, year, now):
             value = _kwh(row[index + 1])
             if value is not None:
                 part_maps[name][key] = value
+    hot_map = _apply_hot_water(part_maps, valued, year)
     months = []
     for month in range(1, 13):
         key = (year, month)
-        if key not in used and key not in bought and not any(key in part_maps[name] for name in _PARTS):
+        costs = _month_costs(valued, key)
+        if (key not in used and key not in bought and key not in hot_map
+                and not any(key in part_maps[name] for name in _PARTS)):
             months.append({"month": month, "used_kwh": None, "bought_kwh": None,
-                           **{f"{name}_kwh": None for name in _PARTS}})
+                           **{f"{name}_kwh": None for name in _PARTS}, "hot_water_kwh": None, "costs": {}})
             continue
         months.append({
             "month": month,
             "used_kwh": used.get(key),
             "bought_kwh": bought.get(key),
             **{f"{name}_kwh": part_maps[name].get(key) for name in _PARTS},
+            "hot_water_kwh": hot_map.get(key),
+            "costs": costs,
         })
     def year_sum(source):
         present = [source[key] for key in ((year, month) for month in range(1, 13)) if key in source]
         return round(sum(present), 1) if present else None
+    kwh_maps = {**part_maps, "hot_water": hot_map}
     years = sorted({key[0] for key in used} | {year})
     return {
         "ok": True,
@@ -163,11 +296,84 @@ def assemble(meter, parts, year, now):
         "years": years,
         "used_kwh": year_sum(used),
         "bought_kwh": year_sum(bought),
-        "parts": {f"{name}_kwh": year_sum(part_maps[name]) for name in _PARTS},
+        "parts": {
+            **{f"{name}_kwh": year_sum(part_maps[name]) for name in _PARTS},
+            "hot_water_kwh": year_sum(hot_map),
+            "costs": {name: {"bought_kwh": _money_total(valued, year, name, "bought_kwh", kwh_maps[name]),
+                             "cost_kr": _money_total(valued, year, name, "cost_kr", kwh_maps[name])}
+                      for name in _COST_PARTS},
+        },
         "months": months,
         "forecast": forecast_span(used, year, now),
         "winters": winters(used, year),
     }
+
+
+def _valued_sql():
+    """Köpt el och kostnad per del, plus varmvatten ur sin egen mätare. Samma formel som value_samples."""
+    import nordpool
+    buy = nordpool.sql_buy_cost_expr("sl.price", "lb.timestamp")
+    finite = " AND ".join(
+        f"({name} IS NULL OR {name}::float8 NOT IN ('Infinity','-Infinity','NaN'))"
+        for name in ("ev_w", "pump_w", "spa_w", "unexplained_w"))
+    month = "date_trunc('month', lb.timestamp AT TIME ZONE __EW_TIMEZONE__)"
+    selects = []
+    for part, expr in (("ev", "ev_w"), ("pump", "pump_w"), ("spa", "spa_w"),
+                       ("other", "other_w"), ("hot_water", "hot_w")):
+        power = f"GREATEST({expr}, 0)"
+        selects.append(f"""
+            SELECT month, '{part}' AS part,
+                   sum({power} * dt) FILTER (WHERE {expr} IS NOT NULL),
+                   sum({power} * dt) FILTER (WHERE {expr} IS NOT NULL AND known),
+                   sum({power} * dt * frac) FILTER (WHERE {expr} IS NOT NULL AND known AND price IS NOT NULL),
+                   sum({power} * dt * frac * buy) FILTER (WHERE {expr} IS NOT NULL AND known AND price IS NOT NULL),
+                   sum({power} * dt * frac) FILTER (WHERE {expr} IS NOT NULL AND known AND price IS NULL AND frac > 0),
+                   count({expr})
+            FROM j GROUP BY 1""")
+    union = " UNION ALL ".join(selects)
+    return f"""
+        WITH lb AS (
+            SELECT timestamp, ev_w, pump_w, spa_w, unexplained_w, {_DT} AS dt
+            FROM load_breakdown
+            WHERE timestamp >= :start AND timestamp < :end AND {finite}
+        ),
+        sl AS (
+            SELECT date_trunc('minute', timestamp) AS minute,
+                   avg(price) FILTER (WHERE price IS NOT NULL) AS price,
+                   avg(GREATEST({_HOUSE}, 0)) AS used,
+                   avg(GREATEST(net_power, 0)) AS bought,
+                   avg(hot_water_power_w) FILTER (
+                       WHERE hot_water_power_w IS NOT NULL
+                         AND hot_water_power_w::float8 NOT IN ('Infinity','-Infinity','NaN')) AS hot
+            FROM sensor_log
+            WHERE timestamp >= :start AND timestamp < :end AND {_OK}
+            GROUP BY 1
+        ),
+        j AS (
+            SELECT {month} AS month, lb.dt, lb.ev_w, lb.pump_w, lb.spa_w,
+                   CASE WHEN sl.hot IS NULL THEN lb.unexplained_w
+                        WHEN lb.unexplained_w IS NULL THEN NULL
+                        ELSE GREATEST(GREATEST(lb.unexplained_w, 0) - GREATEST(sl.hot, 0), 0) END AS other_w,
+                   CASE WHEN sl.hot IS NULL THEN NULL ELSE GREATEST(sl.hot, 0) END AS hot_w,
+                   (sl.minute IS NOT NULL) AS known,
+                   CASE WHEN sl.used > 0 AND sl.bought > 0 THEN LEAST(1.0, sl.bought / sl.used) ELSE 0 END AS frac,
+                   sl.price AS price,
+                   ({buy}) AS buy
+            FROM lb
+            LEFT JOIN sl ON sl.minute = date_trunc('minute', lb.timestamp)
+        )
+        SELECT * FROM ({union}) q ORDER BY 1, 2"""
+
+
+def _valued(conn, start, end):
+    out = {}
+    for row in _rows(conn, _valued_sql(), start, end):
+        key = _month_key(row[0])
+        if key is None or not int(row[7] or 0):
+            continue
+        out.setdefault(key, {})[row[1]] = finish_part(
+            row[2], row[3], row[4], row[5], row[6], True)
+    return out
 
 
 def load(conn, year, now=None):
@@ -196,4 +402,12 @@ def load(conn, year, now=None):
             conn.rollback()
         except Exception:
             pass
-    return assemble(meter, parts, year, now)
+    try:
+        valued = _valued(conn, start, end)
+    except Exception:
+        valued = {}
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+    return assemble(meter, parts, year, now, valued)
