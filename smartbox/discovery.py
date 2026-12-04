@@ -1227,6 +1227,22 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                      "registerläge EnergyWizard skulle valt. Inga register skrivs, och styrningen lämnas i "
                      "samarbete tills en installation verifierat den.")
             battery["note"] = (str(battery.get("note") or "") + " " + extra).strip()
+        # #395: FoxESS utan Work Mode har inga lägen i Home Assistant. Skuggreceptet loggar bara.
+        if not (battery.get("generic_suggestion") or {}).get("modes") and re.search(
+                r"fox\s*ess", _candidate(head), re.I):
+            battery["shadow_recipe"] = "foxess_h3"
+            extra = ("FoxESS utan lägen i Home Assistant: ett skuggrecept (ärende 395) kan logga vilket "
+                     "registerläge EnergyWizard skulle valt. Inga register skrivs, och styrningen lämnas i "
+                     "samarbete tills en installation verifierat den.")
+            battery["note"] = (str(battery.get("note") or "") + " " + extra).strip()
+        # #395: Deye och Sunsynk har samma registerkarta och inga lägen i Home Assistant. Skuggreceptet loggar bara.
+        if not (battery.get("generic_suggestion") or {}).get("modes") and re.search(
+                r"deye|sunsynk", _candidate(head), re.I):
+            battery["shadow_recipe"] = "deye_hybrid"
+            extra = ("Deye eller Sunsynk utan lägen i Home Assistant: ett skuggrecept (ärende 395) kan logga "
+                     "vilket registerläge EnergyWizard skulle valt. Inga register skrivs, och styrningen lämnas i "
+                     "samarbete tills en installation verifierat den.")
+            battery["note"] = (str(battery.get("note") or "") + " " + extra).strip()
         # En hybridväxelriktare utan inkopplat batteri (t.ex. Growatt/Solax med bara solceller) visar ofta
         # batterisensorer som står på 0 % och 0 W. Det är inget batteri att föreslå (samma fel som srcfl/ftw#1669).
         def _num(x):

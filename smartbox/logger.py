@@ -39,7 +39,7 @@ def get_db_pool():
             if _pool is None:
                 # #457: samma kontroll som settings-poolen, så en död anslutning inte används till loggen.
                 _pool = ConnectionPool(
-                    f"host={DB_HOST} user={DB_USER} password={DB_PASS} dbname={DB_NAME}",
+                    f"host={DB_HOST} user={DB_USER} password={DB_PASS} dbname={DB_NAME} " + settings.CONNECT_OPTS,
                     min_size=1, max_size=20, open=True, check=ConnectionPool.check_connection,
                     configure=_no_prepare)
     return _pool

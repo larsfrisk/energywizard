@@ -7,8 +7,8 @@ lär sig EnergyWizard sedan, och skärper planen dag för dag:
   verkningsgrad + kapacitet  Hur många kWh som går IN per procent laddning (k_in) och kommer UT
                              per procent urladdning (k_out). Tur-och-retur-verkningsgraden är
                              k_out / k_in och den användbara kapaciteten 100 x sqrt(k_in x k_out).
-  maxeffekt                  Den effekt batteriet håller över en kvart (75:e percentilen av
-                             kvartsmedel), inte enstaka toppar och inte databladets.
+  hållen effekt              75:e percentilen av kvartsmedel. Planen använder den som
+                             reservvärde när riktningens effekt inte är konfigurerad.
   solprognosens fel per timme  Faktisk solproduktion / prognos per timme på dygnet - rättar nästa
                              plans solprognos (molnig morgon pga. dalgång, skugga på eftermiddagen...).
   uppmätt besparing          Vad elen hade kostat UTAN batteriet minus vad den kostade, minut för minut
@@ -59,7 +59,7 @@ def _positive_kw(configured, key):
         v = float(configured.get(key))
     except (TypeError, ValueError):
         return None
-    if v != v or v <= 0:
+    if not math.isfinite(v) or v <= 0:
         return None
     return v / 1000.0
 
@@ -155,7 +155,7 @@ def learn(samples, solar_pairs, configured):
         learned[key] = round(v, 2)
         floor = POWER_FLOOR_SOLID if len(vals) >= SOLID_POWER_QUARTERS else POWER_BOUNDS[0]
         if floor * nameplate <= v <= POWER_BOUNDS[1] * nameplate:
-            use[key] = round(min(v, cap) if cap else v, 2)
+            use[key] = cap if cap is not None else round(v, 2)
 
     by_hour = {}
     for h, fc, act in solar_pairs or []:
@@ -207,15 +207,16 @@ def outcome_bias(pairs, kind):
 
 
 def planning_kw(settings, direction):
-    """Effekten dygnsplanen får räkna med. Inlärd hållen effekt, aldrig över ett explicit
-    max_charge_w / max_discharge_w. Utan inlärt värde: det taket, annars max_power_w."""
+    """Use configured directional power, then learned power, then nameplate."""
     key = "charge_kw" if direction == "charge" else "discharge_kw"
     cap_key = "max_charge_w" if direction == "charge" else "max_discharge_w"
-    learned = settings.get(key)
-    nameplate = _positive_kw(settings, "max_power_w") or 5.0
     cap = _positive_kw(settings, cap_key)
-    kw = float(learned) if learned else nameplate
-    return min(kw, cap) if cap else kw
+    if cap is not None:
+        return cap
+    learned = settings.get(key)
+    if learned:
+        return float(learned)
+    return _positive_kw(settings, "max_power_w") or 5.0
 
 
 def apply(settings, model):

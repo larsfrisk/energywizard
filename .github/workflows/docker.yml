@@ -9,6 +9,9 @@ on:
     # bilder, så Watchtower inte startar om huset i onödan.
     paths-ignore: ["README.md", "README.en.md", "ROADMAP.md", "docs/**"]
   workflow_dispatch:
+# Ladda inte upp build-record-artefakter (.dockerbuild, 90 dagar) - de fyllde Actions-lagringen.
+env:
+  DOCKER_BUILD_RECORD_UPLOAD: false
 permissions:
   contents: read
   packages: write

@@ -1288,8 +1288,8 @@ async def overview(request: Request):
             return {"ok": False, "error": "Ingen data i sensor_log än"}
         mode = str(row.get("active_mode") or "").upper()
         target_room = shown_indoor_target(_n(row.get("target_room_temp")), _temp_target(c, mode))
-        ov = _overrides(c, ("heat", "hotwater"))
-        cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "legionella_days", "legionella_temp"))
+        ov = _overrides(c, ("heat", "hotwater", "pump_smart_mode"))
+        cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "legionella_days", "legionella_temp", "away_mode_enabled"))
         leg_last = _legionella_last(c, cfg.get("legionella_temp"))
         duty_today = _pump_duty_today(c)
     is_high_load = _is_high_load_time(row["sthlm_time"])
@@ -1300,6 +1300,7 @@ async def overview(request: Request):
         "ok": True,
         "mode": mode,
         "heat_mode": ov.get("heat", "auto"), "hotwater_mode": ov.get("hotwater", "auto"),
+        "away": bool(cfg.get("away_mode_enabled")), "away_why": _away_why(ov),
         "temp_cheap": _n(cfg.get("temp_cheap")), "temp_expensive": _n(cfg.get("temp_expensive")),
         "legionella_days": _n(cfg.get("legionella_days")) or 14, "legionella_temp": _n(cfg.get("legionella_temp")) or 60.0,
         "legionella_last": leg_last.isoformat() if leg_last else None,
@@ -1465,6 +1466,16 @@ def _overrides(c, keys):
 def _settings_row(c, cols):
     row = c.execute(text(f"SELECT {', '.join(cols)} FROM system_settings WHERE id = 1")).mappings().first()
     return dict(row) if row else {}
+
+
+def _away_why(ov: dict) -> str:
+    """Samma orsak som MQTT-väljaren och appen. Får inte fälla översikten."""
+    try:
+        import mqtt_bridge
+        import shadow
+        return mqtt_bridge.away_block(ov, shadow.active())
+    except Exception:
+        return ""
 
 
 def _price_24h(c):
@@ -2020,10 +2031,13 @@ async def api_consumption():
 
 @app.get("/api/consumption-year")
 async def api_consumption_year(year: int = 0):
-    """Årets förbrukning (#603): köpt och använd el per månad, fördelning och ett spann för hela året."""
+    """Årets förbrukning (#603): köpt och använd el per månad, fördelning, kostnad per del och ett spann för hela året."""
     import year_use
     with ENGINE.connect() as c:
         return year_use.load(c, year or None)
+
+
+@app.get("/api/pump-modes")
 async def api_pump_modes(hours: int = 24):
     """Värmepumpens driftläge per tiominuters ruta ur sensor_log: tillsats 2 > tillsats 1 > varmvatten > värme > övrigt > vilar.
     Tillsatsen kommer från Husdatas register för Add heat step 1/2 (Thermia Diplomat); saknas de visas inget tillsatsläge.
@@ -2341,10 +2355,10 @@ async def proxy_car_action(car: str, request: Request):
 
 @app.post("/api/home-action/{what}")
 async def proxy_home_action(what: str, request: Request):
-    """Spabad-sidan: spa_heat/spa_auto/spa_eco, Värmepump-sidan: heat/hotwater - ewapp:s
+    """Spabad-sidan: spa_heat/spa_auto/spa_eco, Värmepump-sidan: heat/hotwater/away - ewapp:s
     /api/home/{what}. Eget pathnamn (inte /api/home/{what}) så det inte krockar med en
     egen framtida webdashboard-endpoint under /api/home."""
-    if what not in ("heat", "hotwater", "spa_heat", "spa_auto", "spa_eco", "spa_ready"):
+    if what not in ("heat", "hotwater", "spa_heat", "spa_auto", "spa_eco", "spa_ready", "away"):
         return JSONResponse({"detail": "Okänd åtgärd"}, status_code=404)
     body = await request.json()
     return await _ewapp_proxy(f"/api/home/{what}", body)
@@ -2607,6 +2621,7 @@ def _build_house_config_yaml(sel: dict) -> str:
             _cid = charger.get("charger_id") if charger_driver == "easee" else None
             lines.append(f"      id: {_cid or charger.get('device_name') or car_id + '_laddare'}")
             lines.append(f"      driver: {charger_driver}  # ihopparningen bil<->laddare är en gissning (ordning på vad du kryssade i) - dubbelkolla den")
+            lines.append("      # vehicle_entity: input_text.laddbox_bil  # valfritt: tillståndet är bilens id eller namn. Tomt = ingen känd bil, ingen gissning")
             if charger_driver == "easee" and not _cid:
                 lines.append("      # FYLL I id: laddboxens serienummer (t.ex. EH123456), står i Easee-appen och i ström-sensorns attribut 'id'")
             if charger_driver == "easee" and charger.get("enable_switch"):
@@ -2751,6 +2766,10 @@ def _build_house_config_yaml(sel: dict) -> str:
                 lines.append("  shadow_recipe: saj_h2   # #395 SAJ H2, bara en loggrad. Skriver inga register.")
             if battery.get("shadow_recipe") == "alphaess_smile":
                 lines.append("  shadow_recipe: alphaess_smile   # #395 AlphaESS SMILE, bara en loggrad. Skriver inga register.")
+            if battery.get("shadow_recipe") == "foxess_h3":
+                lines.append("  shadow_recipe: foxess_h3   # #395 FoxESS H3, bara en loggrad. Skriver inga register.")
+            if battery.get("shadow_recipe") == "deye_hybrid":
+                lines.append("  shadow_recipe: deye_hybrid   # #395 Deye hybrid och Sunsynk, bara en loggrad. Skriver inga register.")
         lines.append("  entities:")
         battery_entities = (battery.get("entities") or gs.get("entities") or {}).copy()
         if battery.get("soc_entity"):

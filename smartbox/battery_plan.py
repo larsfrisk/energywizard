@@ -12,7 +12,10 @@ avsikter batteriet stöder:
   discharge  laddar ur med full effekt (överskott säljs)
 
 Kostnaden per kvart är nätköp × fullt köppris - försäljning × säljintäkt (nordpool.full_buy_cost /
-full_sell_income, samma som resten av motorn). Verkningsgraden räknas på vägen in och ut.
+full_sell_income, samma som resten av motorn). I en månad med elstöd är köppriset det fulla
+köppriset minus stödet per kWh. Säljintäkten är oförändrad, så det lönar sig oftare att köpa på
+en billig timme och sälja på en dyr. Timpriserna som värme, spabad och elbil rangordnar rörs inte.
+Verkningsgraden räknas på vägen in och ut.
 Energi kvar vid horisontens slut värderas till vad den sparar senare (25:e percentilen av köppriset × urladdnings-
 verkningsgrad, försiktigt satt) - annars skulle planen tömma batteriet bara för att horisonten tar slut.
 
@@ -141,6 +144,35 @@ def _step(soc, b_kw, lo, hi, eff_c, eff_d):
 def _cost(grid_kw, buy, sell):
     e = grid_kw * DT_H
     return e * buy if e > 0 else e * sell
+
+
+def apply_import_discount(slots, now, rate):
+    """Köppris minus elstödet per kWh, samma avdrag hela månaden. Säljpriset är orört.
+    Kvartar i en annan månad behåller sitt köppris: den månadens snitt är inte det här."""
+    try:
+        rate = float(rate)
+    except (TypeError, ValueError):
+        return slots
+    if not math.isfinite(rate) or rate <= 0:
+        return slots
+    from electricity_support import STOCKHOLM
+    try:
+        month = now.astimezone(STOCKHOLM).date().replace(day=1)
+    except Exception:
+        return slots
+    out = []
+    for slot in slots:
+        buy = slot.get("buy")
+        try:
+            same = slot["t"].astimezone(STOCKHOLM).date().replace(day=1) == month
+            adjusted = float(buy) - rate
+        except (AttributeError, KeyError, TypeError, ValueError):
+            same, adjusted = False, None
+        if same and adjusted is not None and math.isfinite(adjusted):
+            out.append({**slot, "buy": adjusted})
+        else:
+            out.append(slot)
+    return out
 
 
 def simulate(slots, soc0, actions, capacity, reserve, max_kwh, pc, pd, eff, cycle_cost=0.0,
@@ -471,6 +503,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
     allow_export = _st.get("battery_allow_export", settings.get("allow_export", True)) is not False
     solar_mult, load_mult, terminal_pct = style_params(style)
     q0 = now.replace(minute=(now.minute // 15) * 15, second=0, microsecond=0)
+    support_rate = 0.0
     with engine.connect() as c:
         prices = c.execute(text("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= :a AND time_start < :b "
                                 "ORDER BY time_start"), {"a": q0, "b": q0 + timedelta(hours=36)}).fetchall()
@@ -479,6 +512,12 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         except Exception:
             c.rollback()
             ev = []
+        try:
+            import electricity_support
+            support_rate = electricity_support.discount_kr_per_kwh(c, now)
+        except Exception:
+            c.rollback()
+            support_rate = 0.0
     ev_kw = {t.replace(tzinfo=now.tzinfo) if t.tzinfo is None else t.astimezone(now.tzinfo): float(kw or 0) for t, kw in ev}
     hourly_price = {}
     for t, p in prices:
@@ -554,6 +593,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         water_background = hot_water_reservations.off_profile(engine, now)
         slots = hot_water_reservations.apply(slots, hot_water, water_background, now.timestamp())
         forecast = [(t, slots[i]['load_kw'], solar) for i, (t, _, solar) in enumerate(forecast)]
+    slots = apply_import_discount(slots, now, support_rate)
     command_kw = battery_learning.planning_kw(settings, "charge")
     schedule_kw = command_kw if comparison else live_charge_kw(command_kw, _charge_samples(engine, now))
     params = dict(soc0_kwh=soc_pct / 100.0 * cap, capacity_kwh=cap,

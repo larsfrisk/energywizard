@@ -169,67 +169,105 @@ def _easee_driver(charger_cfg: dict):
                               enable_switch=charger_cfg.get("enable_switch"))
 
 
+_ENTITY_ID = re.compile(r"^[a-z_]+\.[A-Za-z0-9_\-]+$")
+
+
+def charger_physical_id(charger_cfg: dict):
+    """Nyckeln i laddarpoolen. Easee är alltid en sträng (serienumret); övriga behåller id:t som det står."""
+    if CHARGER_DRIVER_REGISTRY.get(charger_cfg.get("driver")) is EaseeChargerDriver:
+        return str(charger_cfg.get("id", ""))
+    return charger_cfg.get("id", "")
+
+
+def vehicle_entity_of(charger_cfg: dict) -> str | None:
+    """Entitet vars tillstånd är bilens id eller namn. Ogiltig eller tom text räknas inte."""
+    raw = charger_cfg.get("vehicle_entity") if isinstance(charger_cfg, dict) else None
+    if not isinstance(raw, str):
+        return None
+    raw = raw.strip()
+    return raw if _ENTITY_ID.match(raw) else None
+
+
+def _build_charger_driver(charger_cfg: dict):
+    driver_cls = CHARGER_DRIVER_REGISTRY.get(charger_cfg.get("driver"), NullChargerDriver)
+    if driver_cls is EaseeChargerDriver:
+        return _easee_driver(charger_cfg)
+    if driver_cls is GenericChargerDriver:
+        return GenericChargerDriver(id=charger_cfg.get("id", ""), entities=(charger_cfg.get("entities") or {}),
+                                     current_limit_service=charger_cfg.get("current_limit_service"))
+    return driver_cls(id=charger_cfg.get("id", ""))
+
+
+def _nested_and_top_chargers(cfg: dict):
+    """(charger_cfg, bil_id eller None). Boxar under en bil kommer först. En box i
+    toppnivåns chargers med samma id hoppas över, så en gammal installation inte
+    får två drivrutiner för samma laddare."""
+    seen = set()
+    for ev in cfg.get("evs") or []:
+        ch = ev.get("charger")
+        if not isinstance(ch, dict):
+            continue
+        seen.add(charger_physical_id(ch))
+        yield ch, ev.get("id", "")
+    for ch in cfg.get("chargers") or []:
+        if not isinstance(ch, dict):
+            continue
+        pid = charger_physical_id(ch)
+        if pid in seen:
+            continue
+        seen.add(pid)
+        yield ch, None
+
+
 def build_charger_drivers(cfg: dict) -> dict:
     """{car_id: ChargerDriver}, en per bil som har en charger-sektion i sin config."""
     out = {}
     for ev in cfg.get("evs", []):
         charger_cfg = ev.get("charger")
         car_id = ev.get("id", "")
-        if not charger_cfg:
+        if not isinstance(charger_cfg, dict) or not charger_cfg:
             out[car_id] = NullChargerDriver(id="")
             continue
-        driver_name = charger_cfg.get("driver")
-        driver_cls = CHARGER_DRIVER_REGISTRY.get(driver_name, NullChargerDriver)
-        if driver_cls is EaseeChargerDriver:
-            out[car_id] = _easee_driver(charger_cfg)
-        elif driver_cls is GenericChargerDriver:
-            out[car_id] = GenericChargerDriver(id=charger_cfg.get("id", ""), entities=(charger_cfg.get("entities") or {}),
-                                               current_limit_service=charger_cfg.get("current_limit_service"))
-        else:
-            out[car_id] = driver_cls(id=charger_cfg.get("id", ""))
+        out[car_id] = _build_charger_driver(charger_cfg)
     return out
 
 
 def build_physical_charger_drivers(cfg: dict) -> dict:
-    """{fysiskt_laddar_id: ChargerDriver} - samma drivrutiner som build_charger_drivers,
-    men nycklade på laddarens EGEN identitet istället för bilens. Det är poolen
-    smartbox/ev_handshake.py:s handskakning väljer ur när flera bilar kan dela samma
-    uppsättning laddare (Steg 4:4 - se husets config: evs[].charger.physical)."""
+    """{fysiskt_laddar_id: ChargerDriver}. Poolen handskakningen väljer ur.
+    Boxar under en bil och boxar i toppnivåns chargers (en egen lista, utan bil)."""
     out = {}
-    for ev in cfg.get("evs", []):
-        charger_cfg = ev.get("charger")
-        if not charger_cfg:
-            continue
-        driver_name = charger_cfg.get("driver")
-        driver_cls = CHARGER_DRIVER_REGISTRY.get(driver_name, NullChargerDriver)
-        if driver_cls is EaseeChargerDriver:
-            drv = _easee_driver(charger_cfg)
-            physical_id = drv.id
-            out[physical_id] = drv
-        elif driver_cls is GenericChargerDriver:
-            physical_id = charger_cfg.get("id", "")
-            out[physical_id] = GenericChargerDriver(id=physical_id, entities=(charger_cfg.get("entities") or {}),
-                                                    current_limit_service=charger_cfg.get("current_limit_service"))
-        else:
-            physical_id = charger_cfg.get("id", "")
-            out[physical_id] = driver_cls(id=physical_id)
+    for ch, _owner in _nested_and_top_chargers(cfg):
+        drv = _build_charger_driver(ch)
+        pid = drv.id if isinstance(drv, EaseeChargerDriver) else charger_physical_id(ch)
+        out[pid] = drv
     return out
 
 
 def build_default_car_per_charger(cfg: dict) -> dict:
-    """{fysiskt_laddar_id: bil_id} - vilken bil husets config pekar ut som
-    "hemmahörande" på varje fysisk laddare. Prioriteras först av den bilen i
-    ev_handshake.resolve_charger_allocations() om flera bilar har kabeln i."""
+    """{fysiskt_laddar_id: bil_id}. Bilens egen box, eller chargers[].car när den
+    är satt med flit. En box med vehicle_entity har ingen hemmabil: entitetens
+    tillstånd avgör, och en tom entitet betyder inte den bil boxen råkade ligga under."""
     out = {}
-    for ev in cfg.get("evs", []):
-        charger_cfg = ev.get("charger")
-        if not charger_cfg:
+    for ch, owner in _nested_and_top_chargers(cfg):
+        if vehicle_entity_of(ch):
             continue
-        driver_name = charger_cfg.get("driver")
-        if CHARGER_DRIVER_REGISTRY.get(driver_name) is EaseeChargerDriver:
-            out[str(charger_cfg.get("id", ""))] = ev.get("id", "")
-        else:
-            out[charger_cfg.get("id", "")] = ev.get("id", "")
+        pid = charger_physical_id(ch)
+        if owner:
+            out[pid] = owner
+            continue
+        car = ch.get("car")
+        if isinstance(car, str) and car.strip():
+            out[pid] = car.strip()
+    return out
+
+
+def charger_vehicle_entities(cfg: dict) -> dict:
+    """{fysiskt_laddar_id: entity_id} för boxar där en entitet namnger bilen."""
+    out = {}
+    for ch, _owner in _nested_and_top_chargers(cfg):
+        ent = vehicle_entity_of(ch)
+        if ent:
+            out[charger_physical_id(ch)] = ent
     return out
 
 
