@@ -3355,5 +3355,8 @@
  "Misstänkt dubblett:": "Podezření na duplicitu:",
  "Sparat (prisstyrning)": "Ušetřeno (řízení podle ceny)",
  "denna månad": "tento měsíc",
- "skickas från nästa version": "odesílá se od další verze"
+ "skickas från nästa version": "odesílá se od další verze",
+ "Kunde inte svara på begäran": "Na žádost se nepodařilo odpovědět",
+ "Bara ägaren kan se det här": "Toto vidí jen vlastník",
+ "Bara ägaren kan svara på begäran": "Na žádost může odpovědět jen vlastník"
 }
