@@ -1,7 +1,9 @@
 """Month-to-date estimate under the Swedish government proposal KN2026/02195.
 
 The same flat rate is what a saved kWh is worth less when heat or the spa gives up
-comfort (#606). It is not a change to which hours the schedule calls cheap."""
+comfort, and what self-used solar is worth less: the support is paid on bought kWh
+only, up to the cap (#606). It is not a change to which hours the schedule calls cheap."""
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 import math
@@ -290,3 +292,121 @@ def cached_rate(settings, now, ttl_s=1800, average=None):
     rate = rate_from_average(avg)
     _rate_cache[key] = (now_m, rate, ttl_s if rate is not None else min(600.0, float(ttl_s)))
     return rate
+
+
+def month_eligible(settings, month):
+    """True for a YYYY-MM where the proposal can apply in this installation's area."""
+    area = settings.get("area")
+    if settings.get("country") != "SE" or area not in AREAS or len(month) != 7:
+        return False
+    if month == "2026-10":
+        return area == "SE4"
+    return month in ("2026-11", "2026-12")
+
+
+def month_window(month, now):
+    """UTC start and end of a calendar month in Sweden. The current month stops at ``now``, to the minute."""
+    y, m = int(month[:4]), int(month[5:7])
+    start = _midnight(date(y, m, 1))
+    end = _midnight(date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1))
+    if now is not None and now.astimezone(STOCKHOLM).date().replace(day=1) == date(y, m, 1):
+        end = now.astimezone(timezone.utc).replace(second=0, microsecond=0)
+    return start, end
+
+
+def foregone_support_kr(own_kwh, bought_kwh, rate_kr):
+    """Kronor som egenanvänd el är värd mindre. Stödet betalas bara för köpt el under taket,
+    så egenanvänd el som ryms där under ger inget stöd. Negativt eller noll. None när priset
+    eller den köpta volymen saknas."""
+    if rate_kr is None or own_kwh is None or bought_kwh is None:
+        return None
+    try:
+        own, bought, rate = float(own_kwh), float(bought_kwh), float(rate_kr)
+    except (TypeError, ValueError):
+        return None
+    if not all(math.isfinite(v) for v in (own, bought, rate)):
+        return None
+    displaced = min(max(0.0, own), max(0.0, IMPORT_CAP_KWH - max(0.0, bought)))
+    return round(-displaced * max(0.0, rate), 2)
+
+
+def _days_in(start, end):
+    day = start.astimezone(STOCKHOLM).date()
+    days = []
+    while _midnight(day) < end:
+        days.append(day)
+        day += timedelta(days=1)
+    return days
+
+
+def _load_days(area, days, budget_s):
+    """Hämtar dygnens spotserie parallellt och väntar högst ``budget_s``. Ett dygn som inte
+    hinner fram saknas i svaret; anropet väntar inte ut det."""
+    found = {}
+    if not days:
+        return found
+    pool = ThreadPoolExecutor(max_workers=min(12, len(days)))
+
+    def fetch(day):
+        return day, _daily_spot(area, day)
+
+    try:
+        pending = {pool.submit(fetch, day) for day in days}
+        done, _pending = wait(pending, timeout=budget_s)
+        for fut in done:
+            if fut.cancelled() or fut.exception() is not None:
+                continue
+            day, intervals = fut.result()
+            found[day] = intervals
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    return found
+
+
+def _average_from(loaded, start, end):
+    total, day = 0.0, start.astimezone(STOCKHOLM).date()
+    while _midnight(day) < end:
+        intervals = loaded.get(day)
+        if not intervals:
+            return None
+        for begin, stop, price in intervals:
+            seconds = (min(stop, end) - max(begin, start)).total_seconds()
+            if seconds > 0:
+                total += price * seconds
+        day += timedelta(days=1)
+    seconds = (end - start).total_seconds()
+    if seconds <= 0:
+        return None
+    avg = total / seconds
+    return avg if math.isfinite(avg) else None
+
+
+def rates_for(months, settings, now, budget_s=4.0):
+    """kr/kWh för varje månad där stödet kan gälla. None när spotserien inte är komplett
+    inom ``budget_s``. Tom dict när ingen månad är aktuell, och då görs inget nätanrop."""
+    area = settings.get("area")
+    eligible, seen = [], set()
+    for month in months:
+        if month in seen or not month_eligible(settings, month):
+            continue
+        seen.add(month)
+        eligible.append(month)
+    if not eligible:
+        return {}
+    windows = {}
+    days, seen_days = [], set()
+    for month in eligible:
+        start, end = month_window(month, now)
+        windows[month] = (start, end)
+        if end <= start:
+            continue
+        for day in _days_in(start, end):
+            if day not in seen_days:
+                seen_days.add(day)
+                days.append(day)
+    loaded = _load_days(area, days, budget_s)
+    out = {}
+    for month, (start, end) in windows.items():
+        avg = None if end <= start else _average_from(loaded, start, end)
+        out[month] = None if avg is None else max(0.0, avg - THRESHOLD) * COVERED_SHARE
+    return out

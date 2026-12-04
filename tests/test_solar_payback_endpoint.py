@@ -95,9 +95,43 @@ def test_get_bygger_svaret_med_inskrivna_manader(mod, monkeypatch):
     engine.begin.return_value.__enter__.return_value = conn
     mod.ENGINE = engine
     import solar_payback
+    import electricity_support
     monkeypatch.setattr(solar_payback, "load_frozen", lambda c: {})
     monkeypatch.setattr(solar_payback, "ew_months", lambda *a, **k: ([], (1.0, 1.0, 0)))
+    monkeypatch.setattr(electricity_support.requests, "get", lambda *a, **k: (_ for _ in ()).throw(AssertionError("nät")))
     out = asyncio.run(mod.api_solar_payback(Req()))
     assert out["ok"] is True and out["owner"] is True and out["history_months"] == 1
     assert out["summary"]["total_kr"] == pytest.approx(300 * (100 + 49 + 30) / 100 + 700 * (40 + 3) / 100 + 700 * 60 / 100)   # 537 + 301 + 420
     assert out["csv_columns"][0] == "manad"
+    assert out["support_pending"] is False and "support_kr" not in out["months"][0]
+
+
+def test_elstod_syns_pa_aterbetalningen_nar_manaden_ar_aktuell(mod, monkeypatch):
+    """November 2026: 300 kWh egenanvänt under taket, 0,225 kr/kWh, 67,50 kr dras av. Skattereduktionen gäller inte."""
+    csv = CSV.replace("2025-06", "2026-11")
+    asyncio.run(mod.api_solar_payback_settings(Req({"investment_kr": 50000, "start_date": "2026-01-01", "tax_credit_ore": 60,
+                                                   "tax_credit_last_date": "2025-12-31"})))
+    asyncio.run(mod.api_solar_payback_history(Req({"csv": csv})))
+    conn = MagicMock()
+    engine = MagicMock()
+    engine.begin.return_value.__enter__.return_value = conn
+    mod.ENGINE = engine
+    import solar_payback
+    import electricity_support
+    seen = {}
+    monkeypatch.setattr(solar_payback, "load_frozen", lambda c: {})
+    monkeypatch.setattr(solar_payback, "ew_months", lambda *a, **k: ([], (1.0, 1.0, 0)))
+
+    def rates(months, settings, now):
+        seen["months"] = list(months)
+        return {"2026-11": 0.225}
+
+    monkeypatch.setattr(electricity_support, "rates_for", rates)
+    out = asyncio.run(mod.api_solar_payback(Req()))
+    assert seen["months"] == ["2026-11"]
+    month = out["months"][0]
+    assert month["support_kr"] == -67.5
+    assert month["benefit_kr"] == pytest.approx(838 - 67.5)               # 537 + 301, ingen skattereduktion efter 2025
+    assert out["summary"]["total_kr"] == pytest.approx(838 - 67.5)
+    assert out["summary"]["years"][0]["support_kr"] == -67.5
+    assert out["support_pending"] is False
