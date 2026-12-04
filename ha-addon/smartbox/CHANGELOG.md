@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.213 (2026-12-04)
+- **Nattladdning för en box som bara kan på eller av (#645).** En GARO GLB kan stå på, av eller enligt sitt eget schema. I husets konfiguration (`night_charge`) väljs hur många av nattens timmar som ska vara på, de billigaste. Övrig tid är boxen av. Inget skrivs förrän styrningen slås på, och inte om ett pris i nattfönstret saknas. Under en vald timme krävs minst 6 A ledigt på säkringen.
+
 ## 1.2.212 (2026-12-04)
 - **Kostnad per del och varmvatten på årets förbrukning (#603).** Elbil, värmepump, spabad, varmvatten och övrigt visar köpt el och vad den kostade de minuterna. Saknas priset är kostnaden tom. Varmvatten kommer från sin egen mätare och tas ur övrigt.
 - **Värmepumpens driftläge syns igen.** Sidan frågade motorn, men frågan hade tappat bort sig när årsförbrukningen lades till.
