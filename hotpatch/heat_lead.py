@@ -1,9 +1,10 @@
 """Ledtid för värmen (feat/heat-lead): sänk börvärdet före dyrt, höj före billigt, med fält i webben.
 Användning i behållaren:
    python3 heat_lead.py [--dry] [--undo] [--set /data/energywizard.json]
-Standard: /smartbox och /webdashboard (så ligger de i tilläggets behållare). Andra platser: --smartbox DIR --web DIR.
-Idempotent, .heat_lead.orig-backup, avbryter utan ändring om något ankare inte stämmer. --set lägger in 60/60 om nycklarna saknas.
-Starta om tillägget efteråt. Patchen försvinner när tillägget byggs om från officiell image."""
+Standard: /smartbox och /webdashboard. Andra platser: --smartbox DIR --web DIR.
+Idempotent, .heat_lead.orig-backup, avbryter utan ändring om något ankare inte stämmer. En tidigare version av patchen byts ut
+(originalet återställs ur .heat_lead.orig och den nya läggs på). --set lägger in 60/60 om nycklarna saknas.
+Starta om appen efteråt (docker restart). Patchen försvinner när appen byggs om från officiell image."""
 import json, os, sys
 
 args = sys.argv[1:]
@@ -15,18 +16,32 @@ SB, WEB, setp = opt("--smartbox", "/smartbox"), opt("--web", "/webdashboard"), o
 JOBS = {
  "smartbox/gpm.py": [
   [
+   "\nclass GlobalPriorityManager:\n",
+   "\nLEAD_MIN_SPAN_MIN = 60.0   # ledtiden gäller bara när den nya prisperioden är minst så här lång (blippar ska inte räknas)\n\n\ndef lead_change(prices, mode, dyn_limit, hysteresis, lead_down_min, lead_up_min):\n    \"\"\"Ledtid för värmen. prices = [(minuter från nu, planeringspris)] för kommande kvartar.\n    Följer samma regel som grundläget (billigt <= gräns - hysteres, dyrt >= gräns + hysteres, gråzonen behåller läget) och\n    letar upp nästa lägesbyte. Ger (\"ned\", minuter) om det blir dyrt inom lead_down_min, (\"upp\", minuter) om det blir billigt\n    inom lead_up_min, annars None. Bara om den nya perioden varar minst LEAD_MIN_SPAN_MIN (eller över prishorisonten).\"\"\"\n    if not prices or (lead_down_min <= 0 and lead_up_min <= 0) or mode not in (\"CHEAP\", \"EXPENSIVE\"):\n        return None\n    seq = sorted((float(m), float(p)) for m, p in prices)\n    cur, events = mode, []                # lägesbyten enligt grundläget: (minuter, nytt läge)\n    for m, p in seq:\n        nxt = \"CHEAP\" if p <= dyn_limit - hysteresis else \"EXPENSIVE\" if p >= dyn_limit + hysteresis else cur\n        if nxt != cur:\n            events.append((m, nxt))\n            cur = nxt\n    for i, (m, new) in enumerate(events):\n        if new == mode:\n            continue                      # tillbaka till det nuvarande läget: ingen ledtid för det\n        span = events[i + 1][0] - m if i + 1 < len(events) else None\n        if span is not None and span < LEAD_MIN_SPAN_MIN:\n            continue                      # kort blipp, inte ett riktigt skifte\n        if new == \"EXPENSIVE\" and lead_down_min > 0 and m <= lead_down_min:\n            return (\"ned\", max(m, 0.0))\n        if new == \"CHEAP\" and lead_up_min > 0 and m <= lead_up_min:\n            return (\"upp\", max(m, 0.0))\n        return None                       # första riktiga skiftet är för långt bort\n    return None\n\n\nclass GlobalPriorityManager:\n"
+  ],
+  [
    "                     and low2 >= fb_floor)\n            if low2 < fb_floor + 0.4 and glide:\n",
-   "                     and low2 >= fb_floor)\n            # Ledtid (2026-12-03, Lars): NIBE styr på gradminuter och kompressorn svarar 30 min-2 h 40 min efter ett börvärdesbyte.\n            # Utan ledtid byter EW börvärde först när priset byter. heat_lead_minutes sänker börvärdet så många minuter FÖRE dyrt,\n            # heat_lead_up_minutes höjer det FÖRE billigt (rampen styr takten uppåt). Golvvakten gäller som vanligt. Av när 0/saknas.\n            lead = None\n            try:\n                lead_dn = float(state.get('heat_lead_minutes') or 0.0) / 60.0\n                lead_up = float(state.get('heat_lead_up_minutes') or 0.0) / 60.0\n                if actions[\"pump_mode\"] == \"CHEAP\" and lead_dn > 0 and ml_hz[1] is not None and 0 <= float(ml_hz[1]) <= lead_dn:\n                    lead = (\"ned\", float(ml_hz[1]))\n                elif actions[\"pump_mode\"] == \"EXPENSIVE\" and lead_up > 0 and ml_hz[0] is not None and 0 <= float(ml_hz[0]) <= lead_up:\n                    lead = (\"upp\", float(ml_hz[0]))\n            except (TypeError, ValueError):\n                lead = None\n            if low2 < fb_floor + 0.4 and glide:\n"
+   "                     and low2 >= fb_floor)\n            # Ledtid: värmepumpen styr på gradminuter och kompressorn svarar först efter en halvtimme till flera timmar efter ett börvärdesbyte.\n            # Utan ledtid byter EW börvärde först när priset byter. heat_lead_minutes sänker börvärdet så många minuter FÖRE dyrt,\n            # heat_lead_up_minutes höjer det FÖRE billigt (rampen styr takten uppåt). Golvvakten gäller som vanligt. Av när 0/saknas.\n            # Följer grundlägets hysteres och räknar bara skiften som varar minst en timme (lead_change), så korta blippar ger ingen ledtid.\n            lead = None\n            try:\n                lead = lead_change(state.get('heat_lead_prices'), actions[\"pump_mode\"], dyn_limit, hysteresis,\n                                   float(state.get('heat_lead_minutes') or 0.0), float(state.get('heat_lead_up_minutes') or 0.0))\n            except (TypeError, ValueError):\n                lead = None\n            if low2 < fb_floor + 0.4 and glide:\n"
   ],
   [
    "                fb_sp, fb_why = fb_floor + 1.0, f\"Nära golvet, de två kallaste rummen {low2:.1f} °C\"\n            elif ml_w and ml_hz[0] is not None:\n",
-   "                fb_sp, fb_why = fb_floor + 1.0, f\"Nära golvet, de två kallaste rummen {low2:.1f} °C\"\n            elif lead and lead[0] == \"ned\" and indoor_temp >= fb_floor + 0.5:\n                fb_sp, fb_why = fb_lo, f\"Ledtid: dyrt om {lead[1] * 60:.0f} min, sänker i förväg (kompressorn släpar), {indoor_temp:.1f} °C inne\"\n            elif lead and lead[0] == \"upp\" and indoor_temp < indoor_max - 0.5:\n                fb_sp, fb_why = fb_hi, f\"Ledtid: billigt om {lead[1] * 60:.0f} min, höjer i förväg (kompressorn släpar), {indoor_temp:.1f} °C inne\"\n            elif ml_w and ml_hz[0] is not None:\n"
+   "                fb_sp, fb_why = fb_floor + 1.0, f\"Nära golvet, de två kallaste rummen {low2:.1f} °C\"\n            elif lead and lead[0] == \"ned\" and indoor_temp >= fb_floor + 0.5:\n                fb_sp, fb_why = fb_lo, f\"Ledtid: dyrt om {lead[1]:.0f} min, sänker i förväg (kompressorn släpar), {indoor_temp:.1f} °C inne\"\n            elif lead and lead[0] == \"upp\" and indoor_temp < indoor_max - 0.5:\n                fb_sp, fb_why = fb_hi, f\"Ledtid: billigt om {lead[1]:.0f} min, höjer i förväg (kompressorn släpar), {indoor_temp:.1f} °C inne\"\n            elif ml_w and ml_hz[0] is not None:\n"
   ]
  ],
  "smartbox/main.py": [
   [
+   "\ndef _heat_horizon(now, dyn_limit):\n",
+   "\n_heat_lead_q = {\"q\": None, \"v\": None}\n\n\ndef _heat_lead_prices(now):\n    \"\"\"Kommande kvartspriser till ledtiden (gpm.py). Hämtas bara när en ledtid är satt, och en gång per kvart.\"\"\"\n    if not (float(_ew_settings.get(\"heat_lead_minutes\") or 0) > 0 or float(_ew_settings.get(\"heat_lead_up_minutes\") or 0) > 0):\n        return None\n    q = now.replace(minute=(now.minute // 15) * 15, second=0, microsecond=0)\n    if _heat_lead_q[\"q\"] != q:\n        _heat_lead_q.update(q=q, v=heat_ml.quarter_prices(now))\n    return _heat_lead_q[\"v\"]\n\n\ndef _heat_horizon(now, dyn_limit):\n"
+  ],
+  [
    "                'heat_feedback_min_sp': _ew_settings.get(\"heat_feedback_min_sp\"), 'heat_feedback_max_sp': _ew_settings.get(\"heat_feedback_max_sp\"),\n                'heat_ramp_minutes': _ew_settings.get(\"heat_ramp_minutes\"), 'heat_ramp_step': _ew_settings.get(\"heat_ramp_step\"), 'heat_ramp_step_cold': _ew_settings.get(\"heat_ramp_step_cold\"),\n",
-   "                'heat_feedback_min_sp': _ew_settings.get(\"heat_feedback_min_sp\"), 'heat_feedback_max_sp': _ew_settings.get(\"heat_feedback_max_sp\"),\n                'heat_lead_minutes': _ew_settings.get(\"heat_lead_minutes\"), 'heat_lead_up_minutes': _ew_settings.get(\"heat_lead_up_minutes\"),\n                'heat_ramp_minutes': _ew_settings.get(\"heat_ramp_minutes\"), 'heat_ramp_step': _ew_settings.get(\"heat_ramp_step\"), 'heat_ramp_step_cold': _ew_settings.get(\"heat_ramp_step_cold\"),\n"
+   "                'heat_feedback_min_sp': _ew_settings.get(\"heat_feedback_min_sp\"), 'heat_feedback_max_sp': _ew_settings.get(\"heat_feedback_max_sp\"),\n                'heat_lead_prices': _heat_lead_prices(now), 'heat_lead_minutes': _ew_settings.get(\"heat_lead_minutes\"), 'heat_lead_up_minutes': _ew_settings.get(\"heat_lead_up_minutes\"),\n                'heat_ramp_minutes': _ew_settings.get(\"heat_ramp_minutes\"), 'heat_ramp_step': _ew_settings.get(\"heat_ramp_step\"), 'heat_ramp_step_cold': _ew_settings.get(\"heat_ramp_step_cold\"),\n"
+  ]
+ ],
+ "smartbox/heat_ml.py": [
+  [
+   "\nclass Bias:\n",
+   "\ndef quarter_prices(now, hours=12):\n    \"\"\"[(minuter från nu, planeringspris)] för kommande kvartar, för ledtiden i gpm.py. Tom lista om priserna saknas.\"\"\"\n    try:\n        import logger\n        import nordpool\n        with logger.get_db() as conn, conn.cursor() as cur:\n            cur.execute(\"SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start > %s AND time_start < %s ORDER BY time_start\",\n                        (now, now + timedelta(hours=hours)))\n            rows = [(t, float(p)) for t, p in cur.fetchall() if p is not None]\n        c = nordpool.cost_settings()\n        return [((t - now).total_seconds() / 60.0, nordpool.planning_buy_price(p, t, c)) for t, p in rows]\n    except Exception:\n        return []\n\n\nclass Bias:\n"
   ]
  ],
  "webdashboard/app.py": [
@@ -70,18 +85,23 @@ JOBS = {
 def target(rel):
     return os.path.join(SB, rel[len("smartbox/"):]) if rel.startswith("smartbox/") else os.path.join(WEB, rel[len("webdashboard/"):])
 
-plan, skipped = {}, 0
+def read(p):
+    return open(p, encoding="utf-8").read()
+
+plan = {}
 for rel, reps in JOBS.items():
     p = target(rel)
+    bak = p + ".heat_lead.orig"
     if undo:
-        if os.path.exists(p + ".heat_lead.orig"):
-            plan[p] = open(p + ".heat_lead.orig", encoding="utf-8").read()
+        if os.path.exists(bak):
+            plan[p] = read(bak)
         continue
-    s = open(p, encoding="utf-8").read()
+    s = read(p)
     if all(new in s for _, new in reps):
         print(rel, ": redan patchad")
-        skipped += 1
         continue
+    if os.path.exists(bak):                 # tidigare version: börja om från originalet
+        s = read(bak)
     for old, new in reps:
         if s.count(old) != 1:
             sys.exit(f"{rel}: ankaret finns {s.count(old)} gånger - din version avviker, inget ändrat")
@@ -92,7 +112,7 @@ for p, s in plan.items():
         print("torrkörning ok:", p)
         continue
     if not undo and not os.path.exists(p + ".heat_lead.orig"):
-        open(p + ".heat_lead.orig", "w", encoding="utf-8").write(open(p, encoding="utf-8").read())
+        open(p + ".heat_lead.orig", "w", encoding="utf-8").write(read(p))
     open(p, "w", encoding="utf-8").write(s)
     print("ändrad:", p)
 if setp and not dry and not undo:
@@ -106,4 +126,4 @@ if setp and not dry and not undo:
         json.dump(d, open(setp, "w"), ensure_ascii=False, indent=1)
         print("inställningar satta: 60/60 min")
 if not dry:
-    print("klart - starta om tillägget")
+    print("klart - starta om appen (docker restart)")
