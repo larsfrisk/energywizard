@@ -132,8 +132,21 @@ def test_max_charge_w_ar_tak_aven_nar_inlart_ar_hogre():
     txt = describe(m)
     assert "laddar med 3.0 kW (inlärt 5.0)" in txt
     assert planning_kw({"max_power_w": 11000, "max_charge_w": 3000}, "charge") == 3.0
-    assert planning_kw({"max_power_w": 11000, "charge_kw": 2.5, "max_charge_w": 3000}, "charge") == 2.5
     assert planning_kw({"max_power_w": 5000}, "discharge") == 5.0
+
+
+@pytest.mark.parametrize("direction, watts", [("charge", 1300), ("discharge", -1140)])
+def test_configured_directional_power_wins_over_low_observed_power(direction, watts):
+    configured = {"max_power_w": 7104, f"max_{direction}_w": 7104}
+    samples = _quarters(8, watts)
+    model = learn(samples, [], configured)
+
+    assert model["learned"][f"{direction}_kw"] == abs(watts) / 1000
+    assert model["use"][f"{direction}_kw"] == 7.104
+    assert planning_kw({**configured, f"{direction}_kw": abs(watts) / 1000}, direction) == 7.104
+    assert planning_kw(apply(configured, model), direction) == 7.104
+    fallback = {"max_power_w": 7104}
+    assert planning_kw(apply(fallback, learn(samples, [], fallback)), direction) == abs(watts) / 1000
 
 
 def test_apply_lagger_inlart_over_config():

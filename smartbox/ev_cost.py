@@ -12,12 +12,23 @@ import zoneinfo
 SWE = zoneinfo.ZoneInfo("Europe/Stockholm")
 PARTIAL_BELOW = 0.95          # mindre loggad tid än så av perioden -> "delvis"
 
+# #578: en laddbox utan effektgivare (bara sessionsmätare) gav 0 kWh och 0 kr fast bilen laddat. Saknas effekten helt
+# (båda effektkolumnerna NULL) räknas laddeffekten ur hur mycket sessionsmätaren ökat till nästa loggrad. Mätaren kan gå
+# i steg (Easee: ungefär 1 kWh), så ett steg upp till SESSION_STEP_MAX_KWH godtas; en minskning (ny session) räknas som 0.
+SESSION_STEP_MAX_KWH = 2.0
+
 _SQL = """
-WITH x AS (
-    SELECT timestamp, net_power, COALESCE(pv_power_w, 0) pv, price,
-           (COALESCE(ev_power_kw, 0) + COALESCE(ev_carport_power_kw, 0)) * 1000.0 ev,
-           LEAST(extract(epoch FROM lead(timestamp) OVER (ORDER BY timestamp) - timestamp), 120) dt
+WITH r AS (
+    SELECT timestamp, net_power, COALESCE(pv_power_w, 0) pv, price, ev_power_kw, ev_carport_power_kw,
+           extract(epoch FROM lead(timestamp) OVER (ORDER BY timestamp) - timestamp) gap,
+           lead(ev_session_kwh) OVER (ORDER BY timestamp) - ev_session_kwh dses
     FROM sensor_log WHERE timestamp >= :t0 AND net_power IS NOT NULL
+), x AS (
+    SELECT timestamp, net_power, pv, price, LEAST(gap, 120) dt,
+           CASE WHEN ev_power_kw IS NULL AND ev_carport_power_kw IS NULL THEN
+                CASE WHEN gap > 0 AND dses > 0 AND dses <= {step_max} THEN dses * 3600000.0 / LEAST(gap, 120) ELSE 0 END
+                ELSE (COALESCE(ev_power_kw, 0) + COALESCE(ev_carport_power_kw, 0)) * 1000.0 END ev
+    FROM r
 ), s AS (
     SELECT *, CASE WHEN ev > 50 AND pv > 100 THEN GREATEST(0, LEAST(1, 1 - GREATEST(net_power, 0) / ev)) ELSE 0 END sol
     FROM x WHERE dt IS NOT NULL
@@ -45,7 +56,8 @@ def summary(conn, now: datetime | None = None) -> dict:
     now = now or datetime.now(SWE)
     b = bounds(now)
     t0 = min(b.values())
-    sql = _SQL.format(buy=nordpool.sql_buy_cost_expr("price", "timestamp"), sell=nordpool.sql_sell_income_expr("price"))
+    sql = _SQL.format(buy=nordpool.sql_buy_cost_expr("price", "timestamp"), sell=nordpool.sql_sell_income_expr("price"),
+                      step_max=float(SESSION_STEP_MAX_KWH))
     try:
         rows = {r[0]: r for r in conn.execute(text(sql), {"t0": t0, "td": b["today"], "tw": b["week"], "tm": b["month"]}).all()}
     except Exception:

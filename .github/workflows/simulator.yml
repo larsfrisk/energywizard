@@ -53,3 +53,4 @@ jobs:
         with:
           name: ftw-simulator-rapport
           path: tests/simulator/out/
+          retention-days: 14
