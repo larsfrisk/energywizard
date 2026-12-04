@@ -30,3 +30,5 @@ def test_bilkortets_knappar_anropar_ha_och_visas_bara_med_vaeljare():
     assert 'callService("select", "select_option"' in js and "select.energywizard_ev_${c.id}_mode" in js
     assert "select.energywizard_away_mode" in js and "t.awayWhy" in js and "cmdFailed" in js
     assert "controls !== false" in js and "config.controls === false" in js
+    assert "select.energywizard_heat_mode" in js and "t.heatWhy" in js and "cmdFailed" in js
+    assert "controls !== false" in js            # kan stängas av i kortets inställningar
