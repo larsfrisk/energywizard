@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.214 (2026-12-04)
+- **Deye och Sunsynk: skuggrecept för batteriläget (#395).** En Deye eller Sunsynk som Home Assistant kan läsa men inte styra loggar vilket registerläge EnergyWizard skulle valt: självförbrukning, håll utan urladdning, eller laddning från nätet. Inga register skrivs, och ampere gissas inte ur watt. Styrningen lämnas i samarbete tills en installation verifierat den.
+
 ## 1.2.213 (2026-12-04)
 - **Nattladdning för en box som bara kan på eller av (#645).** En GARO GLB kan stå på, av eller enligt sitt eget schema. I husets konfiguration (`night_charge`) väljs hur många av nattens timmar som ska vara på, de billigaste. Övrig tid är boxen av. Inget skrivs förrän styrningen slås på, och inte om ett pris i nattfönstret saknas. Under en vald timme krävs minst 6 A ledigt på säkringen.
 
