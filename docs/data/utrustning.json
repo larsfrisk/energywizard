@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-03",
- "installations": 93,
+ "updated": "2026-12-04",
+ "installations": 92,
  "equipment": {
   "heatpump": [
    {
@@ -9,7 +9,7 @@
    },
    {
     "name": "Thermia",
-    "n": 8
+    "n": 7
    },
    {
     "name": "Mitsubishi Electric",
@@ -31,7 +31,7 @@
    },
    {
     "name": "Balboa",
-    "n": 1
+    "n": 2
    },
    {
     "name": "Bestway",
@@ -40,11 +40,11 @@
   ],
   "solar": [
    {
-    "name": "Huawei",
-    "n": 4
+    "name": "Sungrow",
+    "n": 5
    },
    {
-    "name": "Sungrow",
+    "name": "Huawei",
     "n": 4
    },
    {
@@ -102,15 +102,15 @@
     "n": 5
    },
    {
+    "name": "Huawei",
+    "n": 3
+   },
+   {
     "name": "Victron",
     "n": 3
    },
    {
     "name": "Growatt",
-    "n": 2
-   },
-   {
-    "name": "Huawei",
     "n": 2
    },
    {
@@ -156,15 +156,15 @@
     "n": 7
    },
    {
-    "name": "Wallbox",
-    "n": 3
-   },
-   {
     "name": "Charge Amps",
     "n": 2
    },
    {
     "name": "Garo",
+    "n": 2
+   },
+   {
+    "name": "Wallbox",
     "n": 2
    },
    {
@@ -195,7 +195,11 @@
    },
    {
     "name": "Kia",
-    "n": 5
+    "n": 6
+   },
+   {
+    "name": "Nissan",
+    "n": 3
    },
    {
     "name": "Škoda",
@@ -207,10 +211,6 @@
    },
    {
     "name": "Mercedes-Benz",
-    "n": 2
-   },
-   {
-    "name": "Nissan",
     "n": 2
    },
    {
@@ -245,7 +245,7 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 25
+    "n": 26
    },
    {
     "name": "HomeWizard",

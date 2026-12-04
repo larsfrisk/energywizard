@@ -1,7 +1,8 @@
 """Month-to-date estimate under the Swedish government proposal KN2026/02195.
 
-The same flat rate is what self-used solar is worth less (#606): the support is paid
-on bought kWh only, up to the cap, and it is not a change to the hourly prices."""
+The same flat rate is what a saved kWh is worth less when heat or the spa gives up
+comfort, and what self-used solar is worth less: the support is paid on bought kWh
+only, up to the cap (#606). It is not a change to which hours the schedule calls cheap."""
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
@@ -97,10 +98,200 @@ def grid_import(conn, start, end):
     return (float(kwh) if count else None), (count / expected if expected else 0)
 
 
+def rate_kr_per_kwh(avg):
+    """Kronor per köpt kWh, utan taket. None när snittet saknas."""
+    if avg is None:
+        return None
+    try:
+        avg = float(avg)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(avg):
+        return None
+    return max(0.0, avg - THRESHOLD) * COVERED_SHARE
+
+
+def marginal_rate(settings, moment, avg, imported_kwh):
+    """Avdrag på köppriset. 0 när månaden inte kan ge stöd, snittet saknas eller taket redan är nått.
+    Säljpriset rörs inte: det som säljs betalas fortfarande till spot."""
+    if eligible_area(settings, moment) is None:
+        return 0.0
+    rate = rate_kr_per_kwh(avg)
+    if not rate:
+        return 0.0
+    if imported_kwh is not None:
+        try:
+            imported_kwh = float(imported_kwh)
+        except (TypeError, ValueError):
+            imported_kwh = None
+        else:
+            if not math.isfinite(imported_kwh):
+                imported_kwh = None
+    if imported_kwh is not None and imported_kwh >= IMPORT_CAP_KWH:
+        return 0.0
+    return rate
+
+
+def average_from_starts(rows, start, end):
+    """Tidsvägt snitt när (time_start, pris) täcker [start, end) i steg om 15 eller 60 minuter.
+    Ett hål, ett annat steg eller ett orimligt pris ger None. Då räknas månaden inte som noll."""
+    if end <= start:
+        return None
+    if getattr(start, "tzinfo", None) is None or getattr(end, "tzinfo", None) is None:
+        return None
+    parsed = []
+    for row in rows:
+        ts, price = row[0], row[1]
+        if ts is None or price is None or getattr(ts, "tzinfo", None) is None:
+            return None
+        try:
+            price = float(price)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(price):
+            return None
+        parsed.append((ts, price))
+    if not parsed:
+        return None
+    parsed.sort(key=lambda item: item[0])
+    if len({ts for ts, _ in parsed}) != len(parsed) or parsed[0][0] != start:
+        return None
+    if len(parsed) == 1:
+        # Ett ensamt pris täcker bara pågående kvart. En timme går inte att skilja från ett hål.
+        if (end - parsed[0][0]).total_seconds() <= 900:
+            return parsed[0][1]
+        return None
+    steps = [round((parsed[i + 1][0] - parsed[i][0]).total_seconds()) for i in range(len(parsed) - 1)]
+    if any(step not in (900, 3600) for step in steps) or any(step != steps[0] for step in steps):
+        return None
+    step, cursor, total = steps[0], start, 0.0
+    for ts, price in parsed:
+        if ts != cursor:
+            return None
+        interval_end = ts + timedelta(seconds=step)
+        piece_end = min(interval_end, end)
+        seconds = (piece_end - ts).total_seconds()
+        if seconds <= 0:
+            return None
+        total += price * seconds
+        cursor = interval_end
+        if cursor >= end:
+            break
+    if cursor < end:
+        return None
+    return total / (end - start).total_seconds()
+
+
+def discount_kr_per_kwh(conn, now):
+    """Elstöd per köpt kWh för batteriets plan. Först den kompletta serien i elpriser,
+    annars samma månadssnitt som ekonomisidan. Saknas båda blir avdraget 0, inte en gissning.
+    Köpt el över taket ger också 0."""
+    import nordpool
+    settings = nordpool.cost_settings()
+    if eligible_area(settings, now) is None:
+        return 0.0
+    start, end = month_to_date(now)
+    def _rollback():
+        rollback = getattr(conn, "rollback", None)
+        if rollback is not None:
+            rollback()
+
+    avg = None
+    try:
+        rows = conn.execute(text(
+            "SELECT time_start, sek_per_kwh FROM elpriser "
+            "WHERE time_start >= :a AND time_start < :b ORDER BY time_start"
+        ), {"a": start, "b": end}).fetchall()
+        avg = average_from_starts(rows, start, end)
+    except Exception:
+        _rollback()
+    if avg is None:
+        avg = spot_average(settings["area"], start, end)
+    if not rate_kr_per_kwh(avg):
+        return 0.0
+    imported = None
+    try:
+        imported, _coverage = grid_import(conn, start, end)
+    except Exception:
+        _rollback()
+        imported = None
+    return marginal_rate(settings, now, avg, imported)
+
+
 def estimate_kr(avg, imported_kwh):
     if avg is None or imported_kwh is None:
         return None
     return round(max(0, avg - THRESHOLD) * COVERED_SHARE * min(imported_kwh, IMPORT_CAP_KWH), 2)
+
+
+def rate_from_average(avg):
+    """kr/kWh the support pays on bought electricity. None when the average is unknown.
+    Zero when the month is at or under the threshold."""
+    if avg is None:
+        return None
+    try:
+        avg = float(avg)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(avg):
+        return None
+    return max(0.0, avg - THRESHOLD) * COVERED_SHARE
+
+
+def comfort_setpoint(comfort_c, saving_c, price, rate):
+    """Setpoint once this hour has already been chosen.
+
+    ``comfort_c`` is the temperature when comfort wins. ``saving_c`` is how far it
+    may fall to save electricity. The caller picked the hour from the raw hourly
+    prices; this only changes how far comfort yields. The support pays ``rate``
+    kr on every bought kWh, so a saved kWh is worth that much less and the drop
+    shrinks by ``rate / price``. No usable rate, or a missing price, leaves
+    ``saving_c``.
+    """
+    try:
+        comfort, saving = float(comfort_c), float(saving_c)
+    except (TypeError, ValueError):
+        return saving_c
+    if not (math.isfinite(comfort) and math.isfinite(saving)):
+        return saving_c
+    drop = comfort - saving
+    if drop <= 0 or rate is None or price is None:
+        return saving
+    try:
+        price_f, rate_f = float(price), float(rate)
+    except (TypeError, ValueError):
+        return saving
+    if not (math.isfinite(price_f) and math.isfinite(rate_f)) or rate_f <= 0 or price_f <= 0:
+        return saving
+    kept = max(0.0, price_f - rate_f) / price_f
+    return round(comfort - drop * kept, 1)
+
+
+_rate_cache = {}
+
+
+def cached_rate(settings, now, ttl_s=1800, average=None):
+    """kr/kWh for the month ``now`` falls in, or None when the support cannot apply
+    or the spot series is missing. A known rate is reused for ``ttl_s`` seconds.
+    A miss is reused for ten minutes so the control loop does not wait on the
+    network every minute."""
+    area = eligible_area(settings, now)
+    if area is None:
+        return None
+    month = now.astimezone(STOCKHOLM).date().replace(day=1)
+    key = (area, month)
+    hit = _rate_cache.get(key)
+    now_m = monotonic()
+    if hit and now_m - hit[0] < hit[2]:
+        return hit[1]
+    start, end = month_to_date(now)
+    try:
+        avg = (average or spot_average)(area, start, end)
+    except Exception:
+        avg = None
+    rate = rate_from_average(avg)
+    _rate_cache[key] = (now_m, rate, ttl_s if rate is not None else min(600.0, float(ttl_s)))
+    return rate
 
 
 def month_eligible(settings, month):
