@@ -2,6 +2,12 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## Kommande
+- **NIBE: varmvattenladdning syns som varmvatten, inte som husvärme.** Den lokala NIBE-drivrutinen läser nu pumpens driftprioritet
+  (register 1028, "Operating prioritisation"). Översiktens Värmepump-ruta skriver "varmvatten" och Varmvatten-rutan lyser när pumpen
+  laddar varmvatten, och driftläge-remsan på Värmepump-sidan visar det. Värmemodellen (värmekapaciteten) kan dessutom hoppa över
+  varmvattentimmarna, vilket den inte kunde för NIBE förut. Okänt värde eller saknat register ger "okänt", inte husvärme.
+
 ## 1.2.208 (2026-12-04)
 - **Inga falsklarm om att huvudloopen står still (#643, #716-#720).** Frös containern, sov datorn eller hoppade klockan
   (NTP) rapporterades det som ett stillestånd på en slumpmässig rad. Vakttråden mäter nu sitt eget varv med den monotona

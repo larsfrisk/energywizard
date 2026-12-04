@@ -75,7 +75,8 @@
         "compressor_frequency_hz": {"$ref": "#/$defs/num"}, "compressor_power_kw": {"$ref": "#/$defs/num"}, "compressor_power_w": {"$ref": "#/$defs/num"},
         "degree_minutes": {"$ref": "#/$defs/num"}, "electric_used_kwh_1h": {"$ref": "#/$defs/num"}, "heat_produced_kwh_1h": {"$ref": "#/$defs/num"},
         "hot_water_power_w": {"$ref": "#/$defs/num"}, "hot_water_boost_sample_at": {"$ref": "#/$defs/num"},
-        "operating_mode": {"type": ["string", "null"]}
+        "operating_mode": {"type": ["string", "null"]},
+        "operating_priority": {"type": ["integer", "null"]}, "hotwater_valve": {"type": ["integer", "null"]}
       },
       "patternProperties": {"^_": {}},
       "additionalProperties": true
