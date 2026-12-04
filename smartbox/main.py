@@ -214,6 +214,9 @@ car_drivers = house_config.build_car_drivers(house_cfg)
 charger_drivers = house_config.build_charger_drivers(house_cfg)
 physical_charger_drivers = house_config.build_physical_charger_drivers(house_cfg)
 default_car_per_charger = house_config.build_default_car_per_charger(house_cfg)
+_charger_vehicle_entities = house_config.charger_vehicle_entities(house_cfg)
+_car_names = {ev["id"]: (ev.get("name") or ev["id"]) for ev in (house_cfg.get("evs") or []) if ev.get("id")}
+_last_vehicle_sig = [None]
 def _build_or_null(name, build, null):
     """En felaktig inställning för en enhet (t.ex. fel port till NIBE:s lokala API) ska inte stoppa hela motorn i en
     omstartsloop: logga tydligt och kör vidare utan just den enheten."""
@@ -298,6 +301,13 @@ def _system_test_ctx():
         drv = physical_charger_drivers.get(ch.get("id")) or physical_charger_drivers.get(str(ch.get("id")))
         if drv is not None and ch.get("id") is not None:
             chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ev.get('name') or ev.get('id')})",
+                                       "connected": lambda st: charger_connected(st)}
+    for ch in house_cfg.get("chargers") or []:
+        if not isinstance(ch, dict) or ch.get("id") is None or str(ch["id"]) in chargers:
+            continue
+        drv = physical_charger_drivers.get(ch.get("id")) or physical_charger_drivers.get(str(ch.get("id")))
+        if drv is not None:
+            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ch['id']})",
                                        "connected": lambda st: charger_connected(st)}
     return {"house_cfg": house_cfg, "states": lambda: homeassistant._states_cache,
             "battery": None if isinstance(battery_driver, house_config.NullBatteryDriver) else
@@ -1595,6 +1605,17 @@ while True:
             ev_allocations = ev_handshake.resolve_charger_allocations(
                 physical_charger_connected, car_plugged, ev_allocations, default_car_per_charger
             )
+            if _charger_vehicle_entities:
+                # Entiteten namnger bilen. Den vinner över både hemmabilen i configen och handskakningens gissning.
+                _named = {pid: ev_handshake.car_id_from_name(homeassistant._get_raw_state(ent), _car_names)
+                          for pid, ent in _charger_vehicle_entities.items()}
+                ev_allocations = ev_handshake.apply_named_vehicles(ev_allocations, _named)
+                _vsig = tuple(sorted((str(pid), car or "") for pid, car in _named.items()))
+                if _last_vehicle_sig[0] is not None and _vsig != _last_vehicle_sig[0]:
+                    force_ev_plan_recalc = True
+                    _who = ", ".join(f"{pid}={car or 'ingen'}" for pid, car in _vsig)
+                    print(f"🔌 Laddboxens bil ändrades ({_who}). Räknar om laddplanen.")
+                _last_vehicle_sig[0] = _vsig
 
             car_charger_id = {}
             car_charger_data = {}

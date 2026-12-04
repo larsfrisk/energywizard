@@ -26,7 +26,10 @@ evs: []
 #                                      # laddfönster före avresan - färre start/stopp, något dyrare än split)
 #     charger:
 #       id: min_laddare
-#       driver: generic_charger      # eller t.ex. easee om du har en Easee-box
+#       driver: generic              # eller t.ex. easee om du har en Easee-box
+#       # vehicle_entity: input_text.laddbox_bil   # valfritt. Tillståndet är bilens id eller namn,
+#                                                  # och då gäller det i stället för bilen boxen ligger under.
+#                                                  # Tomt = ingen känd bil, ingen gissning.
 #       phases: 1                    # 1, 3, eller "auto" om laddaren kan fasväxla
 #       entities:
 #         status: sensor.min_laddare_status
@@ -37,6 +40,22 @@ evs: []
 #       #   service: chargeamps.set_max_current
 #       #   field: max_current             # fältet som får amperetalet
 #       #   data: {connector: 1}           # valfria fasta fält (t.ex. charge_point om du har flera boxar)
+
+# --- Laddboxar som inte hör till en bestämd bil (valfritt) ---
+# Samma fält som evs[].charger. vehicle_entity (eller car: bilens id, en fast koppling)
+# säger vilken bil som sitter i. Utan båda är boxen inte kopplad till någon bil.
+# chargers:
+#   - id: cc2_vanster
+#     driver: generic
+#     vehicle_entity: input_text.cc2_vanster_bil
+#     entities:
+#       status: sensor.cc2_connector_1_status_connector
+#       switch: switch.cc2_connector_1
+#   - id: cc2_hoger
+#     driver: generic
+#     vehicle_entity: input_text.cc2_hoger_bil
+#     entities:
+#       status: sensor.cc2_connector_2_status_connector
 
 # --- Värmepump (valfri) ---
 heat_pump:

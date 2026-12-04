@@ -59,3 +59,59 @@ def resolve_charger_allocations(
             break
         allocations[physical_id] = chosen if chosen is not None else "guest"
     return allocations
+
+
+# Tillstånd som inte namnger en bil. "unknown"/"unavailable" kommer sällan hit
+# (avläsningen gör dem till None) men en entitet kan ändå skriva orden själv.
+_UNNAMED = frozenset({
+    "", "none", "null", "unknown", "unavailable", "okand", "okänd",
+    "guest", "gast", "gäst", "ingen", "ingen bil", "okand bil", "okänd bil",
+    "tom", "-", "–", "n/a", "na",
+})
+
+
+def car_id_from_name(state, cars: dict[str, str]) -> str | None:
+    """Entitetens tillstånd till bilens id. Träff på id först, sedan namn.
+    Tomt, okänt eller ett namn som passar flera bilar ger None: då gissar vi inte."""
+    if state is None:
+        return None
+    key = str(state).strip().casefold()
+    if key in _UNNAMED:
+        return None
+    by_id = {}
+    for cid in cars:
+        by_id.setdefault(str(cid).strip().casefold(), cid)
+    if key in by_id:
+        return by_id[key]
+    by_name = {}
+    ambiguous = set()
+    for cid, name in cars.items():
+        nk = str(name or "").strip().casefold()
+        if not nk or nk in _UNNAMED:
+            continue
+        if nk in by_name and by_name[nk] != cid:
+            ambiguous.add(nk)
+        else:
+            by_name[nk] = cid
+    if key in ambiguous or key not in by_name:
+        return None
+    return by_name[key]
+
+
+def apply_named_vehicles(allocations: dict[str, str | None], named: dict[str, str | None]) -> dict[str, str | None]:
+    """Boxar i named följer entiteten, även när den är tom (None). En bil som
+    namnges på en box släpps från varje annan box. Samma bil på två entiteter
+    stannar på den första; den andra blir utan känd bil."""
+    out = dict(allocations)
+    claimed = set()
+    for pid, car in named.items():
+        if car and car in claimed:
+            out[pid] = None
+            continue
+        out[pid] = car
+        if car:
+            claimed.add(car)
+    for pid, car in list(out.items()):
+        if pid not in named and car in claimed:
+            out[pid] = None
+    return out
