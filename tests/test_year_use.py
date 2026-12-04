@@ -1,7 +1,8 @@
 """#603: årsförbrukning. En saknad månad är inte noll, och prognosen är ett spann."""
 from datetime import datetime
 
-from year_use import SWE, assemble, forecast_span, parse_history_csv, winters
+from year_use import (SWE, assemble, finish_part, forecast_span, grid_fraction, parse_history_csv, split_hot_water,
+                      value_samples, winters)
 
 
 def _year(year, values):
@@ -62,6 +63,87 @@ def test_vintern_visar_saknade_manader_som_null():
     assert [item["used_kwh"] for item in rows[0]["months"]] == [100.0, 110.0, 120.0, None, None]
 
 
+def _minute(month, price, ev=0, pump=0, other=0, hot=None, used=1000, bought=1000, sensor=True, dt=3600):
+    return {"month": month, "dt": dt, "used_w": used, "bought_w": bought, "price": price, "sensor": sensor,
+            "ev": ev, "pump": pump, "spa": 0, "other": other, "hot_water": hot}
+
+
+def test_varmvatten_tas_ur_ovrigt_och_pris_noll_ar_en_kostnad():
+    assert split_hot_water(1000, None) == (1000, None)
+    assert split_hot_water(1000, 400) == (600, 400)
+    assert split_hot_water(100, 400) == (0, 400)
+    assert grid_fraction(1000, 2500) == 1.0
+    out = value_samples([_minute((2026, 1), 0, other=1000, hot=400)])
+    assert out[(2026, 1)]["other"] == {"kwh": 0.6, "bought_kwh": 0.6, "cost_kr": 0.0}
+    assert out[(2026, 1)]["hot_water"]["kwh"] == 0.4
+    assert "hot_water" not in value_samples([_minute((2026, 1), 1, other=1000, hot=None)])[(2026, 1)]
+
+
+def test_elbilen_kostar_sin_billiga_timme_och_pumpen_sin_dyra():
+    samples = [
+        _minute((2026, 1), 0.5, ev=1000, other=None),
+        _minute((2026, 1), 3, pump=1000, other=None),
+    ]
+    out = value_samples(samples)[(2026, 1)]
+    assert out["ev"] == {"kwh": 1.0, "bought_kwh": 1.0, "cost_kr": 0.5}
+    assert out["pump"] == {"kwh": 1.0, "bought_kwh": 1.0, "cost_kr": 3.0}
+
+
+def test_saknat_pris_lamnar_kostnaden_tom_men_visar_kopt_el():
+    out = value_samples([
+        _minute((2026, 1), 1, ev=1000),
+        _minute((2026, 1), None, ev=1000),
+    ])[(2026, 1)]["ev"]
+    assert out["kwh"] == 2.0 and out["bought_kwh"] == 2.0 and out["cost_kr"] is None
+
+
+def test_lucka_i_loggen_gor_inte_kostnaden_for_lag():
+    out = value_samples([
+        _minute((2026, 1), 1, ev=1000, sensor=True),
+        _minute((2026, 1), None, ev=1000, sensor=False),
+    ])[(2026, 1)]["ev"]
+    assert out["kwh"] == 2.0 and out["bought_kwh"] is None and out["cost_kr"] is None
+
+
+def test_solel_hela_minuten_kostar_inget_aven_utan_pris():
+    out = value_samples([_minute((2026, 1), None, ev=1000, bought=0)])[(2026, 1)]["ev"]
+    assert out == {"kwh": 1.0, "bought_kwh": 0.0, "cost_kr": 0.0}
+
+
+def test_kostnadsfragan_tar_med_varmvatten_och_alla_delar():
+    import year_use
+    sql = year_use._valued_sql()
+    for part in ("ev", "pump", "spa", "other", "hot_water"):
+        assert f"'{part}'" in sql
+    assert "hot_water_power_w" in sql and "unexplained_w" in sql
+
+
+def test_aret_summerar_kostnad_och_tar_bort_varmvatten_fran_ovrigt():
+    meter = [(datetime(2026, 1, 1, tzinfo=SWE), 10.0, 4.0), (datetime(2026, 2, 1, tzinfo=SWE), 5.0, 5.0)]
+    parts = [
+        (datetime(2026, 1, 1, tzinfo=SWE), 2.0, None, 0.0, 1.0),
+        (datetime(2026, 2, 1, tzinfo=SWE), 1.0, None, 0.0, 1.0),
+    ]
+    valued = {
+        (2026, 1): {
+            "ev": {"kwh": 2.0, "bought_kwh": 1.0, "cost_kr": 0.5},
+            "other": {"kwh": 0.6, "bought_kwh": 0.6, "cost_kr": 1.2},
+            "hot_water": {"kwh": 0.4, "bought_kwh": 0.4, "cost_kr": 0.8},
+        },
+        (2026, 2): {
+            "ev": {"kwh": 1.0, "bought_kwh": 1.0, "cost_kr": None},
+            "other": {"kwh": 1.0, "bought_kwh": 1.0, "cost_kr": 2.0},
+        },
+    }
+    out = assemble(meter, parts, 2026, datetime(2026, 3, 2, tzinfo=SWE), valued=valued)
+    january = out["months"][0]
+    assert january["other_kwh"] == 0.6 and january["hot_water_kwh"] == 0.4
+    assert january["costs"]["ev"]["cost_kr"] == 0.5
+    assert out["months"][1]["other_kwh"] == 1.0 and out["months"][1]["hot_water_kwh"] is None
+    assert out["parts"]["other_kwh"] == 1.6 and out["parts"]["hot_water_kwh"] == 0.4
+    assert out["parts"]["costs"]["ev"]["cost_kr"] is None
+    assert out["parts"]["costs"]["hot_water"]["cost_kr"] == 0.8
+    assert finish_part(0, 0, 0, 0, 0, False) is None
 _HEAD = "manad;anvant_kwh;kopt_kwh;elbil_kwh;varmepump_kwh;varmvatten_kwh;spabad_kwh;ovrigt_kwh"
 
 
@@ -118,3 +200,20 @@ def test_inskrivet_tidigare_ar_bar_prognosen_och_noll_ar_ett_tal():
     assert july["bought_kwh"] == 0.0 and july["spa_kwh"] == 0.0 and july["source"] == "entered"
     assert out["months"][7]["source"] is None
     assert out["used_kwh"] == 1250.0
+
+
+def test_inskrivet_och_kostnad_tillsammans():
+    """En inskriven månad har ingen kostnad: årets kostnad blir tom i stället för för låg. Inskrivet varmvatten går före mätt."""
+    meter = [(datetime(2026, 2, 1, tzinfo=SWE), 10.0, 5.0)]
+    parts = [(datetime(2026, 2, 1, tzinfo=SWE), 2.0, None, 0.0, 1.0)]
+    valued = {(2026, 2): {"ev": {"kwh": 2.0, "bought_kwh": 1.0, "cost_kr": 0.5},
+                          "other": {"kwh": 0.6, "bought_kwh": 0.6, "cost_kr": 1.2},
+                          "hot_water": {"kwh": 0.4, "bought_kwh": 0.4, "cost_kr": 0.8}}}
+    history = [{"manad": "2026-01", "anvant_kwh": 50, "elbil_kwh": 10}, {"manad": "2026-02", "varmvatten_kwh": 0.5}]
+    out = assemble(meter, parts, 2026, datetime(2026, 3, 2, tzinfo=SWE), history, valued)
+    january, february = out["months"][0], out["months"][1]
+    assert january["source"] == "entered" and january["costs"] == {}
+    assert february["source"] == "mixed" and february["hot_water_kwh"] == 0.5 and february["other_kwh"] == 0.6
+    assert february["costs"]["ev"]["cost_kr"] == 0.5
+    assert out["parts"]["costs"]["ev"]["cost_kr"] is None                     # januari har elbilsenergi men ingen kostnad
+    assert out["parts"]["costs"]["other"]["cost_kr"] == 1.2

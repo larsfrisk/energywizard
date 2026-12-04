@@ -1289,12 +1289,28 @@ function yearUseHtml(d) {
       : `${fmt(d.forecast.low, 0, "")}–${fmt(d.forecast.high, 0, " kWh")}`)
     : "–";
   const cell = (v) => v == null ? "–" : fmt(v, 0, "");
+  const money = (cost) => {
+    if (!cost) return "";
+    const bits = [];
+    if (cost.bought_kwh != null) bits.push(fmt(cost.bought_kwh, 1, " köpt"));
+    if (cost.cost_kr != null) bits.push(fmt(cost.cost_kr, 2, " kr"));
+    return bits.length ? `<div class="note">${bits.join(" · ")}</div>` : "";
+  };
+  const partCell = (kwh, cost) => (kwh == null && !money(cost)) ? "–" : `${cell(kwh)}${money(cost)}`;
+  const partLabel = (kwh, cost) => {
+    if (kwh == null) return "–";
+    return fmt(kwh, 0, " kWh") + (cost && cost.cost_kr != null ? " · " + fmt(cost.cost_kr, 2, " kr") : "");
+  };
   const parts = d.parts || {};
+  const costs = parts.costs || {};
   const showHot = (d.months || []).some((m) => m.hot_water_kwh != null) || parts.hot_water_kwh != null;
-  const rows = (d.months || []).map((m) => `<tr>
+  const rows = (d.months || []).map((m) => {
+    const c = m.costs || {};
+    return `<tr>
     <td>${_MONTHS[m.month - 1]}</td><td>${cell(m.used_kwh)}</td><td>${cell(m.bought_kwh)}</td>
-    <td>${cell(m.ev_kwh)}</td><td>${cell(m.pump_kwh)}</td>${showHot ? `<td>${cell(m.hot_water_kwh)}</td>` : ""}
-    <td>${cell(m.spa_kwh)}</td><td>${cell(m.other_kwh)}</td><td>${m.source ? _YEAR_SOURCE[m.source] || "" : "–"}</td></tr>`).join("");
+    <td>${partCell(m.ev_kwh, c.ev)}</td><td>${partCell(m.pump_kwh, c.pump)}</td>${showHot ? `<td>${partCell(m.hot_water_kwh, c.hot_water)}</td>` : ""}
+    <td>${partCell(m.spa_kwh, c.spa)}</td><td>${partCell(m.other_kwh, c.other)}</td><td>${m.source ? _YEAR_SOURCE[m.source] || "" : "–"}</td></tr>`;
+  }).join("");
   const partKeys = ["ev_kwh", "pump_kwh", "spa_kwh", "other_kwh"].concat(showHot ? ["hot_water_kwh"] : []);
   const partSum = partKeys.reduce((s, k) => s + (parts[k] || 0), 0) || 1;
   const winterMark = (m) => m.source === "entered" ? " inskriven" : m.source === "mixed" ? " båda" : "";
@@ -1316,13 +1332,13 @@ function yearUseHtml(d) {
       ${statTile("Köpt", fmt(d.bought_kwh, 0, " kWh"))}
       ${statTile("Prognos för hela året", forecast, d.forecast ? "uppskattning" : "")}
     </div>
-    <div class="note" style="margin-top:8px">En månad utan uppgift är tom, inte noll. Uppmätt kommer från EnergyWizard. Inskriven kommer från fakturorna och går före mätningen i de fält som är ifyllda. Båda betyder att månaden har både mätning och inskrivna tal. Prognosen är en uppskattning: den jämför årets färdiga månader med samma månader tidigare år och visar lägsta och högsta.${written}</div>
+    <div class="note" style="margin-top:8px">En månad utan uppgift är tom, inte noll. Uppmätt kommer från EnergyWizard. Inskriven kommer från fakturorna och går före mätningen i de fält som är ifyllda. Båda betyder att månaden har både mätning och inskrivna tal. Prognosen är en uppskattning: den jämför årets färdiga månader med samma månader tidigare år och visar lägsta och högsta. Köpt el och kostnad per del följer priset de minuterna EnergyWizard mätte. Saknas priset är kostnaden tom. Varmvatten med egen mätare tas ur övrigt.${written}</div>
     <div style="margin-top:10px">
-      ${barRow("🚗 Elbil", (parts.ev_kwh || 0) / partSum * 100, fmt(parts.ev_kwh, 0, " kWh"))}
-      ${barRow("♨️ Värmepump", (parts.pump_kwh || 0) / partSum * 100, fmt(parts.pump_kwh, 0, " kWh"))}
-      ${showHot ? barRow("🚿 Varmvatten", (parts.hot_water_kwh || 0) / partSum * 100, fmt(parts.hot_water_kwh, 0, " kWh")) : ""}
-      ${barRow("🛁 Spabad", (parts.spa_kwh || 0) / partSum * 100, fmt(parts.spa_kwh, 0, " kWh"))}
-      ${barRow("❓ Övrigt", (parts.other_kwh || 0) / partSum * 100, fmt(parts.other_kwh, 0, " kWh"))}
+      ${barRow("🚗 Elbil", (parts.ev_kwh || 0) / partSum * 100, partLabel(parts.ev_kwh, costs.ev))}
+      ${barRow("♨️ Värmepump", (parts.pump_kwh || 0) / partSum * 100, partLabel(parts.pump_kwh, costs.pump))}
+      ${showHot ? barRow("🚿 Varmvatten", (parts.hot_water_kwh || 0) / partSum * 100, partLabel(parts.hot_water_kwh, costs.hot_water)) : ""}
+      ${barRow("🛁 Spabad", (parts.spa_kwh || 0) / partSum * 100, partLabel(parts.spa_kwh, costs.spa))}
+      ${barRow("❓ Övrigt", (parts.other_kwh || 0) / partSum * 100, partLabel(parts.other_kwh, costs.other))}
     </div>
     <div style="overflow-x:auto">
     <table style="width:100%;margin-top:12px;font-size:.85rem;border-collapse:collapse">
@@ -2394,6 +2410,9 @@ async function renderVarmepump() {
         <h2>🌡️ Rumsvärme</h2>
         <div class="note" style="margin-bottom:8px">Auto = AI:n styr efter elpriset (normalläget). Tvinga PÅ/AV håller tills du väljer Auto igen.</div>
         <div class="seg" id="heatseg">${["auto", "on", "off"].map(m => `<button data-m="${m}" class="${d.heat_mode === m ? "on" : ""}">${{ auto: "Auto", on: "Tvinga PÅ", off: "Tvinga AV" }[m]}</button>`).join("")}</div>
+        <h3 style="margin:14px 0 4px;font-size:15px">Hemma eller borta</h3>
+        <div class="note" style="margin-bottom:8px">${d.away_why === "manual" ? "Pumpen står i manuellt driftläge. Frostskyddet skickas inte till pumpen förrän det är av." : d.away_why === "shadow" ? "Skuggläge är på. Läget sparas, men börvärdena skickas inte." : "Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Hemma följer planen igen."}</div>
+        <div class="seg" id="awayseg">${[["home", "Hemma"], ["away", "Borta"]].map(([m, l]) => `<button data-m="${m}" class="${(d.away ? "away" : "home") === m ? "on" : ""}">${l}</button>`).join("")}</div>
       </div>
       <div class="card">
         <h2>🚿 Varmvatten</h2>
@@ -2426,6 +2445,7 @@ async function renderVarmepump() {
       <div class="note">Tomt = standard (en grad under dyrt-temperaturen och en över billigt-temperaturen). Tillåtet 15–25 °C. Innetemperaturen hålls ändå mellan golvet och maxgränsen.</div>
     </div>`;
   document.querySelectorAll("#heatseg button").forEach(b => b.onclick = () => postAction("api/home-action/heat", { value: b.dataset.m }).then(renderVarmepump));
+  document.querySelectorAll("#awayseg button").forEach(b => b.onclick = () => postAction("api/home-action/away", { value: b.dataset.m }).then(renderVarmepump));
   document.querySelectorAll("#hotwaterseg button").forEach(b => b.onclick = () => postAction("api/home-action/hotwater", { value: b.dataset.m }).then(renderVarmepump));
   api("api/hw-ml").then((r) => document.querySelectorAll("#hwmlseg button").forEach((b) => b.classList.toggle("on", b.dataset.hw === r.mode))).catch(() => {});
   document.querySelectorAll("#hwmlseg button").forEach((b) => b.onclick = async () => {
@@ -3171,9 +3191,13 @@ async function runDiscovery(ev, cached) {
   let html = "";
 
   const scannedAt = d.scanned_at ? new Date(d.scanned_at * 1000).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-  html += `<div class="card" style="margin-bottom:16px"><h2>🚗 <span>Bilar hittade i Home Assistant</span> (${d.cars.length})</h2>
+  html += `<div class="card" style="margin-bottom:16px"><h2>🚗 <span>${cached ? "Bilar i senaste skanningen" : "Bilar hittade i Home Assistant"}</span> (${d.cars.length})</h2>
     <div class="note"><span>${cached ? "Sparat skanningsresultat" : "Ny skanning"}</span>${scannedAt ? ` · ${esc(scannedAt)}` : ""}. <span>EnergyWizard använder bilarnas givare från house_config.yaml.</span></div>
     <button type="button" class="icobtn" id="rescanbtn" style="margin-top:8px">Skanna mitt Home Assistant</button>`;
+  // #604: ett sparat skanningsresultat kan vara gammalt (givare från första skanningen) och såg ut som bilarnas aktuella
+  // inställning. Bilarna som gäller står i rutan "Bilar i house_config.yaml" överst; den sparade skanningen fälls ihop.
+  if (cached && d.cars.length) html += `<details style="margin-top:10px"><summary>Visa bilarna från den sparade skanningen</summary>
+    <div class="note">Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Bilar i house_config.yaml överst.</div>`;
   d.cars.forEach((c, i) => {
     html += `<div class="note" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
       <label><input type="checkbox" class="car-pick" data-i="${i}" checked> <b data-noi18n>${esc(c.device_name)}</b></label> ${driverTag(c)}<br>
@@ -3184,6 +3208,7 @@ async function runDiscovery(ev, cached) {
       <div class="car-learned" data-i="${i}"></div>
     </div>`;
   });
+  if (cached && d.cars.length) html += `</details>`;
   if (!d.cars.length) html += `<div class="note">Inga bilar hittades.</div>`;
   html += `<div id="learned-other"></div></div>`;
 

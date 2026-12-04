@@ -42,7 +42,7 @@ jobs:
         with:
           name: numpy-legacy-${{ matrix.target }}
           path: numpy-legacy-*.json
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: error
   native-stack:
     strategy:
@@ -70,7 +70,7 @@ jobs:
         with:
           name: numpy-native-${{ matrix.target }}-${{ matrix.arch }}
           path: numpy-native-report.json
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: warn
       - name: Remove evaluation image tags
         if: always()
