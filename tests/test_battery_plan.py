@@ -6,7 +6,7 @@ import pytest
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "smartbox")))
 
-from battery_plan import optimize, blocks, simulate, live_charge_kw, command_power_w
+from battery_plan import optimize, blocks, simulate, live_charge_kw, command_power_w, apply_import_discount
 
 
 def _slots(prices, load=1.0, solar=None, ev=None):
@@ -170,6 +170,98 @@ def test_planvyn_och_tidslinjen_visar_batteriet():
     i_now = d["hours"].index(q.isoformat())
     assert lane["text"][i_now] == "Laddade 2.0 kW" and lane["text"][i_now + 3] == "Planerat: laddar ur"
     assert not any(l["key"] == "batteri" for l in build(now, {}, {}, {}, {}, {})["lanes"])
+
+
+def test_planen_drar_av_elstodet_fran_kopet_och_lamnar_forsaljningen(monkeypatch):
+    """plan_from_db använder avdraget på köpet. Säljpriset och spotpriset är desamma."""
+    from datetime import datetime, timedelta, timezone
+    import battery_plan
+    import electricity_support
+    import ha_solar_forecast
+    import learning
+    import nordpool
+    import plan_snapshot
+    import weather
+    now = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+    prices = [(now + timedelta(minutes=15 * i), 1.0 if i < 2 else 2.5) for i in range(4)]
+    seen = {}
+
+    class Rows:
+        def __init__(self, rows):
+            self.rows = rows
+        def fetchall(self):
+            return self.rows
+        def scalar(self):
+            return None
+
+    class Conn:
+        def execute(self, statement, params=None):
+            sql = str(statement)
+            if "ev_plan_slots" in sql or "battery_plan_slots" in sql or "sensor_log" in sql:
+                raise RuntimeError("saknas")
+            if "FROM elpriser" in sql:
+                return Rows(prices)
+            raise RuntimeError(sql)
+        def rollback(self):
+            return None
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    class Engine:
+        def connect(self):
+            return Conn()
+        def begin(self):
+            raise RuntimeError("ingen sparning")
+
+    def optimize_seen(slots, **kwargs):
+        seen["slots"] = slots
+        return optimize(slots, **kwargs)
+
+    monkeypatch.setattr(battery_plan, "optimize", optimize_seen)
+    monkeypatch.setattr(electricity_support, "discount_kr_per_kwh", lambda conn, moment: 0.30)
+    monkeypatch.setattr(nordpool, "full_buy_cost", lambda price, at=None: float(price) + 1.0)
+    monkeypatch.setattr(nordpool, "full_sell_income", lambda price: float(price))
+    monkeypatch.setattr(learning, "predict_base_load", lambda *args, **kwargs: 0.0)
+    monkeypatch.setattr(ha_solar_forecast, "power_at", lambda *args, **kwargs: None)
+    monkeypatch.setattr(weather, "get_weather_at", lambda *args, **kwargs: (0, 0, 0, 0))
+    monkeypatch.setattr(weather, "get_smart_solar_w", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(plan_snapshot, "capture", lambda *args, **kwargs: "plan-id")
+    result = battery_plan.plan_from_db(
+        Engine(), now, 40, {"capacity_kwh": 5, "reserve_soc": 10, "max_soc": 100, "max_power_w": 4000, "efficiency": 1},
+        {}, {"auto", "hold", "charge", "discharge"})
+    assert [slot["buy"] for slot in seen["slots"]] == pytest.approx([1.7, 1.7, 3.2, 3.2])
+    assert [slot["sell"] for slot in seen["slots"]] == pytest.approx([1.0, 1.0, 2.5, 2.5])
+    assert result["spot_now"] == pytest.approx(1.0)
+    assert result["rows"][0]["buy"] == pytest.approx(1.7)
+
+
+def test_elstod_gor_kop_och_salj_lonsamt_utan_att_flytta_timmarna():
+    """Köpet minskar med stödet, försäljningen är kvar på spot. Timmarna byter inte plats."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    stockholm = ZoneInfo("Europe/Stockholm")
+    now = datetime(2026, 12, 31, 20, tzinfo=stockholm)
+    prices = [1.0] * 8 + [1.4] * 8
+    slots = [{"t": now + timedelta(minutes=15 * i), "buy": price, "sell": price,
+              "load_kw": 0.0, "solar_kw": 0.0, "ev_kw": 0.0} for i, price in enumerate(prices)]
+    slots.append({"t": datetime(2027, 1, 1, 1, tzinfo=stockholm), "buy": 1.4, "sell": 1.4,
+                  "load_kw": 0.0, "solar_kw": 0.0, "ev_kw": 0.0})
+    common = dict(soc0_kwh=0.0, capacity_kwh=5.0, reserve_kwh=0.0, max_kwh=5.0,
+                  charge_kw=4.0, discharge_kw=4.0, eff=1.0, cycle_cost=0.50, switch_cost=0.0)
+    utan = optimize(slots[:-1], **common)
+    med_slots = apply_import_discount(slots, now, 0.30)
+    med = optimize(med_slots[:-1], **common)
+    assert "charge" not in [row["action"] for row in utan["rows"]]
+    assert "charge" in [row["action"] for row in med["rows"][:8]]
+    assert "discharge" in [row["action"] for row in med["rows"][8:]]
+    assert med_slots[0]["buy"] == pytest.approx(0.70)
+    assert med_slots[8]["buy"] == pytest.approx(1.10)
+    assert med_slots[8]["buy"] - med_slots[0]["buy"] == pytest.approx(0.40)
+    assert med_slots[0]["sell"] == 1.0 and med_slots[8]["sell"] == 1.4
+    assert med_slots[-1]["buy"] == 1.4 and med_slots[-1]["sell"] == 1.4
+    assert apply_import_discount(slots, now, 0) is slots
 
 
 def test_slitage_gor_sma_prisskillnader_olonsamma():

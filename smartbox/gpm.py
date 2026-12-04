@@ -25,6 +25,7 @@ import logger
 import notifier
 import ev_power
 import nordpool
+import electricity_support
 
 
 def _percentile(values, pct):
@@ -424,10 +425,19 @@ class GlobalPriorityManager:
         specs = _car_specs(state, car_ids)
 
         # --- 3. INITIERA MED RÄTT PRISLÄGE (Kostnadsoptimerat) ---
+        # Elstödet (#606) sänker värdet av en sparad kWh med samma belopp varje timme. Börvärdet
+        # på en redan dyr timme ger därför av mindre komfort. Vilken timme som är dyr bestäms
+        # ovan, av de oförändrade timpriserna.
+        cheap_t = float(state.get('temp_cheap', 22.0) or 22.0)
+        save_t = float(state.get('temp_expensive', 20.0) or 20.0)
+        if base_pump_mode == "CHEAP":
+            pump_target = cheap_t
+        else:
+            pump_target = electricity_support.comfort_setpoint(cheap_t, save_t, price, state.get("support_rate"))
         actions = {
             "spa_target": state.get('spa_low_temp', 15.0),
             "spa_eco": True,
-            "pump_target_temp": state.get('temp_cheap', 22.0) if base_pump_mode == "CHEAP" else state.get('temp_expensive', 20.0),
+            "pump_target_temp": pump_target,
             "water_target_temp": state.get('water_target_normal', 50.0) if base_pump_mode == "CHEAP" else (state.get('water_target_normal', 50.0) - 10.0),
             "pump_mode": base_pump_mode,
             "spa_solar_boost_active": False,
@@ -446,7 +456,11 @@ class GlobalPriorityManager:
         elif price_cmp < (dyn_limit + hysteresis):
             actions["log"].append(f"⏸️ Grundläge: Gråzon ({_pt}). Ligger kvar i läge '{base_pump_mode}'.")
         else:
-            actions["log"].append(f"🔴 Grundläge: Dyr el ({_pt} >= {dyn_limit + hysteresis:.2f} {symbol}). Värmepump styrs ner till sparläge.")
+            note = ""
+            if abs(pump_target - save_t) >= 0.05:
+                note = (f" Elstödet gör en sparad kWh värd mindre, så börvärdet blir {pump_target:.1f} °C "
+                        f"i stället för {save_t:.1f} °C. Timpriserna för schemat är desamma.")
+            actions["log"].append(f"🔴 Grundläge: Dyr el ({_pt} >= {dyn_limit + hysteresis:.2f} {symbol}). Värmepump styrs ner till sparläge.{note}")
 
         self.avg_net_history.append(avg_net)
         if len(self.avg_net_history) > 5:
@@ -979,9 +993,18 @@ class GlobalPriorityManager:
                     is_prisspik = True
                     
             if is_prisspik:
-                actions["spa_target"] = spa_normal_temp - 2.0
+                spa_save = spa_normal_temp - 2.0
+                spa_hold = electricity_support.comfort_setpoint(
+                    spa_normal_temp, spa_save, price, state.get("support_rate"))
+                actions["spa_target"] = spa_hold
                 actions["spa_eco"] = False
-                actions["log"].append(f"🛁 Prio 4 (SPA): Prisspik! Elpriset är högt. Sänker badet 2°C tillfälligt för att spara el.")
+                if abs(spa_hold - spa_save) >= 0.05:
+                    actions["log"].append(
+                        f"🛁 Prio 4 (SPA): Prisspik. Elstödet gör en sparad kWh värd mindre, "
+                        f"så badet sänks till {spa_hold:.1f} °C i stället för {spa_save:.1f} °C. "
+                        f"Timpriserna för schemat är desamma.")
+                else:
+                    actions["log"].append(f"🛁 Prio 4 (SPA): Prisspik! Elpriset är högt. Sänker badet 2°C tillfälligt för att spara el.")
             else:
                 # Standard Normaldrift - Håller badet varmt (inte Economy mode)
                 actions["spa_target"] = spa_normal_temp
@@ -1154,8 +1177,13 @@ class GlobalPriorityManager:
                     state.get('temp_expensive', 20.0), self.no_sensor_lowered_since, self.no_sensor_recover_until, now)
                 if why:
                     actions["pump_mode"] = mode
+                    asked = target
+                    if mode == "EXPENSIVE":
+                        target = electricity_support.comfort_setpoint(
+                            state.get('temp_cheap', 22.0), target, price, state.get("support_rate"))
                     actions["pump_target_temp"] = target
-                    actions["log"].append(f"🏠 Prio 5 (HUS): {why}")
+                    milder = f" Elstödet gör sänkningen mindre: börvärdet blir {target:.1f} °C." if mode == "EXPENSIVE" and abs(target - asked) >= 0.05 else ""
+                    actions["log"].append(f"🏠 Prio 5 (HUS): {why}{milder}")
 
         # --- Prio 5b: RUMSÅTERKOPPLING (2026-11-14) ---
         # En pump utan egen innegivare (t.ex. Thermia via Husdata) går på värmekurvan: börvärde 20 °C gav ~21,6-21,9 °C
@@ -1228,6 +1256,17 @@ class GlobalPriorityManager:
                 fb_sp, fb_why = fb_lo, f"Dyrt och huset har värme att ge av, {indoor_temp:.1f} °C inne"
             else:
                 fb_sp, fb_why = fb_floor, f"Dyrt, {indoor_temp:.1f} °C inne"
+            # Elstödet (#606) är lika många öre varje timme, så det flyttar inte vilka timmar som är dyra.
+            # Det gör en sparad kWh värd mindre, och börvärdet ger därför av mindre komfort. Golvet,
+            # tillsatsvakten och rampen nedan gäller fortfarande.
+            if (actions["pump_mode"] == "EXPENSIVE" and low2 >= fb_floor + 0.4
+                    and fb_sp < float(state.get("temp_cheap", 22.0) or 22.0)):
+                relaxed = electricity_support.comfort_setpoint(
+                    state.get("temp_cheap", 22.0), fb_sp, price, state.get("support_rate"))
+                if relaxed > fb_sp + 0.05:
+                    fb_why += (f". Elstöd: en sparad kWh är värd mindre, börvärdet blir {relaxed:.1f} °C "
+                               f"i stället för {fb_sp:.1f} °C")
+                    fb_sp = relaxed
             # Tillsatsvakt (2026-11-23, Emil: elpatronen gick i dyr el, ~150 kr på 9 dygn; utvidgad 2026-11-27 efter analys av
             # veckan: alla tillfällen hade börvärde 23-25 °C, beräknad framledning 50-55 mot verkliga 43-47 °C, gradminuter
             # mot -1190). Under golvet (hård stopp ovan) och vid solöverskott gäller den inte.
