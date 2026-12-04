@@ -211,6 +211,9 @@ def planning_kw(settings, direction):
     key = "charge_kw" if direction == "charge" else "discharge_kw"
     cap_key = "max_charge_w" if direction == "charge" else "max_discharge_w"
     cap = _positive_kw(settings, cap_key)
+    measured = settings.get("measured_" + key)         # nattens effekttest (battery_power_test.py), giltigt i 7 dygn
+    if measured:
+        return min(cap, float(measured)) if cap is not None else float(measured)
     if cap is not None:
         return cap
     learned = settings.get(key)
@@ -219,9 +222,16 @@ def planning_kw(settings, direction):
     return _positive_kw(settings, "max_power_w") or 5.0
 
 
-def apply(settings, model):
-    """Configens batteriinställningar + det inlärda som klarat kontrollerna."""
+def apply(settings, model, power_test=None, now=None):
+    """Configens batteriinställningar + det inlärda som klarat kontrollerna. power_test = senaste nattliga effekttestet
+    (battery_power_test.SETTING_RESULT): ett giltigt uppmätt värde går före det inlärda."""
     out = dict(settings)
+    if power_test:
+        import battery_power_test
+        for direction, key in (("charge", "measured_charge_kw"), ("discharge", "measured_discharge_kw")):
+            w = battery_power_test.measured_w(power_test, direction, now)
+            if w:
+                out[key] = w / 1000.0
     use = (model or {}).get("use") or {}
     for k in ("efficiency", "capacity_kwh"):
         if k in use:
