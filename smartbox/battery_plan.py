@@ -503,6 +503,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
     allow_export = _st.get("battery_allow_export", settings.get("allow_export", True)) is not False
     solar_mult, load_mult, terminal_pct = style_params(style)
     q0 = now.replace(minute=(now.minute // 15) * 15, second=0, microsecond=0)
+    use_lab_support = not comparison and _st.get("battery_support_arbitrage") is True
     support_rate = 0.0
     with engine.connect() as c:
         prices = c.execute(text("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= :a AND time_start < :b "
@@ -512,12 +513,13 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         except Exception:
             c.rollback()
             ev = []
-        try:
-            import electricity_support
-            support_rate = electricity_support.discount_kr_per_kwh(c, now)
-        except Exception:
-            c.rollback()
-            support_rate = 0.0
+        if not use_lab_support:
+            try:
+                import electricity_support
+                support_rate = electricity_support.discount_kr_per_kwh(c, now)
+            except Exception:
+                c.rollback()
+                support_rate = 0.0
     ev_kw = {t.replace(tzinfo=now.tzinfo) if t.tzinfo is None else t.astimezone(now.tzinfo): float(kw or 0) for t, kw in ev}
     hourly_price = {}
     for t, p in prices:
@@ -613,8 +615,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
                   grid_limit_kw=settings.get("grid_limit_kw"))
     balance = settings.get("balance_request") or {}
     support_credit = 0.0
-    if (not comparison and allow_export and complete_prices and not balance.get("request")
-            and _st.get("battery_support_arbitrage") is True):
+    if use_lab_support and allow_export and complete_prices and not balance.get("request"):
         import battery_support
         quote = battery_support.estimated_quote(engine, nordpool.cost_settings(), now)
         slots, support_credit = battery_support.apply_credit(slots, quote, now, command_kw, support_fuse_a)

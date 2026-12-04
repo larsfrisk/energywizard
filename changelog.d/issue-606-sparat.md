@@ -1,0 +1,1 @@
+- **Sparat räknar in elstödet (#606).** I en månad där stödet kan gälla läggs den uppskattade ersättningen för köpt el till på Sparat, som en egen del. Jämförelsen mot ett vanligt hushåll är densamma. Saknas spotpris räknas den månaden inte som noll. Timpriserna för styrningen ändras inte.

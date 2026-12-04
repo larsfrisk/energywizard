@@ -287,3 +287,115 @@ def test_manader_och_ar_fylls_av_bakgrundstraden_och_ar_pending_tills_dess(monke
     assert calls == ["money_rows", "daily_rows"]
     assert savings.history_cached() == ([], [])                          # fylld (tom historik är inte samma sak som inte beräknad)
     assert savings.history_buckets(*savings.history_cached(), "2026-11-27") == {"months": [], "years": []}
+
+
+def test_elstod_raknas_pa_kopt_el_under_taket_och_lamnar_luckor(monkeypatch):
+    """#606: 1 000 kWh à 0,225 kr är 225 kr. Över 5 000 kWh takar beloppet. Saknat spotpris är inte noll."""
+    from datetime import datetime
+    import electricity_support as es
+    import savings
+    now = datetime(2026, 12, 3, 15, 30, tzinfo=es.STOCKHOLM)
+    seen = []
+
+    def grid(conn, start, end):
+        seen.append((start, end))
+        month = start.astimezone(es.STOCKHOLM).month
+        return (6200.0 if month == 11 else 1000.0), 1.0
+
+    def avg(area, start, end):
+        assert area == "SE3"
+        if start.astimezone(es.STOCKHOLM).month == 11:
+            return None
+        return 1.75
+
+    monkeypatch.setattr(es, "grid_import", grid)
+    est = savings.support_estimate(object(), {"country": "SE", "area": "SE3"}, now, since="2026-11-01", average=avg)
+    assert est["na"] is False and est["pending"] is True
+    assert est["by_month"]["2026-11"] is None
+    assert est["month_kr"] == 225 and est["kr"] == 225 and est["kwh"] == 1000
+    dec_start, dec_end = es.month_to_date(now)
+    assert (dec_start, dec_end) in seen
+    nov = [w for w in seen if w[0].astimezone(es.STOCKHOLM).month == 11][0]
+    assert nov[0].astimezone(es.STOCKHOLM).day == 1 and nov[1].astimezone(es.STOCKHOLM).month == 12
+
+    def grid_cap(conn, start, end):
+        return 6200.0, 1.0
+
+    monkeypatch.setattr(es, "grid_import", grid_cap)
+    capped = savings.support_estimate(object(), {"country": "SE", "area": "SE4"}, now, since="2026-12-01", average=lambda *a: 1.75)
+    assert capped["kr"] == 1125 and capped["month_kr"] == 1125 and capped["kwh"] == 5000 and capped["pending"] is False
+    calls = []
+    monkeypatch.setattr(es, "grid_import", lambda *a, **k: calls.append(1) or (1, 1))
+    assert savings.support_estimate(object(), {"country": "CZ", "area": "SE3"}, now, average=lambda *a: 1.75) == {"na": True}
+    assert calls == []
+    early = savings.support_estimate(object(), {"country": "SE", "area": "SE3"}, datetime(2026, 12, 3, 12, tzinfo=es.STOCKHOLM),
+                                     since="2026-12-01", average=lambda *a: 1.75)
+    assert set(early["by_month"]) == {"2026-12"}
+
+
+def test_sparat_far_elstodet_utan_att_tajmningen_andras():
+    """Stödet är en egen post. saved_kr och den inskickade perioden är orörda. Idag får inget månadsbelopp."""
+    import savings
+    day = build_day("2026-12-03", 10.0, 1.0, 0.8)
+    periods = summarize_periods([day], "2026-12-03", {"saved_kr": 40.0, "kwh": 10, "paid_kr": 80, "pct": 10, "days": 4, "since": "2026-01-01"})
+    est = {"na": False, "partial": False, "pending": True, "kr": 450.0, "kwh": 2000, "month_kr": 225.0,
+           "by_month": {"2026-11": 225.0, "2026-12": None}}
+    stamped = savings.periods_with_support(periods, est)
+    assert periods["month"]["saved_kr"] == 2.0 and "support_kr" not in periods["month"]
+    assert stamped["month"]["saved_kr"] == 2.0 and stamped["month"]["support_kr"] == 225
+    assert stamped["all"]["saved_kr"] == 40 and stamped["all"]["support_kr"] == 450
+    assert "support_kr" not in stamped["today"] and "support_kr" not in stamped["week"]
+    assert stamped["support_pending"] is True
+    benefit = {"items": [{"key": "timing", "kr": 100, "kwh": 50}], "total_kr": 100, "since": "2026-01-01", "days": 3}
+    folded = savings.fold_support(benefit, est)
+    assert benefit["total_kr"] == 100 and benefit["items"] == [{"key": "timing", "kr": 100, "kwh": 50}]
+    assert [i["key"] for i in folded["items"]] == ["timing", "support"]
+    assert folded["items"][1]["kr"] == 450 and folded["total_kr"] == 550 and folded["support_pending"] is True
+    assert savings.fold_support(benefit, {"na": True}) is benefit
+    assert savings.periods_with_support(periods, {"na": False, "partial": True, "month_kr": 10, "kr": None, "pending": False})["all"]["saved_kr"] == 40
+    partial = savings.periods_with_support(periods, {"na": False, "partial": True, "month_kr": 10, "kr": None, "pending": False})
+    assert partial["month"]["support_kr"] == 10 and "support_kr" not in partial["all"]
+    zero = savings.periods_with_support(periods, {"na": False, "partial": False, "month_kr": 0, "kr": 0, "pending": False})
+    assert "support_kr" not in zero["month"] and "support_pending" not in zero
+    history = {"months": [{"key": "2026-11", "timing": {"saved_kr": 4, "days": 1}}, {"key": "2026-12", "timing": {"saved_kr": None, "days": 0}}],
+               "years": [{"key": "2026", "timing": {"saved_kr": 4, "days": 1}}]}
+    stamped_h = savings.history_with_support(history, est)
+    assert history["months"][0]["timing"] == {"saved_kr": 4, "days": 1}
+    assert stamped_h["months"][0]["timing"]["support_kr"] == 225
+    assert stamped_h["months"][1]["timing"]["support_pending"] is True and "support_kr" not in stamped_h["months"][1]["timing"]
+    assert stamped_h["years"][0]["timing"]["support_kr"] == 225 and stamped_h["years"][0]["timing"]["support_pending"] is True
+    assert savings.history_with_support({"months": [], "years": [], "pending": True}, est)["pending"] is True
+
+
+def test_total_nytta_raknar_in_elstodet_som_egen_post(monkeypatch):
+    """Stödet läggs sist och ingår i summan. Tajmning, solel och såld el är kvar med sina belopp."""
+    import datetime
+    import savings
+    monkeypatch.setattr(savings, "_support_cache", {"t": 0.0, "day": None, "val": None})
+    savings._benefit_cache.update(t=0.0, day=None, val=None)
+    savings._all_cache.update(t=0.0, day=None, val=None)
+    monkeypatch.setattr(savings, "all_time", lambda conn, today: {"saved_kr": 100.0, "kwh": 50.0, "days": 3, "since": "2026-01-01", "paid_kr": 1, "pct": 1})
+    monkeypatch.setattr(savings, "support_estimate", lambda *a, **k: {
+        "na": False, "partial": False, "pending": False, "kr": 225.4, "kwh": 1000, "month_kr": 225.4, "by_month": {"2026-11": 225.4}})
+
+    class R:
+        def __init__(self, rows): self.rows = rows
+        def fetchall(self): return self.rows
+        def fetchone(self): return self.rows[0] if self.rows else None
+
+    class Conn:
+        def execute(self, q, *a, **k):
+            sql = str(q)
+            if "date_trunc('hour'" in sql:
+                return R([(datetime.datetime(2026, 1, 1, 12), 10.0, 1.0)])
+            if "GREATEST(-net_power" in sql:
+                return R([(30.0, 20.0)])
+            return R([(12.0, 4.0, 7.0)])
+
+    import nordpool
+    monkeypatch.setattr(nordpool, "full_buy_cost", lambda p, h: 2.0)
+    b = savings.total_benefit(Conn(), "2026-11-27")
+    assert [i["key"] for i in b["items"]] == ["timing", "solar_self", "solar_sold", "support"]
+    assert b["items"][0]["kr"] == 100 and b["items"][-1]["kr"] == 225 and b["items"][-1]["kwh"] == 1000
+    assert b["total_kr"] == 375
+    assert savings.read_support("2026-11-27")["month_kr"] == 225.4

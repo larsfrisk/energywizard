@@ -57,6 +57,7 @@ def test_summer_does_not_start_a_quote_worker(monkeypatch):
 
 def test_live_planning_uses_credit_only_when_explicitly_enabled(monkeypatch):
     import battery_plan
+    import electricity_support
     import ew_settings
     import ha_solar_forecast
     import learning
@@ -65,6 +66,7 @@ def test_live_planning_uses_credit_only_when_explicitly_enabled(monkeypatch):
 
     prefs = {}
     monkeypatch.setattr(ew_settings, "load", lambda: dict(prefs))
+    monkeypatch.setattr(electricity_support, "discount_kr_per_kwh", lambda *args: 0.30)
     monkeypatch.setattr(learning, "predict_base_load", lambda *args: 0)
     monkeypatch.setattr(ha_solar_forecast, "power_at", lambda *args: 0)
     monkeypatch.setattr(battery_plan, "_charge_samples", lambda *args: [])
@@ -86,7 +88,7 @@ def test_live_planning_uses_credit_only_when_explicitly_enabled(monkeypatch):
     prefs["battery_support_arbitrage"] = True
     conditional = battery_plan.plan_from_db(*inputs, support_fuse_a=25)
     quote.assert_called_once()
-    assert ordinary["rows"][0]["buy"] == 3.55
+    assert ordinary["rows"][0]["buy"] == pytest.approx(3.55 - 0.30)
     assert conditional["rows"][0]["buy"] == pytest.approx(3.55 - 1.024)
     assert conditional["support_credit_kr_per_kwh"] == 1.024
     prefs["battery_allow_export"] = False

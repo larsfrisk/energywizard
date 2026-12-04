@@ -69,6 +69,7 @@ import saj_shadow        # SAJ H2: skuggrecept, skriver inga register (#395)
 import alphaess_shadow   # AlphaESS SMILE: skuggrecept, skriver inga register (#395)
 import foxess_shadow     # FoxESS H3: skuggrecept, skriver inga register (#395)
 import deye_shadow       # Deye hybrid och Sunsynk: skuggrecept, skriver inga register (#395)
+import zendure_shadow    # Zendure Solarflow: skuggrecept, skriver ingenting (#395)
 import battery_limits
 import ew_journal
 import battery_commands
@@ -2412,6 +2413,7 @@ while True:
                 'support_rate': support_rate,   # kr/kWh, elstöd (#606). Saknas: komfortavvägningen är som förut.
                 'heat_feedback': _ew_settings.get("heat_feedback", "av"), 'heat_feedback_boost': float(_ew_settings.get("heat_feedback_boost", 1.0) or 1.0),
                 'heat_feedback_min_sp': _ew_settings.get("heat_feedback_min_sp"), 'heat_feedback_max_sp': _ew_settings.get("heat_feedback_max_sp"),
+                'heat_lead_minutes': _ew_settings.get("heat_lead_minutes"), 'heat_lead_up_minutes': _ew_settings.get("heat_lead_up_minutes"),
                 'heat_ramp_minutes': _ew_settings.get("heat_ramp_minutes"), 'heat_ramp_step': _ew_settings.get("heat_ramp_step"), 'heat_ramp_step_cold': _ew_settings.get("heat_ramp_step_cold"),
                 'indoor_sensors_missing': indoor_sensors_missing, 'heat_missing_min_sp': _ew_settings.get("heat_missing_min_sp"),
                 'outdoor_avg_5d': _cached_outdoor_avg_5d,  # FIX: saknades → is_summer var alltid False (dött sommarläge)
@@ -2626,6 +2628,10 @@ while True:
                     if _deye:
                         gpm_actions["log"].append(f"🔋 (BATTERI): {_deye}")
                         print(f"🔋 {_deye}")
+                    _zendure = zendure_shadow.observation((house_cfg.get("battery") or {}).get("shadow_recipe"), _bstate, battery_cfg)
+                    if _zendure:
+                        gpm_actions["log"].append(f"🔋 (BATTERI): {_zendure}")
+                        print(f"🔋 {_zendure}")
                     battery_driver.set_balancing(_bdec.get("rule") == "balance")
                     if battery_control.keepalive_allowed(_bdec.get("rule"), _battery.get("last")) and not system_test.active():
                         battery_driver.refresh()       # håller pågående tvångsladdning och reservnivåns håll vid liv (Solis RC m.fl.)

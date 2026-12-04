@@ -34,12 +34,21 @@ def test_ekonomisidans_api_bygger_svaret(monkeypatch):
     mod.ENGINE = engine
     monkeypatch.setattr(mod, "_latest_row", lambda c: {"price": 1.5})
     monkeypatch.setattr(mod, "_price_24h", lambda c: None)
+    import time
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
     import savings
     monkeypatch.setattr(savings, "money_rows", lambda c, days=40: [])
     monkeypatch.setattr(savings, "daily_rows", lambda c, days=40: [])
     # Pengarna sedan start läses i en bakgrundstråd (savings.cached) och sidan visar det som är cachat. Fyll cachen så att testet inte beror på tråden.
-    monkeypatch.setattr(savings, "_money_cache", {"t": 0.0, "day": None, "val": dict(savings._money_total([]), since=None)})
-    monkeypatch.setattr(savings, "_all_cache", {"t": 0.0, "day": None, "val": dict(savings._summary([]), since=None)})     # samma för tiden sedan start
+    now_t = time.time()
+    today = datetime.now(ZoneInfo("Europe/Stockholm")).date().isoformat()
+    monkeypatch.setattr(savings, "_money_cache", {"t": now_t, "day": today, "val": dict(savings._money_total([]), since=None)})
+    monkeypatch.setattr(savings, "_all_cache", {"t": now_t, "day": today, "val": dict(savings._summary([]), since=None)})
+    monkeypatch.setattr(savings, "_benefit_cache", {"t": now_t, "day": today, "val": {"items": [{"key": "timing", "kr": 0, "kwh": 0}], "total_kr": 0, "days": 0}})
+    monkeypatch.setattr(savings, "_hist_cache", {"t": now_t, "day": today, "money": [], "timing": []})
+    monkeypatch.setattr(savings, "_support_cache", {"t": now_t, "day": today, "val": {"na": True}})
+    monkeypatch.setattr(savings, "_refresh", {"running": False})
     out = asyncio.run(mod.api_economy())
     assert out["ok"] is True and out["price"] == 1.5 and "money" in out and "timing" in out
     assert out["money"]["all"]["days"] == 0 and out["money"]["all"]["since"] is None
@@ -158,3 +167,45 @@ def test_live_support_switch_is_separate_owner_only_and_defaults_off(monkeypatch
     assert asyncio.run(mod.api_battery_plan_settings_save(request))["ok"]
     assert store == {"battery_support_arbitrage": True}
     assert asyncio.run(mod.api_battery_plan_settings())["support_arbitrage"] is True
+
+
+def test_elstod_ligger_pa_sparat_och_inte_pa_rakningen(monkeypatch):
+    """#606: månad och totalt får stödets kronor. Köpt, sålt och netto är elräkningen och rörs inte."""
+    import time
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    import savings
+
+    mod = _app()
+    conn = MagicMock()
+    conn.execute.return_value.fetchall.return_value = []
+    engine = MagicMock()
+    engine.connect.return_value.__enter__.return_value = conn
+    mod.ENGINE = engine
+    monkeypatch.setattr(mod, "_latest_row", lambda c: {"price": 1.5})
+    monkeypatch.setattr(mod, "_price_24h", lambda c: None)
+    monkeypatch.setattr(savings, "money_rows", lambda c, days=40: [])
+    monkeypatch.setattr(savings, "daily_rows", lambda c, days=40: [])
+    now_t = time.time()
+    today = datetime.now(ZoneInfo("Europe/Stockholm")).date().isoformat()
+    monkeypatch.setattr(savings, "_money_cache", {"t": now_t, "day": today, "val": dict(savings._money_total([]), since=None)})
+    monkeypatch.setattr(savings, "_all_cache", {"t": now_t, "day": today, "val": {"saved_kr": 12.0, "kwh": 10, "paid_kr": 80, "pct": 10, "days": 2, "since": "2026-11-01"}})
+    monkeypatch.setattr(savings, "_benefit_cache", {"t": now_t, "day": today, "val": {"items": [], "total_kr": 12, "days": 2}})
+    monkeypatch.setattr(savings, "_hist_cache", {"t": now_t, "day": today, "money": [
+        {"day": "2026-11-02", "bought_kwh": 1, "cost": 2, "sold_kwh": 0, "income": 0, "net": 2}], "timing": []})
+    monkeypatch.setattr(savings, "_support_cache", {"t": now_t, "day": today, "val": {
+        "na": False, "partial": False, "pending": True, "kr": 450.0, "kwh": 2000.0, "month_kr": 225.0,
+        "by_month": {"2026-11": 225.0, "2026-12": None}}})
+    monkeypatch.setattr(savings, "_refresh", {"running": False})
+    out = asyncio.run(mod.api_economy())
+    assert out["money"]["month"]["net"] == 0 and out["money"]["all"]["net"] == 0
+    assert out["timing"]["month"]["saved_kr"] == 0 and out["timing"]["month"]["support_kr"] == 225
+    assert out["timing"]["all"]["saved_kr"] == 12 and out["timing"]["all"]["support_kr"] == 450
+    assert "support_kr" not in out["timing"]["today"] and "support_kr" not in out["timing"]["week"]
+    assert out["timing"]["support_pending"] is True
+    months = {b["key"]: b for b in out["history"]["months"]}
+    if "2026-11" in months:
+        assert months["2026-11"]["timing"]["support_kr"] == 225
+    if "2026-12" in months:
+        assert months["2026-12"]["timing"].get("support_kr") is None
+        assert months["2026-12"]["timing"]["support_pending"] is True

@@ -25,7 +25,8 @@ Schema (v1), alla fält är valfria för korten:
            buy är köpt el inklusive avgifter, sell är såld el, saved är sparat genom
            tajmning mot ett vanligt hushåll, bat är sparat mot batteriet i
            självförbrukning (null utan jämförelse). En period utan dagar är null, inte noll.
-           Ingen period för sedan start.
+           Ingen period för sedan start. support på månaden är uppskattat elstöd i kronor
+           när det kan gälla (#606). Idag och 7 dagar har inte fältet. Noll skrivs inte ut.
   solar    {w, today_kwh, tomorrow_kwh}  produktion nu och prognos i planfönstret (#558), eller null
   batt     {soc, w, plan, plan_kw}   laddnivå, effekt och plan (charge/hold/discharge/export/...), eller null
   bath     null, eller (#558): {water, water_set, spa, spa_set, in_bath, next, until, heat}
@@ -234,6 +235,19 @@ def pack_economy(money, timing, battery):
     return {k: one(k) for k in ("today", "week", "month")}
 
 
+def with_month_support(eco, month_kr):
+    """Månaden får support. Idag och 7 dagar ändras inte. Noll och None lägger inte till fältet."""
+    try:
+        kr = float(month_kr)
+    except (TypeError, ValueError):
+        return eco
+    if not eco or not kr or kr != kr or abs(kr) == float("inf"):
+        return eco
+    month = dict(eco.get("month") or {})
+    month["support"] = round(kr, 2)
+    return {**eco, "month": month}
+
+
 def load_economy(conn, today, tz, battery_cfg):
     """Samma formler som Ekonomisidan och appens jämförelse mot självförbrukning.
     Anropar inte savings.all_time: sedan start hör inte till kortet."""
@@ -381,5 +395,17 @@ def entities(engine):
         bath = bath_view(now_b, row, ew_settings.get("spa_bath_windows"), mode, spa_set, spa_bath.PLAN_AHEAD_H)
     except Exception:
         bath = None
+    try:
+        import savings
+        import electricity_support
+        now_s = datetime.now(electricity_support.STOCKHOLM)
+        settings = nordpool.cost_settings()
+        est = savings.read_support(now_s.date().isoformat())
+        if est and est.get("month_kr"):
+            eco = with_month_support(eco, est["month_kr"])
+        if electricity_support.eligible_area(settings, now_s):
+            savings.kick_support(engine, settings, now_s, only_current=True)
+    except Exception:
+        pass
     state, attrs = build(flow, pc, unit=nordpool.cost_settings()["symbol"], row=row, cfg=cfg, pump_w=pump_w, economy=eco, bath=bath)
     return {ENTITY: (state, attrs)}
