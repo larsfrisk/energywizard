@@ -92,6 +92,43 @@ def test_borta_visar_varfor_borvardet_inte_skickas():
     assert mqtt_bridge.away_block({}, False) == ""
     assert mqtt_bridge.away_block({}, True) == "shadow"
     assert mqtt_bridge.away_block({"pump_smart_mode": "manual"}, True) == "manual"
+def test_varmens_lage_som_vaeljare_i_ha():
+    """#557: Värme-kortet visar Auto, Varm och Sänkt från samma överstyrning som appen."""
+    topic, p = mqtt_bridge.heat_select_payload()
+    assert topic == "homeassistant/select/energywizard/energywizard_heat_mode/config"
+    assert p["options"] == ["Auto", "Varm", "Sänkt"] and p["default_entity_id"] == "select.energywizard_heat_mode"
+    assert p["command_topic"] == "energywizard/select/heat/set" and p["json_attributes_topic"] == "energywizard/select/heat/attributes"
+    json.dumps(p)
+    assert mqtt_bridge.heat_mode({}) == "Auto"
+    assert mqtt_bridge.heat_mode({"heat": "on"}) == "Varm"
+    assert mqtt_bridge.heat_mode({"heat": "off"}) == "Sänkt"
+    assert mqtt_bridge.heat_mode({"heat": "något annat"}) == "Auto"
+
+
+def test_varmeknapparna_satter_samma_overstyrning_som_appen():
+    got = {}
+    assert mqtt_bridge.apply_heat_mode("Varm", got.__setitem__) and got["heat"] == "on"
+    got.clear()
+    assert mqtt_bridge.apply_heat_mode("Sänkt", got.__setitem__) and got["heat"] == "off"
+    got.clear()
+    assert mqtt_bridge.apply_heat_mode("Auto", got.__setitem__) and got["heat"] == "auto"
+    got.clear()
+    assert mqtt_bridge.apply_heat_mode("Hemma", got.__setitem__) is False and got == {}
+
+
+def test_varme_visar_varfor_laget_inte_nar_pumpen():
+    assert mqtt_bridge.heat_block({}, False) == ""
+    assert mqtt_bridge.heat_block({}, True) == "shadow"
+    assert mqtt_bridge.heat_block({"pump_smart_mode": "manual"}, True) == "manual"     # manuellt läge vinner över skuggan
+
+
+def test_varmens_valjare_finns_bara_nar_pumpen_ar_pa(tmp_path, monkeypatch):
+    path = tmp_path / "house.yaml"
+    path.write_text("house_id: test\nheat_pump:\n  enabled: false\n", encoding="utf-8")
+    monkeypatch.setattr(mqtt_bridge, "_HOUSE_CFG", str(path))
+    assert mqtt_bridge.heat_enabled() is False
+    path.write_text("house_id: test\nheat_pump:\n  enabled: true\n  driver: generic_climate\n", encoding="utf-8")
+    assert mqtt_bridge.heat_enabled() is True
 
 
 def test_kommandot_skrivs_i_historiken_med_vem():
@@ -121,3 +158,5 @@ def test_kommandot_skrivs_i_historiken_med_vem():
 
     mqtt_bridge.remember_command("Hemma eller borta: Borta", fake_db)
     assert ("Home Assistant", "Hemma eller borta: Borta") in [r[1] for r in rows if r[1]]
+    mqtt_bridge.remember_command("Värme: Varm", fake_db)
+    assert ("Home Assistant", "Värme: Varm") in [r[1] for r in rows if r[1]]
