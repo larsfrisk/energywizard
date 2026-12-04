@@ -291,6 +291,15 @@
    "x-evidence": "golden",
    "x-covered-by-scenarios": true
   },
+  "support_rate": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "description": "Elstöd i kr/kWh. Dras av när värmen eller spabadet väger komfort mot kostnaden för en redan vald timme (#606). Null när stödet inte gäller. Timpriserna som väljer timmen ändras inte.",
+   "x-covered-by-scenarios": true
+  },
   "sun_day": {
    "type": "object",
    "required": [

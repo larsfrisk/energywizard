@@ -1,0 +1,2 @@
+- **Kostnad per del och varmvatten på årets förbrukning (#603).** Elbil, värmepump, spabad, varmvatten och övrigt visar köpt el och vad den kostade de minuterna. Saknas priset är kostnaden tom. Varmvatten kommer från sin egen mätare och tas ur övrigt.
+- **Värmepumpens driftläge syns igen.** Sidan frågade motorn, men frågan hade tappat bort sig när årsförbrukningen lades till.

@@ -88,6 +88,8 @@ def decide(s, cfg, supported=frozenset({"auto"})):
         txt = "Samarbete: batteriet styrs av ett annat system (t.ex. växelriktarens BESS eller Predbat)."
         if soc is not None:
             txt += f" EnergyWizard läser det ({soc:.0f} %) och räknar med det, men skriver aldrig."
+        # #714: samarbete är standard, så den som väntat sig att EnergyWizard styr ska se hur man slår på det.
+        txt += " Ska EnergyWizard styra batteriet: sätt control: styr under battery i house_config.yaml (gärna i skuggläge först)."
         return {"intent": None, "power_w": None, "rule": "samarbete", "reason": txt}
 
     symbol = s.get("currency_symbol", "kr")

@@ -67,3 +67,57 @@ def test_knapparna_sätter_samma_overstyrningar_som_appen():
     assert got["tesla_hold"] == "off" and got["tesla_force_amps"] == "0" and got["force_ev_recalc"] == "true"
     got.clear()
     assert mqtt_bridge.apply_car_mode("tesla", "Köp en ny bil", 16, got.__setitem__) is False and got == {}      # okänt: ingenting ändras
+
+
+def test_hemma_eller_borta_som_vaeljare_i_ha():
+    """#557: Hemmet och Värme visar Hemma och Borta från samma inställning som appen."""
+    topic, p = mqtt_bridge.away_select_payload()
+    assert topic == "homeassistant/select/energywizard/energywizard_away_mode/config"
+    assert p["options"] == ["Hemma", "Borta"] and p["default_entity_id"] == "select.energywizard_away_mode"
+    assert p["command_topic"] == "energywizard/select/away/set" and p["json_attributes_topic"] == "energywizard/select/away/attributes"
+    json.dumps(p)
+    assert mqtt_bridge.away_label(False) == "Hemma" and mqtt_bridge.away_label(True) == "Borta"
+
+
+def test_bortaknapparna_satter_samma_installning_som_appen():
+    got = []
+    assert mqtt_bridge.apply_away_mode("Borta", got.append) and got == [True]
+    got.clear()
+    assert mqtt_bridge.apply_away_mode("Hemma", got.append) and got == [False]
+    got.clear()
+    assert mqtt_bridge.apply_away_mode("Varm", got.append) is False and got == []
+
+
+def test_borta_visar_varfor_borvardet_inte_skickas():
+    assert mqtt_bridge.away_block({}, False) == ""
+    assert mqtt_bridge.away_block({}, True) == "shadow"
+    assert mqtt_bridge.away_block({"pump_smart_mode": "manual"}, True) == "manual"
+
+
+def test_kommandot_skrivs_i_historiken_med_vem():
+    from contextlib import contextmanager
+    rows = []
+
+    class Cur:
+        def execute(self, sql, args=None):
+            rows.append((sql, args))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    class Conn:
+        def cursor(self):
+            return Cur()
+
+        def commit(self):
+            rows.append(("commit", None))
+
+    @contextmanager
+    def fake_db():
+        yield Conn()
+
+    mqtt_bridge.remember_command("Hemma eller borta: Borta", fake_db)
+    assert ("Home Assistant", "Hemma eller borta: Borta") in [r[1] for r in rows if r[1]]

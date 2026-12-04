@@ -12,6 +12,12 @@ marginal över HEALTHCHECK:ens 10) och ingen uppgift är markerad som upptagen, 
 huvudtråden står (fil, rad och funktion, aldrig värden) och, när livstecknet kommer tillbaka, att det löst sig. Den
 startar inte om något: en omstart kan ge loopar om orsaken är Home Assistant eller databasen, och först när vi sett hur
 ofta det händer på riktigt går det att bestämma om och hur en omstart ska ske.
+
+Paus och klockhopp (#643, #716-#720): stod hela processen still (containern frystes, datorn sov, en virtuell maskin
+pausades) eller hoppade klockan fram (NTP rättar en dator utan batteriklocka) ser livstecknet gammalt ut fast loopen
+aldrig fastnade, och "var den står" blir en slumpmässig rad (heartbeat.beat, get_db, update_states ...). Vakttråden mäter
+därför sitt eget varv med den monotona klockan: kom den själv inte till tals i tid, eller gick väggklockan ett annat
+steg än den monotona, hoppas den kontrollen över. Ett riktigt stillestånd syns ändå i nästa varv, 30 s senare.
 """
 from __future__ import annotations
 
@@ -26,6 +32,7 @@ PATH = os.environ.get("EW_HEARTBEAT_FILE", "/tmp/ew_heartbeat.json")
 MAX_AGE_S = 600           # ett varv tar normalt några sekunder; tio minuter utan livstecken är inte normalt
 STALL_S = 900             # vakttråden rapporterar först efter så här länge (marginal över HEALTHCHECK:ens MAX_AGE_S)
 WATCH_EVERY_S = 30
+JUMP_S = 60               # väggklockan och den monotona klockan får skilja så här mycket per varv innan det räknas som hopp
 _LIBRARY = ("/site-packages/", "/lib/python")
 
 
@@ -92,15 +99,35 @@ def _main_frame():
     return sys._current_frames().get(threading.main_thread().ident)
 
 
+def paused(d_wall: float, d_mono: float, every_s: float = WATCH_EVERY_S, jump_s: float = JUMP_S) -> bool:
+    """Ett vaktvarv som tog d_wall s på väggklockan och d_mono s på den monotona: stod processen still (varvet tog långt
+    mer än every_s) eller hoppade väggklockan (de två skiljer mer än jump_s)? Då säger livstecknets ålder inget om loopen."""
+    return d_mono > every_s + jump_s or abs(d_wall - d_mono) > jump_s
+
+
 def watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = WATCH_EVERY_S, path: str | None = None,
-          clock=time.time, sleep=time.sleep, main_frame=_main_frame, stop=lambda: False) -> None:
+          clock=time.time, sleep=time.sleep, main_frame=_main_frame, stop=lambda: False, mono=None) -> None:
     """Se efter livstecknet tills stop() är sann. on_stall({text, where, stack}) en gång per stillestånd, on_recover(text) när
-    det löst sig. Fel i anropen eller i själva kontrollen får aldrig fälla vakttråden."""
+    det löst sig. Fel i anropen eller i själva kontrollen får aldrig fälla vakttråden. mono (time.monotonic): hoppa över
+    kontrollen efter en paus eller ett klockhopp (paused())."""
     stalled = False
+    prev = None
+    if mono is not None:
+        try:
+            prev = (clock(), mono())
+        except Exception:
+            prev = None
     while not stop():
         sleep(every_s)
         try:
-            ok, text = status(now=clock(), path=path, max_age=stall_s)
+            now = clock()
+            if mono is not None:
+                cur = (now, mono())
+                skip = prev is not None and paused(cur[0] - prev[0], cur[1] - prev[1], every_s)
+                prev = cur
+                if skip:
+                    continue
+            ok, text = status(now=now, path=path, max_age=stall_s)
             if not ok and not stalled:
                 stalled = True
                 where, stack = describe_stack(main_frame())
@@ -117,7 +144,8 @@ def start_watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: fl
     """Startar vakttråden (daemon). Skriver ett färskt livstecken först, så att en fil från en tidigare process (omstart i samma
     container) inte räknas som ett stillestånd direkt."""
     beat("start")
-    t = threading.Thread(target=watch, args=(on_stall, on_recover, stall_s, every_s), name="ew-heartbeat-watch", daemon=True)
+    t = threading.Thread(target=watch, args=(on_stall, on_recover, stall_s, every_s), kwargs={"mono": time.monotonic},
+                         name="ew-heartbeat-watch", daemon=True)
     t.start()
     return t
 
