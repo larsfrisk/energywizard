@@ -2407,6 +2407,7 @@ while True:
                 'support_rate': support_rate,   # kr/kWh, elstöd (#606). Saknas: komfortavvägningen är som förut.
                 'heat_feedback': _ew_settings.get("heat_feedback", "av"), 'heat_feedback_boost': float(_ew_settings.get("heat_feedback_boost", 1.0) or 1.0),
                 'heat_feedback_min_sp': _ew_settings.get("heat_feedback_min_sp"), 'heat_feedback_max_sp': _ew_settings.get("heat_feedback_max_sp"),
+                'heat_lead_minutes': _ew_settings.get("heat_lead_minutes"), 'heat_lead_up_minutes': _ew_settings.get("heat_lead_up_minutes"),
                 'heat_ramp_minutes': _ew_settings.get("heat_ramp_minutes"), 'heat_ramp_step': _ew_settings.get("heat_ramp_step"), 'heat_ramp_step_cold': _ew_settings.get("heat_ramp_step_cold"),
                 'indoor_sensors_missing': indoor_sensors_missing, 'heat_missing_min_sp': _ew_settings.get("heat_missing_min_sp"),
                 'outdoor_avg_5d': _cached_outdoor_avg_5d,  # FIX: saknades → is_summer var alltid False (dött sommarläge)

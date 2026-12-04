@@ -704,6 +704,22 @@
    ],
    "x-evidence": "main-code",
    "x-covered-by-scenarios": true
+  },
+  "heat_lead_minutes": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "x-covered-by-scenarios": true
+  },
+  "heat_lead_up_minutes": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "x-covered-by-scenarios": true
   }
  },
  "patternProperties": {

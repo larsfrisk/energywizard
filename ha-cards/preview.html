@@ -61,6 +61,7 @@ if (!q.get("missing") && q.get("controls") !== "0") {
   states["select.energywizard_ev_nissan_mode"] = { state: "Auto", attributes: { options: opts } };
   states["select.energywizard_ev_tesla_mode"] = { state: "Ladda nu", attributes: { options: opts } };
   states["select.energywizard_away_mode"] = { state: q.get("away") || "Hemma", attributes: { options: ["Hemma", "Borta"], blocked: q.get("blocked") || "" } };
+  states["select.energywizard_heat_mode"] = { state: q.get("heatmode") || "Varm", attributes: { options: ["Auto", "Varm", "Sänkt"], blocked: q.get("blocked") || "" } };
 }
 function callService(d, s, data) {
   console.log("callService", d, s, JSON.stringify(data));
