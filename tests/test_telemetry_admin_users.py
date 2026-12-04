@@ -211,3 +211,24 @@ def test_skicka_felsokningsinfo_bara_for_agaren_och_ger_referens(monkeypatch):
     r = asyncio.run(mod.api_support_send(MagicMock()))
     assert r.status_code == 502
     assert json.loads(r.body) == {"error": "Kunde inte skicka felsökningsinfon"}
+
+
+def test_svar_pa_loggbegaran_bara_for_agaren(monkeypatch):
+    mod = _reload_app()
+    import telemetry
+    seen = {}
+    monkeypatch.setattr(telemetry, "answer_log_request", lambda cfg, decision: seen.update(decision=decision) or {"ok": True, "decision": decision})
+    mod.AUTH.session = lambda request: ("family", "elin")
+    r = asyncio.run(mod.api_support_request(MagicMock()))
+    assert r.status_code == 403 and not seen
+
+    class Req:
+        async def json(self):
+            return {"decision": "deny"}
+
+    mod.AUTH.session = lambda request: ("owner", "owner")
+    assert asyncio.run(mod.api_support_request(Req()))["decision"] == "deny"
+    assert seen["decision"] == "deny"
+    assert asyncio.run(mod.support_approval_get(MagicMock()))["approval_required"] is False
+    mod.AUTH.session = lambda request: ("family", "elin")
+    assert asyncio.run(mod.support_approval_get(MagicMock())).status_code == 403

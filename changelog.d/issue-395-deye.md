@@ -1,1 +1,0 @@
-- **Deye och Sunsynk: skuggrecept för batteriläget (#395).** En Deye eller Sunsynk som Home Assistant kan läsa men inte styra loggar vilket registerläge EnergyWizard skulle valt: självförbrukning, håll utan urladdning, eller laddning från nätet. Inga register skrivs, och ampere gissas inte ur watt. Styrningen lämnas i samarbete tills en installation verifierat den.

@@ -144,6 +144,19 @@ def test_solladdning_vaxlar_bara_bilar_som_kan():
     assert a.get("zoe_set_phases") in (None, 1) and a.get("id4_set_phases") == 3
 
 
+def test_space_heat_price_uses_current_price_instead_of_locked_mode(monkeypatch):
+    import nordpool
+    monkeypatch.setattr(nordpool, 'planning_buy_price', lambda price, now: price)
+    engine = _engine()
+    now = datetime(2026, 11, 24, 9, tzinfo=timezone.utc)
+    engine.pump_mode_lock_until = now + timedelta(minutes=45)
+    state = {'now': now, 'dynamic_limit': 2.0, 'hysteresis': 0.1}
+    for price, high in [(2.25, True), (2.05, False), (1.0, False), (None, False)]:
+        actions = engine.evaluate({**state, 'current_price': price})
+        assert actions['pump_mode'] == 'EXPENSIVE'
+        assert actions['space_heat_price_high'] is high
+
+
 def _comfort_state(**extra):
     now = datetime(2026, 12, 3, 17, tzinfo=timezone.utc)
     state = {

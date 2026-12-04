@@ -467,6 +467,7 @@ async def api_battery_plan_settings():
     return {"style": st.get("battery_plan_style") or bs.get("plan_style") or battery_plan.DEFAULT_STYLE,
             **{k: limits[k] for k in ('normal_max_soc', 'discharge_buffer_soc', 'reserve_soc', 'max_soc')},
             "allow_export": st.get("battery_allow_export", bs.get("allow_export", True)) is not False,
+            "support_arbitrage": st.get("battery_support_arbitrage") is True,
             "styles": list(battery_plan.PLAN_STYLES), "has_battery": bs.get("control", "av") != "av"}
 
 
@@ -485,6 +486,10 @@ async def api_battery_plan_settings_save(request: Request):
         upd["battery_plan_style"] = body["style"]
     if "allow_export" in body:
         upd["battery_allow_export"] = bool(body["allow_export"])
+    if "support_arbitrage" in body:
+        if type(body["support_arbitrage"]) is not bool:
+            return JSONResponse({"detail": "Ogiltigt värde"}, status_code=400)
+        upd["battery_support_arbitrage"] = body["support_arbitrage"]
     for field in ('normal_max_soc', 'discharge_buffer_soc'):
         if field in body:
             upd['battery_' + field] = body[field]
@@ -765,6 +770,44 @@ async def api_support_send(request: Request):
         return JSONResponse({"error": "Kunde inte skicka felsökningsinfon"}, status_code=502)
 
 
+@app.get("/api/support-approval")
+async def support_approval_get(request: Request):
+    """#559: om en begärd fullständig logg ska fråga ägaren, och om en begäran väntar."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren kan se det här"}, status_code=403)
+    import support_bundle
+    return {"ok": True, "approval_required": support_bundle.approval_required(), "pending": support_bundle.pending()}
+
+
+@app.post("/api/support-approval")
+async def support_approval_set(request: Request):
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren kan ändra det här"}, status_code=403)
+    import support_bundle
+    body = await request.json()
+    support_bundle.set_approval_required(bool(body.get("approval_required")))
+    return {"ok": True, "approval_required": support_bundle.approval_required(), "pending": support_bundle.pending(), "message": "Sparat"}
+
+
+@app.post("/api/support/request")
+async def api_support_request(request: Request):
+    """Ägaren skickar eller avvisar en begärd fullständig logg. Avvisa skickar ingen text."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren kan svara på begäran"}, status_code=403)
+    import telemetry
+    body = await request.json()
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+    except Exception:
+        cfg = {}
+    try:
+        return telemetry.answer_log_request(cfg, str(body.get("decision") or ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=409)
+    except Exception:
+        return JSONResponse({"error": "Kunde inte svara på begäran"}, status_code=502)
+
+
 @app.get("/api/journal/download")
 async def api_journal_download(request: Request, days: float = 2):
     """Supportfil: hela loggen de senaste dygnen som text - att bifoga i en issue (granska den först)."""
@@ -800,6 +843,30 @@ def api_update_status():
     import update_check
     return {"ok": True, "status": update_check.status(block=True),     # väntar bara när svaret är äldre än sex timmar
             "version": os.environ.get("APP_VERSION") or None}
+
+
+@app.get("/api/version")
+def api_version():
+    """Running dashboard build and freshness for the configured release channel."""
+    import update_check
+
+    running = os.environ.get("APP_VERSION", "").strip() or None
+    status = "unknown"
+    if IMAGE_UPDATES.image and IMAGE_UPDATES.running:
+        check = IMAGE_UPDATES.snapshot()
+        if (running and check.get("last_success_at") is not None
+                and time.time() - check["last_success_at"] <= check["interval_seconds"]
+                and check["status"] in ("up_to_date", "update_available")):
+            status = check["status"]
+    else:
+        check = update_check.status() or {}
+        if check.get("kind") == "addon" and check.get("running"):
+            running = check["running"]
+        if (running and check.get("running") == running and check.get("latest")
+                and check.get("checked") is not None
+                and time.time() - check["checked"] <= update_check.REFRESH_S):
+            status = "update_available" if check.get("outdated") else "up_to_date"
+    return {"running": running, "status": status}
 
 
 @app.get("/api/snapshot-status")
@@ -1225,6 +1292,7 @@ async def me(request: Request):
         pages.insert(len(pages) - 1, INSTALLS_PAGE)
     return {"role": role, "user": user, "pages": pages, "mode": "house",
             "default_page": "oversikt",
+            "version": os.environ.get("APP_VERSION", "").strip() or None,
             "currency": c["currency"], "currency_symbol": c["symbol"]}
 
 
@@ -1309,6 +1377,7 @@ async def overview(request: Request):
     is_high_load = _is_high_load_time(row["sthlm_time"])
     import nordpool
     high_load_source = nordpool.high_load_window()["source"]
+    spot_price = _n(row.get("price"))
 
     return {
         "ok": True,
@@ -1320,7 +1389,8 @@ async def overview(request: Request):
         "legionella_last": leg_last.isoformat() if leg_last else None,
         "decision": row.get("active_decision") or "Utvärderar…",
         "decision_items": _json_list(row.get("decision_summary")),     # vad görs nu och varför, per enhet
-        "price": _n(row.get("price")),
+        "price": spot_price,
+        "total_purchase_price": nordpool.full_buy_cost(spot_price, row["timestamp"]) if spot_price is not None else None,
         "indoor_temp": _n(row.get("indoor_temp")),
         "indoor_target": target_room,
         "indoor_humidity": _n(row.get("indoor_humidity")),
@@ -1655,8 +1725,8 @@ async def api_economy():
             "symbol": settings["symbol"], "money_days": money[-31:],
             "electricity_support_area": eligible_area(settings, now),
             "money": savings.money_periods(money, today, everything_money),
-            "timing": savings.summarize_periods(timing, today, everything),
-            "history": savings.history_buckets(long_money, long_timing, today)}
+            "timing": savings.present_periods(savings.summarize_periods(timing, today, everything), today, settings, now),
+            "history": savings.present_history(savings.history_buckets(long_money, long_timing, today), today)}
 
 
 @app.get("/api/economy/electricity-support")
@@ -1677,6 +1747,68 @@ def api_electricity_support():
             "coverage": coverage, "estimate_kr": electricity_support.estimate_kr(average, imported)}
 
 
+_ARBITRAGE_MODES = ("standard", "support")
+
+
+@app.post("/api/economy/arbitrage")
+async def save_arbitrage_settings(request: Request):
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    body = await request.json()
+    if not isinstance(body, dict) or type(body.get("enabled")) is not bool or body.get("mode") not in _ARBITRAGE_MODES:
+        return JSONResponse({"error": "Ogiltigt värde"}, status_code=400)
+    ew_settings.update(arbitrage_preview={"enabled": body["enabled"], "mode": body["mode"]})
+    return {"ok": True}
+
+
+@app.get("/api/economy/arbitrage")
+def api_arbitrage_preview(request: Request):
+    from datetime import datetime, timedelta, timezone
+    import electricity_support
+    import nordpool
+    import support_arbitrage
+
+    saved = ew_settings.get("arbitrage_preview")
+    saved = saved if isinstance(saved, dict) else {}
+    mode = "support" if saved.get("mode") == "support" else "standard"
+    result = {"enabled": saved.get("enabled") is True, "mode": mode,
+              "writable": AUTH.session(request)[0] == "owner", "pair": None, "credit_status": "standard"}
+    if not result["enabled"]:
+        return result
+    bs = house_config.battery_settings(_ev_house_cfg())
+    if bs["control"] == "av":
+        return result
+    now = datetime.now(timezone.utc)
+    horizon = now + timedelta(hours=24)
+    area = electricity_support.eligible_area(nordpool.cost_settings(), now) if mode == "support" else None
+    with ENGINE.connect() as conn:
+        prices = conn.execute(text("""
+            SELECT time_start, time_end, sek_per_kwh
+            FROM elpriser
+            WHERE time_start >= :now AND time_start < :horizon AND time_end > time_start
+              AND sek_per_kwh IS NOT NULL
+            ORDER BY time_start
+        """), {"now": now, "horizon": horizon}).all()
+        if area is not None:
+            start, end = electricity_support.month_to_date(now)
+            imported, coverage = electricity_support.grid_import(conn, start, end)
+    credit = credit_before = None
+    if area is not None:
+        average = electricity_support.spot_average(area, start, end)
+        credit = support_arbitrage.estimated_credit(average, imported)
+        # Reaching the next month's boundary ends this month's credit for new charges.
+        credit_before, _ = electricity_support.month_to_date(start + timedelta(days=32))
+        result["credit_status"] = "estimate" if credit is not None else "missing"
+        result["coverage"] = coverage
+    elif mode == "support":
+        result["credit_status"] = "outside_period"
+    vat = nordpool._vat_factor() if nordpool.prices_include_vat() else 1
+    slots = [(t, end_t, spot / vat, nordpool.full_buy_cost(spot, t), nordpool.full_sell_income(spot))
+             for t, end_t, spot in ((t, end_t, float(value)) for t, end_t, value in prices)]
+    result["pair"] = support_arbitrage.best_pair(slots, bs, credit, credit_before)
+    return result
+
+
 def _solar_payback_settings():
     """Inställningarna för solcellernas återbetalning (smartbox/solar_payback.py). Sparas i /data/energywizard.json."""
     st = ew_settings.get("solar_payback")
@@ -1686,13 +1818,19 @@ def _solar_payback_settings():
 @app.get("/api/solar-payback")
 async def api_solar_payback(request: Request):
     """Solcellernas nytta månad för månad, per år och totalt, med återbetalning (#599, #602).
-    Inskrivna månader går före EnergyWizards egna mätvärden. Beräkningen och formlerna finns i smartbox/solar_payback.py."""
+    Inskrivna månader går före EnergyWizards egna mätvärden. Beräkningen och formlerna finns i smartbox/solar_payback.py.
+    Elstödet (#606) läggs på efter databasen, som en egen rad, och skrivs inte in i de frysta månaderna."""
     import solar_payback
+    import electricity_support
+    import nordpool
     from datetime import datetime
     role, _ = AUTH.session(request)
-    today = datetime.now(installation_timezone()).date()
+    now = datetime.now(installation_timezone())
     with ENGINE.begin() as c:
-        out = solar_payback.build(c, _solar_payback_settings(), today)
+        out = solar_payback.build(c, _solar_payback_settings(), now.date())
+    rates = await asyncio.to_thread(
+        electricity_support.rates_for, [m["month"] for m in out["months"]], nordpool.cost_settings(), now)
+    solar_payback.apply_support(out, rates)
     out.update(ok=True, owner=(role == "owner"), csv_columns=solar_payback.CSV_COLUMNS)
     return out
 
@@ -1787,14 +1925,17 @@ async def api_easee_history_save(request: Request):
 async def api_savings():
     """Besparingskortet: per dag de senaste ~40 dygnen + Idag / 7 dagar / Månad. Samma formel
     som den publika sidan och HA-sensorn - se smartbox/savings.py."""
+    import nordpool
     import savings
     from datetime import datetime
     import zoneinfo
-    today = datetime.now(zoneinfo.ZoneInfo("Europe/Stockholm")).date().isoformat()
+    now = datetime.now(zoneinfo.ZoneInfo("Europe/Stockholm"))
+    today = now.date().isoformat()
     with ENGINE.connect() as c:
         rows = savings.daily_rows(c, days=40)
         everything, benefit = savings.cached(c, today)       # bakgrundstråd, blockerar inte sidan
-    return {"ok": True, "today": today, "days": rows[-31:], "periods": savings.summarize_periods(rows, today, everything),
+    return {"ok": True, "today": today, "days": rows[-31:],
+            "periods": savings.present_periods(savings.summarize_periods(rows, today, everything), today, nordpool.cost_settings(), now),
             "benefit": benefit}
 
 
@@ -1866,15 +2007,25 @@ def _car_goals(sched, now):
 async def api_flow():
     """Översiktens levande bild: vad som drar/ger el just nu, bara det huset har (live_flow.py)."""
     import live_flow
+    import plan_brief
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
     with ENGINE.connect() as c:
         row = _latest_row(c)
         pump_w = live_flow.latest_pump_w(c)
         manual = live_flow.manual_charge_cars(c)
+        battery_rows = plan_brief.load_battery_rows(c) if row and row.get("battery_soc") is not None else []
     if row is None:
         return {"ok": False, "error": "Ingen data i sensor_log än"}
     cars, has_spa, _has_heat = _house_parts()
     d = live_flow.nodes(row, _json_list(row.get("decision_summary")), cars=cars, has_spa=has_spa, pump_w=pump_w, manual_cars=manual)
-    return {"ok": True, "ts": str(row.get("sthlm_time"))[:16], "battery_sign": _battery_sign_hint(row), **d}
+    battery_plan = plan_brief.battery_items(battery_rows, datetime.now(ZoneInfo("Europe/Stockholm")))
+    next_export = next((item for item in battery_plan if item["action"] == "export"), None)
+    upcoming = battery_plan[:1]
+    if next_export and next_export not in upcoming:
+        upcoming.append(next_export)
+    return {"ok": True, "ts": str(row.get("sthlm_time"))[:16], "battery_sign": _battery_sign_hint(row),
+            "battery_plan": upcoming, **d}
 
 
 def _battery_sign_hint(row):
@@ -2043,12 +2194,51 @@ async def api_consumption():
                            "extra": [x for x in _json_list(lb.get("extra_w")) if isinstance(x, dict) and x.get("name")]} if lb else None)}
 
 
+def _consumption_history():
+    """Inskrivna månader för årsförbrukningen (#603). Sparas i /data/energywizard.json."""
+    stored = ew_settings.get("consumption_year")
+    if not isinstance(stored, dict):
+        return []
+    history = stored.get("history") or []
+    return [row for row in history if isinstance(row, dict)]
+
+
 @app.get("/api/consumption-year")
-async def api_consumption_year(year: int = 0):
-    """Årets förbrukning (#603): köpt och använd el per månad, fördelning, kostnad per del och ett spann för hela året."""
+async def api_consumption_year(request: Request, year: int = 0):
+    """Årets förbrukning (#603): köpt och använd el per månad, fördelning, kostnad per del och ett spann för hela året.
+    Inskrivna månader från fakturorna går före mätningen i de fält som är ifyllda."""
     import year_use
+    role, _ = AUTH.session(request)
+    history = _consumption_history()
     with ENGINE.connect() as c:
-        return year_use.load(c, year or None)
+        out = year_use.load(c, year or None, history=history)
+    out.update(owner=(role == "owner"), csv_columns=year_use.CSV_COLUMNS, history_months=len(history))
+    return out
+
+
+@app.post("/api/consumption-year/history")
+async def api_consumption_year_history(request: Request):
+    """Läser in månader ur mallens CSV. replace=true ersätter allt inskrivet, annars läggs månaderna till."""
+    import year_use
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren kan läsa in månader"}, status_code=403)
+    body = await request.json()
+    text_in = str(body.get("csv") or "")
+    if len(text_in) > 400_000:
+        return JSONResponse({"detail": "Filen är för stor"}, status_code=400)
+    rows, errors = year_use.parse_history_csv(text_in)
+    if body.get("preview"):
+        return {"ok": True, "preview": True, "rows": len(rows), "errors": errors,
+                "first": rows[0]["manad"] if rows else None, "last": rows[-1]["manad"] if rows else None}
+    if not rows:
+        return JSONResponse({"detail": errors[0] if errors else "Inga månader att läsa in", "errors": errors}, status_code=400)
+    kept = [] if body.get("replace") else [row for row in _consumption_history() if row.get("manad") not in {item["manad"] for item in rows}]
+    merged = sorted(kept + rows, key=lambda row: row["manad"])
+    if len(merged) > year_use.MAX_HISTORY:
+        return JSONResponse({"detail": "För många månader"}, status_code=400)
+    ew_settings.update(consumption_year={"history": merged})
+    return {"ok": True, "rows": len(rows), "errors": errors, "total": len(merged)}
 
 
 @app.get("/api/pump-modes")

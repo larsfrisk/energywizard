@@ -23,7 +23,11 @@ def build(ov: dict, car_names: dict | None = None) -> list:
     if isinstance(balance, dict) and balance.get("text"):
         out.append({"device": "Husbatteriet", "title": "Balansering", "text": balance["text"], "hint": "", "level": "info"})
     d = _j(ov.get("battery_follow"))
-    if isinstance(d, dict) and d.get("status") == "not_following":
+    if isinstance(d, dict) and d.get("status") == "maintenance":
+        out.append({"device": "Husbatteriet", "title": "Batteriunderhåll",
+                    "text": "EnergyHub rapporterar att batteriunderhåll pågår.",
+                    "hint": "", "level": "info"})
+    elif isinstance(d, dict) and d.get("status") == "not_following":
         out.append({"device": "Husbatteriet", "title": "Följer inte", "text": d.get("text") or "",
                     "hint": "Batteriet har inte sagt varför. Kolla dess app eller display."})
     d = _j(ov.get("ev_in_meter"))

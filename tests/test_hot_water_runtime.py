@@ -8,6 +8,7 @@ import pytest
 
 from test_heatpump_nibe_local import heater as local_heater, boost_driver
 
+from health import load_check
 from hot_water_runtime import Runtime, Journal, permitted, selected
 from hot_water_observation import temperature
 
@@ -79,6 +80,25 @@ def test_runtime_selects_cheapest_window_then_stops_at_target(tmp_path):
     assert 'never-publish' not in json.dumps(saved)
 
 
+def test_unexplained_load_alert_pauses_during_confirmed_hot_water_cycle(tmp_path):
+    r, h = runtime(tmp_path), Heater()
+
+    def check(seconds):
+        return load_check(7200, 0, 7100, (10, 8, 13),
+                          hot_water_expected=r.heating_expected(NOW + seconds))
+
+    assert run(r, h)['state'] == 'planned'
+    assert check(0)['alert']
+    assert run(r, h, seconds=900, guard_ok=False)['state'] == 'planned'
+    assert check(900)['alert']
+    assert run(r, h, seconds=910)['state'] == 'active'
+    assert not check(910)['alert']
+    assert check(910)['unexplained_w'] == 7200
+    assert check(1800)['alert']
+    assert run(r, h, seconds=960, temp=60)['state'] == 'complete'
+    assert check(960)['alert']
+
+
 def test_repeated_cycle_keeps_real_trigger_interval(tmp_path):
     r, h = runtime(tmp_path), Heater()
     run(r, h)
@@ -88,6 +108,44 @@ def test_repeated_cycle_keeps_real_trigger_interval(tmp_path):
     assert r.controller.state['start'] >= NOW + 4500
     assert r.state['demand']['anchor_at'] == NOW + 900
     assert h.calls == [True, False]
+
+
+def test_price_read_failure_retries_without_latching_or_sending(tmp_path):
+    attempts = []
+
+    def intermittent_prices(now):
+        attempts.append(now)
+        if len(attempts) == 1:
+            raise TimeoutError
+        return prices(now)
+
+    r = Runtime(tmp_path / 'control.json', prices=intermittent_prices)
+    h = Heater()
+    assert run(r, h)['state'] == 'schedule_unavailable'
+    assert run(r, h, seconds=30)['state'] == 'schedule_unavailable'
+    assert attempts == [NOW]
+    assert run(r, h, seconds=60)['state'] == 'planned'
+    assert h.calls == []
+
+
+def test_overdue_restart_plans_again_without_inventing_trigger_history(tmp_path):
+    path = tmp_path / 'control.json'
+    cfg, h = house(), Heater()
+    cfg['heat_pump']['hot_water_control']['initial_trigger_at'] = (T - timedelta(days=3)).isoformat()
+    trigger = NOW - 3 * 86400
+    r = Runtime(path, prices=lambda now: [])
+    assert run(r, h, cfg)['state'] == 'schedule_unavailable'
+    assert r.state['last_trigger_at'] == r.state['demand']['anchor_at'] == trigger
+    r.journal.lock.close()
+
+    restarted = Runtime(path, prices=prices)
+    assert run(restarted, h, cfg, seconds=60, guard_ok=False)['state'] == 'guard_blocked'
+    assert run(restarted, h, cfg, seconds=60)['state'] == 'planned'
+    cycle = restarted.controller.state
+    assert cycle['start'] == NOW + 900
+    assert cycle['deadline'] <= NOW + 60 + POLICY['comfort_window_s']
+    assert restarted.state['last_trigger_at'] == restarted.state['demand']['anchor_at'] == trigger
+    assert h.calls == []
 
 
 @pytest.mark.parametrize('change', ['disabled', 'shadow', 'owner', 'role', 'control', 'unsupported'])
@@ -196,6 +254,26 @@ def test_ambiguous_start_survives_ticks_and_restart(tmp_path):
     recovered = runtime(tmp_path)
     assert run(recovered, h, seconds=1020)['state'] == 'recovery_required'
     assert h.calls == [True]
+
+
+@pytest.mark.parametrize('restart', [False, True])
+def test_expired_ambiguous_start_recovers_when_heater_is_reachable_and_off(tmp_path, restart):
+    r, h = runtime(tmp_path), Heater()
+    run(r, h)
+    h.deliver = False
+    assert run(r, h, seconds=900)['state'] == 'start_pending'
+    if restart:
+        r.journal.lock.close()
+        r = runtime(tmp_path)
+    h.value = None
+    expected = 'recovery_required' if restart else 'start_pending'
+    assert run(r, h, seconds=1801)['state'] == expected
+    h.value = False
+    assert run(r, h, seconds=1860)['state'] == 'complete'
+    assert r.controller.state['reason'] == 'expired_start_observed_off'
+    assert h.calls == [True]
+    assert run(r, h, seconds=1920, guard_ok=False)['state'] == 'guard_blocked'
+    assert not r.recovery_blocked and h.calls == [True]
 
 
 def test_guard_loss_releases_owned_cycle(tmp_path):

@@ -186,6 +186,54 @@ def test_tom_logg_nekas_och_gamla_raderas_efter_sju_dagar(monkeypatch):
     assert c.get("/api/bundle", params={"ref": ref}).status_code == 404
 
 
+def test_fullstandig_logg_begars_bara_av_administrator_for_ett_hus(monkeypatch):
+    """#559: begäran träffar ett hus, ett annat hus ser den inte, och fel hus kan inte fylla den."""
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.setenv("STATS_TOKENS", "emil:nyckel-e")
+    monkeypatch.delenv("STATS_TOKEN", raising=False)
+    c, mod = _client(monkeypatch)
+    house, other = "ab" * 8, "cd" * 8
+    h = {"X-Stats-Token": "nyckel-e"}
+    for hid in (house, other):
+        c.post("/ingest/drivers", json={"house": hid, "version": "1", "drivers": ["meter:ha"]})
+    assert c.post("/api/log-request", json={"house": house[:8]}).status_code == 403
+    assert c.post("/api/log-request", json={"house": "01234567"}, headers=h).status_code == 404
+    made = c.post("/api/log-request", json={"house": house[:8]}, headers=h)
+    assert made.status_code == 200 and made.json()["already"] is False
+    again = c.post("/api/log-request", json={"house": house[:8].upper()}, headers=h)
+    assert again.json()["already"] is True and again.json()["id"] == made.json()["id"]
+    rid = made.json()["id"]
+    assert c.get("/api/log-request", params={"house": other}).json()["id"] is None
+    assert c.get("/api/log-request", params={"house": house}).json()["id"] == rid
+    assert c.post("/ingest/support-bundle", json={"house": other, "version": "1", "text": "hemlig", "request_id": rid}).status_code == 404
+    assert c.get("/api/log-request", params={"house": house}).json()["id"] == rid          # avslagen fyllning lämnar begäran
+    assert c.post("/api/log-request/answer", json={"house": other, "id": rid, "decision": "deny"}).status_code == 404
+    assert c.post("/api/log-request/answer", json={"house": house, "id": rid, "decision": "deny"}).status_code == 200
+    assert c.get("/api/log-request", params={"house": house}).json()["id"] is None
+    rid = c.post("/api/log-request", json={"house": house[:8]}, headers=h).json()["id"]
+    ok = c.post("/ingest/support-bundle", json={"house": house, "version": "1", "text": "rad 192.168.0.5", "request_id": rid})
+    ref = ok.json()["ref"]
+    assert ok.status_code == 200
+    assert c.post("/ingest/support-bundle", json={"house": house, "version": "1", "text": "annan rad", "request_id": rid}).json()["ref"] == ref
+    bundle = c.get("/api/bundle", params={"ref": ref}, headers=h).json()
+    assert "rad" in bundle["text"] and "192.168" not in bundle["text"] and "annan" not in bundle["text"]
+    assert "192.168" not in str(c.get("/api/admin-access", headers=h).json())
+    old = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
+    rid = c.post("/api/log-request", json={"house": other[:8]}, headers=h).json()["id"]
+    with mod._db() as conn:
+        conn.execute("UPDATE log_requests SET created_at = ? WHERE id = ?", (old, rid))
+    assert c.get("/api/log-request", params={"house": other}).json()["id"] is None
+    twin = house[:8] + "ff" * 4
+    c.post("/ingest/drivers", json={"house": twin, "version": "1", "drivers": ["meter:ha"]})
+    assert c.post("/api/log-request", json={"house": house[:8]}, headers=h).status_code == 409
+
+
+def test_loggsidan_kan_begara_loggen_utan_att_sidan_innehaller_data(monkeypatch):
+    c, _ = _client(monkeypatch)
+    r = c.get("/admin/logs")
+    assert r.status_code == 200 and "api/log-request" in r.text and "Begär fullständig logg" in r.text and "❌" not in r.text
+
+
 # ---- veckobrevet: anmälan med dubbel opt-in, avregistrering, skydd mot missbruk ----
 def _news(monkeypatch):
     monkeypatch.setenv("SMTP_FROM", "info@example.com")

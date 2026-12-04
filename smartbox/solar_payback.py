@@ -9,6 +9,10 @@ Nyttan per månad är summan av tre delar:
 
     egenanvänd kWh = producerat - sålt
 
+Elstödet (#606) är en fjärde rad som läggs på efteråt (``apply_support``) och skrivs inte in i de frysta
+månaderna. Den är negativ: egenanvänd el som ryms under taket för köpt el får inget stöd. Timpriserna
+som styrningen använder ändras inte.
+
 Fasta avgifter och effektavgift räknas inte: de betalas med eller utan solceller.
 
 Två källor, och en månad med uppgifter inskrivna för hand går alltid före:
@@ -195,6 +199,15 @@ def summarize(months, investment_kr):
         for k in list(y):
             if isinstance(y[k], float):
                 y[k] = round(y[k], 2)
+    tracked = {}
+    for r in months:
+        if "support_kr" not in r:
+            continue
+        tracked.setdefault(r["month"][:4], []).append(r["support_kr"])
+    for y in years.values():
+        known = [v for v in tracked.get(y["year"], []) if v is not None]
+        if y["year"] in tracked:
+            y["support_kr"] = round(sum(known), 2) if known else None
     last12 = sum(r["benefit_kr"] for r in months[-12:]) if len(months) >= 12 else None
     inv = float(investment_kr or 0)
     left = max(0.0, inv - acc) if inv else None
@@ -202,6 +215,42 @@ def summarize(months, investment_kr):
             "remaining_kr": round(left, 2) if left is not None else None, "last12_kr": round(last12, 2) if last12 is not None else None,
             "years_left": round(left / last12, 1) if (left is not None and last12 and last12 > 0) else None,
             "years": list(years.values()), "series": series, "months": len(months)}
+
+
+def attach_support(months, rates):
+    """Nya månadsrader med ``support_kr`` för månaderna i ``rates`` (kr/kWh eller None).
+
+    ``benefit_kr`` inkluderar raden. Raden skrivs inte tillbaka till de frysta månaderna, och raderna
+    som skickas in ändras inte. Saknas pris eller köpt volym lämnas nyttan orörd och månaden räknas
+    som väntande."""
+    import electricity_support
+    out, pending = [], False
+    for row in months:
+        if row["month"] not in rates:
+            out.append(row)
+            continue
+        reduction = electricity_support.foregone_support_kr(row.get("own_kwh"), row.get("bought_kwh"), rates[row["month"]])
+        copied = dict(row)
+        copied["support_kr"] = reduction
+        if reduction is None:
+            pending = True
+        else:
+            copied["benefit_kr"] = round(float(row["benefit_kr"]) + reduction, 2)
+        out.append(copied)
+    return out, pending
+
+
+def apply_support(report, rates):
+    """Lägger elstödet på svaret från ``build`` och räknar om sammanfattningen. Tom ``rates`` ändrar inga belopp."""
+    if not rates:
+        report["support_pending"] = False
+        return report
+    months, pending = attach_support(report["months"], rates)
+    closed = [r for r in months if not r.get("open")]
+    report["months"] = months
+    report["summary"] = summarize(closed, report.get("investment_kr"))
+    report["support_pending"] = pending
+    return report
 
 
 # ---- EnergyWizards egna mätvärden (sensor_log) --------------------------------------------------------------------

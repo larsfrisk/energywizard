@@ -11,7 +11,7 @@ import math
 import os
 from datetime import date, datetime
 
-API_VERSION = "1.1.0"                      # samma som x-api-version i schemafilerna
+API_VERSION = "1.2.0"                      # samma som x-api-version i schemafilerna
 CONTRACTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contracts")
 INTERNAL_PLAN_COLUMNS = {"t_hour"}         # hjälpkolumn i planeringen, ingår inte i kontraktet
 
@@ -152,7 +152,7 @@ COMMANDS = {
     "spa": {"set_target_temp": ("temp_c",), "set_economy": ("enable",), "set_plug_power": ("on",)},
 }
 NON_COMMANDS = {
-    "battery": {"read_state", "refresh", "set_balancing", "supported_intents", "supports_control", "supports_maintenance"},
+    "battery": {"read_state", "refresh", "set_balancing", "supported_intents", "supports_control", "supports_maintenance", "watchdog"},
     "car": {"read_state"},
     "charger": {"read_state"},
     "heatpump": {"capabilities", "read_hot_water_boost", "read_room_target", "read_sensors", "read_state", "tick"},

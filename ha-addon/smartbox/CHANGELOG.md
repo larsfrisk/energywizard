@@ -2,6 +2,32 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.221 (2026-12-04)
+- **Ferroamp och NIBE.** Valbart delat Ferroamp-kommandoläge med verifierad återlämning och uppföljning av levererad effekt. NIBE får valbar styrning av rumsuppvärmning via gradminuter och bättre återhämtning för schemalagt varmvatten.
+- **Batteriplan och översikt.** Beräknat elstöd kan väljas i batteriplaneringen. Planen visar kommande varmvattenkörningar och Nuläget visar batteriets schema.
+
+## 1.2.220 (2026-12-04)
+- **Årets förbrukning kan fyllas i från fakturorna (#603).** Läs in månader för tiden innan EnergyWizard mätte. Ett ifyllt fält går före mätningen, en tom cell lämnas tom, och sidan skiljer på uppmätt, inskrivet och uppskattat.
+
+## 1.2.219 (2026-12-04)
+- **Fullständig logg på begäran frågar om du vill (#559).** En administratör kan be om de senaste 14 dygnens sanerade logg. Den skickas då, om du inte kryssar i *Kräv mitt godkännande* under Inställningar. Då väntar appen och webben på att du skickar eller avvisar. Avvisa skickar ingenting. Loggen raderas efter 7 dagar.
+
+## 1.2.218 (2026-12-04)
+- **Solcellernas återbetalning visar elstödet som en egen rad (#606).** I en månad där stödet kan gälla dras egenanvänd el som ryms under taket på 5 000 kWh av från nyttan, eftersom stödet bara betalas för köpt el. Raden är en uppskattning. Timpriserna för styrningen är desamma.
+- **Sparat räknar in elstödet (#606).** I en månad där stödet kan gälla läggs den uppskattade ersättningen för köpt el till på Sparat, som en egen del. Jämförelsen mot ett vanligt hushåll är densamma. Saknas spotpris räknas den månaden inte som noll. Timpriserna för styrningen ändras inte.
+
+## 1.2.217 (2026-12-04)
+- **Zendure Solarflow loggar ett skuggrecept utan att skriva (#395).** När Home Assistant kan läsa batteriet men inte har lägen kan samarbetsläget säga vilka värden den lokala API:n skulle fått: självförbrukning, håll, eller laddning och urladdning bara på hela effekten. En delad effekt tigs. Ingenting skrivs.
+
+## 1.2.216 (2026-12-04)
+- **Knappar i Värme-kortet i Home Assistant (#557): Auto, Varm och Sänkt.** Med MQTT påslaget och en påslagen värmepump får huset väljaren `select.energywizard_heat_mode`, och kortet visar den som knappar. De sätter samma läge som appens knappar. Utan väljaren, eller med `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, står det varför börvärdet inte skickas. Kommandot skrivs i Historik som Home Assistant.
+
+## 1.2.215 (2026-12-04)
+- **Ledtid för värmen: börvärdet byts före prisskiftet (#689).** Värmepumpen styr på gradminuter och kompressorn svarar först en halvtimme till flera timmar efter ett börvärdesbyte. Under Värmepump kan börvärdet sänkas ett antal minuter före dyr el och höjas före billig el. Båda är av tills de fylls i. Golvvakten, rampen och tillsatsvakten gäller som vanligt.
+
+## 1.2.214 (2026-12-04)
+- **Deye och Sunsynk: skuggrecept för batteriläget (#395).** En Deye eller Sunsynk som Home Assistant kan läsa men inte styra loggar vilket registerläge EnergyWizard skulle valt: självförbrukning, håll utan urladdning, eller laddning från nätet. Inga register skrivs, och ampere gissas inte ur watt. Styrningen lämnas i samarbete tills en installation verifierat den.
+
 ## 1.2.213 (2026-12-04)
 - **Nattladdning för en box som bara kan på eller av (#645).** En GARO GLB kan stå på, av eller enligt sitt eget schema. I husets konfiguration (`night_charge`) väljs hur många av nattens timmar som ska vara på, de billigaste. Övrig tid är boxen av. Inget skrivs förrän styrningen slås på, och inte om ett pris i nattfönstret saknas. Under en vald timme krävs minst 6 A ledigt på säkringen.
 

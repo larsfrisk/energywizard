@@ -1247,8 +1247,11 @@ def savings_api(request: Request):
             print(f"⚠️ Jämförelse mot självförbrukning: {e}")
             c.rollback()
         everything, benefit = savings.cached(c, today)       # bakgrundstråd, blockerar inte sidan
-    return {"ok": True, "today": today, "periods": savings.summarize_periods(rows, today, everything), "battery_vs_selfuse": battery,
-            "benefit": benefit}
+    import nordpool
+    now = dt.datetime.now(TZ)
+    return {"ok": True, "today": today,
+            "periods": savings.present_periods(savings.summarize_periods(rows, today, everything), today, nordpool.cost_settings(), now),
+            "battery_vs_selfuse": battery, "benefit": benefit}
 
 
 @app.get("/api/plan")
@@ -1292,6 +1295,44 @@ def support_send(request: Request):
         return {"ok": True, "ref": telemetry.send_support_bundle(text, hc)}
     except Exception:
         raise HTTPException(502, "Kunde inte skicka felsökningsinfon") from None
+
+
+@app.get("/api/support-approval")
+def support_approval_get(request: Request):
+    """#559: om en begärd fullständig logg ska fråga ägaren, och om en begäran väntar."""
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan se det här")
+    import support_bundle
+    return {"ok": True, "approval_required": support_bundle.approval_required(), "pending": support_bundle.pending()}
+
+
+@app.post("/api/support-approval")
+async def support_approval_set(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan ändra det här")
+    import support_bundle
+    body = await request.json()
+    support_bundle.set_approval_required(bool(body.get("approval_required")))
+    return {"ok": True, "approval_required": support_bundle.approval_required(), "pending": support_bundle.pending()}
+
+
+@app.post("/api/support/request")
+async def support_request_answer(request: Request):
+    """Ägaren skickar eller avvisar en begärd fullständig logg. Avvisa skickar ingen text."""
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren kan svara på begäran")
+    import telemetry
+    body = await request.json()
+    try:
+        hc = HC.load_house_config(HOUSE_CONFIG_PATH)
+    except Exception:
+        hc = {}
+    try:
+        return telemetry.answer_log_request(hc, str(body.get("decision") or ""))
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from None
+    except Exception:
+        raise HTTPException(502, "Kunde inte svara på begäran") from None
 
 
 # ---- Veckobrevet (news_signup.py): valfri anmälan med e-post, bara ägaren ----
@@ -1605,6 +1646,8 @@ def safe_insights(st, ov, pr):
 
 @app.get("/api/energy")
 def energy():
+    import nordpool
+
     st = states()
     ov = overrides()
     pr = prices()
@@ -1612,10 +1655,11 @@ def energy():
     # Motorns egna loggade värden (från vilken soldrivrutin som helst) - reserv när solentiteterna saknas
     # (märken som läses via Modbus eller tjänsteanrop i stället för entiteter).
     now_items, sl, house, battery = [], {}, None, None
+    spot_price, total_purchase_price = None, None
     try:
         with ENGINE.connect() as c:
             r = c.execute(text("SELECT decision_summary, pv_power_w, solar_limit_pct, solar_today_kwh, indoor_temp, target_room_temp, "
-                               "water_temp, active_mode, compressor_running, battery_power_w, battery_soc FROM sensor_log "
+                               "water_temp, active_mode, compressor_running, battery_power_w, battery_soc, price, timestamp FROM sensor_log "
                                "WHERE timestamp > now() - interval '10 minutes' ORDER BY timestamp DESC LIMIT 1")).fetchone()
         if r:
             now_items = json.loads(r[0]) if r[0] else []
@@ -1626,6 +1670,9 @@ def energy():
                      "running": None if r[8] is None else bool(float(r[8]))}
             if r[9] is not None or r[10] is not None:
                 battery = {"w": None if r[9] is None else round(float(r[9])), "soc": None if r[10] is None else round(float(r[10]))}
+            if r[11] is not None:
+                spot_price = float(r[11])
+                total_purchase_price = nordpool.full_buy_cost(spot_price, r[12])
     except Exception:
         pass
     fb = lambda v, k: v if v is not None else (float(sl[k]) if sl.get(k) is not None else None)
@@ -1633,7 +1680,8 @@ def energy():
             "solar": {"w": fb(first_num(st, SOLAR["pv"]), "w"), "today_kwh": fb(first_num(st, SOLAR["today"]), "today"), "forecast_w": num(st, "sensor.smartbox_solprognos"), "status": (lambda v: SE_STATUS.get(v, v))(next((val(st, e) for e in SOLAR["status"] if val(st, e) is not None), None)),
                       "limit_pct": fb(None if raw_lim is None else num(st, SOLAR["limit"]), "limit"), "ai_limit": str(ov.get("ai_solar_limit_active", "false")).lower() == "true",
                       "export_price_floor": float(ov.get("solar_export_price_limit", -1.0) or -1.0), "notify": str(ov.get("notify_solar_limit", "true")).lower() == "true"},
-            "grid": {"net_w": net_now(), "price": pr.get("now"), "level": pr.get("level")},
+            "grid": {"net_w": net_now(), "price": pr.get("now"), "level": pr.get("level"),
+                     "spot_price": spot_price, "total_purchase_price": total_purchase_price},
             "peaks": month_peaks(), "today_kwh": num(st, "sensor.smartbox_forbrukning_idag"), "saving_today": num(st, "sensor.smartbox_besparing_idag"), "decision": val(st, "sensor.smartbox_beslut"),
             "solar_ev_kwh": num(st, "sensor.smartbox_elbil_solel"), "insights": safe_insights(st, ov, pr), "log": val(st, "sensor.smartbox_beslut"),
             "alerts": control_alerts(ov), "house": house,

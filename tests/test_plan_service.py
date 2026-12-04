@@ -142,3 +142,29 @@ def test_en_publicerad_plan_läses_tillbaka_lika_via_core_api(engine):
         assert "computed_at" not in served and served["items"]
     finally:
         api.close()
+
+
+@pytest.mark.parametrize("enabled,age_s", [(True, 0), (False, 0), (True, 91)])
+def test_shared_plan_only_includes_fresh_opted_in_hot_water(engine, monkeypatch, enabled, age_s):
+    import json
+    from sqlalchemy import text
+    import house_config
+    import hot_water_status
+    import plan_service
+
+    seed(engine)
+    now = datetime.now(TZ)
+    stamp = now.timestamp()
+    monkeypatch.setattr(house_config, "load_house_config", lambda _: {
+        "heat_pump": {"enabled": True, "driver": "nibe_local", "hot_water_control": {"enabled": enabled}},
+    })
+    report = {"schema": 1, "state": "planned", "reported_at": stamp - age_s,
+              "start": stamp + 900, "end": stamp + 1800, "deadline": stamp + 3600}
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE IF NOT EXISTS overrides (device TEXT PRIMARY KEY, mode TEXT, updated_at TIMESTAMPTZ)"))
+        conn.execute(text("INSERT INTO overrides (device, mode) VALUES (:device, :mode) "
+                          "ON CONFLICT (device) DO UPDATE SET mode=EXCLUDED.mode"),
+                     {"device": hot_water_status.DEVICE, "mode": json.dumps(report)})
+        plan = plan_service.compute(conn, now)
+        assert any(item["kind"] == "hot_water" for item in plan["items"]) == (enabled and age_s == 0)
+        conn.execute(text("DELETE FROM overrides WHERE device=:device"), {"device": hot_water_status.DEVICE})

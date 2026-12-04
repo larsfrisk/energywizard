@@ -11,6 +11,8 @@ import re
 from collections import deque
 
 _SETTING = "support_diag"          # ew_settings: True/False; saknas = på
+_APPROVAL = "support_log_approval"  # True = fråga ägaren innan en begärd fullständig logg skickas. Saknas = skicka.
+_PENDING = "support_log_pending"    # {"id", "at"} när en begäran väntar på ägaren
 _MAX_LINES = 40
 _MAX_CHARS = 6000
 _ring: deque[str] = deque(maxlen=_MAX_LINES)
@@ -38,6 +40,50 @@ def enabled() -> bool:
 def set_enabled(on: bool) -> None:
     import ew_settings
     ew_settings.update(**{_SETTING: bool(on)})
+
+
+def _as_bool(v, default: bool) -> bool:
+    if v is None:
+        return default
+    if isinstance(v, bool):
+        return v
+    return str(v).strip().lower() in ("1", "true", "on", "yes", "ja")
+
+
+def approval_required() -> bool:
+    """Kräv mitt godkännande. Av som standard: en begärd fullständig logg skickas då utan att appen frågar."""
+    try:
+        import ew_settings
+        return _as_bool(ew_settings.get(_APPROVAL), False)
+    except Exception:
+        return False
+
+
+def set_approval_required(on: bool) -> None:
+    import ew_settings
+    ew_settings.update(**{_APPROVAL: bool(on)})
+
+
+def pending() -> dict | None:
+    """Begäran som väntar på ägaren, eller None."""
+    try:
+        import ew_settings
+        v = ew_settings.get(_PENDING)
+        if isinstance(v, dict) and v.get("id"):
+            return {"id": int(v["id"]), "at": str(v.get("at") or "")[:40]}
+    except Exception:
+        return None
+    return None
+
+
+def set_pending(request_id: int, at: str) -> None:
+    import ew_settings
+    ew_settings.update(**{_PENDING: {"id": int(request_id), "at": str(at or "")[:40]}})
+
+
+def clear_pending() -> None:
+    import ew_settings
+    ew_settings.update(**{_PENDING: None})
 
 
 def sanitize(text: str) -> str:

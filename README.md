@@ -205,7 +205,8 @@ Skickas en gång per dygn och vid start, till `https://energywizzard.profitalgos
 - **Fel:** var i koden ett fel uppstod (`modul.funktion`) och feltypen (t.ex. `ConnectionError`), högst en gång per dygn och fel. **Aldrig feltexten**, eftersom den kan innehålla adresser eller namn. Felen samlas och blir automatiskt ärenden här på GitHub (etiketten `auto-fel`), utan något som pekar ut ett hus.
 - Versionsnummer och en tidsstämpel.
 
-Aldrig: namn, adress, plats, IP-adresser i innehållet, andra mätvärden, elpriser, avgifter eller historik. Se `smartbox/telemetry.py`
+Aldrig i dygnsrapporten: namn, adress, plats, IP-adresser i innehållet, andra mätvärden, elpriser, avgifter eller historik.
+En sanerad logg för de senaste 14 dygnen skickas bara när en administratör bett om den. Som standard går den då iväg. Under Inställningar kan du kräva att appen frågar dig först. Se `smartbox/telemetry.py`
 för exakt vad som skickas och `telemetry-collector/` för mottagaren.
 
 

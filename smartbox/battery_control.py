@@ -191,13 +191,16 @@ def decide(s, cfg, supported=frozenset({"auto"})):
         pmax_plan = pmax if planned in ("charge", "discharge") else None
         if pmax_plan and s.get("planned_power_w"):            # planens egen effekt, aldrig över taket
             pmax_plan = min(pmax_plan, max(500.0, float(s["planned_power_w"])))
-        detail = f" ({price:.2f} {symbol}/kWh)" if price is not None else ""
+        detail = f" Elpris {price:.2f} {symbol}/kWh." if price is not None else ""
         saving = s.get("plan_saving_kr")
-        extra = f" Planen sparar ≈ {saving:.0f} {symbol} mot ren självförbrukning." if saving and saving >= 1 else ""
+        if s.get("support_credit_kr_per_kwh"):
+            extra = " Planen räknar med uppskattat högkostnadsskydd."
+        else:
+            extra = f" Planen sparar ≈ {saving:.0f} {symbol} mot ren självförbrukning." if saving and saving >= 1 else ""
         note = f" {s['learned_note']}" if s.get("learned_note") else ""
         if s.get("balance_target_soc"):
             return out(planned, "balance", "Planen: balansering efter uppmätt skillnad mellan batterimodulerna.", pmax_plan)
-        return out(planned, "plan", f"{REASON.get(planned, 'Planen')}{detail}.{extra}{note}", pmax_plan)
+        return out(planned, "plan", f"{REASON.get(planned, 'Planen')}.{detail}{extra}{note}", pmax_plan)
     remaining = s.get("prices_rest_of_day") or []
     p33, p67 = _percentile(remaining, 33), _percentile(remaining, 67)
     if price is not None and p33 is not None and p67 is not None and price <= p33 and p67 > price * 1.2 + 0.05:

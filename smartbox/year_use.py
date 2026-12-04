@@ -8,11 +8,17 @@ Prognosen för resten av året jämför årets färdiga månader med samma måna
 Varje tidigare år ger ett utfall. Lägsta och högsta är spannet. Saknas en månad i ett
 tidigare år hoppas det året över, i stället för att saknaden blir noll.
 
+Månader inskrivna från fakturorna fyller tiden innan mätningen. Ett ifyllt fält går före
+mätningen. En tom cell lämnar mätningen orörd och blir inte noll. Prognosen är uppskattningen.
+
 Köpt el och kostnad per del (elbil, värmepump, spabad, varmvatten, övrigt) följer samma
 minuter: den minutens andel av husets el som köptes, gånger vad en köpt kWh kostade då.
 En minut utan pris lämnar kostnaden tom. Pris noll är ett riktigt pris. Varmvatten kommer
 från sin egen mätare och tas ur övrigt, så det inte räknas två gånger.
 """
+import csv
+import io
+import re
 from datetime import datetime
 
 from sqlalchemy import text
@@ -24,6 +30,23 @@ from energy_history import SWE, _HOUSE, _OK
 _DT = "LEAST(COALESCE(EXTRACT(EPOCH FROM lead(timestamp) OVER (ORDER BY timestamp) - timestamp), 60), 300)"
 _MONTH = "date_trunc('month', timestamp AT TIME ZONE __EW_TIMEZONE__)"      # installationens tidszon (local_sql), inte en fast
 _PARTS = ("ev", "pump", "spa", "other")
+CSV_COLUMNS = ["manad", "anvant_kwh", "kopt_kwh", "elbil_kwh", "varmepump_kwh", "varmvatten_kwh", "spabad_kwh", "ovrigt_kwh"]
+_REQUIRED = CSV_COLUMNS[:3]
+_OPTIONAL = CSV_COLUMNS[3:]
+_PART_COLUMNS = {"elbil_kwh": "ev", "varmepump_kwh": "pump", "spabad_kwh": "spa", "ovrigt_kwh": "other"}
+MAX_HISTORY = 600
+_MAX_KWH = 100_000
+_MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
+_ALIASES = {
+    "month": "manad", "månad": "manad",
+    "använt_kwh": "anvant_kwh", "anvand_kwh": "anvant_kwh", "förbrukning_kwh": "anvant_kwh", "forbrukning_kwh": "anvant_kwh",
+    "köpt_kwh": "kopt_kwh",
+    "ev_kwh": "elbil_kwh", "elbil": "elbil_kwh",
+    "värmepump_kwh": "varmepump_kwh", "pump_kwh": "varmepump_kwh",
+    "varmvatten": "varmvatten_kwh", "hot_water_kwh": "varmvatten_kwh",
+    "spa_kwh": "spabad_kwh", "spabad": "spabad_kwh",
+    "övrigt_kwh": "ovrigt_kwh", "other_kwh": "ovrigt_kwh", "ovrigt": "ovrigt_kwh",
+}
 _COST_PARTS = ("ev", "pump", "spa", "hot_water", "other")
 _KNOWN = 0.95
 
@@ -35,6 +58,101 @@ def _kwh(value):
     if number != number or number in (float("inf"), float("-inf")):
         return None
     return round(number, 1)
+
+
+def _cell_number(raw):
+    """Tom cell är None. Ogiltig text är False, så den inte blir noll."""
+    if raw is None:
+        return None
+    text_in = str(raw).strip().replace("\xa0", "").replace(" ", "").replace("−", "-")
+    if not text_in:
+        return None
+    if text_in.count(",") == 1 and "." not in text_in:
+        text_in = text_in.replace(",", ".")
+    try:
+        return float(text_in)
+    except ValueError:
+        return False
+
+
+def _stored_rows(history):
+    """Rader som kan läggas in. Trasiga rader och tomma fält hoppas över."""
+    out = []
+    for row in history or []:
+        if not isinstance(row, dict):
+            continue
+        month = str(row.get("manad") or "").strip()
+        if not _MONTH_RE.match(month):
+            continue
+        item = {"manad": month}
+        for column in CSV_COLUMNS[1:]:
+            if column not in row or row[column] is None or row[column] is False:
+                continue
+            number = _kwh(row[column])
+            if number is None or number < 0 or number > _MAX_KWH:
+                continue
+            item[column] = number
+        if len(item) > 1:
+            out.append(item)
+    return out
+
+
+def parse_history_csv(text_in):
+    """CSV-text (semikolon, komma eller tabb; decimalkomma går bra) -> (rader, fel).
+
+    Rubrikerna avgör kolumnerna. manad, anvant_kwh och kopt_kwh måste finnas som rubriker.
+    En tom cell lämnas ute och blir inte noll. Minst ett tal krävs på raden. Felaktiga rader
+    tas inte med, och felet nämner radnumret.
+    """
+    text_in = (text_in or "").lstrip("\ufeff")
+    lines = [ln for ln in text_in.splitlines() if ln.strip()]
+    if not lines:
+        return [], ["Filen är tom"]
+    head = lines[0]
+    delim = max((";", "\t", ","), key=head.count)
+    if head.count(delim) == 0:
+        return [], ["Hittar inga kolumner. Använd mallens rubriker, åtskilda med semikolon"]
+    reader = csv.reader(io.StringIO("\n".join(lines)), delimiter=delim)
+    header = [_ALIASES.get(name.strip().lower(), name.strip().lower()) for name in next(reader)]
+    missing = [column for column in _REQUIRED if column not in header]
+    if missing:
+        return [], ["Saknar kolumn: " + ", ".join(missing)]
+    known = [column for column in CSV_COLUMNS if column in header]
+    rows, errors, seen = [], [], set()
+    for number, cells in enumerate(reader, start=2):
+        record = dict(zip(header, cells))
+        month = (record.get("manad") or "").strip()
+        if not _MONTH_RE.match(month):
+            errors.append(f"Rad {number}: månaden '{month}' ska skrivas ÅÅÅÅ-MM, t.ex. 2024-01")
+            continue
+        values, bad = {}, None
+        for column in known:
+            if column == "manad":
+                continue
+            parsed = _cell_number(record.get(column))
+            if parsed is False or (parsed is not None and (parsed < 0 or parsed > _MAX_KWH)):
+                bad = column
+                break
+            if parsed is not None:
+                values[column] = round(parsed, 1)
+        if bad:
+            errors.append(f"Rad {number} ({month}): '{bad}' ska vara noll eller mer, högst {_MAX_KWH:g} kWh")
+            continue
+        if not values:
+            errors.append(f"Rad {number} ({month}): skriv minst ett tal. En tom cell lämnas tom, den blir inte noll")
+            continue
+        part_sum = sum(values[column] for column in _OPTIONAL if column in values)
+        if "anvant_kwh" in values and part_sum > values["anvant_kwh"] * 1.02 + 1:
+            errors.append(
+                f"Rad {number} ({month}): delarna ({part_sum:g} kWh) är mer än använd el ({values['anvant_kwh']:g} kWh)")
+            continue
+        if month in seen:
+            errors.append(f"Rad {number}: månaden {month} finns två gånger, den sista gäller")
+        seen.add(month)
+        rows = [row for row in rows if row["manad"] != month]
+        rows.append({"manad": month, **values})
+    rows.sort(key=lambda row: row["manad"])
+    return rows, errors
 
 
 def forecast_span(monthly, year, now):
@@ -72,15 +190,69 @@ def forecast_span(monthly, year, now):
     return {"low": round(min(estimates), 1), "high": round(max(estimates), 1), "years": len(estimates)}
 
 
-def winters(monthly, year):
+def winters(monthly, year, sources=None):
     """November–mars som slutar i year och året innan. En saknad månad är null."""
+    sources = sources or {}
     out = []
     for end_year in (year, year - 1):
         keys = ((end_year - 1, 11), (end_year - 1, 12), (end_year, 1), (end_year, 2), (end_year, 3))
-        months = [{"year": y, "month": m, "used_kwh": _kwh(monthly.get((y, m)))} for y, m in keys]
+        months = [{"year": y, "month": m, "used_kwh": _kwh(monthly.get((y, m))), "source": sources.get((y, m))}
+                  for y, m in keys]
         if any(item["used_kwh"] is not None for item in months):
             out.append({"label": f"{end_year - 1}/{end_year % 100:02d}", "months": months})
     return out
+
+
+def _measured_before(used, bought, part_maps):
+    found = {}
+    keys = set(used) | set(bought)
+    for name in _PARTS:
+        keys |= set(part_maps[name])
+    for key in keys:
+        names = set()
+        if key in used:
+            names.add("used")
+        if key in bought:
+            names.add("bought")
+        for name in _PARTS:
+            if key in part_maps[name]:
+                names.add(name)
+        found[key] = names
+    return found
+
+
+def _overlay_history(used, bought, part_maps, history, hot=None):
+    """Ifyllda fält skriver över mätningen. Tomma fält rör den inte. Varmvatten finns bara inskrivet."""
+    hot = {} if hot is None else hot
+    touched = {}
+    for row in _stored_rows(history):
+        year_text, month_text = row["manad"].split("-")
+        key = (int(year_text), int(month_text))
+        entered = touched.setdefault(key, set())
+        if "anvant_kwh" in row:
+            used[key] = row["anvant_kwh"]
+            entered.add("used")
+        if "kopt_kwh" in row:
+            bought[key] = row["kopt_kwh"]
+            entered.add("bought")
+        for column, name in _PART_COLUMNS.items():
+            if column in row:
+                part_maps[name][key] = row[column]
+                entered.add(name)
+        if "varmvatten_kwh" in row:
+            hot[key] = row["varmvatten_kwh"]
+            entered.add("hot_water")
+    return hot, touched
+
+
+def _source(measured, entered):
+    if measured and entered:
+        return "mixed"
+    if entered:
+        return "entered"
+    if measured:
+        return "measured"
+    return None
 
 
 def split_hot_water(other_w, hot_w):
@@ -243,9 +415,16 @@ def _month_costs(valued, key):
             for name in _COST_PARTS if (entry := cell.get(name))}
 
 
-def assemble(meter, parts, year, now, valued=None):
+def assemble(meter, parts, year, now, history=None, valued=None):
     """Bygger svaret ur månadsraderna. meter: (månad, använd, köpt). parts: (månad, elbil, pump, spa, övrigt).
-    valued är value_samples: köpt el, kostnad och varmvatten per månad. Utan den saknas de, de blir inte noll."""
+
+    history är inskrivna månader. De fyller luckor och skriver över fält som har ett tal.
+    source är measured, entered eller mixed. Saknas båda är den null. Prognosen räknas på
+    den sammanslagna användningen, så ett tidigare år som bara finns inskrivet kan bära den.
+
+    valued är value_samples: köpt el, kostnad och varmvatten per månad. Utan den saknas de, de blir inte noll.
+    En inskriven månad har ingen kostnad, så årets kostnad för en del blir tom om en sådan månad har energi.
+    """
     now = now.astimezone(SWE)
     valued = valued or {}
     used = {}
@@ -267,29 +446,41 @@ def assemble(meter, parts, year, now, valued=None):
             value = _kwh(row[index + 1])
             if value is not None:
                 part_maps[name][key] = value
-    hot_map = _apply_hot_water(part_maps, valued, year)
+    hot_measured = _apply_hot_water(part_maps, valued, year)
+    measured = _measured_before(used, bought, part_maps)
+    for key in hot_measured:
+        measured.setdefault(key, set()).add("hot_water")
+    hot, touched = _overlay_history(used, bought, part_maps, history, dict(hot_measured))
+    sources = {}
+    for key in set(measured) | set(touched):
+        source = _source(measured.get(key), touched.get(key))
+        if source:
+            sources[key] = source
     months = []
     for month in range(1, 13):
         key = (year, month)
         costs = _month_costs(valued, key)
-        if (key not in used and key not in bought and key not in hot_map
-                and not any(key in part_maps[name] for name in _PARTS)):
-            months.append({"month": month, "used_kwh": None, "bought_kwh": None,
-                           **{f"{name}_kwh": None for name in _PARTS}, "hot_water_kwh": None, "costs": {}})
+        present = (key in used or key in bought or key in hot
+                   or any(key in part_maps[name] for name in _PARTS))
+        row = {"month": month, "used_kwh": None, "bought_kwh": None,
+               **{f"{name}_kwh": None for name in _PARTS}, "hot_water_kwh": None, "source": None, "costs": {}}
+        if not present:
+            months.append(row)
             continue
-        months.append({
-            "month": month,
+        row.update({
             "used_kwh": used.get(key),
             "bought_kwh": bought.get(key),
             **{f"{name}_kwh": part_maps[name].get(key) for name in _PARTS},
-            "hot_water_kwh": hot_map.get(key),
+            "hot_water_kwh": hot.get(key),
+            "source": sources.get(key),
             "costs": costs,
         })
+        months.append(row)
     def year_sum(source):
         present = [source[key] for key in ((year, month) for month in range(1, 13)) if key in source]
         return round(sum(present), 1) if present else None
-    kwh_maps = {**part_maps, "hot_water": hot_map}
-    years = sorted({key[0] for key in used} | {year})
+    kwh_maps = {**part_maps, "hot_water": hot}
+    years = sorted({key[0] for key in used} | {key[0] for key in touched} | {year})
     return {
         "ok": True,
         "year": year,
@@ -298,14 +489,14 @@ def assemble(meter, parts, year, now, valued=None):
         "bought_kwh": year_sum(bought),
         "parts": {
             **{f"{name}_kwh": year_sum(part_maps[name]) for name in _PARTS},
-            "hot_water_kwh": year_sum(hot_map),
+            "hot_water_kwh": year_sum(hot),
             "costs": {name: {"bought_kwh": _money_total(valued, year, name, "bought_kwh", kwh_maps[name]),
                              "cost_kr": _money_total(valued, year, name, "cost_kr", kwh_maps[name])}
                       for name in _COST_PARTS},
         },
         "months": months,
         "forecast": forecast_span(used, year, now),
-        "winters": winters(used, year),
+        "winters": winters(used, year, sources),
     }
 
 
@@ -376,7 +567,7 @@ def _valued(conn, start, end):
     return out
 
 
-def load(conn, year, now=None):
+def load(conn, year, now=None, history=None):
     now = (now or datetime.now(SWE)).astimezone(SWE)
     try:
         year = int(year)
@@ -410,4 +601,4 @@ def load(conn, year, now=None):
             conn.rollback()
         except Exception:
             pass
-    return assemble(meter, parts, year, now, valued)
+    return assemble(meter, parts, year, now, history, valued)

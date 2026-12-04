@@ -231,11 +231,18 @@ function gridViz(net) {
 }
 // ---- Hem (Just nu) --------------------------------------------------------------------------------------------------------------
 const SVP = [["today", "Idag"], ["week", "7 d"], ["month", "Månad"], ["all", "Totalt"]];
+function svShown(p) {                                      // månad och totalt kan bära elstödet ovanpå tajmningen
+  const support = p && p.support_kr ? p.support_kr : 0;
+  return {kr: ((p && p.saved_kr) || 0) + support, support};
+}
 function svLine() {                                       // besparingen på en rad – bara ägaren (servern svarar hidden för andra)
   if (!SV || !SV.ok) return "";
-  const p = SV.periods[svPeriod] || SV.periods.week, pos = p.saved_kr >= 0;
-  return `<section class="card svline"><div><h4>Sparat mot ett vanligt hushåll</h4><div class="v" style="color:${pos ? "var(--acc)" : "var(--bad)"}">${p.saved_kr > 0 ? "+" : p.saved_kr < 0 ? "−" : ""}${f1(Math.abs(p.saved_kr), 0)}<small> ${moneyUnit()}${p.pct != null ? ` (${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} %)` : ""}</small></div></div>
-    <div class="seg">${SVP.map(([k, l]) => `<button data-a="svp" data-v="${k}" class="${k === svPeriod ? "on" : ""}">${l}</button>`).join("")}</div>${svSince()}</section>`;
+  const p = SV.periods[svPeriod] || SV.periods.week, shown = svShown(p), pos = shown.kr >= 0;
+  const pct = !shown.support && p.pct != null ? ` (${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} %)` : "";
+  const extra = shown.support ? ` · varav ${f1(shown.support, 0)} elstöd` : pct;
+  const pending = !shown.support && (svPeriod === "month" || svPeriod === "all") && SV.periods.support_pending ? `<div class="note" style="flex-basis:100%">Elstödet är inte inräknat än.</div>` : "";
+  return `<section class="card svline"><div><h4>${shown.support ? "Sparat" : "Sparat mot ett vanligt hushåll"}</h4><div class="v" style="color:${pos ? "var(--acc)" : "var(--bad)"}">${shown.kr > 0 ? "+" : shown.kr < 0 ? "−" : ""}${f1(Math.abs(shown.kr), 0)}<small> ${moneyUnit()}${extra}</small></div></div>
+    <div class="seg">${SVP.map(([k, l]) => `<button data-a="svp" data-v="${k}" class="${k === svPeriod ? "on" : ""}">${l}</button>`).join("")}</div>${pending}${svSince()}</section>`;
 }
 function svSince() {                                      // sparat sedan EnergyWizard startade, alltid synligt (samma för alla)
   const a = SV && SV.periods && SV.periods.all;
@@ -244,7 +251,7 @@ function svSince() {                                      // sparat sedan Energy
   const v = b ? b.total_kr : a.saved_kr, lbl = b ? "Total nytta sedan start" : "Sedan start";
   return `<div class="note" style="flex-basis:100%">${lbl}${a.since ? " (" + a.since + ")" : ""}: <b style="color:${v >= 0 ? "var(--acc)" : "var(--bad)"}">${v > 0 ? "+" : v < 0 ? "−" : ""}${f1(Math.abs(v), 0)} ${moneyUnit()}</b>${b ? ` <button class="link" data-a="benefit">Se alla poster</button>` : ""}</div>`;
 }
-const BEN_LBL = { timing: ["Prisstyrning av köpt el", "jämfört med ett vanligt hushåll utan styrning"], solar_self: ["Solel som huset använt", "värderad till vad den hade kostat att köpa"], solar_sold: ["Såld solel", "intäkt för el som exporterats"] };
+const BEN_LBL = { timing: ["Prisstyrning av köpt el", "jämfört med ett vanligt hushåll utan styrning"], solar_self: ["Solel som huset använt", "värderad till vad den hade kostat att köpa"], solar_sold: ["Såld solel", "intäkt för el som exporterats"], support: ["Uppskattat elstöd", "ersättning för köpt el, betalas ut separat"] };
 function benefitSheet() {
   const b = SV && SV.benefit; if (!b) return;
   const sg = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
@@ -253,6 +260,7 @@ function benefitSheet() {
     ${b.items.map((it) => `<div class="plrow"><div class="plw"><b>${sg(it.kr)}${f1(Math.abs(it.kr), 0)}</b></div><div><b>${BEN_LBL[it.key] ? BEN_LBL[it.key][0] : it.key}</b><div class="note">${BEN_LBL[it.key] ? BEN_LBL[it.key][1] : ""}${it.kwh ? " · " + f1(it.kwh, 0) + " kWh" : ""}</div></div></div>`).join("")}
     ${b.flexible ? `<div class="note" style="margin-top:6px">Varav sol som gick till elbil och spabad: ${f1(b.flexible.kr, 0)} ${moneyUnit()} (${f1(b.flexible.ev_kwh, 0)} kWh elbil, ${f1(b.flexible.spa_kwh, 0)} kWh spabad).</div>` : ""}
     <div class="note" style="margin-top:6px">Prisstyrningen är det EnergyWizard styr. Solposterna är vad solcellerna ger, med eller utan styrning, och summan lägger ihop alla poster.</div>
+    ${b.support_pending ? `<div class="note" style="margin-top:6px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : ""}
     <button class="mini" data-a="closesheet">Stäng</button>`);
 }
 function svBattery() {                                   // #398: vad styrningen gav utöver batteriet i självförbrukningsläge
@@ -330,11 +338,11 @@ function quickGrid(s, g, net, flowShown) {             // flowShown: nät och so
   if (flowShown) { /* billigaste timmen syns i planen under */ }
   else if (b && b.soc != null) tiles.push(qt('data-a="insights"', "Batteri", `${b.soc}<small> %</small>`, b.w == null ? "" : b.w > 30 ? `laddar ${f1(b.w / 1000)} kW` : b.w < -30 ? `laddar ur ${f1(-b.w / 1000)} kW` : "vilar"));
   else { const c = nextCheap(); tiles.push(qt('data-a="tab" data-v="plan"', "Billigast", c ? `${hh(c.t)}` : "–", c ? `${f1(c.avg, 2)} ${moneyUnit()}/kWh` : "")); }
-  if (SV && SV.ok) {                                      // besparingen som ruta; tryck = nästa period (idag → 7 d → månad)
+  if (ER() === "owner" && SV && SV.ok) {                  // besparingen som ruta; tryck = nästa period (idag → 7 d → månad)
     const ks = SVP.map(([k]) => k), i = Math.max(0, ks.indexOf(svPeriod)), p = SV.periods[svPeriod] || SV.periods.week, nxt = ks[(i + 1) % ks.length];
-    const lbl = (SVP.find(([k]) => k === svPeriod) || [, ""])[1];
-    tiles.push(qt(`data-a="svp" data-v="${nxt}"`, `Sparat · ${lbl}`, `<span style="color:${p.saved_kr >= 0 ? "var(--acc)" : "var(--bad)"}">${p.saved_kr > 0 ? "+" : p.saved_kr < 0 ? "−" : ""}${f1(Math.abs(p.saved_kr), 0)}</span><small> ${moneyUnit()}</small>`,
-      svBattery() || (p.pct != null ? `${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} % billigare` : "")));
+    const lbl = (SVP.find(([k]) => k === svPeriod) || [, ""])[1], shown = svShown(p);
+    tiles.push(qt(`data-a="svp" data-v="${nxt}"`, `Sparat · ${lbl}`, `<span style="color:${shown.kr >= 0 ? "var(--acc)" : "var(--bad)"}">${shown.kr > 0 ? "+" : shown.kr < 0 ? "−" : ""}${f1(Math.abs(shown.kr), 0)}</span><small> ${moneyUnit()}</small>`,
+      shown.support ? `varav ${f1(shown.support, 0)} elstöd` : (svBattery() || (p.pct != null ? `${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} % billigare` : ""))));
   }
   if (EN && EN.today_kwh != null) tiles.push(qt('data-a="tab" data-v="historik"', "Idag", `${f1(EN.today_kwh, 0)}<small> kWh</small>`, "förbrukat hittills"));
   return `<div class="qgrid">${tiles.join("")}</div>`;
@@ -453,10 +461,11 @@ let planView = LS.get("ew_plan_view", "plan");
 function planList() {
   if (!PL) return `<div class="note" style="text-align:center">Laddar…</div>`;
   const items = PL.items || [];
+  const kpis = EN?.solar && EN.grid ? quickGrid(EN.solar, EN.grid, EN.grid.net_w, false) : "";
   const sd = PL.solar_days, f = (v) => v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(".", ",");
   const sun = sd && sd.today_kwh != null ? `<div class="note">☀️ Sol idag ${f(sd.today_kwh)} kWh${sd.today_left_kwh != null ? ` (${f(sd.today_left_kwh)} kvar)` : ""}${sd.tomorrow_kwh != null ? ` · imorgon ${f(sd.tomorrow_kwh)} kWh` : ""}</div>` : "";
   const clock = window.EWPlanView && PC && PC.slots && PC.slots.length ? `<section class="card pccard"><div id="pcslot"></div></section>` : "";
-  return `${clock}<section class="card planlist"><div class="planhead">${(PL.headline_parts || [PL.headline]).map(part => `<span>${esc(part)}</span>`).join("")}</div>${sun}${items.slice(0, 5).map((i) => `<div class="plrow ${i.active ? "on" : ""}"><div class="plw">${i.active ? '<span class="chip ok">Nu</span> ' : ""}${esc(i.when)}</div><div><b>${esc(i.title)}</b><div class="note">${esc(i.detail)}</div></div></div>`).join("")}${items.length > 5 ? `<button class="link" data-a="planall" style="padding:0;font-size:.82rem;text-align:left">+${items.length - 5} till</button>` : ""}<div class="note plnote">${esc(PL.note)}</div></section>`;
+  return `<section class="card planlist"><div class="planhead">${(PL.headline_parts || [PL.headline]).map(part => `<span>${esc(part)}</span>`).join("")}</div>${kpis}${sun}${items.slice(0, 5).map((i) => `<div class="plrow ${i.active ? "on" : ""}"><div class="plw">${i.active ? '<span class="chip ok">Nu</span> ' : ""}${esc(i.when)}</div><div><b>${esc(i.title)}</b><div class="note">${esc(i.detail)}</div></div></div>`).join("")}${items.length > 5 ? `<button class="link" data-a="planall" style="padding:0;font-size:.82rem;text-align:left">+${items.length - 5} till</button>` : ""}<div class="note plnote">${esc(PL.note)}</div></section>${clock}`;
 }
 function pagePlan() {
   const seg = `<div class="seg"><button data-a="planview" data-v="plan" class="${planView === "plan" ? "on" : ""}">Planen</button><button data-a="planview" data-v="schema" class="${planView === "schema" ? "on" : ""}">Laddschema</button></div>`;
@@ -649,9 +658,10 @@ function updateSheet() {
 }
 // unslop 2026-11: överst priset just nu och hur det ligger (i stället för en slumpad rad)
 function priceLine() {
-  const g = EN && EN.grid; if (!g || g.price == null) return "";
-  const lv = g.level || "", col = lv === "billigt" ? "var(--acc)" : lv === "dyrt" ? "var(--warn)" : "var(--txt)";
-  return `<span class="gl gprice"><strong style="color:${col};font-weight:500">${esc(lv ? lv[0].toUpperCase() + lv.slice(1) : "Elpris")} just nu</strong> · ${f1(g.price, 2)} kr/kWh</span>`;
+  const g = EN && EN.grid; if (!g) return "";
+  const perKwh = value => value == null ? f1(value) : `${f1(value, 2)} ${moneyUnit()}/kWh`;
+  return `<span class="gl gprice"><span><strong>Spotpris</strong> ${perKwh(g.spot_price)}</span>
+    <span><strong>Totalt pris</strong> ${perKwh(g.total_purchase_price)}</span></span>`;
 }
 const CL = () => LS.get("ew_style", "new") === "classic";   // Inställningar → Appen → Stil: Ny (standard) eller Klassisk (före unslop)
 function render() {
@@ -664,7 +674,7 @@ function render() {
   // Scrollar sidan (stor text, tscroll) ska omritningen var 5:e sekund inte kasta en tillbaka till toppen
   const _oldPg = document.querySelector(".page"), _keepScroll = _oldPg && _oldPg.dataset.p === page ? _oldPg.scrollTop : 0;
   const _oldDay = document.querySelector(".dayscroll"), _keepDay = _oldDay ? _oldDay.scrollLeft : null;
-  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${priceLine()}${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button></div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${body}`;
+  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button></div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${body}`;
   let tb = $("#tabs"); if (!tb) { tb = document.createElement("nav"); tb.id = "tabs"; tb.className = "tabs"; document.body.insertBefore(tb, $("#toast")); }
   tb.style.setProperty("--ntabs", tabs.length);
   tb.innerHTML = tabs.map(([k, l]) => `<button class="tab ${page === k ? "on" : ""}" data-a="tab" data-v="${k}">${ICON[k]}<span>${l}</span></button>`).join("");
@@ -718,7 +728,7 @@ async function hardReload() {
   try { if ("serviceWorker" in navigator) { (await navigator.serviceWorker.getRegistrations()).forEach((r) => r.unregister()); } if (window.caches) { (await caches.keys()).forEach((k) => caches.delete(k)); } } catch {}
   location.reload();
 }
-let doneShortcut = false, grAt = 0;
+let doneShortcut = false, grAt = 0, greetingPending = false;
 // #394: "Ladda nu" frågar efter mål - laddningen avslutas av sig själv vid målet, urdragen kabel eller efter 24 h
 // #396: husbatteriet - "Toppa nu till X %" när EnergyWizard styr batteriet
 function batterySheet() {
@@ -777,7 +787,18 @@ function runShortcut() {                              // genvägar från ikonens
   if (["windows_on", "windows_off", "goodnight"].includes(q) && can("lights")) { api("lights", { action: q }).then((r) => toast(r.msg)).catch((e) => toast(e.message)); return; }
   const m = /^(.+)_start$/.exec(q); if (m && S && S.cars.some((c) => c.key === m[1]) && can("start")) chargeNowSheet(m[1]);
 }
-async function loadGreeting() { if (Date.now() - grAt < 120000) return; grAt = Date.now(); try { GR = await api("greeting?lang=" + I18N.lang + (ROLE === "owner" && VIEWAS ? "&as=" + VIEWAS : "")); render(); } catch {} }
+async function loadGreeting() {
+  if (greetingPending || Date.now() - grAt < 120000) return;
+  greetingPending = true;
+  try {
+    const greeting = await api("greeting?lang=" + I18N.lang + (ROLE === "owner" && VIEWAS ? "&as=" + VIEWAS : ""));
+    grAt = greeting.weather ? Date.now() : 0;
+    GR = {...greeting, weather: greeting.weather || GR?.weather || ""};
+    if (!sheetOpen()) render();
+  } catch {} finally {
+    greetingPending = false;
+  }
+}
 async function loadClock() {           // planklockan på Hem och Plan - högst en gång i minuten
   if (Date.now() - PCAt < 60000) return;
   const pc = await api("planclock").catch(() => null);
@@ -787,13 +808,26 @@ async function load() {
   try {
     if (page === "bil") S = await api("state"); else if (!S) S = await api("state");
     ROLE = (S && S.role) || ROLE; ME = (S && S.user) || ME; document.body.classList.toggle("guest", ROLE === "guest");
+    loadGreeting();
     if (page === "hus") H = await api("home");
     if (page === "hem") { if (!S || Date.now() - (S._t || 0) > 30000) { S = await api("state").catch(() => S); if (S) S._t = Date.now(); }
       [EN, PL, SV, FL] = await Promise.all([api("energy"), api("plan").catch(() => PL), ER() === "owner" ? api("savings").catch(() => null) : null, api("flow").catch(() => FL)]); if (!LJ && can("lights")) LJ = await api("lights").catch(() => null); await loadClock(); }
     if (ER() === "owner" && Date.now() - newsAt > 600000) { newsAt = Date.now(); api("news").then((d) => { const ch = !NEWS || NEWS.status !== d.status || NEWS.dismissed !== d.dismissed; NEWS = d; if (ch) render(); }).catch(() => {}); }
     if (Date.now() - updAt > 3600000) { updAt = Date.now(); api("update-status").then((d) => { UPD = d; render(); }).catch(() => {}); }
     if (page === "bil" && Date.now() - ecAt > 300000) { ecAt = Date.now(); api("ev-cost").then((d) => { EC = d; if (page === "bil") render(); }).catch(() => {}); }
-    if (page === "plan") { PL = await api("plan").catch(() => PL); if (!SCH) SCH = await api("schedule"); if (!CLIM) CLIM = await api("schedule/climate").catch(() => CLIM); await loadClock(); }
+    if (page === "plan") {
+      if (planView === "plan") {
+        [PL, EN, SV] = await Promise.all([
+          api("plan").catch(() => PL), api("energy").catch(() => EN),
+          ER() === "owner" ? api("savings").catch(() => SV) : null,
+        ]);
+      } else {
+        PL = await api("plan").catch(() => PL);
+      }
+      if (!SCH) SCH = await api("schedule");
+      if (!CLIM) CLIM = await api("schedule/climate").catch(() => CLIM);
+      await loadClock();
+    }
     if (page === "nyheter") { api("news/issues?lang=" + I18N.lang).then((d) => { const ch = !NF || JSON.stringify(NF) !== JSON.stringify(d.issues); NF = d.issues; if (ch && page === "nyheter") render(); }).catch(() => { if (!NF) { NF = []; if (page === "nyheter") render(); } });
       if (ER() === "owner") api("news").then((d) => { const ch = !NEWS || NEWS.status !== d.status; NEWS = d; if (ch && page === "nyheter") render(); }).catch(() => {}); }
     if (page === "historik") {
@@ -803,7 +837,7 @@ async function load() {
       if (!EN) EN = await api("energy").catch(() => null);
     }
     if (!(sheetOpen())) render();
-    checkVersion(); loadGreeting(); openStream();
+    checkVersion(); openStream();
     if (!doneShortcut) { doneShortcut = true; runShortcut(); }
   } catch (e) { if (!S && !H) showLogin(); }
 }
@@ -861,7 +895,7 @@ async function logSheet(first = true) {
   const draw = (per) => {
     const pages = Math.max(1, Math.ceil(d.rows.length / per)); logPage = Math.min(logPage, pages - 1);
     const rows = d.rows.slice(logPage * per, logPage * per + per);
-    sheet(`<h3>Familjelogg</h3>${rows.map((r) => `<div class="setrow"><span><b>${esc(r.who)}</b> ${esc(r.txt)}</span><span class="note">${esc(r.t)}</span></div>`).join("") || '<div class="note">Inget loggat än.</div>'}${pages > 1 ? `<div class="seg"><button data-pg="-1" ${logPage === 0 ? "disabled" : ""}>‹</button><button disabled>${logPage + 1} / ${pages}</button><button data-pg="1" ${logPage >= pages - 1 ? "disabled" : ""}>›</button></div>` : ""}`);
+    sheet(`<h3>Familjelogg</h3>${rows.map((r) => `<div class="setrow"><span><b>${esc(r.who)}</b> <span>${esc(r.txt)}</span></span><span class="note">${esc(r.t)}</span></div>`).join("") || '<div class="note">Inget loggat än.</div>'}${pages > 1 ? `<div class="seg"><button data-pg="-1" ${logPage === 0 ? "disabled" : ""}>‹</button><button disabled>${logPage + 1} / ${pages}</button><button data-pg="1" ${logPage >= pages - 1 ? "disabled" : ""}>›</button></div>` : ""}`);
   };
   fitSheet(draw, sheetRows(190, 78));
   $("#sheet").onclick = (e) => { if (e.target.id === "sheet") return closeSheet(); const b = e.target.closest("[data-pg]"); if (b) { logPage += +b.dataset.pg; logSheet(false); } };
@@ -916,11 +950,13 @@ let setSec = "effekt";
 let NP = null;                                 // notiskategorierna (smartbox/notify_prefs.py)
 let NL = null;                                 // skickade aviseringar (smartbox/notify_log.py)
 let LG = null, LGL = "";                        // loggen (smartbox/ew_journal.py)
+let LOGREQ = null;                               // #559: väntande begäran om fullständig logg
 async function settingsSheet() {
   if (!SET) { try { SET = await api("settings"); } catch (e) { return toast(e.message); } }
   if (!NP && ER() === "owner") { try { NP = (await api("notify-prefs")).categories; } catch (e) { NP = null; } }
   if (setSec === "notiser" && NL === null && ER() === "owner") { NL = undefined; api("notify-log?days=7").then((d) => { NL = d; settingsSheet(); }).catch(() => { NL = { rows: [] }; settingsSheet(); }); }
   if (setSec === "logg" && LG === null && ER() === "owner") { LG = undefined; api("journal?hours=6&lvl=" + LGL).then((d) => { LG = d.rows || []; settingsSheet(); }).catch(() => { LG = []; settingsSheet(); }); }
+  if (setSec === "logg" && LOGREQ === null && ER() === "owner") { LOGREQ = undefined; api("support-approval").then((d) => { LOGREQ = d; settingsSheet(); }).catch(() => { LOGREQ = { approval_required: false, pending: null }; settingsSheet(); }); }
   const v = SET.values, R = SET.rules, off = (k) => k === "power_limit_kw" && !v.peak_shaving_enabled, row = (k, label, unit) => { const r = R[k]; return `<div class="setrow${off(k) ? " dim" : ""}"${off(k) ? ' title="Gäller bara när effektvakten är på"' : ""}><span>${label}${off(k) ? ' <span class="note">(effektvakt av)</span>' : ""}</span>${r[0] === "bool" ? `<button class="sw ${v[k] ? "on" : ""}" data-set="${k}" data-bool="1"></button>` : `<div class="step"><button data-set="${k}" data-d="-${r[3]}" ${off(k) ? "disabled" : ""}>−</button><span>${f1(v[k], r[3] < 1 ? 1 : 0)}${unit}</span><button data-set="${k}" data-d="${r[3]}" ${off(k) ? "disabled" : ""}>+</button></div>`}</div>`; };
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   const owner = ER() === "owner", secs = [...(owner ? [["effekt", "Effekt"], ["notiser", "Notiser"], ["logg", "Logg"]] : []), ["appen", "Appen"], ["konto", "Konto"]];
@@ -937,6 +973,7 @@ async function settingsSheet() {
     logg: () => `<div class="seg">${[["", "Allt"], ["fel", "Fel"], ["varning", "Varningar"], ["notis", "Notiser"]].map(([v, t]) => `<button data-s="lg:${v}" class="${LGL === v ? "on" : ""}">${t}</button>`).join("")}</div>
       <div class="note">Allt EnergyWizard läst in, bestämt, skickat och fått för fel de senaste 6 timmarna. <a href="api/journal/download?days=2">Ladda ner 2 dygn</a> (att bifoga i en issue).</div>
       <div class="setrow"><span>Skicka felsökningsinfo<div class="note">Skickar den sanerade loggen (2 dygn) till utvecklarna och ger en referens att skriva i ärendet. Raderas efter 7 dagar.</div></span><button class="mini" data-a="sendlog">Skicka</button></div><div class="note" id="lgref"></div>
+      ${LOGREQ ? `<div class="setrow"><span>Kräv mitt godkännande<div class="note">När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.</div></span><button class="sw${LOGREQ.approval_required ? " on" : ""}" data-a="logapproval"></button></div>${LOGREQ.pending ? `<div class="note">En administratör har bett om den fullständiga loggen (14 dygn, sanerad). Den raderas efter 7 dagar.</div><div class="seg"><button class="mini" data-a="logsend">Skicka loggen</button><button class="mini" data-a="logdeny">Avvisa</button></div>` : ""}` : `<div class="note">Laddar…</div>`}
       ${LG ? (LG.length ? LG.map((r) => `<div class="plrow" style="display:block;font-size:.8rem"><span class="note">${esc(new Date(r.ts).toLocaleTimeString("sv-SE"))} · ${esc(r.lvl)} · ${esc(r.src)}</span><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.msg)}</div></div>`).join("") : `<div class="note">Inget i loggen.</div>`) : `<div class="note">Laddar…</div>`}`,
     appen: () => `<div class="note" style="margin-top:2px">Stil</div><div class="seg"><button data-s="style:new" class="${CL() ? "" : "on"}">Ny (standard)</button><button data-s="style:classic" class="${CL() ? "on" : ""}">Klassisk</button></div><div class="seg">${((S && S.cars) || []).map((c) => `<button data-s="car:${esc(c.key)}" class="${primary() === c.key ? "on" : ""}">Huvudbil: ${esc(c.name)}</button>`).join("")}</div><div class="seg"><button data-s="glass" class="${LS.get("ew_glass", CL() ? "1" : "0") === "1" ? "on" : ""}">Glasdesign</button><button data-s="ambient" class="${LS.get("ew_ambient", CL() ? "1" : "0") === "1" ? "on" : ""}">Dygnsfärger</button></div><div class="seg"><button data-s="simple" class="${LS.get("ew_simple", "") === "1" ? "on" : ""}">Enkel vy (bara huvudbilen)</button>${standalone ? "" : `<button data-s="install">${installEvt ? "Installera appen" : "Lägg till på hemskärmen"}</button>`}</div><div class="seg"><button data-s="reload">Ladda om appen</button></div>
       <div class="note" style="margin-top:6px">Språk / Language</div><div class="seg" data-noi18n>${Object.entries(I18N.languages).map(([k, v]) => `<button data-s="lang:${k}" class="${I18N.lang === k ? "on" : ""}">${esc(v)}</button>`).join("")}</div>
@@ -951,7 +988,7 @@ async function settingsSheet() {
     const x = e.target.closest("[data-set]");
     if (x) { const k = x.dataset.set; let val; if (x.dataset.bool) val = !SET.values[k]; else { const r = SET.rules[k]; val = Math.round((SET.values[k] + parseFloat(x.dataset.d)) / r[3]) * r[3]; val = Math.max(r[1], Math.min(r[2], val)); } try { const r = await api("settings", { key: k, value: val }); SET.values[k] = r.value; settingsSheet(); } catch (er) { toast(er.message); } return; }
     const y = e.target.closest("[data-s]"); if (!y) return; const s = y.dataset.s;
-    if (s.startsWith("sec:")) { setSec = s.slice(4); if (setSec === "notiser") NL = null; settingsSheet(); return; }
+    if (s.startsWith("sec:")) { setSec = s.slice(4); if (setSec === "notiser") NL = null; if (setSec === "logg") { LG = null; LOGREQ = null; } settingsSheet(); return; }
     if (s.startsWith("lg:")) { LGL = s.slice(3); LG = null; settingsSheet(); return; }
     if (s.startsWith("np:")) { const k = s.slice(3), c = (NP || []).find((x) => x.key === k); if (!c) return; try { NP = (await api("notify-prefs", { on: { [k]: !c.on } })).categories; } catch (er) { toast(er.message); } settingsSheet(); return; }
     if (s.startsWith("lang:")) { const l = s.slice(5); if (ER() === "owner") { try { await api("setup/language", { language: l }); } catch {} } I18N.set(l); return; }
@@ -1014,6 +1051,20 @@ document.addEventListener("click", async (e) => {
     try { const r = await api("support/send", {}); const el = $("#lgref"); if (el) el.innerHTML = `Skickat. Din referens: <b>${esc(r.ref)}</b> (skriv den i ärendet).`; toast("Skickat: " + r.ref); }
     catch (er) { toast("Kunde inte skicka felsökningsinfon"); }
     return;
+  }
+  if (a === "logapproval") {
+    try { LOGREQ = await api("support-approval", { approval_required: !(LOGREQ && LOGREQ.approval_required) }); toast(LOGREQ.approval_required ? "Kräv mitt godkännande är på" : "Kräv mitt godkännande är av"); }
+    catch (er) { toast(er.message); }
+    settingsSheet(); return;
+  }
+  if (a === "logsend" || a === "logdeny") {
+    if (a === "logsend" && !confirm("Skickar den fullständiga loggen (14 dygn, sanerad) till EnergyWizards utvecklare. Den raderas efter 7 dagar och kan bara läsas av dem. Fortsätta?")) return;
+    try {
+      const r = await api("support/request", { decision: a === "logsend" ? "send" : "deny" });
+      LOGREQ = { ...(LOGREQ || {}), pending: null };
+      toast(r.ref ? "Skickat: " + r.ref : "Begäran är avvisad");
+    } catch (er) { toast(er.message); }
+    settingsSheet(); return;
   }
   if (a === "spa") { buzz(); try { const r = await api("home/" + b.dataset.k, { value: v === "1" }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } return; }
   if (a === "energy" && b.dataset.k === "limit" && +v < 100 && !b.dataset.ok) {      // 0–75 % stryper solelen: kräver bekräftelse så att det inte sker av misstag

@@ -131,6 +131,44 @@ def test_sammanfattning_ar_for_ar_och_inget_ar_an():
     assert sp.summarize([], 0)["years_left"] is None and sp.summarize([], 0)["paid_back_pct"] is None
 
 
+def _pay_month(month, benefit=1258.0, own=300.0, bought=300.0, **extra):
+    row = {"month": month, "benefit_kr": benefit, "produced_kwh": 1000.0, "sold_kwh": 700.0, "own_kwh": own,
+           "saving_kr": 537.0, "income_kr": 301.0, "tax_credit_kr": 420.0, "bought_kwh": bought}
+    row.update(extra)
+    return row
+
+
+def test_elstod_ar_en_egen_rad_och_andrar_inte_den_inskickade_manaden():
+    """300 kWh egenanvänt, 300 köpt, 0,225 kr/kWh: hela volymen ryms under taket, 67,50 kr dras av."""
+    row = _pay_month("2026-11")
+    months, pending = sp.attach_support([row], {"2026-11": 0.225})
+    assert pending is False and row["benefit_kr"] == 1258.0 and "support_kr" not in row
+    assert months[0]["support_kr"] == -67.5 and months[0]["benefit_kr"] == 1190.5
+    capped, _ = sp.attach_support([_pay_month("2026-11", bought=4900)], {"2026-11": 0.225})
+    assert capped[0]["support_kr"] == -22.5                                  # bara 100 kWh ryms under 5 000
+    full, _ = sp.attach_support([_pay_month("2026-11", bought=5000)], {"2026-11": 0.225})
+    assert full[0]["support_kr"] == 0 and full[0]["benefit_kr"] == 1258.0
+    over, _ = sp.attach_support([_pay_month("2026-11", bought=6200)], {"2026-11": 0.225})
+    assert over[0]["support_kr"] == 0
+    missing, pending = sp.attach_support([_pay_month("2026-11", bought=None)], {"2026-11": 0.225})
+    assert pending and missing[0]["support_kr"] is None and missing[0]["benefit_kr"] == 1258.0
+    untouched = _pay_month("2026-05")
+    assert sp.attach_support([untouched], {"2026-11": 0.225})[0][0] is untouched
+
+
+def test_elstod_raknas_in_i_aret_men_inte_i_den_pagaende_manadens_summa():
+    report = {"investment_kr": 10000, "months": [
+        _pay_month("2026-11"), _pay_month("2026-12", benefit=100.0, open=True)]}
+    sp.apply_support(report, {"2026-11": 0.225, "2026-12": None})
+    assert report["support_pending"] is True
+    assert report["summary"]["total_kr"] == 1190.5                           # december är öppen och saknar pris
+    assert report["summary"]["years"][0]["support_kr"] == -67.5
+    assert report["months"][1]["benefit_kr"] == 100.0 and report["months"][1]["support_kr"] is None
+    plain = {"investment_kr": 10000, "months": [_pay_month("2025-06")], "summary": {"total_kr": 1}}
+    sp.apply_support(plain, {})
+    assert plain["support_pending"] is False and plain["summary"]["total_kr"] == 1
+
+
 # ---- kalibreringen ---------------------------------------------------------------------------------------------------
 def _raw(month, prod, sold, cov=1.0, opened=False, buy=1.5, sell=0.4):
     return {"month": month, "produced_kwh": prod, "sold_kwh": sold, "bought_kwh": 0.0, "coverage": cov,

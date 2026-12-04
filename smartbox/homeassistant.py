@@ -799,15 +799,14 @@ def _landed(entity_id: str, payload: dict) -> bool:
     return False
 
 
-def _call_service(entity_id: str, service: str, payload: dict) -> bool:
+def _call_service(entity_id: str, service: str, payload: dict, *, retry: bool = True) -> bool:
     """POST /services/<service> med en omprövning vid transient drift: read-timeout,
     avbrott eller 502/503/504 från Supervisor-proxyn medan HA är upptagen eller startar om.
     En enstaka sådan avbrott är drift (⚠️) och förtjänar en omprövning, inte ett ❌ som
     tappad styrsignal (#486: "skriv fel myUplink" - en enstaka read-timeout mot supervisor
-    tappade värmepumpens kurvförskjutning number.offset_47011). timeout=10 som övriga
-    skrivningar i den här filen (reads använder 5). Riktiga fel (401/404/...) är kvar
+    tappade värmepumpens kurvförskjutning number.offset_47011). Riktiga fel (401/404/...) är kvar
     som ❌ utan omprövning."""
-    for attempt in (1, 2):
+    for attempt in ((1, 2) if retry else (1,)):
         try:
             r = requests.post(
                 f"{_BASE}/services/{service}",
@@ -820,18 +819,18 @@ def _call_service(entity_id: str, service: str, payload: dict) -> bool:
             return True
         except requests.HTTPError as e:
             status = getattr(getattr(e, "response", None), "status_code", None)
-            if status in (502, 503, 504) and attempt == 1:
+            if retry and status in (502, 503, 504) and attempt == 1:
                 print(f"⚠️ {service} på {entity_id}: HA svarade inte än (HTTP {status}) - försöker igen")
                 time.sleep(2)
                 continue
             _fail(f"Fel vid {service} på {entity_id}: {e}", e)
             return False
         except requests.RequestException as e:
-            if attempt == 1:
+            if retry and attempt == 1:
                 print(f"⚠️ {service} på {entity_id} svarade inte ({type(e).__name__}) - försöker igen")
                 time.sleep(2)
                 continue
-            if isinstance(e, (requests.ReadTimeout, requests.ConnectionError)) and _landed(entity_id, payload):
+            if retry and isinstance(e, (requests.ReadTimeout, requests.ConnectionError)) and _landed(entity_id, payload):
                 # Integrationer som ringer ett moln (Tesla, myUplink) svarar ibland efter timeout fast kommandot gick
                 # igenom (#568): står entiteten redan på värdet var det ingen tappad styrsignal.
                 print(f"⚠️ {service} på {entity_id}: svaret dröjde men värdet gick igenom")
@@ -852,6 +851,12 @@ def set_number(entity_id: str, value: float, force: bool = False) -> bool:
         return True
     return _call_service(entity_id, "number/set_value",
                          {"entity_id": entity_id, "value": str(value)})
+
+
+def set_number_once(entity_id: str, value: float) -> bool:
+    """Leave ambiguous writes to a caller that verifies readback and delivery."""
+    return _call_service(entity_id, "number/set_value",
+                         {"entity_id": entity_id, "value": str(value)}, retry=False)
 
 
 def set_select(entity_id: str, option: str, force: bool = False) -> bool:

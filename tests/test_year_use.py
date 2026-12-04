@@ -1,7 +1,8 @@
 """#603: årsförbrukning. En saknad månad är inte noll, och prognosen är ett spann."""
 from datetime import datetime
 
-from year_use import SWE, assemble, finish_part, forecast_span, grid_fraction, split_hot_water, value_samples, winters
+from year_use import (SWE, assemble, finish_part, forecast_span, grid_fraction, parse_history_csv, split_hot_water,
+                      value_samples, winters)
 
 
 def _year(year, values):
@@ -49,7 +50,8 @@ def test_tom_manad_ar_null_och_uppmatt_noll_finns_kvar():
     january, february, march = out["months"][:3]
     assert january["used_kwh"] == 10.0 and january["bought_kwh"] == 4.0
     assert january["ev_kwh"] == 2.0 and january["spa_kwh"] == 0.0 and january["pump_kwh"] is None
-    assert february["used_kwh"] is None and february["ev_kwh"] is None
+    assert january["source"] == "measured" and january["hot_water_kwh"] is None
+    assert february["used_kwh"] is None and february["ev_kwh"] is None and february["source"] is None
     assert march["used_kwh"] == 0.0 and march["bought_kwh"] is None
     assert out["used_kwh"] == 10.0 and out["parts"]["spa_kwh"] == 0.0 and out["parts"]["pump_kwh"] is None
 
@@ -133,7 +135,7 @@ def test_aret_summerar_kostnad_och_tar_bort_varmvatten_fran_ovrigt():
             "other": {"kwh": 1.0, "bought_kwh": 1.0, "cost_kr": 2.0},
         },
     }
-    out = assemble(meter, parts, 2026, datetime(2026, 3, 2, tzinfo=SWE), valued)
+    out = assemble(meter, parts, 2026, datetime(2026, 3, 2, tzinfo=SWE), valued=valued)
     january = out["months"][0]
     assert january["other_kwh"] == 0.6 and january["hot_water_kwh"] == 0.4
     assert january["costs"]["ev"]["cost_kr"] == 0.5
@@ -142,3 +144,76 @@ def test_aret_summerar_kostnad_och_tar_bort_varmvatten_fran_ovrigt():
     assert out["parts"]["costs"]["ev"]["cost_kr"] is None
     assert out["parts"]["costs"]["hot_water"]["cost_kr"] == 0.8
     assert finish_part(0, 0, 0, 0, 0, False) is None
+_HEAD = "manad;anvant_kwh;kopt_kwh;elbil_kwh;varmepump_kwh;varmvatten_kwh;spabad_kwh;ovrigt_kwh"
+
+
+def test_csv_med_semikolon_decimalkomma_och_tom_cell_ar_inte_noll():
+    rows, errors = parse_history_csv("\ufeff" + _HEAD + "\n2024-01;1 820,5;1 640;210;;140;0;\n")
+    assert errors == []
+    assert rows == [{"manad": "2024-01", "anvant_kwh": 1820.5, "kopt_kwh": 1640.0, "elbil_kwh": 210.0,
+                     "varmvatten_kwh": 140.0, "spabad_kwh": 0.0}]
+    short, short_errors = parse_history_csv("manad;anvant_kwh;kopt_kwh\n2023-12;10;9\n")
+    assert short_errors == [] and short == [{"manad": "2023-12", "anvant_kwh": 10.0, "kopt_kwh": 9.0}]
+
+
+def test_csv_rubrikerna_avgor_ordningen_och_sista_dubbletten_galler():
+    text = "Köpt_kWh\tMånad\tanvant_kwh\n8\t2024-03\t10\n9\t2024-03\t11\n"
+    rows, errors = parse_history_csv(text)
+    assert rows == [{"manad": "2024-03", "anvant_kwh": 11.0, "kopt_kwh": 9.0}]
+    assert "finns två gånger" in errors[0]
+
+
+def test_csv_felaktiga_rader_tas_inte_med():
+    text = _HEAD + "\n2024-13;1;1;;;;;\n2024-02;10;10;20;;;;\n2024-03;;;;;;\n"
+    rows, errors = parse_history_csv(text)
+    assert rows == []
+    assert any("2024-13" in err for err in errors)
+    assert any("mer än" in err for err in errors)
+    assert any("minst ett tal" in err for err in errors)
+    assert parse_history_csv("")[1] == ["Filen är tom"]
+    assert "Saknar kolumn" in parse_history_csv("a;b\n1;2\n")[1][0]
+
+
+def test_inskrivet_skriver_over_faltet_och_lamnar_resten():
+    meter = [(datetime(2026, 1, 1, tzinfo=SWE), 10.0, 4.0)]
+    parts = [(datetime(2026, 1, 1, tzinfo=SWE), 2.0, 3.0, None, 1.0)]
+    history = [{"manad": "2026-01", "anvant_kwh": 12.5, "varmvatten_kwh": 1.5},
+               {"manad": "2025-11", "anvant_kwh": 80}]
+    out = assemble(meter, parts, 2026, datetime(2026, 3, 2, tzinfo=SWE), history)
+    january = out["months"][0]
+    assert january["used_kwh"] == 12.5 and january["bought_kwh"] == 4.0
+    assert january["ev_kwh"] == 2.0 and january["pump_kwh"] == 3.0 and january["hot_water_kwh"] == 1.5
+    assert january["source"] == "mixed"
+    assert out["used_kwh"] == 12.5 and out["parts"]["hot_water_kwh"] == 1.5
+    assert out["years"] == [2025, 2026]
+    winter = out["winters"][0]["months"][0]
+    assert winter["used_kwh"] == 80.0 and winter["source"] == "entered"
+
+
+def test_inskrivet_tidigare_ar_bar_prognosen_och_noll_ar_ett_tal():
+    history = [{"manad": f"2025-{month:02d}", "anvant_kwh": 100} for month in range(1, 13)]
+    history += [{"manad": f"2026-{month:02d}", "anvant_kwh": 200} for month in range(1, 7)]
+    history.append({"manad": "2026-07", "kopt_kwh": 0, "anvant_kwh": 50, "spabad_kwh": 0})
+    out = assemble([], [], 2026, datetime(2026, 7, 15, tzinfo=SWE), history)
+    assert out["forecast"] == {"low": 2400.0, "high": 2400.0, "years": 1}
+    july = out["months"][6]
+    assert july["bought_kwh"] == 0.0 and july["spa_kwh"] == 0.0 and july["source"] == "entered"
+    assert out["months"][7]["source"] is None
+    assert out["used_kwh"] == 1250.0
+
+
+def test_inskrivet_och_kostnad_tillsammans():
+    """En inskriven månad har ingen kostnad: årets kostnad blir tom i stället för för låg. Inskrivet varmvatten går före mätt."""
+    meter = [(datetime(2026, 2, 1, tzinfo=SWE), 10.0, 5.0)]
+    parts = [(datetime(2026, 2, 1, tzinfo=SWE), 2.0, None, 0.0, 1.0)]
+    valued = {(2026, 2): {"ev": {"kwh": 2.0, "bought_kwh": 1.0, "cost_kr": 0.5},
+                          "other": {"kwh": 0.6, "bought_kwh": 0.6, "cost_kr": 1.2},
+                          "hot_water": {"kwh": 0.4, "bought_kwh": 0.4, "cost_kr": 0.8}}}
+    history = [{"manad": "2026-01", "anvant_kwh": 50, "elbil_kwh": 10}, {"manad": "2026-02", "varmvatten_kwh": 0.5}]
+    out = assemble(meter, parts, 2026, datetime(2026, 3, 2, tzinfo=SWE), history, valued)
+    january, february = out["months"][0], out["months"][1]
+    assert january["source"] == "entered" and january["costs"] == {}
+    assert february["source"] == "mixed" and february["hot_water_kwh"] == 0.5 and february["other_kwh"] == 0.6
+    assert february["costs"]["ev"]["cost_kr"] == 0.5
+    assert out["parts"]["costs"]["ev"]["cost_kr"] is None                     # januari har elbilsenergi men ingen kostnad
+    assert out["parts"]["costs"]["other"]["cost_kr"] == 1.2
