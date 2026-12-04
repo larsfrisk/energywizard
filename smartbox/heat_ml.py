@@ -154,6 +154,21 @@ def horizon(now, dyn_limit, hysteresis=0.0):
     return max(0.0, to_cheap), left
 
 
+def quarter_prices(now, hours=12):
+    """[(minuter från nu, planeringspris)] för kommande kvartar, för ledtiden i gpm.py. Tom lista om priserna saknas."""
+    try:
+        import logger
+        import nordpool
+        with logger.get_db() as conn, conn.cursor() as cur:
+            cur.execute("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start > %s AND time_start < %s ORDER BY time_start",
+                        (now, now + timedelta(hours=hours)))
+            rows = [(t, float(p)) for t, p in cur.fetchall() if p is not None]
+        c = nordpool.cost_settings()
+        return [((t - now).total_seconds() / 60.0, nordpool.planning_buy_price(p, t, c)) for t, p in rows]
+    except Exception:
+        return []
+
+
 class Bias:
     """Löpande nivårättning: förutsagd mot verklig förändring de senaste 2 timmarna (dämpad)."""
     def __init__(self):

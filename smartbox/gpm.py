@@ -245,6 +245,37 @@ def _local_hm(t):
         return str(t)
 
 
+LEAD_MIN_SPAN_MIN = 60.0   # ledtiden gäller bara när den nya prisperioden är minst så här lång (blippar ska inte räknas)
+
+
+def lead_change(prices, mode, dyn_limit, hysteresis, lead_down_min, lead_up_min):
+    """Ledtid för värmen. prices = [(minuter från nu, planeringspris)] för kommande kvartar.
+    Följer samma regel som grundläget (billigt <= gräns - hysteres, dyrt >= gräns + hysteres, gråzonen behåller läget) och
+    letar upp nästa lägesbyte. Ger ("ned", minuter) om det blir dyrt inom lead_down_min, ("upp", minuter) om det blir billigt
+    inom lead_up_min, annars None. Bara om den nya perioden varar minst LEAD_MIN_SPAN_MIN (eller över prishorisonten)."""
+    if not prices or (lead_down_min <= 0 and lead_up_min <= 0) or mode not in ("CHEAP", "EXPENSIVE"):
+        return None
+    seq = sorted((float(m), float(p)) for m, p in prices)
+    cur, events = mode, []                # lägesbyten enligt grundläget: (minuter, nytt läge)
+    for m, p in seq:
+        nxt = "CHEAP" if p <= dyn_limit - hysteresis else "EXPENSIVE" if p >= dyn_limit + hysteresis else cur
+        if nxt != cur:
+            events.append((m, nxt))
+            cur = nxt
+    for i, (m, new) in enumerate(events):
+        if new == mode:
+            continue                      # tillbaka till det nuvarande läget: ingen ledtid för det
+        span = events[i + 1][0] - m if i + 1 < len(events) else None
+        if span is not None and span < LEAD_MIN_SPAN_MIN:
+            continue                      # kort blipp, inte ett riktigt skifte
+        if new == "EXPENSIVE" and lead_down_min > 0 and m <= lead_down_min:
+            return ("ned", max(m, 0.0))
+        if new == "CHEAP" and lead_up_min > 0 and m <= lead_up_min:
+            return ("upp", max(m, 0.0))
+        return None                       # första riktiga skiftet är för långt bort
+    return None
+
+
 class GlobalPriorityManager:
     def __init__(self):
         self.pump_mode_lock_until = None
@@ -1204,11 +1235,25 @@ class GlobalPriorityManager:
                 glide_h = 3.0
             glide = (actions["pump_mode"] == "EXPENSIVE" and ml_hz[0] is not None and 0 <= float(ml_hz[0]) <= glide_h
                      and low2 >= fb_floor)
+            # Ledtid: värmepumpen styr på gradminuter och kompressorn svarar först efter en halvtimme till flera timmar efter ett börvärdesbyte.
+            # Utan ledtid byter EW börvärde först när priset byter. heat_lead_minutes sänker börvärdet så många minuter FÖRE dyrt,
+            # heat_lead_up_minutes höjer det FÖRE billigt (rampen styr takten uppåt). Golvvakten gäller som vanligt. Av när 0/saknas.
+            # Följer grundlägets hysteres och räknar bara skiften som varar minst en timme (lead_change), så korta blippar ger ingen ledtid.
+            lead = None
+            try:
+                lead = lead_change(state.get('heat_lead_prices'), actions["pump_mode"], dyn_limit, hysteresis,
+                                   float(state.get('heat_lead_minutes') or 0.0), float(state.get('heat_lead_up_minutes') or 0.0))
+            except (TypeError, ValueError):
+                lead = None
             if low2 < fb_floor + 0.4 and glide:
                 fb_sp = fb_floor
                 fb_why = f"Nära golvet men billig el om {float(ml_hz[0]):.1f} h, huset får glida, de två kallaste rummen {low2:.1f} °C"
             elif low2 < fb_floor + 0.4:
                 fb_sp, fb_why = fb_floor + 1.0, f"Nära golvet, de två kallaste rummen {low2:.1f} °C"
+            elif lead and lead[0] == "ned" and indoor_temp >= fb_floor + 0.5:
+                fb_sp, fb_why = fb_lo, f"Ledtid: dyrt om {lead[1]:.0f} min, sänker i förväg (kompressorn släpar), {indoor_temp:.1f} °C inne"
+            elif lead and lead[0] == "upp" and indoor_temp < indoor_max - 0.5:
+                fb_sp, fb_why = fb_hi, f"Ledtid: billigt om {lead[1]:.0f} min, höjer i förväg (kompressorn släpar), {indoor_temp:.1f} °C inne"
             elif ml_w and ml_hz[0] is not None:
                 import heat_ml
                 hours = ml_hz[1] if actions["pump_mode"] == "CHEAP" else ml_hz[0]

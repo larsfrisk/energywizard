@@ -405,7 +405,8 @@ async def api_hw_ml_save(request: Request):
 async def api_heat_feedback():
     """Rumsåterkoppling för värmepumpen (gpm.py Prio 5b): av / skugga / på."""
     st = ew_settings.load()
-    return {"mode": st.get("heat_feedback") or "av", "min_sp": st.get("heat_feedback_min_sp"), "max_sp": st.get("heat_feedback_max_sp")}
+    return {"mode": st.get("heat_feedback") or "av", "min_sp": st.get("heat_feedback_min_sp"), "max_sp": st.get("heat_feedback_max_sp"),
+            "lead_min": st.get("heat_lead_minutes"), "lead_up_min": st.get("heat_lead_up_minutes")}
 
 
 @app.post("/api/heat-feedback")
@@ -432,6 +433,19 @@ async def api_heat_feedback_save(request: Request):
             if not 15.0 <= v <= 25.0:
                 return JSONResponse({"detail": "Börvärdet ska vara 15–25 °C"}, status_code=400)
             upd[f"heat_feedback_{k}"] = v
+    for k, key in (("lead_min", "heat_lead_minutes"), ("lead_up_min", "heat_lead_up_minutes")):   # ledtid i minuter, 0-240 (tomt/0 = av)
+        if k in body:
+            v = body[k]
+            if v in (None, ""):
+                upd[key] = None
+                continue
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                return JSONResponse({"detail": "Ledtiden ska vara ett tal"}, status_code=400)
+            if not 0.0 <= v <= 240.0:
+                return JSONResponse({"detail": "Ledtiden ska vara 0–240 minuter"}, status_code=400)
+            upd[key] = v
     lo, hi = upd.get("heat_feedback_min_sp", ew_settings.get("heat_feedback_min_sp")), upd.get("heat_feedback_max_sp", ew_settings.get("heat_feedback_max_sp"))
     if lo is not None and hi is not None and lo > hi:
         return JSONResponse({"detail": "Lägsta börvärdet kan inte vara högre än högsta"}, status_code=400)

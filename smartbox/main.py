@@ -25,6 +25,19 @@ _heat_bias = heat_ml.Bias()
 _heat_hz = {"q": None, "v": (None, None)}
 
 
+_heat_lead_q = {"q": None, "v": None}
+
+
+def _heat_lead_prices(now):
+    """Kommande kvartspriser till ledtiden (gpm.py). Hämtas bara när en ledtid är satt, och en gång per kvart."""
+    if not (float(_ew_settings.get("heat_lead_minutes") or 0) > 0 or float(_ew_settings.get("heat_lead_up_minutes") or 0) > 0):
+        return None
+    q = now.replace(minute=(now.minute // 15) * 15, second=0, microsecond=0)
+    if _heat_lead_q["q"] != q:
+        _heat_lead_q.update(q=q, v=heat_ml.quarter_prices(now))
+    return _heat_lead_q["v"]
+
+
 def _heat_horizon(now, dyn_limit):
     """(timmar till billigt, timmar billigt kvar) - räknas om en gång per kvart."""
     q = now.replace(minute=(now.minute // 15) * 15, second=0, microsecond=0)
@@ -2371,6 +2384,7 @@ while True:
                 'temp_cheap': cfg.get("temp_cheap", 22.0), 'temp_expensive': cfg.get("temp_expensive", 20.0),
                 'heat_feedback': _ew_settings.get("heat_feedback", "av"), 'heat_feedback_boost': float(_ew_settings.get("heat_feedback_boost", 1.0) or 1.0),
                 'heat_feedback_min_sp': _ew_settings.get("heat_feedback_min_sp"), 'heat_feedback_max_sp': _ew_settings.get("heat_feedback_max_sp"),
+                'heat_lead_prices': _heat_lead_prices(now), 'heat_lead_minutes': _ew_settings.get("heat_lead_minutes"), 'heat_lead_up_minutes': _ew_settings.get("heat_lead_up_minutes"),
                 'heat_ramp_minutes': _ew_settings.get("heat_ramp_minutes"), 'heat_ramp_step': _ew_settings.get("heat_ramp_step"), 'heat_ramp_step_cold': _ew_settings.get("heat_ramp_step_cold"),
                 'indoor_sensors_missing': indoor_sensors_missing, 'heat_missing_min_sp': _ew_settings.get("heat_missing_min_sp"),
                 'outdoor_avg_5d': _cached_outdoor_avg_5d,  # FIX: saknades → is_summer var alltid False (dött sommarläge)
