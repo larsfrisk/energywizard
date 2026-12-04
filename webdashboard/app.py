@@ -1287,8 +1287,8 @@ async def overview(request: Request):
             return {"ok": False, "error": "Ingen data i sensor_log än"}
         mode = str(row.get("active_mode") or "").upper()
         target_room = shown_indoor_target(_n(row.get("target_room_temp")), _temp_target(c, mode))
-        ov = _overrides(c, ("heat", "hotwater"))
-        cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "legionella_days", "legionella_temp"))
+        ov = _overrides(c, ("heat", "hotwater", "pump_smart_mode"))
+        cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "legionella_days", "legionella_temp", "away_mode_enabled"))
         leg_last = _legionella_last(c, cfg.get("legionella_temp"))
     is_high_load = _is_high_load_time(row["sthlm_time"])
     import nordpool
@@ -1298,6 +1298,7 @@ async def overview(request: Request):
         "ok": True,
         "mode": mode,
         "heat_mode": ov.get("heat", "auto"), "hotwater_mode": ov.get("hotwater", "auto"),
+        "away": bool(cfg.get("away_mode_enabled")), "away_why": _away_why(ov),
         "temp_cheap": _n(cfg.get("temp_cheap")), "temp_expensive": _n(cfg.get("temp_expensive")),
         "legionella_days": _n(cfg.get("legionella_days")) or 14, "legionella_temp": _n(cfg.get("legionella_temp")) or 60.0,
         "legionella_last": leg_last.isoformat() if leg_last else None,
@@ -1440,6 +1441,16 @@ def _overrides(c, keys):
 def _settings_row(c, cols):
     row = c.execute(text(f"SELECT {', '.join(cols)} FROM system_settings WHERE id = 1")).mappings().first()
     return dict(row) if row else {}
+
+
+def _away_why(ov: dict) -> str:
+    """Samma orsak som MQTT-väljaren och appen. Får inte fälla översikten."""
+    try:
+        import mqtt_bridge
+        import shadow
+        return mqtt_bridge.away_block(ov, shadow.active())
+    except Exception:
+        return ""
 
 
 def _price_24h(c):
@@ -2297,10 +2308,10 @@ async def proxy_car_action(car: str, request: Request):
 
 @app.post("/api/home-action/{what}")
 async def proxy_home_action(what: str, request: Request):
-    """Spabad-sidan: spa_heat/spa_auto/spa_eco, Värmepump-sidan: heat/hotwater - ewapp:s
+    """Spabad-sidan: spa_heat/spa_auto/spa_eco, Värmepump-sidan: heat/hotwater/away - ewapp:s
     /api/home/{what}. Eget pathnamn (inte /api/home/{what}) så det inte krockar med en
     egen framtida webdashboard-endpoint under /api/home."""
-    if what not in ("heat", "hotwater", "spa_heat", "spa_auto", "spa_eco", "spa_ready"):
+    if what not in ("heat", "hotwater", "spa_heat", "spa_auto", "spa_eco", "spa_ready", "away"):
         return JSONResponse({"detail": "Okänd åtgärd"}, status_code=404)
     body = await request.json()
     return await _ewapp_proxy(f"/api/home/{what}", body)

@@ -2347,6 +2347,9 @@ async function renderVarmepump() {
         <h2>🌡️ Rumsvärme</h2>
         <div class="note" style="margin-bottom:8px">Auto = AI:n styr efter elpriset (normalläget). Tvinga PÅ/AV håller tills du väljer Auto igen.</div>
         <div class="seg" id="heatseg">${["auto", "on", "off"].map(m => `<button data-m="${m}" class="${d.heat_mode === m ? "on" : ""}">${{ auto: "Auto", on: "Tvinga PÅ", off: "Tvinga AV" }[m]}</button>`).join("")}</div>
+        <h3 style="margin:14px 0 4px;font-size:15px">Hemma eller borta</h3>
+        <div class="note" style="margin-bottom:8px">${d.away_why === "manual" ? "Pumpen står i manuellt driftläge. Frostskyddet skickas inte till pumpen förrän det är av." : d.away_why === "shadow" ? "Skuggläge är på. Läget sparas, men börvärdena skickas inte." : "Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Hemma följer planen igen."}</div>
+        <div class="seg" id="awayseg">${[["home", "Hemma"], ["away", "Borta"]].map(([m, l]) => `<button data-m="${m}" class="${(d.away ? "away" : "home") === m ? "on" : ""}">${l}</button>`).join("")}</div>
       </div>
       <div class="card">
         <h2>🚿 Varmvatten</h2>
@@ -2379,6 +2382,7 @@ async function renderVarmepump() {
       <div class="note">Tomt = standard (en grad under dyrt-temperaturen och en över billigt-temperaturen). Tillåtet 15–25 °C. Innetemperaturen hålls ändå mellan golvet och maxgränsen.</div>
     </div>`;
   document.querySelectorAll("#heatseg button").forEach(b => b.onclick = () => postAction("api/home-action/heat", { value: b.dataset.m }).then(renderVarmepump));
+  document.querySelectorAll("#awayseg button").forEach(b => b.onclick = () => postAction("api/home-action/away", { value: b.dataset.m }).then(renderVarmepump));
   document.querySelectorAll("#hotwaterseg button").forEach(b => b.onclick = () => postAction("api/home-action/hotwater", { value: b.dataset.m }).then(renderVarmepump));
   api("api/hw-ml").then((r) => document.querySelectorAll("#hwmlseg button").forEach((b) => b.classList.toggle("on", b.dataset.hw === r.mode))).catch(() => {});
   document.querySelectorAll("#hwmlseg button").forEach((b) => b.onclick = async () => {
