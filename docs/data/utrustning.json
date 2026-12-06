@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-04",
+ "updated": "2026-12-06",
  "installations": 92,
  "equipment": {
   "heatpump": [
@@ -26,12 +26,12 @@
   ],
   "spa": [
    {
-    "name": "Gecko",
+    "name": "Balboa",
     "n": 3
    },
    {
-    "name": "Balboa",
-    "n": 2
+    "name": "Gecko",
+    "n": 3
    },
    {
     "name": "Bestway",
@@ -41,7 +41,7 @@
   "solar": [
    {
     "name": "Sungrow",
-    "n": 5
+    "n": 7
    },
    {
     "name": "Huawei",
@@ -99,7 +99,7 @@
   "battery": [
    {
     "name": "Sungrow",
-    "n": 5
+    "n": 7
    },
    {
     "name": "Huawei",
@@ -134,6 +134,10 @@
     "n": 1
    },
    {
+    "name": "FoxESS",
+    "n": 1
+   },
+   {
     "name": "Fronius",
     "n": 1
    },
@@ -149,11 +153,15 @@
   "charger": [
    {
     "name": "Easee",
-    "n": 15
+    "n": 16
    },
    {
     "name": "Zaptec",
     "n": 7
+   },
+   {
+    "name": "Wallbox",
+    "n": 3
    },
    {
     "name": "Charge Amps",
@@ -161,10 +169,6 @@
    },
    {
     "name": "Garo",
-    "n": 2
-   },
-   {
-    "name": "Wallbox",
     "n": 2
    },
    {
@@ -186,11 +190,11 @@
     "n": 15
    },
    {
-    "name": "Volvo",
+    "name": "Volkswagen",
     "n": 8
    },
    {
-    "name": "Volkswagen",
+    "name": "Volvo",
     "n": 7
    },
    {
@@ -245,11 +249,11 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 26
+    "n": 28
    },
    {
     "name": "HomeWizard",
-    "n": 8
+    "n": 9
    },
    {
     "name": "Victron",
