@@ -91,6 +91,18 @@ heat_pump:
 #     port: 8443
 #     device_index: 0
 #     expected_product: "NIBE S1255"  # ersätt med exakt upptäckt produktnamn
+#
+# NIBE via Home Assistant (myUplink eller nibe-integrationen). Guiden fyller i givarna.
+# duty är driftprioriteringen (14950, "Värme" eller "Varmvatten") och power_w är den
+# momentana effekten (22130). Tillsammans delas pumpens el upp på värme, varmvatten
+# och övrigt. Utan dem visas bara den totala effekten, när den finns.
+# heat_pump:
+#   enabled: true
+#   driver: ha_entities
+#   entities:
+#     outdoor_temp: sensor.nibe_utomhustemperatur
+#     duty: sensor.driftprioritering_eb100_ep14_14950
+#     power_w: sensor.momentan_anvand_effekt_22130
 
 # --- Solceller (valfri) ---
 solar:

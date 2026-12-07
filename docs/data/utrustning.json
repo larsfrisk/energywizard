@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-04",
- "installations": 92,
+ "updated": "2026-12-07",
+ "installations": 95,
  "equipment": {
   "heatpump": [
    {
@@ -9,7 +9,7 @@
    },
    {
     "name": "Thermia",
-    "n": 7
+    "n": 8
    },
    {
     "name": "Mitsubishi Electric",
@@ -26,12 +26,12 @@
   ],
   "spa": [
    {
-    "name": "Gecko",
+    "name": "Balboa",
     "n": 3
    },
    {
-    "name": "Balboa",
-    "n": 2
+    "name": "Gecko",
+    "n": 3
    },
    {
     "name": "Bestway",
@@ -41,7 +41,7 @@
   "solar": [
    {
     "name": "Sungrow",
-    "n": 5
+    "n": 7
    },
    {
     "name": "Huawei",
@@ -64,6 +64,10 @@
     "n": 2
    },
    {
+    "name": "SAJ",
+    "n": 2
+   },
+   {
     "name": "SolarEdge",
     "n": 2
    },
@@ -77,10 +81,6 @@
    },
    {
     "name": "Hypontech",
-    "n": 1
-   },
-   {
-    "name": "SAJ",
     "n": 1
    },
    {
@@ -99,10 +99,14 @@
   "battery": [
    {
     "name": "Sungrow",
-    "n": 5
+    "n": 6
    },
    {
     "name": "Huawei",
+    "n": 3
+   },
+   {
+    "name": "Solis",
     "n": 3
    },
    {
@@ -118,10 +122,6 @@
     "n": 2
    },
    {
-    "name": "Solis",
-    "n": 2
-   },
-   {
     "name": "Sonnen",
     "n": 2
    },
@@ -131,6 +131,10 @@
    },
    {
     "name": "Ferroamp",
+    "n": 1
+   },
+   {
+    "name": "FoxESS",
     "n": 1
    },
    {
@@ -149,11 +153,15 @@
   "charger": [
    {
     "name": "Easee",
-    "n": 15
+    "n": 17
    },
    {
     "name": "Zaptec",
     "n": 7
+   },
+   {
+    "name": "Wallbox",
+    "n": 3
    },
    {
     "name": "Charge Amps",
@@ -161,10 +169,6 @@
    },
    {
     "name": "Garo",
-    "n": 2
-   },
-   {
-    "name": "Wallbox",
     "n": 2
    },
    {
@@ -186,11 +190,11 @@
     "n": 15
    },
    {
-    "name": "Volvo",
+    "name": "Volkswagen",
     "n": 8
    },
    {
-    "name": "Volkswagen",
+    "name": "Volvo",
     "n": 7
    },
    {
@@ -198,11 +202,11 @@
     "n": 6
    },
    {
-    "name": "Nissan",
-    "n": 3
+    "name": "Škoda",
+    "n": 4
    },
    {
-    "name": "Škoda",
+    "name": "Nissan",
     "n": 3
    },
    {
@@ -212,10 +216,6 @@
    {
     "name": "Mercedes-Benz",
     "n": 2
-   },
-   {
-    "name": "Audi",
-    "n": 1
    },
    {
     "name": "Cupra",
@@ -245,11 +245,11 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 26
+    "n": 29
    },
    {
     "name": "HomeWizard",
-    "n": 8
+    "n": 9
    },
    {
     "name": "Victron",
@@ -257,6 +257,10 @@
    },
    {
     "name": "Growatt",
+    "n": 2
+   },
+   {
+    "name": "Solis",
     "n": 2
    },
    {
@@ -289,10 +293,6 @@
    },
    {
     "name": "Remne",
-    "n": 1
-   },
-   {
-    "name": "Solis",
     "n": 1
    },
    {

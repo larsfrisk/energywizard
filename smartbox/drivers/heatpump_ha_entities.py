@@ -9,7 +9,10 @@ läser i stället de entiteter installationsguiden kopplat (heat_pump.entities i
   compressor   (valfri, binary_sensor/sensor: på/av eller frekvens > 0 = går)
   room_target  (valfri, number-entitet för rumsbörvärdet)
   power_w      (valfri, #404: en eller flera effektgivare för pumpens el, t.ex. värme och varmvatten var för sig - summeras;
-               W eller kW enligt givarens enhet. Utan den uppskattas eleffekten ur framledningen)
+               W eller kW enligt givarens enhet. Utan den uppskattas eleffekten ur framledningen.
+               #644: en ensam givare, till exempel NIBE 22130 "momentan använd effekt", tillsammans med duty)
+  duty         (valfri, #644: NIBE 14950 driftprioritering, texten Värme eller Varmvatten. Tillsammans med en
+               enda effektgivare loggas pump_duty. Flera effektgivare är redan uppdelade och summeras bara.)
   curve_offset (valfri, number-entitet för värmekurvans förskjutning, t.ex. NIBE 47011 "Heating offset climate system 1",
                #200 Jonas: F730 via nibegw). Används när rumsbörvärde saknas: önskad innetemp -> förskjutning med
                offset_steps_per_c steg per grad kring offset_base_c (standard 2 steg/°C kring 20,5 °C), räknat från
@@ -23,6 +26,7 @@ drivrutinen bara, och styrningen svarar ärligt False.
 import re
 
 from drivers.host import homeassistant
+from drivers import pump_duty
 from drivers.heatpump import HeatPumpDriver
 
 _READ = ("indoor_temp", "outdoor_temp", "forward_temp", "return_temp", "water_temp", "degree_minutes")
@@ -67,6 +71,7 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
                                                        lambda: homeassistant._get_raw_state(self._e["compressor"]))
         out["compressor_power_kw"] = None
         out["compressor_power_w"] = self._power_w()
+        out["pump_duty"] = self._duty(out["compressor_power_w"])
         from drivers.host import temperature
         raw = homeassistant._states_cache.get(self._e.get("water_temp")) or {}
         out["water_temp_observation"] = temperature(
@@ -84,6 +89,12 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
             total += v * 1000.0 if unit == "kw" else v
             seen = True
         return round(total, 1) if seen else None
+
+    def _duty(self, watts):
+        """#644: en ensam effektgivare och driftprioritering. Flera givare summeras som förut, utan gissad fördelning."""
+        if len(self._power) != 1 or not self._e.get("duty"):
+            return None
+        return pump_duty.assign(pump_duty.classify(homeassistant._get_raw_state(self._e["duty"])), watts)
 
     def set_room_temp(self, target_c: float) -> bool:
         ent = self._e.get("room_target")
