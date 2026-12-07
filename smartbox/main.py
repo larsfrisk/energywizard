@@ -324,8 +324,10 @@ def _system_test_ctx():
             "spa": spa_driver if HAS_SPA else None, "chargers": chargers}
 
 
-def _bpt_cap(intent, battery_w):
+def _bpt_cap(intent, battery_w, assumed_w=None):
     """Batteriprovets säkringsutrymme (W): laddning mot huvudsäkringen, urladdning (export) mot samma säkring. None = ingen färsk mätdata."""
+    if assumed_w:       # nyss beställd effekt: fasströmmarna visar den redan men batteriets egen mätning släpar
+        battery_w = max(float(battery_w or 0.0), float(assumed_w)) if intent == "charge" else min(float(battery_w or 0.0), -float(assumed_w))
     if intent == "charge":
         cap = _battery_fuse_cap_w(battery_w)
     elif not fuse_model.is_fresh():

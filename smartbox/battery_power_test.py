@@ -37,6 +37,7 @@ POLL_S = 5
 VALID_DAYS = 7
 MIN_ORDER_W = 1000             # mindre säkringsutrymme än så: ingen mening att prova
 MOVE_MIN_W = 200
+ASSUME_S = 45                  # så länge efter en beställning räknas den som levererad (batterimätningen släpar, fasströmmarna syns direkt)
 LOW_POLLS_STOP = 4             # så många avläsningar i rad (4 x POLL_S) utan säkringsutrymme innan steget avbryts
 REORDER_UP_W = 500
 CHARGE_MAX_SOC = 95
@@ -123,7 +124,7 @@ def order_of(soc):
 
 
 def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: None, poll_s=POLL_S, dur_s=PHASE_S, settle_s=SETTLE_S):
-    """Ett steg. io: read()->{power_w (+ = laddar), soc_pct}; cap(intent, power_w)->W|None (säkringsutrymme); apply(intent, power_w)->bool.
+    """Ett steg. io: read()->{power_w (+ = laddar), soc_pct}; cap(intent, power_w, assumed_w=None)->W|None (säkringsutrymme; assumed_w = nyss beställd effekt som batterimätningen inte hunnit visa); apply(intent, power_w)->bool.
     Returnerar en rad med w (uthållig), peak_w, limited, ok och note."""
     row = {"intent": intent, "name": _NAMES[intent], "ok": None, "note": "", "w": None, "peak_w": None, "limited": False,
            "ordered_w": None, "secs": 0}
@@ -156,6 +157,7 @@ def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: 
         publish(row)
         return row
     row["ordered_w"] = round(power)
+    ordered_at = clock()
     samples, limited_s, stop = [], 0.0, None
     last_t = t0
     low_polls = 0
@@ -171,7 +173,8 @@ def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: 
                                 or (intent == "discharge" and reserve_soc is not None and soc <= float(reserve_soc) + 3)):
             stop = f"Stoppades vid {soc:.0f} % laddnivå."
             break
-        cap = io["cap"](intent, w)
+        settling = now_t - ordered_at < ASSUME_S
+        cap = io["cap"](intent, w, power if settling else None)
         if cap is None:
             stop = "Stoppades: nätmätningen försvann."
             break
@@ -186,10 +189,11 @@ def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: 
                 break
             continue
         low_polls = 0
-        if want < power - 200 or want > power + REORDER_UP_W:
+        if want < power - 200 or (want > power + REORDER_UP_W and not settling):
             try:
                 if io["apply"](intent, round(want)):
                     power = want
+                    ordered_at = now_t
             except Exception:
                 pass
     row["secs"] = round(clock() - t0)
