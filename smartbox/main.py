@@ -47,6 +47,7 @@ import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veck
 import house_config      # EnergyWizard Open: drivrutinsarkitektur (bil/laddare/värmepump/sol/spa)
 import smart_plugs
 import system_test         # "Testa ditt system": kontrollerar att batteriet gör som det blir tillsagt
+import battery_power_test  # nattligt effekttest: hur mycket laddar/laddar batteriet ur på riktigt (planen använder det)
 import ev_schedule_auto    # nivå för automatiskt skapade laddscheman (#576)
 import spa_bath_learn      # logg över badtillfällen och förslag på badtider
 import aux_heat_watch    # tillsats (elpatron) i värmepumpen -> notis
@@ -321,6 +322,46 @@ def _system_test_ctx():
                        {"driver": battery_driver, "cfg": battery_cfg, "apply": _system_test_apply},
             "heatpump": None if isinstance(heat_pump_driver, house_config.NullHeatPumpDriver) else heat_pump_driver,
             "spa": spa_driver if HAS_SPA else None, "chargers": chargers}
+
+
+def _bpt_cap(intent, battery_w):
+    """Batteriprovets säkringsutrymme (W): laddning mot huvudsäkringen, urladdning (export) mot samma säkring. None = ingen färsk mätdata."""
+    if intent == "charge":
+        return _battery_fuse_cap_w(battery_w)
+    if not fuse_model.is_fresh():
+        return None
+    return fuse_model.battery_discharge_cap_w(_fuse_cfg["fuse_a"], battery_w, battery_cfg["phases"], _fuse_cfg["margin_a"])
+
+
+def _bpt_pause_ev(wait_s):
+    """Sätter laddande bilar till 0 A medan batteriet provas och väntar (högst wait_s) tills strömmen försvunnit. True om något pausades."""
+    paused = []
+    for cid, drv in list(_system_test_ctx()["chargers"].items()):
+        try:
+            if float((drv["driver"].read_state() or {}).get("current_a") or 0) >= 1.5:
+                drv["driver"].set_limit_a(0, reason="batteriprov")
+                paused.append(drv["driver"])
+        except Exception as _pe:
+            print(f"⚠️ Batteriprov: kunde inte pausa laddbox {cid}: {_pe}")
+    t0 = time.time()
+    while paused and time.time() - t0 < wait_s:
+        time.sleep(5)
+        try:
+            if all(float((d.read_state() or {}).get("current_a") or 0) < 1.5 for d in paused):
+                break
+        except Exception:
+            break
+    return bool(paused)
+
+
+def _bpt_resume_ev():
+    last_sent_ev_limit.clear()         # motorn skickar bilarnas gränser på nytt i nästa varv
+
+
+def _bpt_ctx():
+    base = _system_test_ctx()["battery"]
+    return None if base is None else {"driver": base["driver"], "cfg": base["cfg"], "apply": base["apply"], "cap": _bpt_cap,
+                                      "pause_ev": _bpt_pause_ev, "resume_ev": _bpt_resume_ev}
 
 
 def _on_sigterm(signum, frame):
@@ -1294,6 +1335,19 @@ while True:
                     print("🧪 Systemtest startat." if _started else f"🧪 Systemtest startades inte: {_why}")
                 except Exception as _ste2:
                     print(f"⚠️ Systemtest: {_ste2}")
+
+            # --- Nattligt batteriprov (battery_power_test.py): på schema (standard 23:00) eller på begäran från webben ---
+            try:
+                _bp_req = all_overrides.get(battery_power_test.OVERRIDE_REQ)
+                if _bp_req and _bp_req != "false":
+                    logger.set_override(battery_power_test.OVERRIDE_REQ, "false")
+                if (_bp_req and _bp_req != "false") or battery_power_test.due(_ew_settings, now.replace(tzinfo=None), battery_power_test.max_w_by(battery_cfg)):
+                    _bp_ctx = _bpt_ctx()
+                    if _bp_ctx is not None and battery_cfg["control"] == "styr":
+                        _bp_ok, _bp_why = battery_power_test.start(_bp_ctx, _ew_settings, logger.set_override, shadow)
+                        print("🔋 Batteriprov startat." if _bp_ok else f"🔋 Batteriprov startades inte: {_bp_why}")
+            except Exception as _bpe:
+                print(f"⚠️ Batteriprov: {_bpe}")
 
             # --- SÄKERSTÄLL TVÅNGSVÄRME (Midnattsreset) ---
             try:
@@ -2503,6 +2557,11 @@ while True:
                 battery_state = _battery_early or battery_driver.read_state() or {}   # redan läst ovan (husets förbrukning)
                 _battery_settings = _ew_settings.load()
                 battery_cfg = battery_limits.resolve(house_config.battery_settings(house_cfg), _battery_settings)
+                for _bk, _bd in (("available_charge_w", "charge"), ("available_discharge_w", "discharge")):      # uppmätt av nattens batteriprov
+                    if battery_state.get(_bk) is None:
+                        _bm = battery_power_test.measured_w(_battery_settings.get(battery_power_test.SETTING_RESULT), _bd)
+                        if _bm:
+                            battery_state[_bk] = _bm
                 _limits_key = (battery_cfg['normal_max_soc'], battery_cfg['discharge_floor_soc'])
                 if _battery.get('limits_key') != _limits_key:
                     _battery.update(plan=None, plan_at=None, limits_key=_limits_key)
@@ -2557,7 +2616,7 @@ while True:
                             try:
                                 from database_engine import engine as _peng
                                 _battery["plan"] = battery_plan.plan_from_db(_peng, now, battery_state.get("soc_pct"),
-                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"]), balance_request=_balance,
+                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"], _ew_settings.get(battery_power_test.SETTING_RESULT)), balance_request=_balance,
                                                                                  grid_limit_kw=_plan_grid_limit_kw()),
                                                                              dynamic_base_load_profile, battery_driver.supported_intents(),
                                                                              soc_evidence=battery_state,

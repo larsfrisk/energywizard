@@ -2435,6 +2435,43 @@ async function mountPriceSource(slotId, country) {
   };
 }
 
+async function mountBatteryPowerTest() {
+  let d;
+  try { d = await api("api/battery-power-test"); } catch (e) { return; }
+  if (!d.has_battery) return;
+  document.getElementById("batpowercard").hidden = false;
+  const kw = (w) => (w == null ? "ej uppmätt" : `${(w / 1000).toFixed(1)} kW`);
+  const draw = () => {
+    const r = d.result || {}, v = d.valid_w || {}, s = d.status;
+    const line = (k, name) => `${name}: <b>${kw(v[k])}</b> (tak ${(d.max_w[k] / 1000).toFixed(1)} kW)` +
+      (r[k] && v[k] == null ? ` <span class="note">senast ${esc(String(r[k].at).slice(0, 10))}, för gammalt</span>` : r[k] && v[k] != null ? ` <span class="note">${esc(String(r[k].at).replace("T", " ").slice(0, 16))}${r[k].limited ? ", begränsat av säkringen" : ""}</span>` : "");
+    let html = `<div>${line("charge", "Laddning")}</div><div>${line("discharge", "Urladdning")}</div>`;
+    if (s && s.state === "running") html += `<div class="note" style="margin-top:6px">⏳ Provet pågår${(s.steps || []).length ? ": " + esc(s.steps.map((x) => x.note || x.name).filter(Boolean).join(" ")) : ""}</div>`;
+    else if (s && s.summary) html += `<div class="note" style="margin-top:6px">${esc(s.summary)} ${(s.steps || []).map((x) => esc(x.note || "")).join(" ")}</div>`;
+    document.getElementById("batpowerbody").innerHTML = html;
+    const busy = (s && s.state === "running") || d.requested;
+    const btn = document.getElementById("batpowerrun");
+    btn.disabled = busy || !d.can_run;
+    document.getElementById("batpowernote").textContent = d.can_run ? "Det automatiska provet hoppas över när den uppmätta effekten redan når taket (max_power_w i house_config.yaml)."
+      : "Slå på styrning av batteriet först (battery: control: styr). Provet skickar riktiga kommandon.";
+  };
+  const nightly = document.getElementById("batpowernight"), tm = document.getElementById("batpowertime");
+  nightly.checked = d.enabled; tm.value = d.time;
+  draw();
+  nightly.onchange = async () => { try { await postJSON("api/battery-power-test/settings", { enabled: nightly.checked }); toast("Sparat"); } catch (e) { nightly.checked = !nightly.checked; toast(e.message); } };
+  tm.onchange = async () => { try { await postJSON("api/battery-power-test/settings", { time: tm.value }); toast("Sparat"); } catch (e) { tm.value = d.time; toast(e.message); } };
+  document.getElementById("batpowerrun").onclick = async () => {
+    if (!confirm("Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?")) return;
+    try { await postJSON("api/battery-power-test/start", { confirm: true }); d.requested = true; draw(); toast("Provet startar inom några sekunder"); } catch (e) { toast(e.message); }
+  };
+  const poll = async () => {
+    if (!document.getElementById("batpowercard")) return;
+    try { d = await api("api/battery-power-test"); draw(); } catch (_) {}
+    setTimeout(poll, (d.status && d.status.state === "running") || d.requested ? 5000 : 60000);
+  };
+  setTimeout(poll, 5000);
+}
+
 async function mountBatteryPlanSettings() {
   let d;
   try { d = await api("api/battery-plan-settings"); } catch (e) { return; }
@@ -3189,6 +3226,15 @@ async function renderInstallningar() {
           <span class="note">Ordinarie priser används utanför stödperioden och när underlaget för stöd saknas.</span>
         </span></label>
     </div>
+    <div class="card" style="margin-bottom:16px" id="batpowercard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">⚡ Batteriets effekt</div>
+      <div class="note" style="margin-top:4px">Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen använder det uppmätta värdet i sju dygn.</div>
+      <div id="batpowerbody" style="margin-top:10px"></div>
+      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <button class="icobtn" id="batpowerrun">Starta batteriprov nu</button>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" role="switch" id="batpowernight"> Prova automatiskt kl <input type="text" id="batpowertime" size="5" style="width:4.5em"></label></div>
+      <div class="note" style="margin-top:8px" id="batpowernote"></div>
+    </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
       <div class="note" style="margin-top:4px">Gäller hela installationen och alla enheter som inte valt eget språk.</div>
@@ -3230,6 +3276,7 @@ async function renderInstallningar() {
   document.getElementById("scanmodbusbtn").onclick = runModbusScan;
   mountLangSelect("setlang", true);
   mountBatteryPlanSettings();
+  mountBatteryPowerTest();
   mountPriceSettings();
   mountSensorSettings();
   mountSignSettings();

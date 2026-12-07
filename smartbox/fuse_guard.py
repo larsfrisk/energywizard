@@ -190,6 +190,19 @@ class FuseThermalModel:
             room = min(room, own_a)                    # nyss strypt: ingen ökning
         return max(0.0, room) * volt * phases
 
+    def battery_discharge_cap_w(self, fuse_a, battery_w, phases=3, margin_a=0.0, volt=230.0, ts=None):
+        """Högsta urladdningseffekt (W) mot nätet utan att exporten passerar säkringen (nattens batteriprov, battery_power_test.py).
+        battery_w = batteriets uppmätta effekt (+ = laddar); pågående urladdning syns redan i fasströmmarna (negativ = export).
+        Utrymmet per fas är säkring - marginal + fasström (import minskar exporten). None = ingen färsk mätdata."""
+        ts = time.time() if ts is None else float(ts)
+        if not self.is_fresh(ts) or not self._last:
+            return None
+        phases = 1 if int(phases or 3) == 1 else 3
+        limit = self._limit(fuse_a, margin_a)
+        room = min(limit + float(inst) for inst in self._last)
+        own_w = max(0.0, -float(battery_w or 0.0))
+        return own_w + max(0.0, room) * volt * phases
+
 
 def fast_trip_limits(model, fuse_a, sent_limits, margin_a=0.0, min_charge_a=6, ts=None):
     """10-sekundersloopens nödbroms. Returnerar {car_id: ny_gräns} för de bilar som ska strypas
