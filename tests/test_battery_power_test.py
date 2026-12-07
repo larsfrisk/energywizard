@@ -14,13 +14,14 @@ class Clock:
 
 def _io(clock, power_seq, caps=None, soc=60, apply_ok=True):
     """power_seq: effekt per läsning (W, + = laddar); caps: sekvens av säkringsutrymme (sista upprepas)."""
-    log, n = [], {"r": 0, "c": 0}
+    log, n, seen = [], {"r": 0, "c": 0}, []
 
     def read():
         v = power_seq[min(n["r"], len(power_seq) - 1)]; n["r"] += 1
         return {"power_w": v, "soc_pct": soc}
 
-    def cap(intent, w):
+    def cap(intent, w, assumed=None):
+        seen.append(assumed)
         seq = caps if caps is not None else [20000]
         if seq == [None]:
             return None
@@ -29,7 +30,9 @@ def _io(clock, power_seq, caps=None, soc=60, apply_ok=True):
 
     def apply(intent, p):
         log.append((intent, p)); return apply_ok
-    return {"read": read, "cap": cap, "apply": apply}, log
+    io = {"read": read, "cap": cap, "apply": apply}
+    io["seen"] = seen
+    return io, log
 
 
 def _phase(intent, power_seq, max_w=10000, caps=None, soc=60, reserve=10):
@@ -181,7 +184,7 @@ def test_start_kor_bada_stegen_sparar_resultat_och_aterstaller(monkeypatch):
         @contextlib.contextmanager
         def bypass(): yield
     resumed = []
-    ctx = {"driver": Drv(), "cfg": {"control": "styr", "reserve_soc": 10, "max_power_w": 10000}, "apply": apply, "cap": lambda i, w: 15000,
+    ctx = {"driver": Drv(), "cfg": {"control": "styr", "reserve_soc": 10, "max_power_w": 10000}, "apply": apply, "cap": lambda i, w, a=None: 15000,
            "pause_ev": lambda wait: True, "resume_ev": lambda: resumed.append(1)}
     ok, why = bpt.start(ctx, s, lambda k, v: ov.__setitem__(k, v), Sh, sleep=c.sleep, clock=c)
     assert ok, why
@@ -194,3 +197,13 @@ def test_start_kor_bada_stegen_sparar_resultat_och_aterstaller(monkeypatch):
     assert s[bpt.SETTING_RESULT]["charge"]["w"] == 7000 and s[bpt.SETTING_RESULT]["discharge"]["w"] == 8000
     assert s[system_test.SETTING_RESTORE] is False and resumed == [1] and not system_test.active()
     assert s[bpt.SETTING_LAST_DAY] == datetime.now().date().isoformat()
+
+
+def test_nyss_bestalld_effekt_raknas_som_levererad_och_hojs_inte_under_uppvarmning():
+    c = Clock(); io, log = _io(c, [0] * 3 + [6000] * 200, caps=[9000, 12000])
+    row = bpt.run_phase("charge", 10000, 10, io, c.sleep, c)
+    assumed = [a for a in io["seen"] if a]
+    assert io["seen"][0] is None and assumed[0] == 9000 and None in io["seen"][1:]      # först inget, sedan beställd effekt, sedan inget
+    assert log[0] == ("charge", 9000) and log[1] == ("charge", 10000)                   # höjningen väntar tills uppvärmningen är över
+    assert io["seen"].index(None, 1) > 5
+    assert row["ok"] is True
