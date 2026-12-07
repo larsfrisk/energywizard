@@ -37,6 +37,7 @@ POLL_S = 5
 VALID_DAYS = 7
 MIN_ORDER_W = 1000             # mindre säkringsutrymme än så: ingen mening att prova
 MOVE_MIN_W = 200
+LOW_POLLS_STOP = 4             # så många avläsningar i rad (4 x POLL_S) utan säkringsutrymme innan steget avbryts
 REORDER_UP_W = 500
 CHARGE_MAX_SOC = 95
 DISCHARGE_MIN_MARGIN = 8       # urladdning provas bara om laddnivån är minst reserven + så här mycket
@@ -157,6 +158,7 @@ def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: 
     row["ordered_w"] = round(power)
     samples, limited_s, stop = [], 0.0, None
     last_t = t0
+    low_polls = 0
     while clock() - t0 < dur_s:
         sleep(poll_s)
         now_t = clock()
@@ -178,8 +180,12 @@ def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: 
             limited_s += now_t - last_t
         last_t = now_t
         if want < MIN_ORDER_W:
-            stop = "Stoppades: säkringen har inget utrymme kvar."
-            break
+            low_polls += 1              # en enstaka låg avläsning (fasströmmarna svänger när effekten stiger) stoppar inte provet
+            if low_polls >= LOW_POLLS_STOP:
+                stop = f"Stoppades: säkringen har bara {max(0.0, float(cap)) / 1000:.1f} kW ledigt."
+                break
+            continue
+        low_polls = 0
         if want < power - 200 or want > power + REORDER_UP_W:
             try:
                 if io["apply"](intent, round(want)):

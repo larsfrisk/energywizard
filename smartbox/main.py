@@ -327,10 +327,21 @@ def _system_test_ctx():
 def _bpt_cap(intent, battery_w):
     """Batteriprovets säkringsutrymme (W): laddning mot huvudsäkringen, urladdning (export) mot samma säkring. None = ingen färsk mätdata."""
     if intent == "charge":
-        return _battery_fuse_cap_w(battery_w)
-    if not fuse_model.is_fresh():
+        cap = _battery_fuse_cap_w(battery_w)
+    elif not fuse_model.is_fresh():
         return None
-    return fuse_model.battery_discharge_cap_w(_fuse_cfg["fuse_a"], battery_w, battery_cfg["phases"], _fuse_cfg["margin_a"])
+    else:
+        cap = fuse_model.battery_discharge_cap_w(_fuse_cfg["fuse_a"], battery_w, battery_cfg["phases"], _fuse_cfg["margin_a"])
+    if cap is not None and cap < battery_power_test.MIN_ORDER_W:        # till loggen: varför blev det inget utrymme?
+        try:
+            _lm = load_model.battery_charge_cap_w(LOAD_FUSE_A, battery_w, battery_cfg["phases"], _fuse_cfg["margin_a"]) if load_model is not None and load_model.is_fresh() else None
+            print(f"🔋 Batteriprov, litet säkringsutrymme ({intent}): tak {cap:.0f} W, batteri {battery_w} W, säkring {_fuse_cfg['fuse_a']} A "
+                  f"marginal {_fuse_cfg['margin_a']} A, faser {battery_cfg['phases']}, nätmodell: ström {[round(x, 1) for x in fuse_model._last]} "
+                  f"filtrerad {[round(x, 1) for x in fuse_model.filtered_a()]} återhämtning {fuse_model.in_recovery()}, "
+                  f"reserverat {_ramp.pending_a('battery'):.1f} A, lastsida {'-' if _lm is None else round(_lm)} W")
+        except Exception as _de:
+            print(f"🔋 Batteriprov, litet säkringsutrymme ({intent}): tak {cap:.0f} W (diagnos misslyckades: {_de})")
+    return cap
 
 
 def _bpt_pause_ev(wait_s):
