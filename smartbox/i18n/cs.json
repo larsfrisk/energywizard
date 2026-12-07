@@ -3465,5 +3465,13 @@
  "skickas från nästa version": "odesílá se od další verze",
  "Kunde inte svara på begäran": "Na žádost se nepodařilo odpovědět",
  "Bara ägaren kan se det här": "Toto vidí jen vlastník",
- "Bara ägaren kan svara på begäran": "Na žádost může odpovědět jen vlastník"
+ "Bara ägaren kan svara på begäran": "Na žádost může odpovědět jen vlastník",
+  "Bara ägaren kan starta batteriprovet": "Pouze vlastník může spustit test baterie",
+  "Bara ägaren kan ändra batteriprovet": "Pouze vlastník může změnit test baterie",
+  "Bekräfta att provet får ladda och ladda ur batteriet": "Potvrďte, že test smí baterii nabíjet a vybíjet",
+  "Ett prov pågår redan": "Test již probíhá",
+  "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "Test nabíjí a vybíjí baterii plným výkonem asi 10 minut a pozastaví nabíjení auta. Vybíjení prodává do sítě. Spustit?",
+  "Provet startar inom några sekunder": "Test se spustí během několika sekund",
+  "Provet startar inom några sekunder.": "Test se spustí během několika sekund.",
+  "ej uppmätt": "neměřeno"
 }
