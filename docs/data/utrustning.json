@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-06",
- "installations": 92,
+ "updated": "2026-12-07",
+ "installations": 95,
  "equipment": {
   "heatpump": [
    {
@@ -9,7 +9,7 @@
    },
    {
     "name": "Thermia",
-    "n": 7
+    "n": 8
    },
    {
     "name": "Mitsubishi Electric",
@@ -64,6 +64,10 @@
     "n": 2
    },
    {
+    "name": "SAJ",
+    "n": 2
+   },
+   {
     "name": "SolarEdge",
     "n": 2
    },
@@ -77,10 +81,6 @@
    },
    {
     "name": "Hypontech",
-    "n": 1
-   },
-   {
-    "name": "SAJ",
     "n": 1
    },
    {
@@ -99,10 +99,14 @@
   "battery": [
    {
     "name": "Sungrow",
-    "n": 7
+    "n": 6
    },
    {
     "name": "Huawei",
+    "n": 3
+   },
+   {
+    "name": "Solis",
     "n": 3
    },
    {
@@ -115,10 +119,6 @@
    },
    {
     "name": "SolaX",
-    "n": 2
-   },
-   {
-    "name": "Solis",
     "n": 2
    },
    {
@@ -153,7 +153,7 @@
   "charger": [
    {
     "name": "Easee",
-    "n": 16
+    "n": 17
    },
    {
     "name": "Zaptec",
@@ -202,11 +202,11 @@
     "n": 6
    },
    {
-    "name": "Nissan",
-    "n": 3
+    "name": "Škoda",
+    "n": 4
    },
    {
-    "name": "Škoda",
+    "name": "Nissan",
     "n": 3
    },
    {
@@ -216,10 +216,6 @@
    {
     "name": "Mercedes-Benz",
     "n": 2
-   },
-   {
-    "name": "Audi",
-    "n": 1
    },
    {
     "name": "Cupra",
@@ -249,7 +245,7 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 28
+    "n": 29
    },
    {
     "name": "HomeWizard",
@@ -261,6 +257,10 @@
    },
    {
     "name": "Growatt",
+    "n": 2
+   },
+   {
+    "name": "Solis",
     "n": 2
    },
    {
@@ -293,10 +293,6 @@
    },
    {
     "name": "Remne",
-    "n": 1
-   },
-   {
-    "name": "Solis",
     "n": 1
    },
    {
