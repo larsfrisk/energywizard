@@ -64,6 +64,13 @@ def test_utan_matdata_hoppas_over():
     assert row["ok"] is None and log == [] and "säkringen" in row["note"]
 
 
+def test_enstaka_lag_avlasning_stoppar_inte_men_fyra_i_rad_gor():
+    row, log = _phase("charge", [6000] * 200, caps=[9000, 9000, 300, 9000, 9000])
+    assert row["ok"] is True and "Stoppades" not in row["note"]
+    row, log = _phase("charge", [6000] * 200, caps=[9000, 300])
+    assert "Stoppades: säkringen har bara 0.3 kW ledigt" in row["note"] and row["secs"] < 60
+
+
 def test_for_litet_utrymme_hoppas_over():
     row, log = _phase("charge", [0], caps=[400])
     assert row["ok"] is None and log == []
