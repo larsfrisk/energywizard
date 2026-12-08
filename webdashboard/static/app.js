@@ -2026,6 +2026,63 @@ async function mountHotWaterControl() {
   }, 30000);
 }
 
+// #217: read-only status/besparing för inskrivna smarta kontakter. Vyn styr
+// ingenting - den visar motorns senaste rapport (smartbox/smart_plug_status.py).
+function smartPlugStatusHtml(status) {
+  const tr = text => window.I18N ? I18N.tr(text) : text;
+  const age = status ? Date.now() / 1000 - status.reported_at : NaN;
+  const fresh = status && status.fresh === true && Number.isFinite(age) && age >= 0 && age <= 180
+    && Array.isArray(status.devices);
+  if (!fresh) return `<div><b>${esc(tr("Okänd eller inaktuell status"))}</b></div>
+    <div class="note">${esc(tr("Motorn rapporterar läget varje minut när smarta kontakter är inskrivna."))}</div>`;
+  const num = (v, digits) => Number.isFinite(v)
+    ? v.toLocaleString((window.I18N && I18N.lang) || "sv-SE", {maximumFractionDigits: digits}) : "–";
+  const reasons = {price: "avstängd av EnergyWizard vid högt pris",
+    standby: "avstängd av EnergyWizard i standby",
+    presence: "avstängd av EnergyWizard vid frånvaro"};
+  const states = {on: "På", off: "Av", paused: "Pausad tills motorn startar om",
+    unseen: "Inte sedd än"};
+  const t = status.totals || {};
+  const rows = status.devices.map(d => {
+    const label = d.held_off && reasons[d.reason] ? tr(reasons[d.reason]) : tr(states[d.state] || states.unseen);
+    const bits = [];
+    if (Number.isFinite(d.last_w)) bits.push(`${esc(tr("Senaste effekt"))}: ${esc(num(d.last_w, 0))} W`);
+    if (d.standby_since) bits.push(esc(tr("I standby")));
+    if (d.presence_cut) bits.push(esc(tr("Frånvaro vill stänga av")));
+    if (Number.isFinite(d.off_above) && Number.isFinite(d.restore_below))
+      bits.push(`${esc(tr("Stäng av över"))} ${esc(num(d.off_above, 2))} · ${esc(tr("slå på under"))} ${esc(num(d.restore_below, 2))} ${esc(moneyUnit())}/kWh`);
+    if (d.avoided_kwh > 0)
+      bits.push(`${esc(tr("Undviken energi (uppskattning)"))}: ${esc(num(d.avoided_kwh, 2))} kWh · ${esc(num(d.avoided_money, 2))} ${esc(moneyUnit())}`);
+    return `<div style="padding:6px 0;border-top:1px solid var(--line)">
+      <b style="overflow-wrap:anywhere">${esc(d.entity)}</b> — ${esc(label)}
+      ${bits.length ? `<div class="note">${bits.join(" · ")}</div>` : ""}</div>`;
+  }).join("");
+  return `<div><b>${esc(num(t.devices, 0))} ${esc(tr("inskrivna kontakter"))}</b>
+    · ${esc(num(t.held_off, 0))} ${esc(tr("hålls avstängda av EnergyWizard"))}
+    ${t.paused ? `· ${esc(num(t.paused, 0))} ${esc(tr("pausade"))}` : ""}</div>
+    <div class="note" style="margin:4px 0">${esc(tr("Undviken energi sedan motorstart (uppskattning)"))}:
+      ${esc(num(t.avoided_kwh, 2))} kWh · ${esc(num(t.avoided_money, 2))} ${esc(moneyUnit())}</div>
+    ${status.shadow ? `<div class="note">${esc(tr("Skuggläge: EnergyWizard styr inga kontakter just nu."))}</div>` : ""}
+    ${rows}
+    <div class="note" style="margin-top:6px">${esc(tr("Bara läsning. Uppskattningen bygger på senaste effekten medan kontakten var på och nollställs när motorn startar om."))}</div>`;
+}
+
+let smartPlugStatusTimer = null;
+async function mountSmartPlugStatus() {
+  clearTimeout(smartPlugStatusTimer);
+  const card = document.getElementById("smartplugstatuscard"), body = document.getElementById("smartplugstatusbody");
+  if (!card || !body) return;
+  let data;
+  try { data = await api("api/smart-plug-status"); }
+  catch (_) { card.hidden = true; return; }
+  if (!body.isConnected || document.getElementById("smartplugstatusbody") !== body) return;
+  card.hidden = data.enabled !== true;
+  if (!card.hidden) body.innerHTML = smartPlugStatusHtml(data.status);
+  smartPlugStatusTimer = setTimeout(() => {
+    if (body.isConnected && document.getElementById("smartplugstatusbody") === body) mountSmartPlugStatus();
+  }, 30000);
+}
+
 async function mountMqtt() {
   let d;
   try { d = await api("api/mqtt-settings"); } catch (e) { return; }
@@ -3080,6 +3137,11 @@ async function renderInstallningar() {
       <div id="hotwatercontrolbody" class="note">Laddar…</div>
       <button class="icobtn" id="hotwatercontrolrefresh" style="margin-top:8px">Uppdatera status</button>
     </div>
+    <div class="card" style="margin-bottom:16px" id="smartplugstatuscard" hidden>
+      <h2>🔌 <span>Smarta kontakter – status och besparing</span></h2>
+      <div id="smartplugstatusbody" class="note">Laddar…</div>
+      <button class="icobtn" id="smartplugstatusrefresh" style="margin-top:8px">Uppdatera status</button>
+    </div>
     <div class="card" style="margin-bottom:16px" id="sensorcard" hidden>
       <div style="font-size:1.1rem;font-weight:700">🏠 Givare inne och ute</div>
       <div class="note" style="margin-top:4px">Välj vilka temperaturgivare som visar husets innetemperatur (medianen används när du har tre eller fler) och vilken som sitter ute. Förslagen är markerade ⭐.</div>
@@ -3165,6 +3227,8 @@ async function renderInstallningar() {
   document.getElementById("hotwaterstatusrefresh").onclick = mountHotWaterStatus;
   mountHotWaterControl();
   document.getElementById("hotwatercontrolrefresh").onclick = mountHotWaterControl;
+  mountSmartPlugStatus();
+  document.getElementById("smartplugstatusrefresh").onclick = mountSmartPlugStatus;
   if (window.I18N && I18N.lang !== "sv") {
     const mb = document.getElementById("missingbtn");
     mb.hidden = false; mb.onclick = () => I18N.downloadMissing();

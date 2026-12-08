@@ -123,6 +123,15 @@ A reading of 0 W while the plug is off does not replace the last on-reading. The
 estimate does not change any switching. Restart clears it.
 
 This is a price-policy milestone, not the complete #217 feature. It does not learn
-standby power, coordinate fuse/phase restoration budgets, or provide setup/status
-dashboard controls. The avoided-energy lines above are an estimate in the log, not
-that dashboard. No runtime device has been tested or enrolled by this change.
+standby power, coordinate fuse/phase restoration budgets, or provide setup
+dashboard controls. No runtime device has been tested or enrolled by this change.
+
+The owner web dashboard (Settings) shows a read-only status and savings card
+while plugs are enrolled: each plug's observed state, whether EnergyWizard is
+holding it off and why (price, standby or presence), standby/presence notes,
+the configured thresholds, and the avoided-energy estimate per plug and in
+total since engine start. The engine publishes a bounded, sanitized snapshot
+once a minute; a missing or stale report shows as unknown. The card never
+switches a plug and offers no setup controls — enrollment stays in
+`house_config.yaml`. The estimate resets on engine restart and is not a
+historical savings ledger.
