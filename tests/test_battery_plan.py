@@ -388,3 +388,65 @@ def test_lagre_laddeffekt_tar_fler_billiga_kvartar():
     assert sum(row["action"] == "charge" for row in fast["rows"][8:12]) >= 1
     assert slow_early > fast_early
     assert min(row["soc_kwh"] for row in slow["rows"]) >= 2.0 - 0.11
+
+
+def _flat_slots(prices, load=1.0):
+    return [{"t": f"t{i}", "buy": p, "sell": 0.0, "load_kw": load, "solar_kw": 0.0, "ev_kw": 0.0}
+            for i, p in enumerate(prices)]
+
+
+_EARLY_KW = dict(soc0_kwh=2.0, capacity_kwh=10.0, reserve_kwh=2.0, max_kwh=10.0, charge_kw=4.0, discharge_kw=5.0,
+                 eff=1.0, switch_cost=0, cycle_cost=0, allow_export=False)
+
+
+def _first_charge(r):
+    return next((i for i, row in enumerate(r["rows"]) if row["action"] == "charge"), None)
+
+
+def _soc_at(r, i):
+    return r["rows"][i]["soc_kwh"]
+
+
+def test_tidig_start_nar_priset_ar_nastan_lika():
+    # Priset faller till 0,60 direkt, men 0,56 kommer fem timmar senare: för 4 öre väntar man inte.
+    prices = [2.0] * 4 + [0.60] * 16 + [0.56] * 8 + [3.0] * 12
+    slots = _flat_slots(prices)
+    utan = optimize(slots, **_EARLY_KW)
+    med = optimize(slots, early_bias=0.02, **_EARLY_KW)
+    assert _soc_at(utan, 9) < 4.0               # utan bias sparar planen laddningen till de billigaste kvartarna
+    assert _soc_at(med, 9) >= 8.0               # med bias är batteriet fullt när det gått ner till 0,60
+
+
+def test_tidig_start_vantar_fortfarande_pa_ett_stort_prisfall():
+    prices = [2.0] * 4 + [0.90] * 16 + [0.20] * 8 + [3.0] * 12
+    r = optimize(_flat_slots(prices), early_bias=0.02, **_EARLY_KW)
+    assert _soc_at(r, 12) < 4.0                 # 70 öre billigare är värt att vänta på
+    assert _soc_at(r, 27) >= 8.0
+
+
+def test_tidig_start_ar_inte_en_kostnad_i_redovisningen():
+    slots = _flat_slots([0.40] * 8 + [0.20] * 4 + [3.0] * 8)
+    a = optimize(slots, **_EARLY_KW)
+    b = optimize(slots, early_bias=0.02, **_EARLY_KW)
+    assert abs(a["cost"] - b["cost"]) < 1e-6    # samma val här, och ingen bias i den redovisade kostnaden
+    assert abs(a["saving_kr"] - b["saving_kr"]) < 1e-6
+
+
+def test_tidig_start_flyttar_inte_solladdning():
+    # Platt pris: att ladda från nätet tjänar inget, så med bias görs det inte alls, men solen laddar som vanligt.
+    slots = _flat_slots([1.0] * 24)
+    for i in range(10, 14):
+        slots[i]["solar_kw"] = 6.0
+    r = optimize(slots, early_bias=0.05, **{**_EARLY_KW, "eff": 0.9})
+    assert all(x["battery_kw"] <= 1e-6 for x in r["rows"][:10])
+    assert any(x["battery_kw"] > 1.0 for x in r["rows"][10:14])
+
+
+def test_marginalvarden_klipps_och_faller_tillbaka():
+    from battery_plan import _clamped
+    assert _clamped(None, 0.8, 0.5, 1.0) == 0.8
+    assert _clamped("x", 0.8, 0.5, 1.0) == 0.8
+    assert _clamped(float("nan"), 0.8, 0.5, 1.0) == 0.8
+    assert _clamped(0.1, 0.8, 0.5, 1.0) == 0.5
+    assert _clamped(3, 0.8, 0.5, 1.0) == 1.0
+    assert _clamped(0.7, 0.8, 0.5, 1.0) == 0.7
