@@ -6,10 +6,13 @@ Leverantören (Nord Pool med flera) publicerar idag och imorgon, ibland lite lä
 Grafen tar med hela den serien. FUTURE_CAP_H är bara ett tak mot en felaktig tidsstämpel.
 
   BAKÅT (uppmätt, sensor_log):  elpris, solproduktion, hur stor del av timmen värmepumpens
-                                kompressor gick, om spabadet värmde, hur mycket varje laddbox laddade.
+                                kompressor och tillsats steg 1/2 gick (add_heat_*, där pumpen
+                                rapporterar dem), om spabadet värmde, hur mycket varje laddbox
+                                laddade och husbatteriets laddnivå (battery_soc, timmedelvärde).
   FRAMÅT (planerat):            elpris, solprognos (weather.py, samma som motorn använder),
-                                värmepumpens grundläge enligt prisregeln (plan_brief.py) och
-                                elbilarnas planerade laddning (ev_plan_slots).
+                                värmepumpens grundläge enligt prisregeln (plan_brief.py),
+                                elbilarnas planerade laddning (ev_plan_slots) och batteriplanens
+                                laddnivå (battery_plan_slots.soc_pct, timmedelvärde).
 
 Spabadet har ingen plan framåt (det beslutas minut för minut) - de timmarna lämnas tomma
 hellre än gissade.
@@ -38,11 +41,39 @@ def _hour(ts):
     return ts.replace(minute=0, second=0, microsecond=0)
 
 
+def _aux_heat(p):
+    """Tillsats (elpatron steg 1/2, #587) ur en timmes medelvärden: (markering, textdelar).
+    add_heat_1/2 är andelen av timmen steget gick, add_heat_pct nivån i snitt när den gick.
+    Pumpar som inte rapporterar registren har None och får ingen text alls - det är skillnad
+    på "ingen tillsats" och "vet inte". HGW läses inte och visas därför inte."""
+    shares = [p.get("add_heat_1"), p.get("add_heat_2")]
+    steps = [(i + 1, min(1.0, max(0.0, float(s)))) for i, s in enumerate(shares)
+             if s is not None and float(s) > 0.005]
+    if steps:
+        parts = [f"tillsats {step} i {max(1, round(share * 60))} min" for step, share in steps]
+        pct = p.get("add_heat_pct")
+        if pct is not None and 0 < float(pct) <= 100:
+            parts.append(f"tillsats {round(float(pct))} % i snitt")
+        return "+".join(str(step) for step, _s in steps), parts
+    if all(s is not None for s in shares):
+        return None, ["ingen tillsats"]
+    return None, []
+
+
+def _soc(v):
+    """Laddnivå i procent, eller None. Värden utanför 0-100 är givarfel och ritas inte."""
+    if v is None:
+        return None
+    v = float(v)
+    return round(v, 1) if 0.0 <= v <= 100.0 else None
+
+
 def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_ids=None, battery_plan=None,
-          car_names=None, has_spa=True, has_heat=True):
-    """now: tz-medveten. past: {timme: {'price','solar_kw','compressor','spa','ev': {car: kW}}}.
-    future_prices/future_solar_kw: {timme: värde}. heat_modes: {timme: 'CHEAP'|'EXPENSIVE'|'COMFORT'}.
-    ev_plan: {timme: {car: kWh}}. Returnerar en dict för grafen."""
+          car_names=None, has_spa=True, has_heat=True, battery_soc_plan=None):
+    """now: tz-medveten. past: {timme: {'price','solar_kw','compressor','spa','ev': {car: kW},
+    'battery_soc': %}}. future_prices/future_solar_kw: {timme: värde}.
+    heat_modes: {timme: 'CHEAP'|'EXPENSIVE'|'COMFORT'}. ev_plan: {timme: {car: kWh}}.
+    battery_soc_plan: {timme: planerad laddnivå %}. Returnerar en dict för grafen."""
     h0 = _hour(now)
     last_future = max(list(future_prices) + [h0])
     end = min(last_future, h0 + timedelta(hours=FUTURE_CAP_H))
@@ -56,7 +87,7 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
                               [c for v in past.values() for c in (v.get("ev") or {})] +
                               [c for v in ev_plan.values() for c in v]))
     price, solar, is_future = [], [], []
-    hp, hp_text, spa, spa_text = [], [], [], []
+    hp, hp_text, hp_marks, spa, spa_text = [], [], [], [], []
     ev = {c: ([], []) for c in cars}
     for h in hours:
         fut = h > h0 or (h == h0 and h not in past)
@@ -67,7 +98,10 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
             solar.append(p.get("solar_kw"))
             comp = p.get("compressor")
             hp.append(comp)
-            hp_text.append(f"Kompressorn gick {round(comp * 60)} min" if comp is not None else "Ingen data")
+            mark, aux_parts = _aux_heat(p)
+            hp_marks.append(mark)
+            parts = ([f"Kompressorn gick {round(comp * 60)} min"] if comp is not None else []) + aux_parts
+            hp_text.append(" · ".join(parts) if parts else "Ingen data")
             s = p.get("spa")
             spa.append(s)
             spa_text.append((f"Värmde {round(s * 60)} min" if s and s > 0.01 else "Värmde inte") if s is not None else "Ingen data")
@@ -83,6 +117,7 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
             hp_text.append({"CHEAP": "Planerat: billigt – laddar huset med värme",
                             "COMFORT": "Planerat: jämn komfort",
                             "EXPENSIVE": "Planerat: sänkt – dyr el"}.get(m, "Ingen plan"))
+            hp_marks.append(None)     # tillsats framåt planeras inte här - ingen markering gissas
             spa.append(None)
             spa_text.append("Beslutas minut för minut")
             for c in cars:
@@ -106,10 +141,23 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
                 bat_v.append({"charge": 1.0, "discharge": 1.0, "hold": 0.3, "idle": 0.2, "auto": 0.15}.get(a))
                 bat_t.append({"charge": "Planerat: laddar", "discharge": "Planerat: laddar ur", "hold": "Planerat: sparas",
                               "idle": "Planerat: vilar", "auto": "Planerat: självförbrukning"}.get(a, "Ingen plan"))
+    # Batteriets laddnivå (#750): uppmätt bakåt, plan framåt. Planlinjen förankras i nuvarande
+    # timmes uppmätta värde (eller planens värde för timmen om mätning saknas) så linjerna möts
+    # vid "nu". Utan känd nivå alls blir soc None och grafen får ingen %-axel.
+    battery_soc_plan = battery_soc_plan or {}
+    soc_measured = [None if fut else _soc(past.get(h, {}).get("battery_soc")) for h, fut in zip(hours, is_future)]
+    soc_plan = [_soc(battery_soc_plan.get(h)) if fut else None for h, fut in zip(hours, is_future)]
+    if any(v is not None for v in soc_plan):
+        i_now = hours.index(h0)
+        if soc_plan[i_now] is None:
+            soc_plan[i_now] = soc_measured[i_now] if soc_measured[i_now] is not None else _soc(battery_soc_plan.get(h0))
+    soc = ({"measured": soc_measured, "plan": soc_plan}
+           if any(v is not None for v in soc_measured + soc_plan) else None)
     ev_max = max([v for c in cars for v in ev[c][0] if v] + [1.0])
     names = car_names or {}
     # Bara det huset har (#136: Spabad och "Nissan" syntes i alla hus)
-    lanes = ([{"key": "varmepump", "label": "Värmepump", "color": "#fb923c", "values": hp, "text": hp_text}] if has_heat else []) + \
+    lanes = ([{"key": "varmepump", "label": "Värmepump", "color": "#fb923c", "values": hp, "text": hp_text,
+               "marks": hp_marks}] if has_heat else []) + \
             ([{"key": "spabad", "label": "Spabad", "color": "#a78bfa", "values": spa, "text": spa_text}] if has_spa else []) + \
         [{"key": f"ev_{c}", "label": names.get(c) or c.replace("_", " ").capitalize(), "color": CAR_COLORS[i % len(CAR_COLORS)],
           "values": [None if v is None else min(1.0, v / ev_max) for v in ev[c][0]], "text": ev[c][1]}
@@ -117,7 +165,7 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
     if has_bat:
         lanes.append({"key": "batteri", "label": "Batteri", "color": "#0e7490", "values": bat_v, "text": bat_t})
     return {"ok": True, "now": h0.isoformat(), "hours": [h.isoformat() for h in hours],
-            "future": is_future, "price": price, "solar_kw": solar, "lanes": lanes}
+            "future": is_future, "price": price, "solar_kw": solar, "lanes": lanes, "soc": soc}
 
 
 def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
@@ -139,11 +187,14 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
     rows = conn.execute(text(local_sql("""
         SELECT date_trunc('hour', timestamp AT TIME ZONE __EW_TIMEZONE__) AS h,
                avg(price), avg(pv_power_w), avg(compressor_running), avg(spa_heater_running::int),
-               avg(ev_power_kw), avg(ev_carport_power_kw), avg(battery_power_w)
+               avg(ev_power_kw), avg(ev_carport_power_kw), avg(battery_power_w),
+               avg(battery_soc) FILTER (WHERE battery_soc BETWEEN 0 AND 100),
+               avg(add_heat_1), avg(add_heat_2),
+               avg(add_heat_pct) FILTER (WHERE add_heat_pct > 0 AND add_heat_pct <= 100)
         FROM sensor_log WHERE timestamp >= :start GROUP BY 1 ORDER BY 1""")),
         {"start": h0 - timedelta(hours=24)}).fetchall()
     f = lambda v: float(v) if v is not None else None
-    for h, pr, pv, comp, spa, ev1, ev2, bat in rows:
+    for h, pr, pv, comp, spa, ev1, ev2, bat, bat_soc, ah1, ah2, ah_pct in rows:
         evs = {}
         for col, val in (("ev_power_kw", ev1), ("ev_carport_power_kw", ev2)):
             if val is not None:
@@ -152,7 +203,9 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
                     evs[charger_car[col]] = kw / 1000.0 if kw > 100 else kw    # vissa rader loggade W
         past[h.replace(tzinfo=SWE)] = {"price": f(pr), "solar_kw": f(pv) / 1000.0 if pv is not None else None,
                                        "compressor": f(comp), "spa": f(spa), "ev": evs,
-                                       "battery_kw": f(bat) / 1000.0 if bat is not None else None}
+                                       "battery_kw": f(bat) / 1000.0 if bat is not None else None,
+                                       "battery_soc": f(bat_soc),
+                                       "add_heat_1": f(ah1), "add_heat_2": f(ah2), "add_heat_pct": f(ah_pct)}
 
     prices_q = conn.execute(text("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= :a AND time_start < :b "
                                  "ORDER BY time_start"), {"a": h0 - timedelta(hours=24), "b": h0 + timedelta(hours=FUTURE_CAP_H + 1)}).fetchall()
@@ -209,15 +262,21 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
     except Exception:
         conn.rollback()
 
-    bat_plan = {}
+    bat_plan, bat_soc_plan = {}, {}
     try:
-        counts = {}
-        for t_slot, action in conn.execute(text("SELECT t_slot, action FROM battery_plan_slots WHERE t_slot >= :a"),
-                                           {"a": h0}).fetchall():
+        counts, soc_sums = {}, {}
+        for t_slot, action, soc_pct in conn.execute(
+                text("SELECT t_slot, action, soc_pct FROM battery_plan_slots WHERE t_slot >= :a"),
+                {"a": h0}).fetchall():
             hh = _hour(t_slot)
             counts.setdefault(hh, {}).setdefault(action, 0)
             counts[hh][action] += 1
+            if soc_pct is not None and 0 <= float(soc_pct) <= 100:
+                s, n = soc_sums.get(hh, (0.0, 0))
+                soc_sums[hh] = (s + float(soc_pct), n + 1)
         bat_plan = {hh: max(c, key=c.get) for hh, c in counts.items()}     # timmens vanligaste avsikt
+        # soc_pct är nivån efter varje kvart; timmedelvärdet motsvarar uppmätta timmedelvärden bakåt.
+        bat_soc_plan = {hh: s / n for hh, (s, n) in soc_sums.items()}
     except Exception:
         conn.rollback()
 
@@ -225,4 +284,5 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
     if cars is not None:      # bara installationens bilar i planen (gamla bil-id i ev_plan_slots döljs)
         ev_plan = {h: {c: v for c, v in d.items() if c in car_ids} for h, d in ev_plan.items()}
     return build(now, past, fut_prices, fut_solar, heat_modes, ev_plan, car_ids=car_ids,
-                 battery_plan=bat_plan, car_names=car_names, has_spa=has_spa is not False, has_heat=has_heat is not False)
+                 battery_plan=bat_plan, car_names=car_names, has_spa=has_spa is not False, has_heat=has_heat is not False,
+                 battery_soc_plan=bat_soc_plan)

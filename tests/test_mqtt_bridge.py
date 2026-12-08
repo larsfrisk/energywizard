@@ -160,3 +160,61 @@ def test_kommandot_skrivs_i_historiken_med_vem():
     assert ("Home Assistant", "Hemma eller borta: Borta") in [r[1] for r in rows if r[1]]
     mqtt_bridge.remember_command("Värme: Varm", fake_db)
     assert ("Home Assistant", "Värme: Varm") in [r[1] for r in rows if r[1]]
+
+
+def test_kommandon_journalfors_med_kalla_enhet_och_lage():
+    """#557 restpunkt: apply_* rapporterar källa/enhet/läge till journalen, även avvisade, utan att styrningen ändras."""
+    events, got = [], {}
+    assert mqtt_bridge.apply_car_mode("tesla", "Ladda nu", 16, got.__setitem__, journal=events.append)
+    assert got["tesla_force_amps"] == "16"
+    assert events == [{"source": "Home Assistant via MQTT", "device": "tesla", "mode": "Ladda nu",
+                       "accepted": True, "reason": ""}]
+    events.clear(); got.clear()
+    assert mqtt_bridge.apply_car_mode("tesla", "Köp en ny bil", 16, got.__setitem__, journal=events.append) is False
+    assert got == {} and events[0]["accepted"] is False and events[0]["reason"] == "okänt laddläge"
+    events.clear()
+    assert mqtt_bridge.apply_away_mode("Borta", lambda on: None, journal=events.append)
+    assert events[0]["device"] == "Hemmet" and events[0]["mode"] == "Borta" and events[0]["accepted"] is True
+    events.clear()
+    assert mqtt_bridge.apply_heat_mode("Varmt", got.__setitem__, journal=events.append) is False
+    assert events[0]["device"] == "Värme" and events[0]["accepted"] is False
+
+
+def test_journalfel_faller_inte_kommandot():
+    def boom(_ev):
+        raise RuntimeError("databasen nere")
+    got = {}
+    assert mqtt_bridge.apply_heat_mode("Varm", got.__setitem__, journal=boom) is True and got["heat"] == "on"
+
+
+def test_journal_command_skriver_kalla_och_avvisande_i_historiken():
+    from contextlib import contextmanager
+    rows = []
+
+    class Cur:
+        def execute(self, sql, args=None):
+            rows.append((sql, args))
+        def __enter__(self):
+            return self
+        def __exit__(self, *a):
+            return False
+
+    class Conn:
+        def cursor(self):
+            return Cur()
+        def commit(self):
+            pass
+
+    @contextmanager
+    def fake_db():
+        yield Conn()
+
+    assert mqtt_bridge.journal_command("Tesla (tesla): laddläge", "Pausa", get_db=fake_db) == "Tesla (tesla): laddläge: Pausa"
+    assert ("Home Assistant via MQTT", "Tesla (tesla): laddläge: Pausa") in [r[1] for r in rows if r[1]]
+    rows.clear()
+    txt = mqtt_bridge.journal_command("Okänd bil (x): laddläge", "Auto", accepted=False,
+                                      reason="bilen finns inte i installationen", get_db=fake_db)
+    assert txt.startswith("Avvisat kommando") and "bilen finns inte" in txt
+    assert ("Home Assistant via MQTT", txt) in [r[1] for r in rows if r[1]]
+    # control_journal (planuppföljning per minut) ska inte få kommandorader
+    assert not any("control_journal" in (r[0] or "") for r in rows)

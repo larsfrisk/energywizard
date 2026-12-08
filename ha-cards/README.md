@@ -30,6 +30,8 @@ Har du redan installerat korten via HACS flyttas de över automatiskt när Home 
 
 ## Lägg till korten
 
+Alla sex korten har en **visuell redigerare**: lägg till kortet i HA:s gränssnitt och ställ in sensor, titel och språk där, plus startflik på Hemmet, bilens id på Bil, startperiod på Ekonomi och **Visa knappar** på korten med knappar. YAML fungerar som förut och redigeraren skriver samma nycklar; standardvärden lämnas ute.
+
 ```yaml
 type: custom:energywizard-house-card
 entity: sensor.energywizard_kort   # valfritt, det här är standard
@@ -89,7 +91,7 @@ Tider visas alltid som 24-timmarsklocka (TT:MM), aldrig AM/PM.
 Källan är `ha-cards/energywizard-cards.js`. Efter en ändring kopieras den till `dist/` (det är den filen HACS hämtar), annars stoppar testet `tests/test_ha_cards_dist.py`.
 
 `preview.html` visar kortet med exempeldata, utan Home Assistant. Öppna den i en webbläsare. Parametrar: `?theme=light`,
-`?tab=plan`, `?lang=en`, `?empty=1` (ingen data), `?missing=1` (sensorn saknas), `?away=Borta`, `?blocked=shadow` eller `?blocked=manual`, `?fail=1` (kommandot misslyckas), `?controls=0` (inga knappar).
+`?tab=plan`, `?lang=en`, `?empty=1` (ingen data), `?missing=1` (sensorn saknas), `?away=Borta`, `?blocked=shadow` eller `?blocked=manual`, `?fail=1` (kommandot misslyckas), `?controls=0` (inga knappar), `?editor=1` (den visuella redigeraren under kortet, med konfigurationen den skriver).
 
 ?card=heat, ?card=car, ?card=economy, ?card=battery och ?card=bath visar de andra korten. `?period=week` och `?nobat=1` hör till ekonomikortet.
 

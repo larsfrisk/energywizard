@@ -927,6 +927,39 @@ def api_hot_water_control_status(request: Request):
         return {"ok": True, "enabled": True, "status": unknown}
 
 
+@app.get("/api/smart-plug-status")
+def api_smart_plug_status(request: Request):
+    """#217: read-only status/besparing för inskrivna smarta kontakter (smartbox/smart_plug_status.py).
+
+    Bara ägaren: entitetsnamn och trösklar är husets egna inställningar.
+    Kortet visas bara när policyn faktiskt har inskrivna enheter; en ogiltig
+    konfiguration stänger policyn (se loggen) och räknas som avstängd här.
+    """
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    import smart_plug_status
+    import smart_plugs
+    unknown = {"state": "unknown", "fresh": False, "shadow": False, "devices": [],
+               "totals": {"devices": 0, "held_off": 0, "paused": 0,
+                          "avoided_kwh": 0.0, "avoided_money": 0.0}}
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE).get("smart_plugs")
+    except Exception:
+        return {"ok": True, "enabled": None, "status": unknown}
+    try:
+        enabled = bool(smart_plugs.Controller(cfg).devices)
+    except Exception:
+        enabled = False
+    if not enabled:
+        return {"ok": True, "enabled": False, "status": unknown}
+    try:
+        with ENGINE.connect() as connection:
+            status = smart_plug_status.read(connection)
+        return {"ok": True, "enabled": True, "status": status}
+    except Exception:
+        return {"ok": True, "enabled": True, "status": unknown}
+
+
 @app.get("/api/control-journal")
 def api_control_journal(back: int = 1):
     """Höll vi planen? Per enhet för ett dygn (0 = idag, 1 = igår), smartbox/control_journal.py - samma i appen och webben."""
@@ -2305,7 +2338,7 @@ async def api_pump_modes(hours: int = 24):
                    "cost": round(float(r[3] or 0), 0), "since": r[4].isoformat()}
     except Exception:
         aux = None
-    return {"ok": True, "hours": hours, "step_s": 600, "has_aux": have_add, "slots": out, "aux_week": aux}
+    return {"ok": True, "hours": hours, "step_s": 600, "has_aux": have_add, "slots": pump_duty.trim_slots(out, hours), "aux_week": aux}  # #752: max 144 rutor/24 h
 
 
 @app.get("/api/spa")

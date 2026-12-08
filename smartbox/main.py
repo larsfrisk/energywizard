@@ -56,6 +56,7 @@ import car_climate_schedule   # kupévärme: normalisering och hålltid efter sl
 import spa_error_watch     # nytt fel från spabadet (Gecko: error-sensorn) -> notis
 import spa_filter          # #447: filtercykeln vilar på dyr el, skugga tills control är true
 import plug_presence
+import smart_plug_status   # #217: read-only status/besparing till webben, styr aldrig en plugg
 import electric_heat_control  # #431: prisstyrning av elvärme med egen termostat (zoner), skugga tills control är true
 import night_charge          # #645: laddbox som bara kan på/av, de billigaste timmarna under natten
 import ev_handshake      # Generisk laddar-handskakning (vilken fysisk laddare hör till vilken bil)
@@ -264,6 +265,10 @@ hot_water_driver = _build_or_null("Varmvattnet", lambda cfg: house_config.build_
 solar_driver = _build_or_null("Solcellerna", house_config.build_solar_driver, house_config.NullSolarDriver)
 spa_driver = _build_or_null("Spabadet", house_config.build_spa_driver, house_config.NullSpaDriver)
 HAS_SPA = not isinstance(spa_driver, house_config.NullSpaDriver)   # inget spa i installationen: ingen spa-bevakning eller -styrning
+# Översikten ("vad görs nu") visar inte block för enheter som saknas: gpm.py loggar värmepumpens beslut ändå.
+_SUMMARY_MISSING = decision_summary.missing_devices(
+    heat_pump=not isinstance(heat_pump_driver, house_config.NullHeatPumpDriver),
+    hot_water=not isinstance(hot_water_driver, house_config.NullHeatPumpDriver), spa=HAS_SPA)
 _spa_filter = spa_filter.Policy(((house_cfg.get("spa") or {}).get("filter")))
 if _spa_filter.enabled:
     print(f"Spabadets filtercykel: {'styr' if _spa_filter.control else 'skugga'}")
@@ -480,6 +485,7 @@ _space_heat = nibe_space_heating.Control(
     save=lambda command: _ew_settings.update(nibe_space_heating_last_command=command),
 )
 _hot_water_status = hot_water_status.Publisher()
+_smart_plug_status = smart_plug_status.Publisher()
 _battery_shadow_monitor = battery_shadow.Monitor()
 last_sent_spa_target     = None
 last_sent_spa_eco        = None
@@ -1642,6 +1648,9 @@ while True:
                     smart_plugs.run(_smart_plugs, _plug_price, now.timestamp(), cut)
                 except Exception as e:
                     print(f"Smart plug policy skipped: {type(e).__name__}")
+                # #217: read-only status/besparingsvy i webben. Publicering kan
+                # aldrig påverka styrningen (egen tråd, fel sväljs i Publisher).
+                _smart_plug_status.submit(_smart_plugs, cut, now.timestamp(), shadow=shadow.active())
 
             # Notis (deduppad per dygn) om vi kör på gårdagens prisprofil pga prisbortfall
             if strategy and strategy.get("price_fallback") and last_price_fallback_notify_date != now.date():
@@ -3261,7 +3270,7 @@ while True:
             # 🔧 KVARTS-TASK – Exekvera modbus & tyngre uppgifter
             # ============================================================
             _summary = decision_summary.summarize(gpm_actions["log"], gpm_actions,
-                                                  hot_water=_hw_summary_status, now=now)
+                                                  hot_water=_hw_summary_status, now=now, missing=_SUMMARY_MISSING)
             current_decision = _summary["headline"]
             current_decision_items = _summary["items"]
             if _space_heat.enabled:
