@@ -1,0 +1,1 @@
+- **Databasfrågor kan inte längre hänga motorn (#723, #730-#733, #737, #738).** En fråga som väntade på ett lås eller själv gick i minuter blockerade huvudloopen utan tidsgräns. Nu ger låsväntan fel efter 5 sekunder och varje fråga har ett tak på 5 minuter, och schemaläsningarna säkrar tabellerna en gång i stället för vid varje läsning.
