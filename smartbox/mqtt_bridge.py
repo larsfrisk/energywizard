@@ -12,6 +12,9 @@ Sänkt). Bil-kortet, Hemmet-kortet och Värme-kortet (ha-cards/) visar dem som k
 - Tillgänglighet (energywizard/status) med "last will": stannar EnergyWizard visas entiteterna som otillgängliga.
 - Status skrivs till inställningarna (mqtt_status) så att webben kan visa om anslutningen fungerar.
 - Rör aldrig styrningen: egen tråd, alla fel fångas.
+- Varje kommando (även avvisade och brytarna) journalförs i Historik (ew_log) med källa, enhet och läge (#557).
+  control_journal är däremot minutvis planuppföljning (beställt mot uppmätt) och ska inte få kommandorader,
+  det skulle förvränga dess andel-minuter-som-följde-planen.
 """
 import json
 import os
@@ -29,6 +32,19 @@ SWITCHES = {                    # nycklar och id i ASCII (HA:s entitets-id), vis
 }
 
 _state = {"client": None, "cfg": None, "removed_rest": False}
+SOURCE = "Home Assistant via MQTT"     # källan i Historik för varje kommando härifrån (#557)
+
+
+def _journal(journal, device: str, mode: str, accepted: bool = True, reason: str = "") -> None:
+    """Observabilitet utan beteendeändring: journal=None (tester/andra anropare) skriver ingenting, och ett
+    journalfel får aldrig fälla kommandot som redan utförts."""
+    if journal is None:
+        return
+    try:
+        journal({"source": SOURCE, "device": str(device), "mode": str(mode),
+                 "accepted": bool(accepted), "reason": str(reason or "")})
+    except Exception as e:
+        print(f"⚠️ MQTT-journal: {e}")
 
 
 def config() -> dict | None:
@@ -98,7 +114,7 @@ def _switch_state(key: str) -> bool:
     return str(logger.get_all_overrides().get("solar_auto_export", "true")).lower() != "false"
 
 
-def _set_switch(key: str, on: bool):
+def _set_switch(key: str, on: bool, journal=None):
     if key == "shadow_mode":
         import ew_settings
         ew_settings.update(shadow_mode=True if on else None)
@@ -106,6 +122,7 @@ def _set_switch(key: str, on: bool):
         import logger
         logger.set_override("solar_auto_export", "true" if on else "false")
     print(f"📡 MQTT: {SWITCHES[key][1]} {'på' if on else 'av'} (från Home Assistant)")
+    _journal(journal, SWITCHES[key][1], "på" if on else "av")
 
 
 CAR_MODES = ("Auto", "Ladda nu", "Pausa")
@@ -147,7 +164,7 @@ def car_mode(cid: str, overrides: dict) -> str:
     return "Pausa" if str(overrides.get(f"{cid}_hold") or "").lower() == "on" else "Auto"
 
 
-def apply_car_mode(cid: str, option: str, max_a: int, set_override) -> bool:
+def apply_car_mode(cid: str, option: str, max_a: int, set_override, journal=None) -> bool:
     """Samma överstyrningar som appens knappar (ewapp). Ladda nu laddar tills bilen är full eller kabeln dras ur
     (charge_now.py). False om alternativet är okänt."""
     if option == "Ladda nu":
@@ -163,8 +180,10 @@ def apply_car_mode(cid: str, option: str, max_a: int, set_override) -> bool:
                      f"{cid}_force_amps": "0", f"{cid}_force_phases": "0", "force_ev_recalc": "true"}.items():
             set_override(k, v)
     else:
+        _journal(journal, cid, option, accepted=False, reason="okänt laddläge")
         return False
     print(f"📡 MQTT: {cid} laddläge {option} (från Home Assistant)")
+    _journal(journal, cid, option)
     return True
 
 
@@ -229,15 +248,17 @@ def heat_block(overrides: dict, shadow_on: bool) -> str:
     return "shadow" if shadow_on else ""
 
 
-def apply_away_mode(option: str, set_away) -> bool:
+def apply_away_mode(option: str, set_away, journal=None) -> bool:
     """Samma inställning som appens knappar. False om alternativet är okänt."""
     if option == "Borta":
         set_away(True)
     elif option == "Hemma":
         set_away(False)
     else:
+        _journal(journal, "Hemmet", option, accepted=False, reason="okänt läge")
         return False
     print(f"📡 MQTT: {option} (från Home Assistant)")
+    _journal(journal, "Hemmet", option)
     return True
 
 
@@ -249,18 +270,20 @@ def set_away_enabled(on: bool) -> None:
         conn.commit()
 
 
-def apply_heat_mode(option: str, set_override) -> bool:
+def apply_heat_mode(option: str, set_override, journal=None) -> bool:
     """Samma överstyrning som appens värmeknappar (heat = auto/on/off). False om alternativet är okänt."""
     value = HEAT_VALUES.get(option)
     if value is None:
+        _journal(journal, "Värme", option, accepted=False, reason="okänt läge")
         return False
     set_override("heat", value)
     print(f"📡 MQTT: värme {option} (från Home Assistant)")
+    _journal(journal, "Värme", option)
     return True
 
 
-def remember_command(txt: str, get_db=None) -> None:
-    """Skriver kommandot i Historik (ew_log) med avsändaren Home Assistant. Får aldrig fälla MQTT."""
+def remember_command(txt: str, get_db=None, usr: str = "Home Assistant") -> None:
+    """Skriver kommandot i Historik (ew_log) med avsändaren. Får aldrig fälla MQTT."""
     line = str(txt)[:200]
     try:
         db = get_db
@@ -269,10 +292,27 @@ def remember_command(txt: str, get_db=None) -> None:
             db = logger.get_db
         with db() as conn, conn.cursor() as cur:
             cur.execute("CREATE TABLE IF NOT EXISTS ew_log (id BIGSERIAL PRIMARY KEY, ts TIMESTAMPTZ DEFAULT NOW(), usr TEXT, txt TEXT)")
-            cur.execute("INSERT INTO ew_log (usr, txt) VALUES (%s, %s)", ("Home Assistant", line))
+            cur.execute("INSERT INTO ew_log (usr, txt) VALUES (%s, %s)", (str(usr)[:80], line))
             conn.commit()
     except Exception as e:
         print(f"⚠️ MQTT-logg: {e}")
+
+
+def journal_command(device: str, mode: str, *, source: str = SOURCE, accepted: bool = True,
+                    reason: str = "", get_db=None) -> str:
+    """Ett MQTT-kommando i Historik (ew_log): vem (källa), vad (enhet + läge) och, för avvisade, varför.
+    Returnerar raden som skrevs. control_journal används inte: den mäter beställt mot uppmätt per minut."""
+    txt = f"{device}: {mode}" if accepted else f"Avvisat kommando, {device}: {mode}" + (f" ({reason})" if reason else "")
+    remember_command(txt, get_db, usr=source)
+    return txt
+
+
+def _event_journal(device_label: str | None = None):
+    """journal-callback till apply_*: skriver händelsen i Historik, med visningsnamn när anroparen känner det."""
+    def write(ev):
+        journal_command(device_label or ev["device"], ev["mode"], source=ev["source"],
+                        accepted=ev["accepted"], reason=ev["reason"])
+    return write
 
 
 def _publish_away(client):
@@ -348,30 +388,30 @@ def _connect(cfg):
             parts = msg.topic.split("/")
             if len(parts) == 4 and parts[1] == "select" and parts[2] == "away":
                 option = msg.payload.decode().strip()
-                if apply_away_mode(option, set_away_enabled):
-                    remember_command(f"Hemma eller borta: {option}")
+                apply_away_mode(option, set_away_enabled, journal=_event_journal("Hemma eller borta"))
                 _publish_away(client)          # okänt alternativ: väljaren hoppar tillbaka, med orsaken om läget inte skickas
                 return
             if len(parts) == 4 and parts[1] == "select" and parts[2] == "heat":
                 import logger
                 option = msg.payload.decode().strip()
-                if apply_heat_mode(option, logger.set_override):
-                    remember_command(f"Värme: {option}")
+                apply_heat_mode(option, logger.set_override, journal=_event_journal())
                 _publish_heat(client)          # okänt alternativ: väljaren hoppar tillbaka, med orsaken om läget inte når pumpen
                 return
             if len(parts) == 4 and parts[1] == "select" and parts[2].startswith("ev_"):
                 cid = parts[2][3:]
                 spec = {c[0]: c for c in cars()}.get(cid)
+                option = msg.payload.decode().strip()
                 if spec:
                     import logger
-                    option = msg.payload.decode().strip()
-                    if apply_car_mode(cid, option, spec[2], logger.set_override):
-                        remember_command(f"{spec[1]}: laddläge {option}")
+                    if apply_car_mode(cid, option, spec[2], logger.set_override,
+                                      journal=_event_journal(f"{spec[1]} ({cid}): laddläge")):
                         _publish_car_states(client)
+                else:
+                    journal_command(f"Okänd bil ({cid}): laddläge", option, accepted=False, reason="bilen finns inte i installationen")
                 return
-            key = parts[2]
+            key = parts[2] if len(parts) > 2 else ""
             if key in SWITCHES:
-                _set_switch(key, msg.payload.decode().strip().upper() == "ON")
+                _set_switch(key, msg.payload.decode().strip().upper() == "ON", journal=_event_journal())
                 client.publish(f"{BASE}/switch/{key}/state", "ON" if _switch_state(key) else "OFF", retain=True)
         except Exception as e:
             print(f"⚠️ MQTT-kommando: {e}")

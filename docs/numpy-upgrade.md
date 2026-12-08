@@ -167,3 +167,26 @@ includes the isolated probes, trace tail and additional controlled results. Each
 trial identifies its own image; diagnostic-only smoke changes can produce a new
 image ID. Production requirements and the physical/application/security adoption
 gates remain unchanged. The OpenBLAS candidate is still not approved for adoption.
+
+## Re-check 2026-12-08 (before the 2026-12-11 review date)
+
+Production caps are unchanged in all six places (`smartbox/requirements.txt`,
+`ewapp`/`webdashboard` `Dockerfile` + `Dockerfile.dhi`, `ha-addon/smartbox/Dockerfile`):
+`numpy<2.4`, because upstream 2.4 wheels require x86-64-v2 (#202).
+
+Fresh evidence on 2026-12-08:
+
+- `pip install --dry-run 'numpy<2.4'` still resolves to 2.3.5; unconstrained
+  `numpy` resolves to 2.5.5.
+- `pip-audit 2.10.1 -r <file with numpy==2.3.5> --disable-pip --no-deps` and the
+  same for `numpy==2.4.6` both report "No known vulnerabilities found". This is a
+  dated known-advisory result, not a support guarantee (see Security coverage).
+- No advisory therefore forces an immediate cap change, and none has been
+  suppressed. The daily image audit remains the release gate.
+
+Adoption of the source-built 2.4.6 candidate is still blocked on the items in
+"Adoption requirements" above, in particular validation on physical older x86
+hardware and full application-image qualification; the OpenBLAS 0.3.34 candidate
+passing emulated legacy profiles does not replace those. Next maintenance
+review by 2027-01-08 (project review date, not an upstream support deadline),
+or immediately if an advisory appears below the cap.

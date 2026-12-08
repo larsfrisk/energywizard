@@ -37,6 +37,49 @@ def test_bakat_uppmatt_framat_planerat():
     assert lanes["ev_tesla"]["values"][i_now + 3] == 1.0       # normerat mot största laddningen
 
 
+def test_batteri_soc_uppmatt_bakat_plan_framat():
+    """#750: laddnivån heldragen bakåt, streckad plan framåt, och linjerna möts vid nuvarande timme."""
+    past = _past()
+    for h, v in past.items():
+        v["battery_soc"] = 40.0 + (h - (H0 - timedelta(hours=24))).total_seconds() / 3600  # 40 -> 64 %
+        v["battery_kw"] = 1.0
+    fut = {H0 + timedelta(hours=k): 0.5 for k in range(1, 6)}
+    plan = {H0: 60.0, **{H0 + timedelta(hours=k): 64.0 + 6 * k for k in range(1, 6)}}
+    d = build(NOW, past, fut, {}, {}, {}, battery_soc_plan=plan)
+    i_now = d["hours"].index(H0.isoformat())
+    assert d["soc"]["measured"][i_now] == 64.0 and d["soc"]["measured"][i_now + 1] is None
+    assert d["soc"]["plan"][i_now] == 64.0                                # förankrad i uppmätt, inte planens 60
+    assert d["soc"]["plan"][i_now - 1] is None and d["soc"]["plan"][i_now + 3] == 82.0
+
+
+def test_batteri_soc_ingen_kurva_utan_batteri():
+    d = build(NOW, _past(), {H0 + timedelta(hours=1): 0.5}, {}, {}, {})
+    assert d["soc"] is None
+
+
+def test_batteri_soc_orimliga_varden_ritas_inte():
+    past = {H0: {"battery_soc": 140.0}, H0 - timedelta(hours=1): {"battery_soc": -5.0},
+            H0 - timedelta(hours=2): {"battery_soc": 55.0}}
+    d = build(NOW, past, {H0 + timedelta(hours=k): 0.5 for k in (1, 2)}, {}, {}, {},
+              battery_soc_plan={H0: 60.0, H0 + timedelta(hours=1): 101.0, H0 + timedelta(hours=2): 80.0})
+    i_now = d["hours"].index(H0.isoformat())
+    assert d["soc"]["measured"][i_now] is None and d["soc"]["measured"][i_now - 1] is None
+    assert d["soc"]["measured"][i_now - 2] == 55.0
+    assert d["soc"]["plan"][i_now] == 60.0        # mätning saknas vid nu: planens värde förankrar
+    assert d["soc"]["plan"][i_now + 1] is None    # 101 % är givarfel, inte en plan
+
+
+def test_batteri_soc_bara_uppmatt_eller_bara_plan():
+    past = {H0: {"battery_soc": 50.0}}
+    d = build(NOW, past, {H0 + timedelta(hours=1): 0.5}, {}, {}, {})
+    i_now = d["hours"].index(H0.isoformat())
+    assert d["soc"]["measured"][i_now] == 50.0 and not any(v is not None for v in d["soc"]["plan"])
+    d = build(NOW, {}, {H0 + timedelta(hours=1): 0.5}, {}, {}, {},
+              battery_soc_plan={H0: 50.0, H0 + timedelta(hours=1): 70.0})
+    assert d["soc"]["plan"][i_now] == 50.0 and d["soc"]["plan"][i_now + 1] == 70.0
+    assert not any(v is not None for v in d["soc"]["measured"])
+
+
 def test_framat_bara_sa_langt_priserna_racker():
     d = build(NOW, _past(), {H0 + timedelta(hours=1): 0.5}, {}, {}, {})
     assert d["hours"][-1] == (H0 + timedelta(hours=1)).isoformat()
@@ -56,6 +99,35 @@ def test_framat_tak_mot_felaktig_tidsstampel():
     fut = {H0 + timedelta(hours=k): 1.0 for k in range(1, 90)}
     d = build(NOW, _past(), fut, {}, {}, {})
     assert d["hours"][-1] == (H0 + timedelta(hours=72)).isoformat()
+
+
+def test_tillsats_steg_1_och_2_i_varmepumpsbanan():
+    """#587 del 1: tillsats 1/2 som markering och text i värmepumpsbanan. HGW visas inte."""
+    past = _past()
+    past[H0].update({"add_heat_1": 0.2, "add_heat_2": 0.0, "add_heat_pct": 45.0})          # steg 1 i 12 min
+    past[H0 - timedelta(hours=1)].update({"add_heat_1": 0.5, "add_heat_2": 0.25, "add_heat_pct": 80.0})
+    past[H0 - timedelta(hours=2)].update({"add_heat_1": 0.0, "add_heat_2": 0.0, "add_heat_pct": None})
+    d = build(NOW, past, {H0 + timedelta(hours=1): 0.5}, {}, {}, {})
+    i_now = d["hours"].index(H0.isoformat())
+    lane = next(l for l in d["lanes"] if l["key"] == "varmepump")
+    assert lane["marks"][i_now] == "1"
+    assert lane["text"][i_now] == "Kompressorn gick 30 min · tillsats 1 i 12 min · tillsats 45 % i snitt"
+    assert lane["marks"][i_now - 1] == "1+2"
+    assert lane["text"][i_now - 1] == "Kompressorn gick 30 min · tillsats 1 i 30 min · tillsats 2 i 15 min · tillsats 80 % i snitt"
+    assert lane["marks"][i_now - 2] is None and lane["text"][i_now - 2].endswith("ingen tillsats")
+    assert lane["marks"][i_now + 1] is None        # ingen tillsats gissas framåt
+
+
+def test_tillsats_okand_utan_register_och_utan_kompressor():
+    """Pumpar utan add_heat-register (None) får ingen tillsatstext - okänt är inte 'ingen tillsats'.
+    Tillsats utan kompressordata visas ändå."""
+    past = {H0: {"compressor": None, "add_heat_1": 1.0, "add_heat_2": None, "add_heat_pct": None},
+            H0 - timedelta(hours=1): {"compressor": 0.5}}
+    d = build(NOW, past, {}, {}, {}, {})
+    i_now = d["hours"].index(H0.isoformat())
+    lane = next(l for l in d["lanes"] if l["key"] == "varmepump")
+    assert lane["marks"][i_now] == "1" and lane["text"][i_now] == "tillsats 1 i 60 min"
+    assert lane["marks"][i_now - 1] is None and lane["text"][i_now - 1] == "Kompressorn gick 30 min"
 
 
 def test_flode_bara_det_huset_har():

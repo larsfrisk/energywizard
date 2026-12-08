@@ -62,6 +62,20 @@ def _utan_borvarde(step):
     return out
 
 
+def _normaliserad_solrad(step):
+    """#734 (2026-12-08, avsiktlig ändring): solraden säger nu "Soligt väder väntas och solen värmer huset genom
+    fönstren, så lagrar 0,5 °C mindre." i stället för "Sol väntas (X kWh), lagrar 0,5 °C mindre." - ingen påhittad
+    solel för hus utan solceller. Facit gjordes före det, så båda formuleringarna jämförs i gemensam form; resten
+    av raden och allt annat måste stämma exakt."""
+    import re
+    if not isinstance(step.get("log"), list):
+        return step
+    out = dict(step)
+    out["log"] = [re.sub(r" (?:Sol väntas \(-?[\d.]+ kWh\), lagrar|Soligt väder väntas och solen värmer huset genom fönstren, så lagrar) 0,5 °C mindre\.$",
+                         " Sol väntas, lagrar 0,5 °C mindre.", l) if isinstance(l, str) else l for l in step["log"]]
+    return out
+
+
 HEAT_KEYS = ("pump_mode", "pump_target_temp")
 
 
@@ -99,7 +113,7 @@ def test_samma_beslut_som_fore_ombyggnaden(monkeypatch):
         heat_free = False
         for k, (g, e) in enumerate(zip(g_seq, e_seq)):
             g = {kk: vv for kk, vv in g.items() if kk in e}         # nya nycklar får finnas, gamla måste stämma
-            g, e = _utan_borvarde(g), _utan_borvarde(e)
+            g, e = _normaliserad_solrad(_utan_borvarde(g)), _normaliserad_solrad(_utan_borvarde(e))
             if g != e and not heat_free and _laset_respekterar(g, {kk for kk in set(g) | set(e) if g.get(kk) != e.get(kk)}):
                 heat_free = True
             if heat_free:

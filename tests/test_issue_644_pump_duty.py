@@ -131,3 +131,13 @@ def test_varmepumpskortet_far_lage_och_dagens_kwh():
     assert block["today"] == today
     assert mod._pump_block({})["duty"] is None
     assert mod._pump_block({"pump_duty": "okänt"})["duty"] is None
+
+
+def test_remsan_rymmer_inte_mer_an_fonstret_752():
+    """#752: 145 tiominutersrutor i ett 24-timmarsfönster gav "Värme 24 h 10 min" i förklaringen."""
+    slots = [{"t": i * 600, "m": "heat"} for i in range(145)]
+    trimmed = pump_duty.trim_slots(slots, 24)
+    assert len(trimmed) == 144
+    assert trimmed[0]["t"] == 600 and trimmed[-1]["t"] == 144 * 600
+    assert len(pump_duty.trim_slots(slots, 72)) == 145          # större fönster rörs inte
+    assert pump_duty.trim_slots([], 24) == []

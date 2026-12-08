@@ -7,10 +7,16 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_licens_i_varje_bild():
     lic = (ROOT / "LICENSE").read_text()
-    for d in ("smartbox", "ewapp", "webdashboard"):
+    for d in ("smartbox", "ewapp", "webdashboard", "telemetry-collector"):
         assert (ROOT / d / "LICENSE").read_text() == lic, f"{d}/LICENSE skiljer sig från rotens LICENSE"
     assert "COPY LICENSE" in (ROOT / "smartbox/Dockerfile").read_text()
     assert "cp /src/LICENSE" in (ROOT / "ha-addon/smartbox/Dockerfile").read_text()
+    # ewapp/webdashboard/telemetry kopierar hela sin katalog, så LICENSE i katalogen
+    # följer med in i bilden (även .dhi-varianterna kopierar samma katalog).
+    assert "COPY ewapp/ ." in (ROOT / "ewapp/Dockerfile").read_text()
+    assert "COPY webdashboard/ ." in (ROOT / "webdashboard/Dockerfile").read_text()
+    assert "COPY . ." in (ROOT / "telemetry-collector/Dockerfile").read_text()
+    assert "COPY . ." in (ROOT / "telemetry-collector/Dockerfile.dhi").read_text()
 
 
 def test_ftw_upstream_notiser_och_andringar():

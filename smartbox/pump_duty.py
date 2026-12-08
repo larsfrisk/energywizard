@@ -23,3 +23,11 @@ def slot_mode(aux2, aux1, heat_w, hot_water_w, other_w, n_duty, valve_hot, compr
     if compressor:
         return "heat"
     return "idle"
+
+
+def trim_slots(slots, hours, step_s=600):
+    """#752: fönstret "senaste 24 timmarna" ger 145 tiominutersrutor (första och sista är
+    delrutor vid fönstrets kanter), så förklaringstexten kunde visa "Värme 24 h 10 min".
+    Behåll bara de senaste hours*6 rutorna: remsan och tiderna ryms då inom fönstret."""
+    keep = max(1, int(hours) * 3600 // int(step_s))
+    return list(slots or [])[-keep:]
