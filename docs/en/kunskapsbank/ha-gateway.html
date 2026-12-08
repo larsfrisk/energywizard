@@ -55,17 +55,21 @@ HA_GATEWAY_UPSTREAM_HOST=192.168.1.X   # your HA's local IP
 HA_GATEWAY_UPSTREAM_PORT=8123
 HA_GATEWAY_UPSTREAM_PROTO=https        # http if your HA doesn't terminate its own TLS
 HA_GATEWAY_PORT=8199                   # TEST PORT - not your real 8123 yet</pre>
-  <p><code>HA_GATEWAY_CERT_DIR</code> must contain real
-  <code>fullchain.pem</code>/<code>privkey.pem</code> files. If you use
-  Certbot these may be symlinks pointing outside the directory (common) - a
-  simple directory mount won't resolve them. Fix it with a local
-  <code>docker-compose.override.yml</code> (never committed, see
-  <code>.gitignore</code>) mounting the real files directly:</p>
-  <pre>services:
-  ha-gateway:
-    volumes:
-      - /path/to/archive/yourdomain/fullchain1.pem:/certs/fullchain.pem:ro
-      - /path/to/archive/yourdomain/privkey1.pem:/certs/privkey.pem:ro</pre>
+  <p><code>HA_GATEWAY_CERT_DIR</code> should contain
+  <code>fullchain.pem</code>/<code>privkey.pem</code>. <strong>The symlink
+  trap:</strong> with Certbot or SWAG the files in
+  <code>etc/letsencrypt/live/&lt;domain&gt;/</code> are symlinks to
+  <code>../../archive/&lt;domain&gt;/...</code> - pointing only
+  <code>HA_GATEWAY_CERT_DIR</code> there leaves the links broken inside the
+  container, nginx finds no certificate and the gateway restart-loops.
+  Also set <code>HA_GATEWAY_CERT_ARCHIVE_DIR</code> to the archive
+  directory; it is mounted at <code>/archive</code> in the container so the
+  symlinks resolve, including after certificate renewal:</p>
+  <pre>HA_GATEWAY_CERT_DIR=/path/to/etc/letsencrypt/live/your-domain.com
+HA_GATEWAY_CERT_ARCHIVE_DIR=/path/to/etc/letsencrypt/archive</pre>
+  <p>If you instead keep real certificate files in the cert directory
+  (e.g. the default <code>./secrets/ha-gateway-certs</code>), no archive
+  variable is needed.</p>
 
   <h3>Step 2 - test on a completely different port FIRST</h3>
   <p><code>docker compose --profile ha-gateway up -d ha-gateway</code> and
