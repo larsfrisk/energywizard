@@ -1,0 +1,1 @@
+- **Tillsatsen syns i "Dygnet timme för timme" (#587).** För pumpar som rapporterar elpatronen (Thermia via Husdata) markeras timmarna i värmepumpsbanan med steg 1, 2 eller 1+2, och tooltipen visar hur många minuter varje steg gick. Då syns direkt när det dyra hände. HGW visas inte, eftersom den inte läses.
