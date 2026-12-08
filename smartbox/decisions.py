@@ -59,7 +59,7 @@ def is_price_low(current_price):
     return current_price <= PRICE_LOW_THRESHOLD
 
 
-def check_spa_schedule_plan(now, target_dt, curr_temp, target_temp, model_intercept, model_slope_out, model_slope_spa, cooling_k, spa_max_temp, outdoor_temp, spa_low_temp=15.0, peak_shaving=True):  # FIX: tog bort oanvänd param spa_normal_temp
+def check_spa_schedule_plan(now, target_dt, curr_temp, target_temp, model_intercept, model_slope_out, model_slope_spa, cooling_k, spa_max_temp, outdoor_temp, spa_low_temp=15.0, peak_shaving=True, has_solar=True):  # FIX: tog bort oanvänd param spa_normal_temp
     """Kollar om nuvarande timme är vald för uppvärmning baserat på pris och framtida solprognos."""
     # Spa drivers return None while the water-temperature sensor is unavailable (#230).
     # A schedule needs a measured starting temperature; wait for the next valid reading.
@@ -115,7 +115,7 @@ def check_spa_schedule_plan(now, target_dt, curr_temp, target_temp, model_interc
 
         if not df_w.empty: # Väderdata
             df_w['t_hour'] = pd.to_datetime(df_w['t']).dt.floor('h').dt.tz_localize(None)
-            df_w['solar_w'] = df_w.apply(lambda r: safe_get_smart_solar_w(r['cloud_cover'], r['t_hour'].replace(tzinfo=installation_timezone())), axis=1)
+            df_w['solar_w'] = 0.0 if not has_solar else df_w.apply(lambda r: safe_get_smart_solar_w(r['cloud_cover'], r['t_hour'].replace(tzinfo=installation_timezone())), axis=1)  # #734
             hourly_solar = df_w.groupby('t_hour')['solar_w'].mean().reset_index()
             df_plan['t_hour'] = df_plan['t_slot'].dt.floor('h')
             df_plan = pd.merge(df_plan, hourly_solar, on='t_hour', how='left').fillna({'solar_w': 0})
@@ -403,7 +403,8 @@ def calculate_ev_charge_plan(now, ev_schedule, car_data, cfg):
         df_plan['temp'] = float('nan')
 
     # FIX: låg tidigare felindenterad under else → solar_w saknades (KeyError) när väderdata fanns
-    df_plan['solar_w'] = df_plan.apply(lambda r: safe_get_smart_solar_w(r['cloud_cover'], r['t_slot']), axis=1)
+    # Utan solceller ingen solbonus i planen (#734): modellen antar annars en anläggning som inte finns.
+    df_plan['solar_w'] = 0.0 if car_data.get('has_solar') is False else df_plan.apply(lambda r: safe_get_smart_solar_w(r['cloud_cover'], r['t_slot']), axis=1)
     # ANVÄNDARPRIORITET: solladdning ska väga tungt. Tidigare (/10000) krävde det ~full sol (10kW)
     # för att ge en 1,0 kr-bonus – för svagt för att slå normala prisskillnader vid måttlig sol.
     # /4000 ger redan 3kW sol en bonus på 0,75 kr (slår de flesta vanliga prisskillnader), och

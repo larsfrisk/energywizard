@@ -1,0 +1,1 @@
+- **Husbatteriets laddnivå visar när den lästes (#469).** Skiljer sig nivån från Home Assistant syns nu om värdet är gammalt, med en hint om att en annan sensor kan vara vald i installationen.

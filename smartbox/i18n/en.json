@@ -3484,5 +3484,10 @@
  "tillsats # # %": "aux heat # # %",
  "tills. #": "aux #",
  "tills. #+#": "aux #+#",
- "varmvatten": "hot water"
+ "varmvatten": "hot water",
+ "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Sunny weather is expected and the sun heats the house through the windows, so storing # °C less.",
+ "Varmvattnets start- och stopptemperatur syns inte än, så laddnivån kan inte visas. Kontrollera att värmepumpens varmvattenentiteter är valda i installationen.": "The hot water start and stop temperatures are not visible yet, so the charge level cannot be shown. Check that the heat pump's hot water entities are selected in the installation.",
+ "Värdet är gammalt – senast läst": "The value is stale – last read",
+ "Senast läst": "Last read",
+ "Stämmer det inte med Home Assistant är det troligen en annan sensor som valts i installationen.": "If it does not match Home Assistant, a different sensor is probably selected in the installation."
 }

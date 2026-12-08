@@ -12,12 +12,13 @@ De ser ut som appen och fungerar likadant för **HA-tillägget** och för **Dock
 
 ## Installera
 
-**Marknadsplatsen (Home Assistant 2026.11 eller senare)**
-1. Inställningar → Marknadsplats → **Lägg till från länk**.
-2. Ange `https://github.com/murre87/energywizard` (eller `murre87/energywizard`) och välj **Lägg till**. Hittar den inte typen själv, välj **Dashboard**. Home Assistant ber dig först ansluta GitHub (inloggning med enhetskod).
-3. Installera *EnergyWizard cards* och ladda om webbläsaren. Resursen läggs till automatiskt under `/local/community/`. Har du dina resurser i YAML måste du lägga till raden för hand, och dialogen visar vilken.
-
-Har du redan installerat korten via HACS flyttas de över automatiskt när Home Assistant startar efter uppdateringen, och uppdateringsentiteterna behåller sina id. Gamla `/hacsfiles/`-sökvägar fungerar fortfarande. Anpassade arkiv utan `hacs.json` kan inte uppdateras av Marknadsplatsen, men vårt arkiv har en (`hacs.json` i roten).
+**Marknadsplatsen (Home Assistant 2026.11 eller senare) – fungerar inte än (#736)**
+Lägg **inte** till `https://github.com/murre87/energywizard` i Marknadsplatsen. Samma arkiv är också
+tilläggsarkivet för EnergyWizard-appen (`repository.yaml` + `ha-addon/`), och Marknadsplatsen vägrar
+arkiv som innehåller appar: den svarar att arkivet "innehåller appar" och att den inte installerar appar.
+Ett arkiv kan bara vara en sak i taget, så korten behöver ett eget arkiv utan appen innan de kan
+installeras den vägen. Tills dess: installera manuellt nedan (fungerar på alla versioner), eller via
+HACS på HA 2026.10 och äldre.
 
 **HACS (HA 2026.10 och äldre)**
 1. HACS → ⋮ → Anpassade arkiv → lägg till `https://github.com/murre87/energywizard`, kategori **Dashboard**.

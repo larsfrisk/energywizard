@@ -3484,5 +3484,10 @@
  "tillsats # # %": "dotop # # %",
  "tills. #": "dotop #",
  "tills. #+#": "dotop #+#",
-  "varmvatten": "teplá voda"
+  "varmvatten": "teplá voda",
+ "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Očekává se slunečné počasí a slunce ohřívá dům okny, takže se ukládá o # °C méně.",
+ "Varmvattnets start- och stopptemperatur syns inte än, så laddnivån kan inte visas. Kontrollera att värmepumpens varmvattenentiteter är valda i installationen.": "Startovní a vypínací teplota teplé vody zatím není vidět, takže úroveň nabití nelze zobrazit. Zkontrolujte, zda jsou v instalaci vybrány entity teplé vody tepelného čerpadla.",
+ "Värdet är gammalt – senast läst": "Hodnota je zastaralá – naposledy načteno",
+ "Senast läst": "Naposledy načteno",
+ "Stämmer det inte med Home Assistant är det troligen en annan sensor som valts i installationen.": "Pokud nesouhlasí s Home Assistantem, je v instalaci pravděpodobně vybrán jiný senzor."
 }
