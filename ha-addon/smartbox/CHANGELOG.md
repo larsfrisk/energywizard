@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.227 (2026-12-08)
+- **"Just nu" visar watt i varje ruta.** Värmepump, varmvatten, spabad och bilar visar alltid vad de drar som stor siffra. Temperatur och laddnivå står i hörnet och tillsatsen på statusraden. Text som inte ryms blir mindre i stället för att klämmas ihop med grannen (förut stod "ingen tillsats" och "vilar" ihop i pumprutan, utan effekt). Varmvattnet visar pumpens el när den gör varmvatten, annars 0 W.
+- **Webben, appen och tillägget svarar igen efter en ny bild.** opentelemetry-api 1.46.0 (släppt 2026-12-04) gick inte ihop med fastapi 0.165.1, så varje sida gav fel 500. Versionen är låst under 1.46 tills fastapi är uppdaterad.
+
 ## 1.2.226 (2026-12-08)
 - **Varmvatten och spabad räknar på det du faktiskt betalar.** AI Dusch, varmvatten-ML och spabadets schema jämför nu spotpris plus tidstariff, som värmepumpen och elbilen redan gör. Spabadet undviker effekttariffens höglasttid när effektvakten är på.
 - **Varmvatten-ML ser över midnatt.** När morgondagens priser är publicerade väntar den på nattens billigaste kvartar inför morgonduschen i stället för att fylla tanken på kvällen.
