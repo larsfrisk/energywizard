@@ -34,6 +34,7 @@ Ren funktion; testas i tests/test_battery_control.py.
 from datetime import timedelta
 import math
 
+FUSE_STOP_CHARGE_W = 500       # över så här mycket laddning räknas batteriet som en del av överbelastningen: sluta ladda i stället för att ladda ur
 FUSE_CAP_STEP_W = 100         # #399: minsta minskning som skrivs när säkringstaket sänker laddningen
 POWER_DEADBAND_W = 200        # #194: mindre effektändringar inom samma läge skrivs inte
 MIN_CHANGE_INTERVAL = timedelta(minutes=5)     # lägesbyten sparsamt (flashminne), säkerhetsregler undantagna
@@ -152,10 +153,17 @@ def decide(s, cfg, supported=frozenset({"auto"})):
 
     if soc is None or not s.get("meter_fresh", True):
         return out("auto", "stale", "Säkerhet: batteriet eller elmätaren svarar inte - växelriktaren styr själv.")
-    if s.get("fuse_state") in ("trip", "overload") and above_reserve:
+    if s.get("fuse_state") in ("trip", "overload") and (s.get("battery_w") or 0) > FUSE_STOP_CHARGE_W:
+        # Batteriet laddar och är själv en del av belastningen: sluta ladda. Det avlastar lika snabbt som en urladdning
+        # men slösar ingen verkningsgrad och köper ingen dyrare el efteråt (flera gånger per natt när bil och batteri
+        # laddade samtidigt). Urladdning blir aktuell först när batteriet inte längre laddar och säkringen ändå är över.
+        return out("hold", "fuse", f"Säkringen är överbelastad - batteriet slutar ladda ({s['battery_w'] / 1000:.1f} kW) i stället för att ladda ur.")
+    if (s.get("fuse_state") in ("trip", "overload") and above_reserve
+            and (s.get("fuse_state") == "trip" or s.get("fuse_inst_over", True))):
         # Bara överskottet (FTW-lärdom): full urladdning trycker ner nätet långt under gränsen
         # och slösar batteri. Överskottet i A på värsta fasen räknas om till effekt för en
         # trefasig växelriktare, med 20 % marginal. Okänt överskott -> full effekt.
+        # fuse_inst_over: den termiska överbelastningen klingar av långsamt - ladda inte ur om strömmen redan är under gränsen.
         excess_a = s.get("fuse_excess_a") or 0
         p = pmax
         if excess_a > 0:
