@@ -31,6 +31,7 @@
       const aux = parts.find((x) => /tillsats/i.test(x));
       if (aux && !compact) return aux;
       if (aux && /^tillsats\s/i.test(aux)) return aux.replace(/\s*\+\s*/g, "+").replace(/\s+\d+ %$/, "").replace(/^tillsats\s/i, "tills. ");
+      if (parts.some((x) => /^varmvatten$/i.test(x))) return "varmvatten";   // pumpens el står i varmvattenrutan
       return n.active ? "går" : parts.some((x) => /^vilar$/i.test(x)) ? "vilar" : "";
     }
     if (n.key === "varmvatten") return n.active ? "värms" : "";

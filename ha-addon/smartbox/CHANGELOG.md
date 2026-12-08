@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.223 (2026-12-07)
+- **Svaret på en loggbegäran visar bara fasta felmeddelanden (kodskanning #39).** När ägaren svarar på en begäran om den fullständiga loggen får webbläsaren aldrig undantagets egen text, bara "Ingen begäran väntar", "Ogiltigt svar" eller ett allmänt fel.
+- **NIBE visar varmvatten som varmvatten (#724).** Den lokala drivrutinen läser driftprioriteten. När pumpen laddar varmvatten visas den uppmätta eleffekten på varmvattenkortet, och driftläge och värmemodell får samma uppmätta status.
+
 ## 1.2.222 (2026-12-04)
 - **NIBE: värme, varmvatten och aktuell effekt (#644).** En NIBE i Home Assistant som har driftprioritering och momentan effekt visar på värmepumpssidan vilket läge som går, effekten just nu och hur många kWh som gått till värme, varmvatten och övrigt idag. Under 100 W räknas som övrigt. Nästa skanning kopplar givarna. En pump som redan är sparad får samma uppdelning när `duty` och `power_w` står under värmepumpens entiteter.
 

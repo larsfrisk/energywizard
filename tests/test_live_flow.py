@@ -22,11 +22,46 @@ def test_varmepumpen_visar_uppmatt_el_inte_kompressorns_varmeeffekt():
 
 
 def test_varmvatten_visar_watt():
-    """Emil 2026-12-04: varje ruta visar hur många watt den drar. Varmvattnet värms av pumpen: pumpens el när den gör
-    varmvatten, annars 0 W (förut inget värde alls)."""
+    """Emil 2026-12-04: varje ruta visar hur många watt den drar. Står tanken still är det 0 W (förut inget värde)."""
     import live_flow
     vv = lambda row, **kw: next(n for n in live_flow.nodes(row, **kw)["nodes"] if n["key"] == "varmvatten")
     base = {"compressor_running": 1, "compressor_power_kw": 9.0, "water_temp": 52}
-    assert vv({**base, "water_mode": live_flow.WATER_ON}, pump_w=2400)["w"] == 2400
+    assert vv({**base, "hotwater_valve": 1}, pump_w=2400)["w"] == 2400
+    assert vv({**base, "hotwater_valve": 0}, pump_w=2400)["w"] == 0
     assert vv({**base, "water_mode": 0}, pump_w=2400)["w"] == 0
     assert vv({**base, "compressor_running": 0, "water_mode": live_flow.WATER_ON}, pump_w=0)["w"] == 0
+
+
+def test_observed_hot_water_routes_pump_power_only_to_water():
+    import live_flow
+
+    sample = {"compressor_running": 1, "compressor_power_kw": 8.0,
+              "compressor_power_w": 1400, "hotwater_valve": 1}
+    for pump_w, expected_w in [(1600, 1600), (None, 1400)]:
+        nodes = {node["key"]: node for node in live_flow.nodes(sample, pump_w=pump_w)["nodes"]}
+        assert nodes["varmepump"]["active"] is False
+        assert nodes["varmepump"]["w"] == 0
+        assert nodes["varmvatten"]["active"] is True
+        assert nodes["varmvatten"]["w"] == expected_w
+
+
+def test_water_request_is_only_a_fallback_when_valve_is_unknown():
+    import live_flow
+
+    sample = {"compressor_running": 1, "water_temp": 48, "water_mode": live_flow.WATER_ON}
+    def active(**values):
+        return next(node["active"] for node in live_flow.nodes(sample | values)["nodes"]
+                    if node["key"] == "varmvatten")
+
+    assert active()
+    assert not active(hotwater_valve=0)
+    assert not active(hotwater_valve=1, compressor_running=0)
+
+
+def test_hot_water_thermal_output_is_not_displayed_as_electricity():
+    import live_flow
+
+    sample = {"compressor_running": 1, "compressor_power_kw": 8.0, "hotwater_valve": 1}
+    water = next(node for node in live_flow.nodes(sample)["nodes"] if node["key"] == "varmvatten")
+    assert water["active"] is True
+    assert water["w"] is None
