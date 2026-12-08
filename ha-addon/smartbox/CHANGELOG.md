@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.229 (2026-12-08)
+- **Smarta kontakter syns i webben (#217).** Inställningar visar nu ett kort med status och uppskattad besparing för inskrivna smarta kontakter: vilka EnergyWizard håller avstängda och varför (pris, standby eller frånvaro), trösklarna och undviken energi sedan motorstart. Kortet är bara läsning och styr ingenting; inskrivning sker fortfarande i `house_config.yaml`.
+
 ## 1.2.228 (2026-12-08)
 - **Delade lästjänster och installationens egen tidszon.** Besparingen, energiflödet och planklockan räknas nu på ett ställe som webben, mobilappen och Core-API:t delar, och Core-API:t publicerar även besparing och flöde. Tider räknas i elprisområdets tidszon i stället för alltid svensk tid, vilket rättar klockslag för installationer utanför Sverige. Huvudloopen är uppdelad i mindre funktioner, utan ändrat beteende.
 
