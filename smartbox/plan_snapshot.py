@@ -33,7 +33,7 @@ PARAMS = {
     'charge_wear_cost_sek_per_kwh', 'discharge_wear_cost_sek_per_kwh',
     'reversal_cost_sek', 'ev_mode', 'allowed',
     'balance_target_kwh', 'balance_hold_slots', 'balance_deadline_slots', 'balance_standby',
-    'charge_efficiency', 'discharge_efficiency', 'standby_kw', 'grid_limit_kw',
+    'charge_efficiency', 'discharge_efficiency', 'standby_kw', 'grid_limit_kw', 'early_bias',
 }
 SLOT_NUMBERS = ('buy', 'sell', 'load_kw', 'solar_kw', 'ev_kw')
 _queue = Queue(maxsize=1)
@@ -135,6 +135,8 @@ def normalize_inputs(slots, params):
         bound.arguments.pop('balance_standby', None)
     if bound.arguments.get('grid_limit_kw') is None:
         bound.arguments.pop('grid_limit_kw', None)    # ingen säkringsgräns känd: som före alternativet fanns, så äldre fångster behåller sin identitet
+    if not bound.arguments.get('early_bias'):
+        bound.arguments.pop('early_bias', None)       # utan tidig-start-bias: som före alternativet fanns, äldre fångster behåller sin identitet
     from battery_efficiency import resolve
     resolve(bound.arguments['eff'], bound.arguments['charge_efficiency'], bound.arguments['discharge_efficiency'])
     clean = {k: (sorted(v) if k == 'allowed' else v) for k, v in bound.arguments.items() if k != 'slots'}

@@ -60,6 +60,21 @@ LIVE_CHARGE_MIN_SPAN_S = 300.0
 LIVE_CHARGE_MIN_W = 400.0
 LIVE_CHARGE_ON_W = 150.0
 
+# Marginal i planen: planera laddningen i en lägre takt än batteriet kan ta (säkringen, bilen och
+# batteriets egen avtrappning gör att fulla effekten sällan håller), och föredra tidigare timmar när
+# priserna är nästan lika. Planen blir då klar i god tid i stället för att räkna med att allt går perfekt.
+# Beställningen till batteriet påverkas inte: den är fortfarande full effekt.
+DEFAULT_CHARGE_MARGIN = 0.80          # planera med 80 % av laddeffekten
+DEFAULT_EARLY_BIAS = 0.005            # kr per kWh och timme som laddning från nätet skjuts framåt
+
+
+def _clamped(value, default, lo, hi):
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return default
+    return min(hi, max(lo, v)) if math.isfinite(v) else default
+
 
 def live_charge_kw(planned_kw, samples):
     """kW som dygnets schema ska räkna med när en pågående laddning är långsammare än planen.
@@ -205,8 +220,11 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
              discharge_wear_cost_sek_per_kwh=0.0, reversal_cost_sek=0.0, ev_mode="block",
              balance_target_kwh=0.0, balance_hold_slots=0, balance_deadline_slots=0,
              charge_efficiency=None, discharge_efficiency=None, standby_kw=0.01, balance_standby=False,
-             grid_limit_kw=None):
-    """ev_mode: vad batteriet får göra medan elbilen laddar - "block" (ladda inte ur alls, som förut),
+             grid_limit_kw=None, early_bias=0.0):
+    """early_bias: kr per kWh och timme som laddning från nätet kostar extra för varje timme bort från nu.
+    Bryter oavgjort mellan nästan lika billiga timmar till förmån för de tidigare, så planen börjar ladda
+    så snart priset gått ner. Räknas bara i valet, aldrig i den redovisade kostnaden eller besparingen.
+    ev_mode: vad batteriet får göra medan elbilen laddar - "block" (ladda inte ur alls, som förut),
     "offload" (Martins förslag 2026-11-07: täck bara husets egen förbrukning, aldrig bilen) eller "free" (även bilen).
     slots: [{'t', 'buy', 'sell', 'load_kw', 'solar_kw', 'ev_kw'}] (kvartar, i tidsordning).
     cycle_cost: kr per urladdad kWh - batteriets slitage (cellernas pris / livslängd i kWh). Planen
@@ -371,6 +389,11 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                     lower, weight = (0, 0.0) if x <= 0 else (n_states - 1, 0.0) if x >= n_states - 1 else (int(x), x - int(x))
                     normal_row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear, wear, lower, weight))
                 normal_trans.append(normal_row)
+        hours_ahead = slot_index * DT_H
+        surplus_kw = max(0.0, -net)
+
+        def early(b):
+            return early_bias * hours_ahead * max(0.0, b - surplus_kw) * DT_H if early_bias else 0.0
         # Utan balansering och riktningsprissättning beror framtidsindexet bara på
         # åtgärden, så interpolationen per (nivå, åtgärd) räknas en gång per kvart
         # i stället för en gång per föregående läge.
@@ -407,7 +430,7 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                         extra = switch_cost if k != mode_prev else 0.0
                     if interp is not None:
                         value, drift = interp[i][k]
-                        c = t[3] + value + extra
+                        c = t[3] + early(t[1]) + value + extra
                         if c < best - 1e-12:
                             best, arg, arg_drift = c, k, drift
                         continue
@@ -423,7 +446,7 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                             value, drift = future[t[0]][fidx], 0.0
                     else:
                         value, drift = future[lower][fidx], 0.0
-                    c = t[3] + value + extra
+                    c = t[3] + early(t[1]) + value + extra
                     if c < best - 1e-12:
                         best, arg, arg_drift = c, k, drift
                 cur[i][prev], ch[i][prev], ch_drift[i][prev] = best, arg, arg_drift
@@ -673,7 +696,10 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         forecast = [(t, slots[i]['load_kw'], solar) for i, (t, _, solar) in enumerate(forecast)]
     slots = apply_import_discount(slots, now, support_rate)
     command_kw = battery_learning.planning_kw(settings, "charge")
-    schedule_kw = command_kw if comparison else live_charge_kw(command_kw, _charge_samples(engine, now))
+    live_kw = command_kw if comparison else live_charge_kw(command_kw, _charge_samples(engine, now))
+    margin = 1.0 if comparison else _clamped(_st.get("battery_plan_charge_margin"), DEFAULT_CHARGE_MARGIN, 0.5, 1.0)
+    early_bias = 0.0 if comparison else _clamped(_st.get("battery_plan_early_bias"), DEFAULT_EARLY_BIAS, 0.0, 0.2)
+    schedule_kw = min(live_kw, round(command_kw * margin, 2))
     params = dict(soc0_kwh=soc_pct / 100.0 * cap, capacity_kwh=cap,
                   reserve_kwh=settings["discharge_floor_soc"] / 100.0 * cap,
                   max_kwh=settings["normal_max_soc"] / 100.0 * cap,
@@ -686,7 +712,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
                   charge_wear_cost_sek_per_kwh=settings.get("charge_wear_cost_sek_per_kwh", 0.0),
                   discharge_wear_cost_sek_per_kwh=settings.get("discharge_wear_cost_sek_per_kwh", 0.0),
                   reversal_cost_sek=settings.get("reversal_cost_sek", 0.0),
-                  grid_limit_kw=settings.get("grid_limit_kw"))
+                  grid_limit_kw=settings.get("grid_limit_kw"), early_bias=early_bias)
     balance = settings.get("balance_request") or {}
     support_credit = 0.0
     if use_lab_support and allow_export and complete_prices and not balance.get("request"):
@@ -790,9 +816,9 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
     r["balance_hold_now"] = bool(r["rows"] and r["rows"][0].get("balance_hold"))
     sim_kw = r["rows"][0]["battery_kw"] if r["rows"] else None
     r["power_now_w"] = command_power_w(r["action_now"], sim_kw, command_kw, schedule_kw)
-    if schedule_kw + 0.05 < command_kw:
+    if live_kw + 0.05 < command_kw:
         r["live_charge_note"] = (
-            f"Pågående laddning håller {schedule_kw:.1f} kW, så resten av dygnet planeras i den takten. "
+            f"Pågående laddning håller {live_kw:.1f} kW, så resten av dygnet planeras i den takten. "
             f"Beställningen är fortfarande upp till {command_kw:.1f} kW."
         )
         print(f"🔋 {r['live_charge_note']}")
