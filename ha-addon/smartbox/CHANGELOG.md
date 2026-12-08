@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.236 (2026-12-08)
+- **Husbatteriets laddnivå visar när den lästes (#469).** Skiljer sig nivån från Home Assistant syns nu om värdet är gammalt, med en hint om att en annan sensor kan vara vald i installationen.
+- **Sol utan solceller (#734).** Ett hus utan paneler fick en påhittad solprognos och texten "Sol väntas (19 kWh)". Nu räknas ingen solel utan solceller (prognos, logg och batteriplan), och värmetexten säger vad som menas: soligt väder värmer huset genom fönstren. Varmvattenkortet förklarar också varför laddnivån saknas i stället för att visa "Laddas till –°C".
+- **HA-korten och Marknadsplatsen (#736).** Dokumentationen anvisade Marknadsplatsen (HA 2026.11+) för korten, men den vägrar det här arkivet eftersom det också innehåller EnergyWizard-appen. Nu står det rakt ut, med manuell installation som väg tills korten får ett eget arkiv.
+
 ## 1.2.235 (2026-12-08)
 - **Smarta kontakter syns i webben (#217).** Inställningar visar nu ett kort med status och uppskattad besparing för inskrivna smarta kontakter: vilka EnergyWizard håller avstängda och varför (pris, standby eller frånvaro), trösklarna och undviken energi sedan motorstart. Kortet är bara läsning och styr ingenting; inskrivning sker fortfarande i `house_config.yaml`.
 - **HA-kommandon journalförs (#557).** Varje kommando från Home Assistant via MQTT (bilens laddläge, Hemma/Borta, värme och brytarna) skrivs nu i Historik med källa, enhet och läge, även avvisade kommandon med orsaken.

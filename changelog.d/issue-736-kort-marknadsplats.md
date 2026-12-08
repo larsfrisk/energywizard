@@ -1,1 +1,0 @@
-- **HA-korten och Marknadsplatsen (#736).** Dokumentationen anvisade Marknadsplatsen (HA 2026.11+) för korten, men den vägrar det här arkivet eftersom det också innehåller EnergyWizard-appen. Nu står det rakt ut, med manuell installation som väg tills korten får ett eget arkiv.
