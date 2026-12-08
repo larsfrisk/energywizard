@@ -119,6 +119,14 @@ class FuseThermalModel:
     def mark_cut(self, ts=None):
         self._last_cut_ts = time.time() if ts is None else float(ts)
 
+    def instant_over(self, fuse_a, margin_a=0.0, ts=None):
+        """Ligger någon fas just nu (senaste avläsningen, ofiltrerad) över arbetsgränsen? Oklart (ingen färsk mätdata) räknas som ja."""
+        ts = time.time() if ts is None else float(ts)
+        if not self.is_fresh(ts) or not self._last:
+            return True
+        limit = self._limit(fuse_a, margin_a)
+        return any(float(x) > limit for x in self._last)
+
     def in_recovery(self, ts=None):
         ts = time.time() if ts is None else float(ts)
         return self._last_cut_ts is not None and (ts - self._last_cut_ts) < self.recovery_s
