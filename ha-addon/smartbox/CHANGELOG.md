@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.234 (2026-12-08)
+- **Värmepumpen visas aldrig dra mer än huset (#751).** Översikten kunde stundtals visa pumpen dra mer el än elnätet levererade, eftersom nätet är ett minutsnitt medan pumpens effekt är momentan eller uppskattad. Nu begränsas pumpens visade effekt till husets totala förbrukning och märks som uppskattad när den begränsas.
+- **Driftläget visar inte längre mer än 24 timmar (#752).** Förklaringstexten under driftlägesremsan kunde visa till exempel "Värme 24 h 10 min" för senaste dygnet, eftersom fönstret gav 145 tiominutersrutor. Nu behålls bara de senaste 144 rutorna, så tiderna ryms inom dygnet.
+
 ## 1.2.233 (2026-12-08)
 - **Batteriplanen laddar i billigaste kvartarna igen (#749).** Planeraren värderade energin avrundad till närmaste nivåsteg, så laddning kunde hamna där avrundningen råkade ge gratis energi i stället för där elen var billigast. Nu värderas den exakta energin mellan stegen, och den beräknade besparingen räknar med samma energi. Säkringsskydd och kommandon är oförändrade.
 

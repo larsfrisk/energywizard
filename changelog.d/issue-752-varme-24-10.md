@@ -1,1 +1,0 @@
-- **Driftläget visar inte längre mer än 24 timmar (#752).** Förklaringstexten under driftlägesremsan kunde visa till exempel "Värme 24 h 10 min" för senaste dygnet, eftersom fönstret gav 145 tiominutersrutor. Nu behålls bara de senaste 144 rutorna, så tiderna ryms inom dygnet.
