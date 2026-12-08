@@ -56,6 +56,7 @@ import car_climate_schedule   # kupévärme: normalisering och hålltid efter sl
 import spa_error_watch     # nytt fel från spabadet (Gecko: error-sensorn) -> notis
 import spa_filter          # #447: filtercykeln vilar på dyr el, skugga tills control är true
 import plug_presence
+import smart_plug_status   # #217: read-only status/besparing till webben, styr aldrig en plugg
 import electric_heat_control  # #431: prisstyrning av elvärme med egen termostat (zoner), skugga tills control är true
 import night_charge          # #645: laddbox som bara kan på/av, de billigaste timmarna under natten
 import ev_handshake      # Generisk laddar-handskakning (vilken fysisk laddare hör till vilken bil)
@@ -480,6 +481,7 @@ _space_heat = nibe_space_heating.Control(
     save=lambda command: _ew_settings.update(nibe_space_heating_last_command=command),
 )
 _hot_water_status = hot_water_status.Publisher()
+_smart_plug_status = smart_plug_status.Publisher()
 _battery_shadow_monitor = battery_shadow.Monitor()
 last_sent_spa_target     = None
 last_sent_spa_eco        = None
@@ -1642,6 +1644,9 @@ while True:
                     smart_plugs.run(_smart_plugs, _plug_price, now.timestamp(), cut)
                 except Exception as e:
                     print(f"Smart plug policy skipped: {type(e).__name__}")
+                # #217: read-only status/besparingsvy i webben. Publicering kan
+                # aldrig påverka styrningen (egen tråd, fel sväljs i Publisher).
+                _smart_plug_status.submit(_smart_plugs, cut, now.timestamp(), shadow=shadow.active())
 
             # Notis (deduppad per dygn) om vi kör på gårdagens prisprofil pga prisbortfall
             if strategy and strategy.get("price_fallback") and last_price_fallback_notify_date != now.date():
