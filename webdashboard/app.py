@@ -471,6 +471,81 @@ async def api_battery_plan_settings():
             "styles": list(battery_plan.PLAN_STYLES), "has_battery": bs.get("control", "av") != "av"}
 
 
+@app.get("/api/battery-power-test")
+async def api_battery_power_test():
+    """Batteriets effekttest (smartbox/battery_power_test.py): senaste uppmätta effekt, förlopp och om det nattliga provet är på.
+    Motorn skriver förloppet i överstyrningen battery_power_test_status; webben läser bara."""
+    import json as _json
+    import battery_power_test as bpt
+    st = ew_settings.load()
+    try:
+        bs = house_config.battery_settings(house_config.load_house_config(HOUSE_CONFIG_FILE))
+    except Exception:
+        bs = {}
+    with ENGINE.connect() as c:
+        ov = _overrides(c, (bpt.OVERRIDE_STATUS, bpt.OVERRIDE_REQ))
+    try:
+        status = _json.loads(ov.get(bpt.OVERRIDE_STATUS) or "null")
+    except ValueError:
+        status = None
+    req = ov.get(bpt.OVERRIDE_REQ)
+    result = st.get(bpt.SETTING_RESULT) or {}
+    return {"has_battery": bs.get("control", "av") != "av", "can_run": bs.get("control") == "styr",
+            "enabled": bpt.enabled(st), "time": st.get(bpt.SETTING_TIME) or bpt.DEFAULT_TIME,
+            "max_w": bpt.max_w_by(bs), "result": {k: result.get(k) for k in ("charge", "discharge")},
+            "valid_w": {k: bpt.measured_w(result, k) for k in ("charge", "discharge")},
+            "status": status, "requested": bool(req) and str(req).lower() != "false"}
+
+
+@app.post("/api/battery-power-test/start")
+async def api_battery_power_test_start(request: Request):
+    """Begär provet nu (bara ägaren, med uttrycklig bekräftelse). Motorn startar det inom några sekunder."""
+    import json as _json
+    import battery_power_test as bpt
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren kan starta batteriprovet"}, status_code=403)
+    body = await request.json()
+    if body.get("confirm") is not True:
+        return JSONResponse({"detail": "Bekräfta att provet får ladda och ladda ur batteriet"}, status_code=400)
+    with ENGINE.begin() as c:
+        cur = _overrides(c, (bpt.OVERRIDE_STATUS,))
+        try:
+            running = (_json.loads(cur.get(bpt.OVERRIDE_STATUS) or "null") or {}).get("state") == "running"
+        except ValueError:
+            running = False
+        if running:
+            return JSONResponse({"detail": "Ett prov pågår redan"}, status_code=409)
+        c.execute(text("INSERT INTO overrides (device, mode) VALUES (:d, :m) ON CONFLICT (device) DO UPDATE SET mode = :m, updated_at = now()"),
+                  {"d": bpt.OVERRIDE_REQ, "m": "true"})
+        c.execute(text("DELETE FROM overrides WHERE device = :d"), {"d": bpt.OVERRIDE_STATUS})
+    return {"ok": True, "message": "Provet startar inom några sekunder."}
+
+
+@app.post("/api/battery-power-test/settings")
+async def api_battery_power_test_settings(request: Request):
+    import battery_power_test as bpt
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren kan ändra batteriprovet"}, status_code=403)
+    body = await request.json()
+    upd = {}
+    if "enabled" in body:
+        if type(body["enabled"]) is not bool:
+            return JSONResponse({"detail": "Ogiltigt värde"}, status_code=400)
+        upd[bpt.SETTING_ENABLED] = body["enabled"]
+    if "time" in body:
+        try:
+            hh, mm = str(body["time"]).split(":")
+            assert 0 <= int(hh) <= 23 and 0 <= int(mm) <= 59
+        except (ValueError, AssertionError):
+            return JSONResponse({"detail": "Ogiltig tid, skriv HH:MM"}, status_code=400)
+        upd[bpt.SETTING_TIME] = f"{int(hh):02d}:{int(mm):02d}"
+    if upd:
+        ew_settings.update(**upd)
+    return {"ok": True}
+
+
 @app.post("/api/battery-plan-settings")
 async def api_battery_plan_settings_save(request: Request):
     import battery_plan
