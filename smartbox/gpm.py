@@ -442,10 +442,11 @@ class GlobalPriorityManager:
         cooling_rate = state.get('predicted_cooling_rate', 0.0)
         
         # --- 1. TVILLING-JUSTERAD PRISGRÄNS ---
+        _scale = nordpool.price_scale()       # tilläggen är kalibrerade i kronor (granskningen 2026-12-08: skala per valuta)
         if cooling_rate > 0.15:
-            dyn_limit += 0.30
+            dyn_limit += 0.30 * _scale
         elif cooling_rate > 0.05:
-            dyn_limit += 0.10
+            dyn_limit += 0.10 * _scale
 
         # --- 2. HYSTERES & GRÅZON FÖR VÄRMEPUMPEN ---
         # Detta garanterar att pumpen inte stänger av och på hela tiden.
@@ -1069,8 +1070,10 @@ class GlobalPriorityManager:
         if hw_mode in ("skugga", "på") and actions["pump_mode"] in ("CHEAP", "EXPENSIVE"):
             import hw_ml
             _q = (now.hour * 4 + now.minute // 15) if hasattr(now, 'hour') else 0
+            # Spot + tidstariff (#179), samma pris som värmepumpens läge, och morgondagens priser när de finns (granskningen 2026-12-08).
             hw_start, hw_why = hw_ml.choose_start(now, actions["pump_mode"], state.get('hw_profile') or {},
-                                                  state.get('all_prices') or [], _q)
+                                                  state.get('all_prices_tou') or state.get('all_prices') or [], _q,
+                                                  state.get('prices_tomorrow_tou'))
             hw_target = hw_ml.target_for_start(hw_start)
             if hw_mode == "på":
                 actions["water_target_temp"] = hw_target
@@ -1449,7 +1452,7 @@ class GlobalPriorityManager:
         # Tröskel 0.55 (kalibrerad mot 60 dygns data): kvällens verkliga uttag (kl 17-23) ligger
         # på 0.47-0.63, medan natt-standby ligger ~0.35 → 0.55 föruppvärmer bara inför verkliga uttag.
         if hw_prob > 0.55 and water_temp is not None and water_temp < (water_target_normal - 2.0):
-            if price <= (dyn_limit + state.get('hysteresis', 0.10)): # Undvik om extremt dyrt
+            if price_cmp <= (dyn_limit + state.get('hysteresis', 0.10)): # Undvik om extremt dyrt (spot + tidstariff, som gränsen)
                 actions["water_target_temp"] = water_target_normal + 2.0 # Boosta
                 actions["pump_run_water"] = True
                 actions["log"].append(f"🔮 Prio 5.8 (AI DUSCH): Hög sannolikhet ({hw_prob*100:.0f}%) för varmvattenuttag snart. Föruppvärmer beredaren proaktivt.")

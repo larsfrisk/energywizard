@@ -59,6 +59,17 @@ COUNTRIES = {
 }
 CURRENCY_SYMBOL = {"SEK": "kr", "NOK": "kr", "DKK": "kr", "EUR": "€", "PLN": "zł", "GBP": "£", "CZK": "Kč", "AUD": "A$"}
 
+# Ungefärligt värde i SEK för en enhet av valutan (Emil 2026-12-08: "skala per valuta"). Styrningens fasta prisgränser
+# (billig dag, hysteres, kylningstillägg, elbilens poängvikter) är kalibrerade i kronor; i en annan valuta delas de med
+# faktorn så att de betyder ungefär lika mycket. Det är storleksordningen som räknas, inte dagskursen. SEK = 1: exakt som förut.
+SEK_PER_UNIT = {"SEK": 1.0, "NOK": 0.95, "DKK": 1.5, "EUR": 11.2, "PLN": 2.6, "GBP": 13.2, "CZK": 0.45, "AUD": 6.9}
+
+
+def price_scale(c=None) -> float:
+    """Faktor som en gräns i kronor multipliceras med för installationens valuta (1,0 för SEK och okänd valuta)."""
+    c = c or cost_settings()
+    return 1.0 / SEK_PER_UNIT.get(str(c.get("currency") or "SEK").upper(), 1.0)
+
 
 def _setting(key, env, default=None):
     try:
@@ -892,7 +903,7 @@ def forecast_price_at(dt):
 # smartbox/ eller smartdashboard/ utanför denna fil).
 
 
-def calculate_day_strategy(all_prices, cheap_hours_count, symbol="kr"):
+def calculate_day_strategy(all_prices, cheap_hours_count, symbol="kr", scale=None):
     """
     Räknar ut dagens regleringsstrategi baserat på prisbilden.
 
@@ -928,7 +939,13 @@ def calculate_day_strategy(all_prices, cheap_hours_count, symbol="kr"):
     # Billig dag – kör bara ett fast komfortvärde, spara compressorn. Gränserna är kalibrerade
     # mot momsexklusiva spotpriser - skala med VAT_FACTOR om elpriser nu är momsinklusive
     # (PRICE_SOURCE=ha_nordpool), annars klassas dagar fel när prisnivån byter bas.
-    vat_scale = VAT_FACTOR if prices_include_vat() else 1.0
+    # scale: valutan (price_scale), så att en dag i euro inte alltid räknas som billig (granskningen 2026-12-08).
+    if scale is None:
+        try:
+            scale = price_scale()
+        except Exception:
+            scale = 1.0
+    vat_scale = (VAT_FACTOR if prices_include_vat() else 1.0) * scale
     if avg_p < 0.50 * vat_scale and spread < 0.30 * vat_scale:
         return {
             "mode": "comfort",
@@ -938,8 +955,8 @@ def calculate_day_strategy(all_prices, cheap_hours_count, symbol="kr"):
             "description": f"Billig dag (snitt {avg_p:.2f} {symbol}, spread {spread:.2f} {symbol}) – kör 21°C komfort"
         }
 
-    # Skala hysteres: 15 % av spreaden, clampat 5–20 öre
-    hysteresis = round(min(max(spread * 0.15, 0.05), 0.20), 3)
+    # Skala hysteres: 15 % av spreaden, clampat 5–20 öre (i andra valutor motsvarande, via scale)
+    hysteresis = round(min(max(spread * 0.15, 0.05 * scale), 0.20 * scale), 4 if scale < 1.0 else 3)
 
     return {
         "mode": "optimize",
@@ -972,6 +989,43 @@ def quarter_price_profile(rows, start, end):
         result.append(previous)
         cursor = stop
     return result
+
+
+_tomorrow_cache = {"q": None, "v": None}
+
+
+def tomorrow_prices_tou(now=None):
+    """Morgondagens kvartspriser i spotprisets bas med tidstariffen (planning_buy_price), samma form som dagens
+    strategy["prices_tou"], eller None innan de är publicerade (~13). Gissar aldrig: ett dygn som inte täcks helt ger None.
+    Används av varmvatten-ML för att se över midnatt (granskningen 2026-12-08)."""
+    now = now or datetime.now(price_timezone())
+    q = now.replace(minute=(now.minute // 15) * 15, second=0, microsecond=0)
+    if _tomorrow_cache["q"] == q:
+        return _tomorrow_cache["v"]
+    v = _tomorrow_prices_tou(now)
+    _tomorrow_cache.update(q=q, v=v)
+    return v
+
+
+def _tomorrow_prices_tou(now):
+    start = now.astimezone(price_timezone()).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    end = (start + timedelta(days=1, hours=2)).replace(hour=0)       # nästa midnatt, även över sommartid/normaltid
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT time_start, time_end, sek_per_kwh FROM elpriser "
+                            "WHERE time_end > %s AND time_start < %s ORDER BY time_start ASC", (start, end))
+                rows = cur.fetchall()
+    except Exception as e:
+        print(f"Morgondagens priser kunde inte läsas: {e}")
+        return None
+    rows = [r for r in rows if r[1] is not None and r[2] is not None]
+    if not rows or min(r[0] for r in rows) > start or max(r[1] for r in rows) < end:
+        return None
+    prices = quarter_price_profile(rows, start, end)
+    c = cost_settings()
+    t0 = start.astimezone(timezone.utc)
+    return [round(planning_buy_price(p, t0 + timedelta(minutes=15 * i), c), 5) for i, p in enumerate(prices)]
 
 
 def get_price_info(cheap_hours_count=8):
@@ -1042,7 +1096,7 @@ def get_price_info(cheap_hours_count=8):
         if (c.get("tou_extra") or c.get("hdo_entity") or c["buy_mode"] == "fixed") and all_prices:
             t0 = today_start.astimezone(timezone.utc)
             prices_tou = [planning_buy_price(p, t0 + timedelta(minutes=15 * i), c) for i, p in enumerate(all_prices)]
-        strategy = calculate_day_strategy(prices_tou, cheap_hours_count, symbol=c.get("symbol", "kr"))
+        strategy = calculate_day_strategy(prices_tou, cheap_hours_count, symbol=c.get("symbol", "kr"), scale=price_scale(c))
         strategy["prices_tou"] = prices_tou
         strategy["price_fallback"] = price_fallback  # main.py notiserar (deduppat) vid fallback
         dynamic_limit = strategy.get("dynamic_limit")
