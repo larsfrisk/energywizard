@@ -3484,5 +3484,12 @@
  "tillsats # # %": "aux heat # # %",
  "tills. #": "aux #",
  "tills. #+#": "aux #+#",
- "varmvatten": "hot water"
+ "varmvatten": "hot water",
+ "Batteri %": "Battery %",
+ "Batteri plan %": "Battery plan %",
+ "Batteri # % (plan)": "Battery # % (plan)",
+ "Värmepump: Kompressorn gick # min": "Heat pump: compressor ran # min",
+ "Värmepump: tillsats # i # min": "Heat pump: aux heat # for # min",
+ "tillsats # i # min": "aux heat # for # min",
+ "tillsats # % i snitt": "aux heat # % on average"
 }

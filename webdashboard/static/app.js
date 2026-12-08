@@ -394,26 +394,36 @@ function timelineChart(elId, d) {
   const nowIdx = d.hours.indexOf(d.now);
   const lanes = d.lanes, n = labels.length;
   const laneData = [];
-  lanes.forEach((ln, li) => ln.values.forEach((v, i) => { if (v != null && v > 0.02) laneData.push([i, li, v, d.future[i] ? 1 : 0]); }));
+  // En cell med tillsatsmarkering (#587) ritas även om kompressorn stod still den timmen.
+  lanes.forEach((ln, li) => ln.values.forEach((v, i) => {
+    const mark = ln.marks && ln.marks[i];
+    if ((v != null && v > 0.02) || mark) laneData.push([i, li, v || 0, d.future[i] ? 1 : 0]);
+  }));
   // Markeringar på x-axeln anges som timmens plats i listan. Etiketterna är bara timmen ("07") och finns en gång per dygn,
   // och ECharts översätter en etikett till dess sista förekomst, alltså fel dygn.
   const futArea = nowIdx >= 0 ? [[{ xAxis: nowIdx, itemStyle: { color: "rgba(148,163,184,.08)" } }, { xAxis: n - 1 }]] : [];
+  // Batteriets laddnivå (#750) bara när den är känd; då växer högermarginalen för %-axeln längst till höger.
+  const soc = d.soc && [...(d.soc.measured || []), ...(d.soc.plan || [])].some((v) => v != null) ? d.soc : null;
   // Mobil: smalare etikettkolumn, färre klockslag och axelnamnen i förklaringen (förut överlappade allt)
-  const narrow = el.clientWidth < 560, L = narrow ? 70 : 120, R = narrow ? 30 : 52;
+  const narrow = el.clientWidth < 560, L = narrow ? 70 : 120, R = (narrow ? 30 : 52) + (soc ? (narrow ? 30 : 40) : 0);
   const short = (t) => (narrow && t.length > 9 ? t.split(" ")[0].slice(0, 9) : t);
   const step = Math.max(1, Math.ceil(n / Math.max(4, Math.floor((el.clientWidth - L - R) / 34))));
   chart.setOption({
     axisPointer: { link: [{ xAxisIndex: "all" }] },
-    grid: [{ left: L, right: R, top: 30, height: "36%" }, { left: L, right: R, top: "52%", bottom: 34 }],
-    legend: { data: ["Elpris", "Sol"], top: 0, left: narrow ? "center" : L, itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 },
-              formatter: (nm) => (nm === "Elpris" ? `Elpris ${moneyUnit()}/kWh` : "Sol kW") },
+    // Fyra förklaringsposter på mobil radbryts; ge dem plats så de inte lägger sig över grafen.
+    grid: [{ left: L, right: R, top: soc && narrow ? 52 : 30, height: "36%" }, { left: L, right: R, top: "52%", bottom: 34 }],
+    legend: { data: soc ? ["Elpris", "Sol", "Batteri %", "Batteri plan %"] : ["Elpris", "Sol"], top: 0, left: narrow ? "center" : L, itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 },
+              formatter: (nm) => (nm === "Elpris" ? `Elpris ${moneyUnit()}/kWh` : nm === "Sol" ? "Sol kW" : nm) },
     xAxis: [
       { type: "category", data: labels, gridIndex: 0, axisLabel: { show: false }, axisTick: { show: false }, axisLine: { lineStyle: { color: mut } } },
       { type: "category", data: labels, gridIndex: 1, axisLabel: { color: mut, interval: step - 1, fontSize: narrow ? 10 : 12 }, axisTick: { interval: step - 1 }, axisLine: { lineStyle: { color: mut } } },
     ],
     yAxis: [
-      { type: "value", gridIndex: 0, axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { lineStyle: { color: "rgba(148,163,184,.12)" } } },
-      { type: "value", gridIndex: 0, axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { show: false } },
+      { type: "value", gridIndex: 0, position: "left", axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { lineStyle: { color: "rgba(148,163,184,.12)" } } },
+      { type: "value", gridIndex: 0, position: "right", axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { show: false } },
+      // Laddnivå 0-100 % på egen axel utanför solaxeln; bara 0/50/100 så det inte blir trångt.
+      ...(soc ? [{ type: "value", gridIndex: 0, position: "right", offset: narrow ? 26 : 38, min: 0, max: 100, interval: 50,
+                   axisLabel: { color: "#22c55e", fontSize: narrow ? 10 : 12, formatter: "{value} %" }, splitLine: { show: false } }] : []),
       { type: "category", gridIndex: 1, data: lanes.map((l) => short(l.label)), inverse: true, axisLabel: { color: css.getPropertyValue("--txt").trim() || "#fff", fontWeight: 600, fontSize: narrow ? 11 : 12 }, axisLine: { show: false }, axisTick: { show: false } },
     ],
     tooltip: {
@@ -426,7 +436,10 @@ function timelineChart(elId, d) {
         const head = `<b>${h.slice(11, 16)}${d.future[i] ? " · planerat" : ""}</b>`;
         const pr = d.price[i] != null ? `Elpris ${d.price[i].toFixed(2)} ${moneyUnit()}/kWh` : "";
         const sol = d.solar_kw[i] != null ? `Sol ${d.solar_kw[i].toFixed(1)} kW${d.future[i] ? " (prognos)" : ""}` : "";
-        return [head, pr, sol, ...lanes.map((l) => `${esc(l.label)}: ${esc(l.text[i] || "–")}`)].filter(Boolean).join("<br>");
+        const socM = soc ? (soc.measured || [])[i] : null, socP = soc ? (soc.plan || [])[i] : null;
+        const socTxt = !d.future[i] && socM != null ? `Batteri ${Math.round(socM)} %`
+                     : socP != null ? `Batteri ${Math.round(socP)} % (plan)` : "";
+        return [head, pr, sol, socTxt, ...lanes.map((l) => `${esc(l.label)}: ${esc(l.text[i] || "–")}`)].filter(Boolean).join("<br>");
       },
     },
     series: [
@@ -434,13 +447,29 @@ function timelineChart(elId, d) {
       { name: "Elpris", type: "line", color: "#38bdf8", step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: d.price, symbol: "none", lineStyle: { color: "#38bdf8", width: 2 },
         markLine: nowIdx >= 0 ? { symbol: "none", label: { formatter: "nu", color: mut, position: "insideStartTop" }, lineStyle: { color: mut, type: "dashed" }, data: [{ xAxis: nowIdx }] } : undefined,
         markArea: { silent: true, data: futArea } },
-      { type: "custom", xAxisIndex: 1, yAxisIndex: 2, data: laneData, renderItem: (params, api) => {
+      // Uppmätt heldraget bakåt, plan streckad framåt; de möts vid "nu" (förankringen görs i timeline.py).
+      ...(soc ? [
+        { name: "Batteri %", type: "line", color: "#22c55e", xAxisIndex: 0, yAxisIndex: 2, data: soc.measured, symbol: "none", lineStyle: { color: "#22c55e", width: 2 } },
+        { name: "Batteri plan %", type: "line", color: "#22c55e", xAxisIndex: 0, yAxisIndex: 2, data: soc.plan, symbol: "none", lineStyle: { color: "#22c55e", width: 2, type: "dashed" } },
+      ] : []),
+      { type: "custom", xAxisIndex: 1, yAxisIndex: soc ? 3 : 2, data: laneData, renderItem: (params, api) => {
           const i = api.value(0), li = api.value(1), v = api.value(2), fut = api.value(3);
           const p0 = api.coord([i, li]), bw = api.size([1, 0])[0], bh = api.size([0, 1])[1] * 0.62;
           const color = lanes[li].color;
           const gap = bw > 8 ? 1 : 0.25;
-          return { type: "rect", shape: { x: p0[0] - bw / 2 + gap, y: p0[1] - bh / 2, width: Math.max(1, bw - 2 * gap), height: bh, r: bw > 8 ? 4 : 1 },
+          const cell = { type: "rect", shape: { x: p0[0] - bw / 2 + gap, y: p0[1] - bh / 2, width: Math.max(1, bw - 2 * gap), height: bh, r: bw > 8 ? 4 : 1 },
                    style: { fill: color, opacity: (fut ? 0.12 : 0.2) + v * (fut ? 0.45 : 0.8), stroke: fut ? color : null, lineDash: fut ? [3, 3] : null, lineWidth: fut ? 1 : 0 } };
+          // Tillsats steg 1/2 (#587): mörk bricka med steget, röd när steg 2 gick (det dyra).
+          // För smala celler (mobil, många timmar) får en prick i stället - texten finns i tooltipen.
+          const mark = lanes[li].marks && lanes[li].marks[i];
+          if (!mark) return cell;
+          const badge = mark.includes("2") ? "#991b1b" : "#92400e";
+          if (bw < 12) return { type: "group", children: [cell,
+            { type: "circle", shape: { cx: p0[0], cy: p0[1], r: 2.5 }, style: { fill: badge, stroke: "#fff", lineWidth: 0.75 } }] };
+          const bw2 = Math.min(bw - 2, mark.length * 7 + 7);
+          return { type: "group", children: [cell,
+            { type: "rect", shape: { x: p0[0] - bw2 / 2, y: p0[1] - 6, width: bw2, height: 12, r: 3 }, style: { fill: badge } },
+            { type: "text", style: { x: p0[0], y: p0[1], text: mark, fill: "#fff", font: "bold 9px sans-serif", textAlign: "center", textVerticalAlign: "middle" } }] };
         } },
     ],
   });

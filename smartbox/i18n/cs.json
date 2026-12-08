@@ -3484,5 +3484,12 @@
  "tillsats # # %": "dotop # # %",
  "tills. #": "dotop #",
  "tills. #+#": "dotop #+#",
-  "varmvatten": "teplá voda"
+  "varmvatten": "teplá voda",
+ "Batteri %": "Baterie %",
+ "Batteri plan %": "Plán baterie %",
+ "Batteri # % (plan)": "Baterie # % (plán)",
+ "Värmepump: Kompressorn gick # min": "Tepelné čerpadlo: kompresor běžel # min",
+ "Värmepump: tillsats # i # min": "Tepelné čerpadlo: dotop # po # min",
+ "tillsats # i # min": "dotop # po # min",
+ "tillsats # % i snitt": "dotop v průměru # %"
 }
