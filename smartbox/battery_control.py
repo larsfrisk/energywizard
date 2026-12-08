@@ -280,4 +280,11 @@ def keepalive_allowed(rule, last) -> bool:
     if rule == "reserve":
         last = last or {}
         return last.get("intent") == "hold"
+    if rule in ("fuse_cap", "fuse"):
+        # Säkringstaket begränsar bara en laddning (eller håller): det som redan är skrivet är då laddning/håll på en effekt som
+        # redan tagit hänsyn till säkringen, och det får förnyas. Utan förnyelse går Solis RC ut efter sin timeout och
+        # växelriktaren faller tillbaka till eget läge, vilket laddar ur batteriet mot husets last (laddar/laddar ur-pendling).
+        # Senast skrivet måste vara en säkringsregel: ett äldre kommando på full effekt får inte förlängas.
+        last = last or {}
+        return last.get("rule") in ("fuse_cap", "fuse") and last.get("intent") in ("charge", "hold")
     return rule not in KEEPALIVE_SKIP_RULES
