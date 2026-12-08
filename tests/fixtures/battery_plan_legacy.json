@@ -150,7 +150,7 @@
         ],
         "cost": -0.6749999999999999,
         "baseline_cost": 0.4624999999999999,
-        "saving_kr": 1.14
+        "saving_kr": 1.2
       }
     },
     {
@@ -236,7 +236,7 @@
         ],
         "cost": 1.28125,
         "baseline_cost": 0.8,
-        "saving_kr": 1.12
+        "saving_kr": 1.26
       }
     }
   ]

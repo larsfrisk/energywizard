@@ -413,8 +413,8 @@ def test_tidig_start_nar_priset_ar_nastan_lika():
     slots = _flat_slots(prices)
     utan = optimize(slots, **_EARLY_KW)
     med = optimize(slots, early_bias=0.02, **_EARLY_KW)
-    assert _soc_at(utan, 9) < 4.0               # utan bias sparar planen laddningen till de billigaste kvartarna
-    assert _soc_at(med, 9) >= 8.0               # med bias är batteriet fullt när det gått ner till 0,60
+    assert _soc_at(utan, 9) < 2.5               # utan bias sparar planen laddningen till de billigaste kvartarna
+    assert _soc_at(med, 9) >= 5.5               # med bias är laddningen gjord när priset gått ner till 0,60
 
 
 def test_tidig_start_vantar_fortfarande_pa_ett_stort_prisfall():
@@ -450,3 +450,14 @@ def test_marginalvarden_klipps_och_faller_tillbaka():
     assert _clamped(0.1, 0.8, 0.5, 1.0) == 0.5
     assert _clamped(3, 0.8, 0.5, 1.0) == 1.0
     assert _clamped(0.7, 0.8, 0.5, 1.0) == 0.7
+
+
+def test_laddning_foljer_priset_och_inte_nivastegets_avrundning():
+    """Nivåstegen är grova. Utan rättelsen blev avrundningen gratis energi, och planen laddade i de kvartar där
+    effekten råkade avrundas uppåt (6,9 kW) i stället för där priset var lägst."""
+    prices = [1.0] * 8 + [0.50] * 4 + [1.0] * 8 + [2.0] * 8
+    kw = dict(soc0_kwh=3.47, capacity_kwh=34.7, reserve_kwh=3.47, max_kwh=34.7, charge_kw=6.93, discharge_kw=9.0,
+              eff=0.86, switch_cost=0, cycle_cost=0, allow_export=False)
+    r = optimize(_flat_slots(prices, load=1.0), **kw)
+    charge = [i for i, x in enumerate(r["rows"]) if x["battery_kw"] > 0.3]
+    assert charge and all(8 <= i < 12 for i in charge)        # bara de billigaste kvartarna

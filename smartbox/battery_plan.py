@@ -65,7 +65,7 @@ LIVE_CHARGE_ON_W = 150.0
 # priserna är nästan lika. Planen blir då klar i god tid i stället för att räkna med att allt går perfekt.
 # Beställningen till batteriet påverkas inte: den är fortfarande full effekt.
 DEFAULT_CHARGE_MARGIN = 0.80          # planera med 80 % av laddeffekten
-DEFAULT_EARLY_BIAS = 0.02             # kr per kWh och timme som laddning från nätet skjuts framåt
+DEFAULT_EARLY_BIAS = 0.005            # kr per kWh och timme som laddning från nätet skjuts framåt (0,5 öre)
 
 
 def _clamped(value, default, lo, hi):
@@ -357,14 +357,33 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
 
         def early(b):
             return early_bias * hours_ahead * max(0.0, b - surplus_kw) * DT_H if early_bias else 0.0
+        def drift(i, t, fidx):
+            """Nivåstegen är grova (1 % = ca 0,35 kWh): en kvarts laddning avrundas till närmaste steg. Utan
+            rättelse blir avrundningen gratis energi (ladda 6,9 kW lagrar 1,6 kWh men räknas som 1,7) och en
+            liten urladdning (0,5 kW = 0,1 kWh) blir noll, så planen väljer kvartar efter vilken effekt som
+            råkar avrundas fördelaktigt, inte efter pris. Värdera i stället den verkliga energin genom linjär
+            interpolation av framtidskostnaden mellan de två närmaste stegen."""
+            b = t[1]
+            exact = i * step + (b * DT_H * eff_c if b >= 0 else b * DT_H / eff_d)
+            frac = exact - t[0] * step
+            if abs(frac) < 1e-9:
+                return 0.0
+            j = t[0] + (1 if frac > 0 else -1)
+            if not 0 <= j < n_states:
+                return 0.0
+            here, there = future[t[0]][fidx], future[j][fidx]
+            if not (math.isfinite(here) and math.isfinite(there)):
+                return 0.0
+            return abs(frac) / step * (there - here)
         cur = [[INF] * P for _ in range(n_states)]
         ch = [[None] * P for _ in range(n_states)]
+        dr = [[0.0] * P for _ in range(n_states)]
         for i in range(n_states):
             for prev in range(P):
                 mode_prev, phase = divmod(prev, Q)
                 if balancing and slot_index >= deadline and phase != done:
                     continue
-                best, arg = INF, None
+                best, arg, best_dr = INF, None, 0.0
                 for k in range(A):
                     t = (normal_trans if phase == done else trans)[i][k]
                     if t is None:
@@ -378,14 +397,18 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                         last_direction = mode_prev % 3
                         reversal = bool(direction and last_direction and direction != last_direction)
                         nxt_prev = k * 3 + (direction or last_direction)
-                        c = t[3] + early(t[1]) + future[t[0]][nxt_prev * Q + next_phase] + (switch_cost if k != mode_prev // 3 else 0.0) + (reversal_cost_sek if reversal else 0.0)
+                        fidx = nxt_prev * Q + next_phase
+                        d_adj = drift(i, t, fidx)
+                        c = t[3] + early(t[1]) + future[t[0]][fidx] + d_adj + (switch_cost if k != mode_prev // 3 else 0.0) + (reversal_cost_sek if reversal else 0.0)
                     else:
-                        c = t[3] + early(t[1]) + future[t[0]][k * Q + next_phase] + (switch_cost if k != mode_prev else 0.0)
+                        fidx = k * Q + next_phase
+                        d_adj = drift(i, t, fidx)
+                        c = t[3] + early(t[1]) + future[t[0]][fidx] + d_adj + (switch_cost if k != mode_prev else 0.0)
                     if c < best - 1e-12:
-                        best, arg = c, k
-                cur[i][prev], ch[i][prev] = best, arg
+                        best, arg, best_dr = c, k, d_adj
+                cur[i][prev], ch[i][prev], dr[i][prev] = best, arg, best_dr
         future = cur
-        choice.append((ch, trans, normal_trans))
+        choice.append((ch, trans, normal_trans, dr))
     choice.reverse()
 
     rows, i, prev = [], idx(soc0_kwh), acts.index("auto") * direction_states * Q
@@ -393,8 +416,10 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
         return {"rows": [], "cost": 0.0, "baseline_cost": 0.0, "saving_kr": 0.0, "balance_feasible": False}
     last_direction = 0
     total = wear_total = reversal_total = 0.0
-    for s, (ch, trans, normal_trans) in zip(slots, choice):
+    drift_total = 0.0
+    for s, (ch, trans, normal_trans, dr) in zip(slots, choice):
         k = ch[i][prev]
+        drift_total += dr[i][prev]
         phase = prev % Q
         nxt, b, grid, c, wear = (normal_trans if phase == done else trans)[i][k]
         direction = 1 if b > 1e-9 else 2 if b < -1e-9 else 0
@@ -433,7 +458,7 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
         direction = 1 if b > 1e-9 else 2 if b < -1e-9 else 0
         base_reversals += int(bool(direction and last_direction and direction != last_direction))
         last_direction = direction or last_direction
-    saving = (base_cost + base_reversals * reversal_cost_sek - end_base * terminal_value) - (total + reversal_total - end_plan * terminal_value)
+    saving = (base_cost + base_reversals * reversal_cost_sek - end_base * terminal_value) - (total + drift_total + reversal_total - end_plan * terminal_value)
     return {"rows": rows, "cost": total, "baseline_cost": base_cost, "saving_kr": round(saving, 2),
             "wear_cost_sek": wear_total, "reversal_cost_sek": reversal_total}
 
