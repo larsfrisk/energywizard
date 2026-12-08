@@ -2,6 +2,12 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.232 (2026-12-08)
+- **Utan värmepump visas inga värmebeslut.** Har installationen ingen värmepump visar översikten inte längre
+  "Värmepump: Anti-Short-Cycle …" eller ett Varmvatten-block, och Planen framåt och planklockan visar inte
+  "Värmen sänks" eller "Värmen sänkt". Inget av det skickades till någon pump, men texterna såg ut som om det
+  hände. En tom plan när morgondagens priser redan finns säger nu "Inget planerat."
+
 ## 1.2.231 (2026-12-08)
 - **SAJ: batteriet syns även när BMS-blocket bara svarar nollor.** På vissa SAJ-växelriktare (sett på H2 och HS3)
   svarar batteriets BMS-register bara med nollor, så drivrutinen trodde att det inte fanns något batteri. Nu läses
