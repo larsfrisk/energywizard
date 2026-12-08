@@ -1702,6 +1702,19 @@ async def api_car():
             "plan_prices": [{"t": t.astimezone(tz).replace(tzinfo=None).isoformat(), "p": float(p)} for t, p in plan_prices if p is not None]}
 
 
+def _battery_soc_age_min(row, now=None):
+    """Minuter sedan batterivärdet i raden lästes (#469). Visas bredvid laddnivån så ett gammalt
+    värde inte ser aktuellt ut: motorn loggar varje minut, så >10 min betyder att något stannat
+    (eller att sensorn i installationen inte är den man tittar på i HA)."""
+    from datetime import datetime, timezone
+    ts = row.get("timestamp")
+    if ts is None:
+        return None
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return max(0.0, ((now or datetime.now(timezone.utc)) - ts).total_seconds() / 60.0)
+
+
 @app.get("/api/solar")
 async def api_solar():
     """Solceller-sidan: produktion, dagens energi, exportgräns och husbatteriet - allt
@@ -1721,6 +1734,8 @@ async def api_solar():
             "solar_today_kwh": _n(row.get("solar_today_kwh")) if row.get("solar_today_kwh") is not None else _n(pv_today),
             "solar_forecast_w": _n(row.get("solar_forecast_w")), "solar_limit_pct": _n(row.get("solar_limit_pct")),
             "inverter_status": row.get("inverter_status"), "battery_soc": _n(row.get("battery_soc")),
+            "battery_soc_at": str(row.get("sthlm_time") or "")[:16] or None,
+            "battery_soc_age_min": _battery_soc_age_min(row),
             "battery_power_w": _n(row.get("battery_power_w")), "net_power_w": _n(row.get("net_power")),
             "price": _n(row.get("price")), "price_24h": price_24h,
             "auto_export": auto, "ai_limit": auto and price_now is not None and price_now < 0,

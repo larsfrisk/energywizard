@@ -1,0 +1,1 @@
+- **Sol utan solceller (#734).** Ett hus utan paneler fick en påhittad solprognos och texten "Sol väntas (19 kWh)". Nu räknas ingen solel utan solceller (prognos, logg och batteriplan), och värmetexten säger vad som menas: soligt väder värmer huset genom fönstren. Varmvattenkortet förklarar också varför laddnivån saknas i stället för att visa "Laddas till –°C".
