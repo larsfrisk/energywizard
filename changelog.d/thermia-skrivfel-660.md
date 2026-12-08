@@ -1,1 +1,0 @@
-- **Thermia-skrivfel klassas rätt (#660).** När Husdata-gatewayen inte gick att nå kunde felet dyka upp som programfel i loggen. Nu är anslutningsfel, uteblivet svar och upptagen pump driftvarningar, medan pumpens egen avvisning av ett värde fortfarande visas som fel med felkod - utan onödiga omförsök.

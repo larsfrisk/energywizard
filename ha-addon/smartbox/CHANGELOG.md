@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.238 (2026-12-08)
+- **Thermia-skrivfel klassas rätt (#660).** När Husdata-gatewayen inte gick att nå kunde felet dyka upp som programfel i loggen. Nu är anslutningsfel, uteblivet svar och upptagen pump driftvarningar, medan pumpens egen avvisning av ett värde fortfarande visas som fel med felkod - utan onödiga omförsök.
+
 ## 1.2.237 (2026-12-08)
 - **Databasfrågor kan inte längre hänga motorn (#723, #730-#733, #737, #738).** En fråga som väntade på ett lås eller själv gick i minuter blockerade huvudloopen utan tidsgräns. Nu ger låsväntan fel efter 5 sekunder och varje fråga har ett tak på 5 minuter, och schemaläsningarna säkrar tabellerna en gång i stället för vid varje läsning.
 - **Färre falska stilleståndslarm (#723, #728, #730-#733, #737-#740, #742, #743).** Efter att datorn sovit, containern pausats eller klockan hoppat rapporterades motorn som stillastående på en slumpmässig rad fast den bara höll på att avsluta ett långt varv. Vakttråden mäter nu stilleståndet med den monotona klockan, så ett riktigt stillestånd fortfarande syns men uppvaknanden inte längre larmar.
