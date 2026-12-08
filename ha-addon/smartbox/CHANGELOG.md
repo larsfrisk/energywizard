@@ -2,6 +2,17 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.235 (2026-12-08)
+- **Smarta kontakter syns i webben (#217).** Inställningar visar nu ett kort med status och uppskattad besparing för inskrivna smarta kontakter: vilka EnergyWizard håller avstängda och varför (pris, standby eller frånvaro), trösklarna och undviken energi sedan motorstart. Kortet är bara läsning och styr ingenting; inskrivning sker fortfarande i `house_config.yaml`.
+- **HA-kommandon journalförs (#557).** Varje kommando från Home Assistant via MQTT (bilens laddläge, Hemma/Borta, värme och brytarna) skrivs nu i Historik med källa, enhet och läge, även avvisade kommandon med orsaken.
+- **Visuell redigerare för HA-korten (#558).** Alla sex korten kan nu ställas in i Home Assistants gränssnitt (sensor, titel, språk och kortets egna val) i stället för bara YAML.
+- **Tillsatsen syns i "Dygnet timme för timme" (#587).** För pumpar som rapporterar elpatronen (Thermia via Husdata) markeras timmarna i värmepumpsbanan med steg 1, 2 eller 1+2, och tooltipen visar hur många minuter varje steg gick. Då syns direkt när det dyra hände. HGW visas inte, eftersom den inte läses.
+- **Batteriets laddnivå i "Dygnet timme för timme" (#750).** En grön linje på egen %-axel visar uppmätt laddnivå bakåt och batteriplanens nivå framåt (streckad), så det syns direkt om planen hinner ladda klart före en prishöjning. Hus utan batteri eller laddnivå ser ingen kurva.
+- **SAJ: batteriet syns även när BMS-blocket bara svarar nollor.** På vissa SAJ-växelriktare (sett på H2 och HS3)
+  svarar batteriets BMS-register bara med nollor, så drivrutinen trodde att det inte fanns något batteri. Nu läses
+  batterinivå, spänning och ström från växelriktarens egen batterimätning i stället. Anläggningar utan batteri
+  påverkas inte. SAJ HS3 finns nu med bland de testade modellerna (läsning verifierad, styrning fortfarande av).
+
 ## 1.2.234 (2026-12-08)
 - **Värmepumpen visas aldrig dra mer än huset (#751).** Översikten kunde stundtals visa pumpen dra mer el än elnätet levererade, eftersom nätet är ett minutsnitt medan pumpens effekt är momentan eller uppskattad. Nu begränsas pumpens visade effekt till husets totala förbrukning och märks som uppskattad när den begränsas.
 - **Driftläget visar inte längre mer än 24 timmar (#752).** Förklaringstexten under driftlägesremsan kunde visa till exempel "Värme 24 h 10 min" för senaste dygnet, eftersom fönstret gav 145 tiominutersrutor. Nu behålls bara de senaste 144 rutorna, så tiderna ryms inom dygnet.

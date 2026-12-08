@@ -1,1 +1,0 @@
-- **Batteriets laddnivå i "Dygnet timme för timme" (#750).** En grön linje på egen %-axel visar uppmätt laddnivå bakåt och batteriplanens nivå framåt (streckad), så det syns direkt om planen hinner ladda klart före en prishöjning. Hus utan batteri eller laddnivå ser ingen kurva.
