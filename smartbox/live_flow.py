@@ -99,6 +99,17 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
             electrical_w = max(pump_w, 0.0)
             kw = electrical_w / 1000.0
         running = (comp or 0) > 0 or kw > 0.1
+        # #751: nätet är ett minutsnitt medan pumpens effekt är momentan eller uppskattad ur
+        # framledningen, så pumpen kunde visas dra mer än hela huset köper (utan sol/batteri).
+        # Pumpen är en del av husets förbrukning: visa aldrig mer än huset totalt.
+        capped = False
+        if house is not None and house > 0:
+            if kw * 1000.0 > house:
+                kw = house / 1000.0
+                capped = True
+            if electrical_w is not None and electrical_w > house:
+                electrical_w = house
+                capped = True
         valve = _f(r.get("hotwater_valve"))
         confirmed_hot_water = valve == 1 and ((comp or 0) > 0 or (comp is None and (electrical_w or 0) > 100))
         indoor = _f(r.get("indoor_temp"))
@@ -111,7 +122,8 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
         add("varmepump", "Värmepump", "🌡️", 0.0 if confirmed_hot_water else kw * 1000.0, running and not confirmed_hot_water,
             # #184: utan kompressorgivare vet vi inte om pumpen går - då står inget läge (förut "Vilar")
             " · ".join(p for p in ("Varmvatten" if confirmed_hot_water else "Går" if running else "Vilar" if comp is not None else "",
-                                   f"inne {indoor:.1f} °C" if indoor is not None else "", aux) if p),
+                                   f"inne {indoor:.1f} °C" if indoor is not None else "", aux,
+                                   "uppskattad" if capped else "") if p),
             "varmepump")
         wt = _f(r.get("water_temp"))
         if wt is not None or confirmed_hot_water:
