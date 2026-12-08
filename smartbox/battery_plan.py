@@ -266,8 +266,41 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
         return energy >= balance_target_kwh-1e-9 and next_energy >= balance_target_kwh-1e-9 and power >= -1e-9
     step = step_kwh or max(0.05, capacity_kwh / 100.0)
     lo, hi = max(0.0, reserve_kwh), min(capacity_kwh, max_kwh)
-    n_states = int(round(capacity_kwh / step)) + 1
+    # Stegen ska täcka hela kapaciteten, även när steget inte delar den jämnt
+    # (litet batteri med 0,05-steget): annars saknar interpolationen nedan ett
+    # övre steg att värdera den sista biten energi mot.
+    n_states = int(math.ceil(capacity_kwh / step - 1e-9)) + 1
     idx = lambda e: max(0, min(n_states - 1, int(round(e / step))))
+
+    def pos(e):
+        """Exakt energi som (nedre stegindex, vikt mot steget ovanför), för interpolation."""
+        x = max(0.0, min(n_states - 1.0, e / step))
+        lower = int(math.floor(x))
+        if lower >= n_states - 1:
+            return n_states - 1, 0.0
+        return lower, x - lower
+
+    def future_value(future, e_pos, rounded_idx, fidx):
+        """Framtidskostnaden för exakt energi, linjärt interpolerad mellan stegen (#749).
+
+        Tillståndet som planen går vidare från är fortfarande det avrundade steget
+        (radernas SOC visas så), men energin mellan stegen värderas i stället för
+        att bli gratis eller försvinna vid avrundningen. Returnerar (värde, drift),
+        där drift är skillnaden mot det avrundade stegets värde - den summeras längs
+        den valda vägen så att saving_kr räknar med samma energi som valet gjorde.
+        Är ett av stegen oändligt (balansering som inte hinner klart därifrån) går
+        det inte att interpolera meningsfullt; då gäller det avrundade steget som
+        förut, så balanseringens genomförbarhet ändras inte av värderingen.
+        """
+        lower, weight = e_pos
+        rounded = future[rounded_idx][fidx]
+        if not weight:
+            return future[lower][fidx], 0.0
+        vlo, vhi = future[lower][fidx], future[lower + 1][fidx]
+        if not (math.isfinite(vlo) and math.isfinite(vhi)):
+            return rounded, 0.0
+        value = vlo + weight * (vhi - vlo)
+        return value, value - rounded if math.isfinite(rounded) else 0.0
 
     # Energi kvar vid slutet värderas FÖRSIKTIGT (25:e percentilen av köppriset): med medianen
     # blev värdet så högt en dag med dyr kväll att planen hellre hamstrade än använde batteriet.
@@ -315,7 +348,9 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                     wear += max(0.0, new - soc) * charge_wear_cost_sek_per_kwh
                 if discharge_wear_cost_sek_per_kwh:
                     wear += max(0.0, soc - new) * discharge_wear_cost_sek_per_kwh
-                row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear, wear))
+                x = new / step
+                lower, weight = (0, 0.0) if x <= 0 else (n_states - 1, 0.0) if x >= n_states - 1 else (int(x), x - int(x))
+                row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear, wear, lower, weight))
             trans.append(row)
         normal_trans = trans
         if balancing:
@@ -332,16 +367,26 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                     new, b = _step(soc, t[1], min(lo, soc), hi if soc <= hi else soc, eff_c, eff_d)
                     wear = (cycle_cost * max(0.0, -b) * DT_H + max(0.0, new - soc) * charge_wear_cost_sek_per_kwh
                             + max(0.0, soc - new) * discharge_wear_cost_sek_per_kwh)
-                    normal_row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear, wear))
+                    x = new / step
+                    lower, weight = (0, 0.0) if x <= 0 else (n_states - 1, 0.0) if x >= n_states - 1 else (int(x), x - int(x))
+                    normal_row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear, wear, lower, weight))
                 normal_trans.append(normal_row)
+        # Utan balansering och riktningsprissättning beror framtidsindexet bara på
+        # åtgärden, så interpolationen per (nivå, åtgärd) räknas en gång per kvart
+        # i stället för en gång per föregående läge.
+        interp = None
+        if Q == 1 and not track_direction:
+            interp = [[None if t is None else future_value(future, (t[5], t[6]), t[0], k)
+                       for k, t in enumerate(row)] for row in trans]
         cur = [[INF] * P for _ in range(n_states)]
         ch = [[None] * P for _ in range(n_states)]
+        ch_drift = [[0.0] * P for _ in range(n_states)]
         for i in range(n_states):
             for prev in range(P):
                 mode_prev, phase = divmod(prev, Q)
                 if balancing and slot_index >= deadline and phase != done:
                     continue
-                best, arg = INF, None
+                best, arg, arg_drift = INF, None, 0.0
                 for k in range(A):
                     t = (normal_trans if phase == done else trans)[i][k]
                     if t is None:
@@ -355,25 +400,50 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                         last_direction = mode_prev % 3
                         reversal = bool(direction and last_direction and direction != last_direction)
                         nxt_prev = k * 3 + (direction or last_direction)
-                        c = t[3] + future[t[0]][nxt_prev * Q + next_phase] + (switch_cost if k != mode_prev // 3 else 0.0) + (reversal_cost_sek if reversal else 0.0)
+                        fidx = nxt_prev * Q + next_phase
+                        extra = (switch_cost if k != mode_prev // 3 else 0.0) + (reversal_cost_sek if reversal else 0.0)
                     else:
-                        c = t[3] + future[t[0]][k * Q + next_phase] + (switch_cost if k != mode_prev else 0.0)
+                        fidx = k * Q + next_phase
+                        extra = switch_cost if k != mode_prev else 0.0
+                    if interp is not None:
+                        value, drift = interp[i][k]
+                        c = t[3] + value + extra
+                        if c < best - 1e-12:
+                            best, arg, arg_drift = c, k, drift
+                        continue
+                    # future_value inlinad: det här är planerarens innersta loop.
+                    lower, weight = t[5], t[6]
+                    if weight:
+                        vlo, vhi = future[lower][fidx], future[lower + 1][fidx]
+                        if math.isfinite(vlo) and math.isfinite(vhi):
+                            value = vlo + weight * (vhi - vlo)
+                            rounded = future[t[0]][fidx]
+                            drift = value - rounded if math.isfinite(rounded) else 0.0
+                        else:
+                            value, drift = future[t[0]][fidx], 0.0
+                    else:
+                        value, drift = future[lower][fidx], 0.0
+                    c = t[3] + value + extra
                     if c < best - 1e-12:
-                        best, arg = c, k
-                cur[i][prev], ch[i][prev] = best, arg
+                        best, arg, arg_drift = c, k, drift
+                cur[i][prev], ch[i][prev], ch_drift[i][prev] = best, arg, arg_drift
         future = cur
-        choice.append((ch, trans, normal_trans))
+        choice.append((ch, trans, normal_trans, ch_drift))
     choice.reverse()
 
     rows, i, prev = [], idx(soc0_kwh), acts.index("auto") * direction_states * Q
     if balancing and not math.isfinite(future[i][prev]):
         return {"rows": [], "cost": 0.0, "baseline_cost": 0.0, "saving_kr": 0.0, "balance_feasible": False}
+    # Startenergin ligger också mellan steg: värdera den exakta, annars jämförs
+    # planen (avrundad start) med baslinjen (exakt start i simulate) på olika energi.
+    _, drift_total = future_value(future, pos(soc0_kwh), i, prev)
     last_direction = 0
     total = wear_total = reversal_total = 0.0
-    for s, (ch, trans, normal_trans) in zip(slots, choice):
+    for s, (ch, trans, normal_trans, ch_drift) in zip(slots, choice):
         k = ch[i][prev]
+        drift_total += ch_drift[i][prev]
         phase = prev % Q
-        nxt, b, grid, c, wear = (normal_trans if phase == done else trans)[i][k]
+        nxt, b, grid, c, wear, _lower, _weight = (normal_trans if phase == done else trans)[i][k]
         direction = 1 if b > 1e-9 else 2 if b < -1e-9 else 0
         reversal = bool(direction and last_direction and direction != last_direction)
         wear_total += wear
@@ -410,7 +480,9 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
         direction = 1 if b > 1e-9 else 2 if b < -1e-9 else 0
         base_reversals += int(bool(direction and last_direction and direction != last_direction))
         last_direction = direction or last_direction
-    saving = (base_cost + base_reversals * reversal_cost_sek - end_base * terminal_value) - (total + reversal_total - end_plan * terminal_value)
+    # drift_total värderar energin mellan stegen längs vägen (och vid starten);
+    # cost och radkostnaderna är fortfarande bara energi + slitage, som förut.
+    saving = (base_cost + base_reversals * reversal_cost_sek - end_base * terminal_value) - (total + reversal_total + drift_total - end_plan * terminal_value)
     return {"rows": rows, "cost": total, "baseline_cost": base_cost, "saving_kr": round(saving, 2),
             "wear_cost_sek": wear_total, "reversal_cost_sek": reversal_total}
 
