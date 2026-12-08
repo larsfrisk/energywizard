@@ -253,11 +253,18 @@ def test_reservnivan_fornyas_bara_nar_hall_redan_ar_skrivet():
     assert keepalive_allowed(None, None)
 
 
-def test_overbelastad_sakring_stoppar_laddningen_i_stallet_for_att_ladda_ur():
-    # Batteriet laddar 5 kW från nätet och säkringen är överbelastad: sluta ladda, ladda inte ur (verkningsgrad, dyrare el efteråt)
+def test_overbelastad_sakring_minskar_laddningen_i_stallet_for_att_ladda_ur_eller_stoppa():
+    # Batteriet laddar 5 kW från nätet och säkringen är 2 A över: minska med överskottet (2 A x 230 x 3 x 1,2 = 1656 W), inte noll
     r = d(fuse_state="overload", battery_w=5000.0, fuse_excess_a=2.0)
-    assert r["intent"] == "hold" and r["rule"] == "fuse" and "slutar ladda" in r["reason"] and r["power_w"] is None
-    assert d(fuse_state="trip", battery_w=3000.0)["intent"] == "hold"
+    assert r["intent"] == "charge" and r["rule"] == "fuse" and r["power_w"] == pytest.approx(5000.0 - 2.0 * 230 * 3 * 1.2)
+    # blir det som är kvar under 500 W, eller är överskottet okänt, eller är det trip: håll (ingen urladdning)
+    for st in (dict(fuse_state="overload", battery_w=1500.0, fuse_excess_a=2.0),
+               dict(fuse_state="overload", battery_w=5000.0, fuse_excess_a=0),
+               dict(fuse_state="overload", battery_w=5000.0),
+               dict(fuse_state="trip", battery_w=5000.0, fuse_excess_a=2.0),
+               dict(fuse_state="trip", battery_w=3000.0)):
+        r = d(**st)
+        assert r["intent"] == "hold" and r["rule"] == "fuse" and "slutar ladda" in r["reason"] and r["power_w"] is None, st
     # också vid/under reservnivån: laddningen hör till belastningen
     assert d(fuse_state="overload", battery_w=2000.0, soc=15.0)["intent"] == "hold"
 

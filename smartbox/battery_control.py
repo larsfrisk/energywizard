@@ -151,9 +151,15 @@ def decide(s, cfg, supported=frozenset({"auto"})):
     if soc is None or not s.get("meter_fresh", True):
         return out("auto", "stale", "Säkerhet: batteriet eller elmätaren svarar inte - växelriktaren styr själv.")
     if s.get("fuse_state") in ("trip", "overload") and (s.get("battery_w") or 0) > FUSE_STOP_CHARGE_W:
-        # Batteriet laddar och är själv en del av belastningen: sluta ladda. Det avlastar lika snabbt som en urladdning
-        # men slösar ingen verkningsgrad och köper ingen dyrare el efteråt (flera gånger per natt när bil och batteri
-        # laddade samtidigt). Urladdning blir aktuell först när batteriet inte längre laddar och säkringen ändå är över.
+        # Batteriet laddar och är själv en del av belastningen. Överbelastning: minska laddningen med överskottet (A på värsta
+        # fasen omräknat till effekt för en trefasig växelriktare, 20 % marginal) i stället för att stoppa den - då fladdrar inte
+        # laddningen mellan full effekt och noll. Stopp (håll) bara vid trip (över 1,2 x), okänt överskott eller när det som
+        # blir kvar är under FUSE_MIN_W. Ingen urladdning: det slösar verkningsgrad och köper dyrare el efteråt.
+        excess_a = s.get("fuse_excess_a") or 0
+        if s.get("fuse_state") == "overload" and excess_a > 0:
+            reduced = float(s["battery_w"]) - excess_a * 230.0 * 3 * 1.2
+            if reduced >= FUSE_MIN_W:
+                return out("charge", "fuse", f"Säkringen är överbelastad - batteriet minskar laddningen från {s['battery_w'] / 1000:.1f} till {reduced / 1000:.1f} kW.", reduced)
         return out("hold", "fuse", f"Säkringen är överbelastad - batteriet slutar ladda ({s['battery_w'] / 1000:.1f} kW) i stället för att ladda ur.")
     if (s.get("fuse_state") in ("trip", "overload") and above_reserve
             and (s.get("fuse_state") == "trip" or s.get("fuse_inst_over", True))):
