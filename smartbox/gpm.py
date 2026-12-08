@@ -302,6 +302,51 @@ class GlobalPriorityManager:
             return True
         self.spa_solar_since = None
         return False
+    def _cold_rescue_setpoint(self, state, now):
+        """Börvärde för kallhus-räddningen (Prio 5, medianen under indoor_min i 30 min). Emil valde 2026-12-08 "Snabbramp +
+        kapacitetstak": börvärdet går mot temp_cheap men höjs högst heat_ramp_step_cold (standard 2 x heat_ramp_step) per
+        heat_ramp_minutes, och inte över det inlärda kapacitetstaket (heat_cap_sp) när elen kostar, så att ett hopp på flera
+        grader inte drar in elpatronen. Gradminutvakten gäller inte här: huset är kallt på riktigt. Aldrig under indoor_min.
+        Utan heat_ramp_minutes och utan kapacitetstak: temp_cheap direkt, som förut. (börvärde, förklaring för loggraden)."""
+        target = float(state.get('temp_cheap', 22.0) or 22.0)
+        why = ""
+        try:
+            lo = float(state.get('indoor_min', 19.0) or 19.0)
+        except (TypeError, ValueError):
+            lo = 19.0
+        cap_sp = state.get('heat_cap_sp')
+        paying = float(state.get('current_price') or 0) > 0
+        try:
+            if cap_sp is not None and paying and target > float(cap_sp):
+                target = max(float(cap_sp), lo)
+                why += f". Kapacitetstak {float(cap_sp):.0f} °C: högre börvärde ger bara elpatron"
+        except (TypeError, ValueError):
+            pass
+        try:
+            ramp_min = float(state.get('heat_ramp_minutes') or 0)
+            ramp_step = float(state.get('heat_ramp_step') or 1.0)
+            cold_step = float(state.get('heat_ramp_step_cold') or 2.0 * ramp_step)
+        except (TypeError, ValueError):
+            ramp_min, ramp_step, cold_step = 0.0, 1.0, 2.0
+        if ramp_min > 0:
+            try:
+                prev = self.fb_ramp_sp if self.fb_ramp_sp is not None else (float(state['pump_setpoint']) if state.get('pump_setpoint') is not None else None)
+            except (TypeError, ValueError):
+                prev = None
+            if prev is not None and target > prev:
+                step_now = max(cold_step, ramp_step, 0.5)
+                due = self.fb_ramp_at is None or (now - self.fb_ramp_at).total_seconds() / 60.0 >= ramp_min
+                new_sp = min(target, prev + step_now) if due else prev
+                new_sp = max(new_sp, min(lo, target))
+                if new_sp < target:
+                    why += f". Snabbramp: högst {step_now:g} °C per {ramp_min:g} min (nu {new_sp:.1f} °C på väg mot {target:.1f} °C)"
+                if due or new_sp != prev:
+                    self.fb_ramp_sp, self.fb_ramp_at = new_sp, now
+                target = new_sp
+            else:
+                self.fb_ramp_sp, self.fb_ramp_at = target, now
+        return target, why
+
     def _restore_compressor_lock(self):
         try:
             with logger.get_db() as conn, conn.cursor() as cur:
@@ -397,10 +442,11 @@ class GlobalPriorityManager:
         cooling_rate = state.get('predicted_cooling_rate', 0.0)
         
         # --- 1. TVILLING-JUSTERAD PRISGRÄNS ---
+        _scale = nordpool.price_scale()       # tilläggen är kalibrerade i kronor (granskningen 2026-12-08: skala per valuta)
         if cooling_rate > 0.15:
-            dyn_limit += 0.30
+            dyn_limit += 0.30 * _scale
         elif cooling_rate > 0.05:
-            dyn_limit += 0.10
+            dyn_limit += 0.10 * _scale
 
         # --- 2. HYSTERES & GRÅZON FÖR VÄRMEPUMPEN ---
         # Detta garanterar att pumpen inte stänger av och på hela tiden.
@@ -1024,8 +1070,10 @@ class GlobalPriorityManager:
         if hw_mode in ("skugga", "på") and actions["pump_mode"] in ("CHEAP", "EXPENSIVE"):
             import hw_ml
             _q = (now.hour * 4 + now.minute // 15) if hasattr(now, 'hour') else 0
+            # Spot + tidstariff (#179), samma pris som värmepumpens läge, och morgondagens priser när de finns (granskningen 2026-12-08).
             hw_start, hw_why = hw_ml.choose_start(now, actions["pump_mode"], state.get('hw_profile') or {},
-                                                  state.get('all_prices') or [], _q)
+                                                  state.get('all_prices_tou') or state.get('all_prices') or [], _q,
+                                                  state.get('prices_tomorrow_tou'))
             hw_target = hw_ml.target_for_start(hw_start)
             if hw_mode == "på":
                 actions["water_target_temp"] = hw_target
@@ -1051,6 +1099,7 @@ class GlobalPriorityManager:
             self.spa_solar_since = None   # en annan regel (bilen, bortaläge ...) tog över: solvärmen i badet räknas som avslutad
 
         # --- Prio 5: HUSVÄRME (Adaptive Comfort & Solöverskott) ---
+        heat_override = None      # överordnat läge som kompressorlåset (Prio 8) inte får skriva över
         indoor_temp = state.get('indoor_temp')
         indoor_min = state.get('indoor_min', 19.0)
         indoor_max = state.get('indoor_max', 22.5)
@@ -1094,6 +1143,7 @@ class GlobalPriorityManager:
                     
                 actions["pump_mode"] = "EXPENSIVE"
                 actions["pump_target_temp"] = state.get('temp_expensive', 20.0) + adjustment
+                heat_override = "överhettningsskyddet"
                 
                 reason_str = "Snabbt stigande sol-värme" if indoor_temp < indoor_max else f"För varmt inne ({indoor_temp:.1f}°C >= {indoor_max}°C)"
                 actions["log"].append(f"🛑 Prio 5 (HUS): {reason_str}. Mjukt kompressor-stopp aktiverat ({adjustment}°C).")
@@ -1102,8 +1152,10 @@ class GlobalPriorityManager:
             # Saknas nyckeln (tester, återuppspelning) gäller det gamla beteendet.
             elif indoor_temp < indoor_min and state.get('indoor_cold_confirmed', True):
                 actions["pump_mode"] = "CHEAP"
-                actions["pump_target_temp"] = state.get('temp_cheap', 22.0)
-                actions["log"].append(f"🏠 Prio 5 (HUS): Kallt inne! ({indoor_temp:.1f}°C < {indoor_min}°C). Tvingar värme oavsett elpris.")
+                rescue_sp, rescue_why = self._cold_rescue_setpoint(state, now)
+                actions["pump_target_temp"] = rescue_sp
+                heat_override = "kallhus-räddningen"
+                actions["log"].append(f"🏠 Prio 5 (HUS): Kallt inne! ({indoor_temp:.1f}°C < {indoor_min}°C). Tvingar värme oavsett elpris{rescue_why}.")
                 
             # NYTT: Solöverskott driver värmen oavsett timpris!
             elif avg_net < -1500 and actions["pump_mode"] == "EXPENSIVE" and (
@@ -1133,6 +1185,7 @@ class GlobalPriorityManager:
                     target_t = state.get('temp_expensive', 20.0)
                     actions["pump_mode"] = "EXPENSIVE"
                     actions["pump_target_temp"] = target_t
+                    heat_override = "sommarläget"
                     actions["log"].append(f"☀️ Prio 5 (HUS): Sommar-läge aktivt (5-dygnsmedel ute: {outdoor_avg_5d:.1f}°C). Blockerar billig nattvärme för att inte kringgå Värmestoppet.")
                 else:
                     # Sol väntas (nästa dagsljus): den värmer huset genom fönstren, så nattens/morgonens lagring blir mindre
@@ -1383,10 +1436,12 @@ class GlobalPriorityManager:
             if state.get('away_recovering'):
                 actions["pump_mode"] = "CHEAP"
                 actions["pump_target_temp"] = state.get('temp_cheap', 22.0)
+                heat_override = "bortaläget"
                 actions["log"].append("✈️ Prio 5.5 (BORTA): Återgångsfas aktiv! Värmer huset inför hemkomst. Spabad i dvala, varmvatten AV.")
             else:
                 actions["pump_mode"] = "EXPENSIVE"
                 actions["pump_target_temp"] = 15.0
+                heat_override = "bortaläget"
                 actions["log"].append("✈️ Prio 5.5 (BORTA): Bortaläge aktivt. Huset frostskyddas (15°C). Spabad i dvala, varmvatten AV.")
 
         # --- Prio 5.8: PREDIKTIVT VARMVATTEN (AI Dusch) ---
@@ -1397,7 +1452,7 @@ class GlobalPriorityManager:
         # Tröskel 0.55 (kalibrerad mot 60 dygns data): kvällens verkliga uttag (kl 17-23) ligger
         # på 0.47-0.63, medan natt-standby ligger ~0.35 → 0.55 föruppvärmer bara inför verkliga uttag.
         if hw_prob > 0.55 and water_temp is not None and water_temp < (water_target_normal - 2.0):
-            if price <= (dyn_limit + state.get('hysteresis', 0.10)): # Undvik om extremt dyrt
+            if price_cmp <= (dyn_limit + state.get('hysteresis', 0.10)): # Undvik om extremt dyrt (spot + tidstariff, som gränsen)
                 actions["water_target_temp"] = water_target_normal + 2.0 # Boosta
                 actions["pump_run_water"] = True
                 actions["log"].append(f"🔮 Prio 5.8 (AI DUSCH): Hög sannolikhet ({hw_prob*100:.0f}%) för varmvattenuttag snart. Föruppvärmer beredaren proaktivt.")
@@ -1417,12 +1472,26 @@ class GlobalPriorityManager:
             actions["log"].append(f"💧 Prio 6 (VV-FAILSAFE): Vattnet är kritiskt svalt ({water_temp:.1f}°C). Tvingar varmvatten oavsett elpris och effekttak!")
 
         # --- Prio 8: KOMPRESSORSKYDD (State Memory) ---
-        if self.pump_mode_lock_until and now < self.pump_mode_lock_until:
+        # Låset hindrar att LÄGET växlar fram och tillbaka (kortcykling). Det skrev förut också tillbaka ett fast börvärde
+        # (temp_cheap/temp_expensive) i 45-60 min och suddade då ut bortaläget (15 °C), sommarstoppet, överhettnings-
+        # sänkningen, förvärmningen inför en prisspik och kallhus-räddningen (granskning 2026-12-08, Emil: rätta alla).
+        # Nu: samma läge som det låsta -> börvärdet som reglerna ovan valde står kvar. Ett överordnat läge (heat_override:
+        # bortaläge, sommarläge, överhettningsskydd, kallhus-räddning) vinner över låset och låser om i sitt eget läge.
+        # Bara när prisläget ensamt vill byta läge håller låset kvar det gamla läget och dess börvärde.
+        _override = heat_override
+        if self.pump_mode_lock_until and now < self.pump_mode_lock_until and actions["pump_mode"] != self.current_pump_mode and _override:
+            lock_mins = 60 if actions["pump_mode"] == "CHEAP" else 45
+            self.pump_mode_lock_until = now + timedelta(minutes=lock_mins)
+            self.current_pump_mode = actions["pump_mode"]
+            actions["log"].append(f"⚙️ Prio 8 (KOMPRESSOR): Låset släpper för {_override}. Byter läge till {actions['pump_mode']}, "
+                                  f"låser i {lock_mins} minuter.")
+        elif self.pump_mode_lock_until and now < self.pump_mode_lock_until:
+            _same = actions["pump_mode"] == self.current_pump_mode
             actions["pump_mode"] = self.current_pump_mode
-            # Säkerställ att tempen matchar det låsta läget
             # Rumsåterkopplingen (Prio 5b, läge "på") har redan valt börvärde för just detta läge - behåll det.
             # Utan detta skrev låset över återkopplingen i 45-60 minuter efter varje lägesbyte (2026-11-15).
-            if actions.get("heat_feedback_for_mode") == self.current_pump_mode:
+            _keep = _same or actions.get("heat_feedback_for_mode") == self.current_pump_mode
+            if _keep:
                 pass
             elif self.current_pump_mode == "CHEAP":
                 actions["pump_target_temp"] = state.get('temp_cheap', 22.0)
@@ -1431,8 +1500,10 @@ class GlobalPriorityManager:
             _lock = f"Anti-Short-Cycle -> Låst i läge {self.current_pump_mode} till {_local_hm(self.pump_mode_lock_until)}"
             # När låset byter börvärde måste raden säga vilket. Annars vinner den över rumsåterkopplingen
             # och översikten säger "sparläge" eller bara att läget är låst (#517).
-            if actions.get("heat_feedback_for_mode") != self.current_pump_mode:
+            if not _keep:
                 _lock += f", börvärde {float(actions['pump_target_temp']):.1f} °C"
+            elif _override:
+                _lock += f", {_override} gäller"
             actions["log"].append(f"⚙️ Prio 8 (KOMPRESSOR): {_lock}.")
         else:
             if actions["pump_mode"] != self.current_pump_mode:

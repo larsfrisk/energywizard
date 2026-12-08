@@ -2,6 +2,20 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.226 (2026-12-08)
+- **Varmvatten och spabad räknar på det du faktiskt betalar.** AI Dusch, varmvatten-ML och spabadets schema jämför nu spotpris plus tidstariff, som värmepumpen och elbilen redan gör. Spabadet undviker effekttariffens höglasttid när effektvakten är på.
+- **Varmvatten-ML ser över midnatt.** När morgondagens priser är publicerade väntar den på nattens billigaste kvartar inför morgonduschen i stället för att fylla tanken på kvällen.
+- **Spabadet räknar med prognosens utetemperatur.** Uppvärmningstiden beräknas med den prognostiserade temperaturen för varje kvart, så badet hinner bli varmt även en kall natt efter en varm dag.
+- **Sparat genom tajmning räknar med tidstariffen.** Besparingen och Pris och komfort-kortet jämför nu spotpris plus tidstariff, samma pris som styrningen använder, så att flyttad förbrukning från dyra tariffimmar syns.
+- **Prisgränserna skalas efter valuta.** Gränsen för billig dag, hysteresen, kylningstillägget och elbilens poängvikter var kalibrerade i kronor. I euro, tjeckiska kronor och andra valutor räknas de nu om, så att en vanlig dag i euro inte längre klassas som billig. I SEK är allt som förut.
+
+## 1.2.225 (2026-12-08)
+- **Kompressorlåset kör inte längre över bortaläge, sommarstopp, överhettningsskydd och kallhus-räddning.** Låset hindrar fortfarande att läget växlar fram och tillbaka, men börvärdet som reglerna valt står kvar, och ett överordnat läge får igenom sitt läge direkt i stället för efter 45–60 minuter.
+- **Kallhus-räddningen rampar i stället för att hoppa.** När huset är kallt höjs börvärdet med snabbrampen (dubbla steget) och inte över pumpens inlärda kapacitetstak när elen kostar, så att elpatronen inte drar igång i onödan. Aldrig under komfortgolvet.
+
+## 1.2.224 (2026-12-08)
+- **Pris och komfort i Ekonomivyn.** Ett nytt kort visar betalt snittpris mot dygnsmedel och ett vanligt hushåll, sida vid sida med tid i komfortbandet, tid under golvet och över taket, varmvatten under 40 °C och elpatron i dyr el. För de senaste 7 och 30 dygnen och de 30 dygnen före dem, så att en ändring i styrningen syns som före och efter.
+
 ## 1.2.223 (2026-12-07)
 - **Svaret på en loggbegäran visar bara fasta felmeddelanden (kodskanning #39).** När ägaren svarar på en begäran om den fullständiga loggen får webbläsaren aldrig undantagets egen text, bara "Ingen begäran väntar", "Ogiltigt svar" eller ett allmänt fel.
 - **NIBE visar varmvatten som varmvatten (#724).** Den lokala drivrutinen läser driftprioriteten. När pumpen laddar varmvatten visas den uppmätta eleffekten på varmvattenkortet, och driftläge och värmemodell får samma uppmätta status.
