@@ -251,3 +251,26 @@ def test_reservnivan_fornyas_bara_nar_hall_redan_ar_skrivet():
     assert keepalive_allowed("plan", {"intent": "charge", "power_w": 3000, "rule": "plan"})
     assert keepalive_allowed("ev_grid", {"intent": "hold", "power_w": None, "rule": "ev_grid"})
     assert keepalive_allowed(None, None)
+
+
+def test_overbelastad_sakring_stoppar_laddningen_i_stallet_for_att_ladda_ur():
+    # Batteriet laddar 5 kW från nätet och säkringen är överbelastad: sluta ladda, ladda inte ur (verkningsgrad, dyrare el efteråt)
+    r = d(fuse_state="overload", battery_w=5000.0, fuse_excess_a=2.0)
+    assert r["intent"] == "hold" and r["rule"] == "fuse" and "slutar ladda" in r["reason"] and r["power_w"] is None
+    assert d(fuse_state="trip", battery_w=3000.0)["intent"] == "hold"
+    # också vid/under reservnivån: laddningen hör till belastningen
+    assert d(fuse_state="overload", battery_w=2000.0, soc=15.0)["intent"] == "hold"
+
+
+def test_overbelastad_sakring_laddar_ur_nar_batteriet_inte_laddar():
+    assert d(fuse_state="overload", battery_w=0.0)["intent"] == "discharge"
+    assert d(fuse_state="overload", battery_w=-1000.0)["intent"] == "discharge"
+    assert d(fuse_state="overload", battery_w=300.0)["intent"] == "discharge"        # under tröskeln räknas inte som laddning
+    assert d(fuse_state="overload", battery_w=None)["intent"] == "discharge"
+
+
+def test_termisk_overbelastning_som_klingar_av_laddar_inte_ur_om_stommen_ar_under_gransen():
+    r = d(fuse_state="overload", battery_w=0.0, fuse_inst_over=False)
+    assert r["intent"] != "discharge"
+    assert d(fuse_state="overload", battery_w=0.0, fuse_inst_over=True)["intent"] == "discharge"
+    assert d(fuse_state="trip", battery_w=0.0, fuse_inst_over=False)["intent"] == "discharge"   # trip går alltid före

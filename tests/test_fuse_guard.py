@@ -174,3 +174,15 @@ def test_utan_matdata_far_bilen_aldrig_hela_sakringen():
     assert stale_ev_cap_a(16, 6.0) == 0                              # stort hus på liten säkring: ingen laddning
     assert stale_ev_cap_a(25, 1.0, margin_a=2) == STALE_EV_MAX_A
     assert stale_ev_cap_a(20, None) == STALE_EV_MAX_A
+
+
+def test_instant_over_ser_senaste_avlasningen_inte_filtret():
+    m = fuse_guard.FuseThermalModel()
+    assert m.instant_over(16, 0.0, ts=1000.0) is True            # ingen mätdata: räknas som över (säkert)
+    m.update([10.0, 12.0, 11.0], ts=1000.0)
+    assert m.instant_over(16, 0.0, ts=1001.0) is False
+    m.update([10.0, 17.0, 11.0], ts=1005.0)
+    assert m.instant_over(16, 0.0, ts=1006.0) is True
+    assert m.instant_over(16, 2.0, ts=1006.0) is True            # marginalen sänker gränsen till 14 A
+    m.update([10.0, 15.0, 11.0], ts=1010.0)
+    assert m.instant_over(16, 0.0, ts=1011.0) is False and m.instant_over(16, 2.0, ts=1011.0) is True
