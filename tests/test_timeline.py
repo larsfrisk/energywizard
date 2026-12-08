@@ -78,3 +78,22 @@ def test_flode_bilar_spa_batteri_och_varfor():
     assert not n["ev_nissan"]["active"]
     assert n["spabad"]["active"] and n["batteri"]["detail"] == "Laddar ur · 60 %"
     assert d["why"]["spabad"] == "Minuspris – värmer." and d["why"]["ev_tesla"] == "Laddar enligt schema."
+
+
+def test_batteriets_laddniva_uppmatt_bakat_och_plan_framat():
+    past = _past()
+    for h, v in past.items():
+        v["battery_soc"] = 40.0 + h.hour % 5
+    fut_prices = {H0 + timedelta(hours=k): 0.5 for k in range(1, 10)}
+    plan = {H0 + timedelta(hours=k): 60.0 + k for k in range(1, 6)}          # planen når bara fem timmar framåt
+    d = build(NOW, past, fut_prices, {}, {}, {}, car_ids=["nissan", "tesla"], battery_soc_plan=plan)
+    i_now = d["hours"].index(H0.isoformat())
+    assert d["soc"][i_now] == 40.0 + H0.hour % 5                            # nuvarande timme är uppmätt
+    assert d["soc"][i_now + 1] == 61.0 and d["soc"][i_now + 5] == 65.0      # framåt: planens bana
+    assert d["soc"][i_now + 6] is None                                      # bortom planen: ingen kurva
+
+
+def test_ingen_laddnivakurva_utan_batteri():
+    fut_prices = {H0 + timedelta(hours=k): 0.5 for k in range(1, 10)}
+    d = build(NOW, _past(), fut_prices, {}, {}, {}, car_ids=["nissan", "tesla"])
+    assert d["soc"] is None

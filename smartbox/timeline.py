@@ -39,7 +39,7 @@ def _hour(ts):
 
 
 def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_ids=None, battery_plan=None,
-          car_names=None, has_spa=True, has_heat=True):
+          car_names=None, has_spa=True, has_heat=True, battery_soc_plan=None):
     """now: tz-medveten. past: {timme: {'price','solar_kw','compressor','spa','ev': {car: kW}}}.
     future_prices/future_solar_kw: {timme: värde}. heat_modes: {timme: 'CHEAP'|'EXPENSIVE'|'COMFORT'}.
     ev_plan: {timme: {car: kWh}}. Returnerar en dict för grafen."""
@@ -116,8 +116,15 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
          for i, c in enumerate(cars)]
     if has_bat:
         lanes.append({"key": "batteri", "label": "Batteri", "color": "#0e7490", "values": bat_v, "text": bat_t})
+    # Batteriets laddnivå (%): uppmätt bakåt, planens bana framåt. Ingen kurva om inget är känt.
+    soc_plan = battery_soc_plan or {}
+    soc = []
+    for h, fut in zip(hours, is_future):
+        v = soc_plan.get(h) if fut else past.get(h, {}).get("battery_soc")
+        soc.append(None if v is None else round(float(v), 1))
     return {"ok": True, "now": h0.isoformat(), "hours": [h.isoformat() for h in hours],
-            "future": is_future, "price": price, "solar_kw": solar, "lanes": lanes}
+            "future": is_future, "price": price, "solar_kw": solar, "lanes": lanes,
+            "soc": soc if any(v is not None for v in soc) else None}
 
 
 def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
@@ -139,11 +146,11 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
     rows = conn.execute(text(local_sql("""
         SELECT date_trunc('hour', timestamp AT TIME ZONE __EW_TIMEZONE__) AS h,
                avg(price), avg(pv_power_w), avg(compressor_running), avg(spa_heater_running::int),
-               avg(ev_power_kw), avg(ev_carport_power_kw), avg(battery_power_w)
+               avg(ev_power_kw), avg(ev_carport_power_kw), avg(battery_power_w), avg(battery_soc)
         FROM sensor_log WHERE timestamp >= :start GROUP BY 1 ORDER BY 1""")),
         {"start": h0 - timedelta(hours=24)}).fetchall()
     f = lambda v: float(v) if v is not None else None
-    for h, pr, pv, comp, spa, ev1, ev2, bat in rows:
+    for h, pr, pv, comp, spa, ev1, ev2, bat, soc_now in rows:
         evs = {}
         for col, val in (("ev_power_kw", ev1), ("ev_carport_power_kw", ev2)):
             if val is not None:
@@ -152,7 +159,8 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
                     evs[charger_car[col]] = kw / 1000.0 if kw > 100 else kw    # vissa rader loggade W
         past[h.replace(tzinfo=SWE)] = {"price": f(pr), "solar_kw": f(pv) / 1000.0 if pv is not None else None,
                                        "compressor": f(comp), "spa": f(spa), "ev": evs,
-                                       "battery_kw": f(bat) / 1000.0 if bat is not None else None}
+                                       "battery_kw": f(bat) / 1000.0 if bat is not None else None,
+                                       "battery_soc": f(soc_now)}
 
     prices_q = conn.execute(text("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= :a AND time_start < :b "
                                  "ORDER BY time_start"), {"a": h0 - timedelta(hours=24), "b": h0 + timedelta(hours=FUTURE_CAP_H + 1)}).fetchall()
@@ -209,15 +217,18 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
     except Exception:
         conn.rollback()
 
-    bat_plan = {}
+    bat_plan, bat_soc_plan = {}, {}
     try:
-        counts = {}
-        for t_slot, action in conn.execute(text("SELECT t_slot, action FROM battery_plan_slots WHERE t_slot >= :a"),
-                                           {"a": h0}).fetchall():
+        counts, socs = {}, {}
+        for t_slot, action, soc_pct in conn.execute(text("SELECT t_slot, action, soc_pct FROM battery_plan_slots WHERE t_slot >= :a"),
+                                                    {"a": h0}).fetchall():
             hh = _hour(t_slot)
             counts.setdefault(hh, {}).setdefault(action, 0)
             counts[hh][action] += 1
+            if soc_pct is not None:
+                socs.setdefault(hh, []).append(float(soc_pct))
         bat_plan = {hh: max(c, key=c.get) for hh, c in counts.items()}     # timmens vanligaste avsikt
+        bat_soc_plan = {hh: sum(v) / len(v) for hh, v in socs.items()}     # timmens medel, som den uppmätta
     except Exception:
         conn.rollback()
 
@@ -225,4 +236,5 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
     if cars is not None:      # bara installationens bilar i planen (gamla bil-id i ev_plan_slots döljs)
         ev_plan = {h: {c: v for c, v in d.items() if c in car_ids} for h, d in ev_plan.items()}
     return build(now, past, fut_prices, fut_solar, heat_modes, ev_plan, car_ids=car_ids,
-                 battery_plan=bat_plan, car_names=car_names, has_spa=has_spa is not False, has_heat=has_heat is not False)
+                 battery_plan=bat_plan, car_names=car_names, has_spa=has_spa is not False, has_heat=has_heat is not False,
+                 battery_soc_plan=bat_soc_plan)
