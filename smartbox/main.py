@@ -868,6 +868,7 @@ def _plan_grid_limit_kw():
 
 _bat_order = {"intent": None, "power_w": None, "t": 0.0}     # senast skickade batterikommando (för släpet i batteriets effektmätning)
 BAT_ASSUME_S = 45
+BAT_CHARGE_MARGIN_A = 1.5       # luft mot säkringen för batteriets nätladdning (A per fas, ca 1 kW på tre faser). Utan den laddar batteriet ända upp till säkringsgränsen och varje lastsprång (varmvatten, pump) ger överbelastning
 
 
 def _battery_fuse_cap_w(battery_w):
@@ -882,10 +883,10 @@ def _battery_fuse_cap_w(battery_w):
     caps = []
     if fuse_model.is_fresh():
         caps.append(fuse_model.battery_charge_cap_w(_fuse_cfg["fuse_a"], battery_w, battery_cfg["phases"],
-                                                    _fuse_cfg["margin_a"], reserved_a=_ramp.pending_a("battery")))
+                                                    max(_fuse_cfg["margin_a"], BAT_CHARGE_MARGIN_A), reserved_a=_ramp.pending_a("battery")))
     if load_model is not None and load_model.is_fresh():
         caps.append(load_model.battery_charge_cap_w(LOAD_FUSE_A, battery_w, battery_cfg["phases"],
-                                                    _fuse_cfg["margin_a"], reserved_a=_ramp.pending_a("battery")))
+                                                    max(_fuse_cfg["margin_a"], BAT_CHARGE_MARGIN_A), reserved_a=_ramp.pending_a("battery")))
     caps = [c for c in caps if c is not None]
     return min(caps) if caps else None
 last_sent_ev_limit = {}  # {car_id: int|None} - ersätter de tidigare hårdkodade _nissan/_tesla-varianterna
