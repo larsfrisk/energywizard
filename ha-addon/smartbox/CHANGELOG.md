@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.228 (2026-12-08)
+- **Delade lästjänster och installationens egen tidszon.** Besparingen, energiflödet och planklockan räknas nu på ett ställe som webben, mobilappen och Core-API:t delar, och Core-API:t publicerar även besparing och flöde. Tider räknas i elprisområdets tidszon i stället för alltid svensk tid, vilket rättar klockslag för installationer utanför Sverige. Huvudloopen är uppdelad i mindre funktioner, utan ändrat beteende.
+
 ## 1.2.227 (2026-12-08)
 - **"Just nu" visar watt i varje ruta.** Värmepump, varmvatten, spabad och bilar visar alltid vad de drar som stor siffra. Temperatur och laddnivå står i hörnet och tillsatsen på statusraden. Text som inte ryms blir mindre i stället för att klämmas ihop med grannen (förut stod "ingen tillsats" och "vilar" ihop i pumprutan, utan effekt). Varmvattnet visar pumpens el när den gör varmvatten, annars 0 W.
 - **Webben, appen och tillägget svarar igen efter en ny bild.** opentelemetry-api 1.46.0 (släppt 2026-12-04) gick inte ihop med fastapi 0.165.1, så varje sida gav fel 500. Versionen är låst under 1.46 tills fastapi är uppdaterad.
