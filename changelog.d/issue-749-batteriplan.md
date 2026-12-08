@@ -1,1 +1,0 @@
-- **Batteriplanen laddar i billigaste kvartarna igen (#749).** Planeraren värderade energin avrundad till närmaste nivåsteg, så laddning kunde hamna där avrundningen råkade ge gratis energi i stället för där elen var billigast. Nu värderas den exakta energin mellan stegen, och den beräknade besparingen räknar med samma energi. Säkringsskydd och kommandon är oförändrade.
