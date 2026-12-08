@@ -3475,5 +3475,14 @@
  "Lägre än dygnsmedel": "Below daily average",
  "Tid över taket": "Time above ceiling",
  "Vanligt hushåll": "Typical household",
- "⚖️ Pris och komfort": "⚖️ Price and comfort"
+ "⚖️ Pris och komfort": "⚖️ Price and comfort",
+ "ingen tillsats": "no aux heat",
+ "tillsats #": "aux heat #",
+ "tillsats # %": "aux heat # %",
+ "tillsats # + #": "aux heat # + #",
+ "tillsats # + # # %": "aux heat # + # # %",
+ "tillsats # # %": "aux heat # # %",
+ "tills. #": "aux #",
+ "tills. #+#": "aux #+#",
+ "varmvatten": "hot water"
 }

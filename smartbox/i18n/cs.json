@@ -3475,5 +3475,14 @@
  "Lägre än dygnsmedel": "Pod denním průměrem",
  "Tid över taket": "Čas nad stropem",
  "Vanligt hushåll": "Běžná domácnost",
- "⚖️ Pris och komfort": "⚖️ Cena a komfort"
+ "⚖️ Pris och komfort": "⚖️ Cena a komfort",
+ "ingen tillsats": "bez dotopu",
+ "tillsats #": "dotop #",
+ "tillsats # %": "dotop # %",
+ "tillsats # + #": "dotop # + #",
+ "tillsats # + # # %": "dotop # + # # %",
+ "tillsats # # %": "dotop # # %",
+ "tills. #": "dotop #",
+ "tills. #+#": "dotop #+#",
+  "varmvatten": "teplá voda"
 }

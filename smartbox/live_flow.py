@@ -117,7 +117,10 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
         if wt is not None or confirmed_hot_water:
             heating_water = confirmed_hot_water if valve in (0, 1) else (comp or 0) > 0 and _f(r.get("water_mode")) == WATER_ON
             detail = "–" if wt is None else f"{wt:.0f} °C"
-            add("varmvatten", "Varmvatten", "💧", electrical_w if confirmed_hot_water else None, heating_water,
+            # Emil 2026-12-04: varje ruta visar watt. Står tanken still är det 0 W; värms den utan bekräftad ventil är
+            # bara pumpens värmeeffekt känd, och den visas inte som el (–).
+            add("varmvatten", "Varmvatten", "💧", electrical_w if confirmed_hot_water else None if heating_water else 0.0,
+                heating_water,
                 detail + (" · värms" if heating_water else ""), "varmepump")
 
     spa_t = _f(r.get("spa_temp"))
