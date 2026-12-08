@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-07",
- "installations": 95,
+ "updated": "2026-12-08",
+ "installations": 96,
  "equipment": {
   "heatpump": [
    {
@@ -9,7 +9,7 @@
    },
    {
     "name": "Thermia",
-    "n": 8
+    "n": 9
    },
    {
     "name": "Mitsubishi Electric",
@@ -102,11 +102,11 @@
     "n": 6
    },
    {
-    "name": "Huawei",
-    "n": 3
+    "name": "Solis",
+    "n": 4
    },
    {
-    "name": "Solis",
+    "name": "Huawei",
     "n": 3
    },
    {
@@ -160,15 +160,15 @@
     "n": 7
    },
    {
-    "name": "Wallbox",
-    "n": 3
-   },
-   {
     "name": "Charge Amps",
     "n": 2
    },
    {
     "name": "Garo",
+    "n": 2
+   },
+   {
+    "name": "Wallbox",
     "n": 2
    },
    {
@@ -202,11 +202,11 @@
     "n": 6
    },
    {
-    "name": "Škoda",
-    "n": 4
+    "name": "Nissan",
+    "n": 3
    },
    {
-    "name": "Nissan",
+    "name": "Škoda",
     "n": 3
    },
    {
@@ -216,6 +216,10 @@
    {
     "name": "Mercedes-Benz",
     "n": 2
+   },
+   {
+    "name": "Audi",
+    "n": 1
    },
    {
     "name": "Cupra",
