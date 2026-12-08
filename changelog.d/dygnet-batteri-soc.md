@@ -1,0 +1,1 @@
+- **Batteriets laddnivå i "Dygnet timme för timme".** Diagrammet visar nu batteriets SOC som en grön linje på en egen %-axel: heldragen för det uppmätta bakåt i tiden, streckad för planens bana framåt. Syns bara när installationen har ett batteri med SOC.

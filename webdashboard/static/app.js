@@ -399,14 +399,19 @@ function timelineChart(elId, d) {
   // och ECharts översätter en etikett till dess sista förekomst, alltså fel dygn.
   const futArea = nowIdx >= 0 ? [[{ xAxis: nowIdx, itemStyle: { color: "rgba(148,163,184,.08)" } }, { xAxis: n - 1 }]] : [];
   // Mobil: smalare etikettkolumn, färre klockslag och axelnamnen i förklaringen (förut överlappade allt)
-  const narrow = el.clientWidth < 560, L = narrow ? 70 : 120, R = narrow ? 30 : 52;
+  const hasSoc = Array.isArray(d.soc) && d.soc.some((v) => v != null);
+  const narrow = el.clientWidth < 560, L = narrow ? 70 : 120, R = (narrow ? 30 : 52) + (hasSoc ? (narrow ? 26 : 34) : 0);
+  // Batteriets laddnivå: uppmätt (heldragen) till och med nu, planens bana (streckad) från nu och framåt.
+  const socNow = hasSoc && nowIdx >= 0 ? d.soc[nowIdx] : null;
+  const socAct = hasSoc ? d.soc.map((v, i) => (!d.future[i] ? v : null)) : [];
+  const socPlan = hasSoc ? d.soc.map((v, i) => (d.future[i] ? v : (i === nowIdx ? socNow : null))) : [];
   const short = (t) => (narrow && t.length > 9 ? t.split(" ")[0].slice(0, 9) : t);
   const step = Math.max(1, Math.ceil(n / Math.max(4, Math.floor((el.clientWidth - L - R) / 34))));
   chart.setOption({
     axisPointer: { link: [{ xAxisIndex: "all" }] },
     grid: [{ left: L, right: R, top: 30, height: "36%" }, { left: L, right: R, top: "52%", bottom: 34 }],
-    legend: { data: ["Elpris", "Sol"], top: 0, left: narrow ? "center" : L, itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 },
-              formatter: (nm) => (nm === "Elpris" ? `Elpris ${moneyUnit()}/kWh` : "Sol kW") },
+    legend: { data: hasSoc ? ["Elpris", "Sol", "Batteri", "Batteri plan"] : ["Elpris", "Sol"], top: 0, left: narrow ? "center" : L, itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 },
+              formatter: (nm) => (nm === "Elpris" ? `Elpris ${moneyUnit()}/kWh` : nm === "Sol" ? "Sol kW" : nm === "Batteri" ? "Batteri %" : "Batteri plan %") },
     xAxis: [
       { type: "category", data: labels, gridIndex: 0, axisLabel: { show: false }, axisTick: { show: false }, axisLine: { lineStyle: { color: mut } } },
       { type: "category", data: labels, gridIndex: 1, axisLabel: { color: mut, interval: step - 1, fontSize: narrow ? 10 : 12 }, axisTick: { interval: step - 1 }, axisLine: { lineStyle: { color: mut } } },
@@ -414,6 +419,7 @@ function timelineChart(elId, d) {
     yAxis: [
       { type: "value", gridIndex: 0, axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { lineStyle: { color: "rgba(148,163,184,.12)" } } },
       { type: "value", gridIndex: 0, axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { show: false } },
+      { type: "value", gridIndex: 0, position: "right", offset: narrow ? 26 : 34, min: 0, max: 100, show: hasSoc, axisLabel: { color: "#34d399", fontSize: narrow ? 10 : 12, formatter: "{value}%" }, splitLine: { show: false } },
       { type: "category", gridIndex: 1, data: lanes.map((l) => short(l.label)), inverse: true, axisLabel: { color: css.getPropertyValue("--txt").trim() || "#fff", fontWeight: 600, fontSize: narrow ? 11 : 12 }, axisLine: { show: false }, axisTick: { show: false } },
     ],
     tooltip: {
@@ -426,7 +432,8 @@ function timelineChart(elId, d) {
         const head = `<b>${h.slice(11, 16)}${d.future[i] ? " · planerat" : ""}</b>`;
         const pr = d.price[i] != null ? `Elpris ${d.price[i].toFixed(2)} ${moneyUnit()}/kWh` : "";
         const sol = d.solar_kw[i] != null ? `Sol ${d.solar_kw[i].toFixed(1)} kW${d.future[i] ? " (prognos)" : ""}` : "";
-        return [head, pr, sol, ...lanes.map((l) => `${esc(l.label)}: ${esc(l.text[i] || "–")}`)].filter(Boolean).join("<br>");
+        const bat = hasSoc && d.soc[i] != null ? `Batteri ${Math.round(d.soc[i])} %${d.future[i] ? " (plan)" : ""}` : "";
+        return [head, pr, sol, bat, ...lanes.map((l) => `${esc(l.label)}: ${esc(l.text[i] || "–")}`)].filter(Boolean).join("<br>");
       },
     },
     series: [
@@ -434,7 +441,11 @@ function timelineChart(elId, d) {
       { name: "Elpris", type: "line", color: "#38bdf8", step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: d.price, symbol: "none", lineStyle: { color: "#38bdf8", width: 2 },
         markLine: nowIdx >= 0 ? { symbol: "none", label: { formatter: "nu", color: mut, position: "insideStartTop" }, lineStyle: { color: mut, type: "dashed" }, data: [{ xAxis: nowIdx }] } : undefined,
         markArea: { silent: true, data: futArea } },
-      { type: "custom", xAxisIndex: 1, yAxisIndex: 2, data: laneData, renderItem: (params, api) => {
+      ...(hasSoc ? [
+        { name: "Batteri", type: "line", color: "#34d399", xAxisIndex: 0, yAxisIndex: 2, data: socAct, symbol: "none", connectNulls: false, lineStyle: { color: "#34d399", width: 2.5 } },
+        { name: "Batteri plan", type: "line", color: "#34d399", xAxisIndex: 0, yAxisIndex: 2, data: socPlan, symbol: "none", connectNulls: false, lineStyle: { color: "#34d399", width: 2, type: "dashed", opacity: 0.8 } },
+      ] : []),
+      { type: "custom", xAxisIndex: 1, yAxisIndex: 3, data: laneData, renderItem: (params, api) => {
           const i = api.value(0), li = api.value(1), v = api.value(2), fut = api.value(3);
           const p0 = api.coord([i, li]), bw = api.size([1, 0])[0], bh = api.size([0, 1])[1] * 0.62;
           const color = lanes[li].color;
