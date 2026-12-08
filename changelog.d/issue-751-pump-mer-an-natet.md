@@ -1,0 +1,1 @@
+- **Värmepumpen visas aldrig dra mer än huset (#751).** Översikten kunde stundtals visa pumpen dra mer el än elnätet levererade, eftersom nätet är ett minutsnitt medan pumpens effekt är momentan eller uppskattad. Nu begränsas pumpens visade effekt till husets totala förbrukning och märks som uppskattad när den begränsas.

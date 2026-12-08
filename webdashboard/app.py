@@ -2338,7 +2338,7 @@ async def api_pump_modes(hours: int = 24):
                    "cost": round(float(r[3] or 0), 0), "since": r[4].isoformat()}
     except Exception:
         aux = None
-    return {"ok": True, "hours": hours, "step_s": 600, "has_aux": have_add, "slots": out, "aux_week": aux}
+    return {"ok": True, "hours": hours, "step_s": 600, "has_aux": have_add, "slots": pump_duty.trim_slots(out, hours), "aux_week": aux}  # #752: max 144 rutor/24 h
 
 
 @app.get("/api/spa")
