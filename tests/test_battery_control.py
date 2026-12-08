@@ -281,3 +281,17 @@ def test_termisk_overbelastning_som_klingar_av_laddar_inte_ur_om_stommen_ar_unde
     assert r["intent"] != "discharge"
     assert d(fuse_state="overload", battery_w=0.0, fuse_inst_over=True)["intent"] == "discharge"
     assert d(fuse_state="trip", battery_w=0.0, fuse_inst_over=False)["intent"] == "discharge"   # trip går alltid före
+
+
+def test_saekringstaket_foernyas_nar_senast_skrivet_ocksaa_var_en_saekringsregel():
+    # Solis RC går ut efter sin timeout om en begränsad laddning inte förnyas; då laddar växelriktaren ur mot huset
+    last = {"intent": "charge", "rule": "fuse_cap", "power_w": 5000.0}
+    assert keepalive_allowed("fuse_cap", last) is True
+    assert keepalive_allowed("fuse", {"intent": "hold", "rule": "fuse"}) is True
+    assert keepalive_allowed("fuse_cap", {"intent": "hold", "rule": "fuse_cap"}) is True
+    # ett äldre kommando på full effekt (planen) eller en urladdning förlängs inte
+    assert keepalive_allowed("fuse_cap", {"intent": "charge", "rule": "plan", "power_w": 9000.0}) is False
+    assert keepalive_allowed("fuse", {"intent": "discharge", "rule": "fuse", "power_w": 3000.0}) is False
+    assert keepalive_allowed("fuse_cap", None) is False
+    # övriga säkerhetsregler är oförändrade
+    assert keepalive_allowed("peak", {"intent": "discharge", "rule": "peak"}) is False
