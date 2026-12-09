@@ -5,7 +5,8 @@ och försvinner när HA startar om (tills nästa minut). Med en MQTT-broker inst
 MQTT, eller MQTT_HOST m.fl.) blir samma sensorer riktiga entiteter under enheten "EnergyWizard", och två brytare
 går att styra från HA: Skuggläge och Automatisk exportstyrning. Varje bil får en väljare, Laddläge (Auto,
 Ladda nu, Pausa), huset får Hemma eller borta och en påslagen värmepump får Värme: läge (Auto, Varm,
-Sänkt). Bil-kortet, Hemmet-kortet och Värme-kortet (ha-cards/) visar dem som knappar (#557).
+Sänkt) och Värme: sommarstrategi (Endast varmvatten, Sänkt värmestopp, Av). Bil-kortet, Hemmet-kortet och
+Värme-kortet (ha-cards/) visar dem som knappar (#557).
 
 - Samma entitets-id som förut (sensor.smartbox_* via default_entity_id/object_id), så befintliga dashboards fungerar.
   De gamla REST-entiteterna tas bort en gång innan discovery skickas, annars skulle HA ge de nya ett _2-suffix.
@@ -248,6 +249,43 @@ def heat_block(overrides: dict, shadow_on: bool) -> str:
     return "shadow" if shadow_on else ""
 
 
+SUMMER_STRATEGIES = ("Endast varmvatten", "Sänkt värmestopp", "Av")
+# Motorns värden (main.py, override "summer_mode_strategy"): hot_water växlar pumpen till Endast varmvatten
+# på sommaren, heat_stop behåller Auto men sänker värmestoppet, off rör ingenting.
+SUMMER_VALUES = {"Endast varmvatten": "hot_water", "Sänkt värmestopp": "heat_stop", "Av": "off"}
+
+
+def summer_strategy_payload() -> tuple:
+    """(topic, payload) för sommarstrategins väljare. Publiceras bara med påslagen värmepump. Ren funktion."""
+    oid = "energywizard_summer_strategy"
+    return f"{PREFIX}/select/{BASE}/{oid}/config", {
+        "name": "Värme: sommarstrategi", "unique_id": oid, "object_id": oid, "default_entity_id": f"select.{oid}",
+        "icon": "mdi:weather-sunny", "options": list(SUMMER_STRATEGIES),
+        "state_topic": f"{BASE}/select/summer_strategy/state",
+        "command_topic": f"{BASE}/select/summer_strategy/set", "availability_topic": AVAIL, "device": DEVICE}
+
+
+def summer_strategy(overrides: dict) -> str:
+    """Strategin ur överstyrningen. Saknas den gäller motorns standard (hot_water); ett okänt värde gör
+    ingenting i motorn och visas därför som Av."""
+    value = str(overrides.get("summer_mode_strategy") or "").strip().lower()
+    if not value:
+        return "Endast varmvatten"
+    return {v: k for k, v in SUMMER_VALUES.items()}.get(value, "Av")
+
+
+def apply_summer_strategy(option: str, set_override, journal=None) -> bool:
+    """Samma överstyrning som motorn läser (summer_mode_strategy). False om alternativet är okänt."""
+    value = SUMMER_VALUES.get(option)
+    if value is None:
+        _journal(journal, "Värme: sommarstrategi", option, accepted=False, reason="okänd strategi")
+        return False
+    set_override("summer_mode_strategy", value)
+    print(f"📡 MQTT: sommarstrategi {option} (från Home Assistant)")
+    _journal(journal, "Värme: sommarstrategi", option)
+    return True
+
+
 def apply_away_mode(option: str, set_away, journal=None) -> bool:
     """Samma inställning som appens knappar. False om alternativet är okänt."""
     if option == "Borta":
@@ -343,6 +381,17 @@ def _publish_heat(client):
         print(f"⚠️ MQTT värmestatus: {e}")
 
 
+def _publish_summer_strategy(client):
+    if not heat_enabled():
+        return
+    try:
+        import logger
+        client.publish(f"{BASE}/select/summer_strategy/state",
+                       summer_strategy(logger.get_all_overrides()), retain=True)
+    except Exception as e:
+        print(f"⚠️ MQTT sommarstrategi: {e}")
+
+
 def _publish_car_states(client):
     try:
         import logger
@@ -380,6 +429,9 @@ def _connect(cfg):
             topic, payload = heat_select_payload()
             client.publish(topic, json.dumps(payload, ensure_ascii=False), retain=True)
             client.subscribe(f"{BASE}/select/heat/set")
+            topic, payload = summer_strategy_payload()
+            client.publish(topic, json.dumps(payload, ensure_ascii=False), retain=True)
+            client.subscribe(f"{BASE}/select/summer_strategy/set")
         _status(True, f"Ansluten till {cfg['host']}:{cfg['port']}")
         print(f"📡 MQTT: ansluten till {cfg['host']}:{cfg['port']} - EnergyWizard syns som enhet i Home Assistant")
 
@@ -396,6 +448,16 @@ def _connect(cfg):
                 option = msg.payload.decode().strip()
                 apply_heat_mode(option, logger.set_override, journal=_event_journal())
                 _publish_heat(client)          # okänt alternativ: väljaren hoppar tillbaka, med orsaken om läget inte når pumpen
+                return
+            if len(parts) == 4 and parts[1] == "select" and parts[2] == "summer_strategy":
+                option = msg.payload.decode().strip()
+                if heat_enabled():
+                    import logger
+                    apply_summer_strategy(option, logger.set_override, journal=_event_journal())
+                    _publish_summer_strategy(client)   # okänt alternativ: väljaren hoppar tillbaka
+                else:                                  # kvarbliven väljare utan pump: avvisa med orsak, tyst aldrig
+                    journal_command("Värme: sommarstrategi", option, accepted=False,
+                                    reason="värmepumpen är inte påslagen i installationen")
                 return
             if len(parts) == 4 and parts[1] == "select" and parts[2].startswith("ev_"):
                 cid = parts[2][3:]
@@ -475,4 +537,5 @@ def publish(entities: dict) -> bool:
     _publish_car_states(c)
     _publish_away(c)
     _publish_heat(c)
+    _publish_summer_strategy(c)
     return True

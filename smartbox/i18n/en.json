@@ -3530,5 +3530,12 @@
  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "The test orders the highest allowed power for five minutes in each direction, pauses car charging and stays within the main fuse. The discharge goes to the grid. The plan counts on # % of the measured value for seven days. The automatic nightly test is off by default.",
  "Det automatiska provet hoppas över när den uppmätta effekten redan når taket (max_power_w i house_config.yaml).": "The automatic test is skipped when the measured power already reaches the cap (max_power_w in house_config.yaml).",
  "Slå på styrning av batteriet först (battery: control: styr). Provet skickar riktiga kommandon.": "Turn on battery control first (battery: control: styr). The test sends real commands.",
- "Urladdning": "Discharging"
+ "Urladdning": "Discharging",
+ "Värme: sommarstrategi": "Heating: summer strategy",
+ "Sommarstrategi": "Summer strategy",
+ "Endast varmvatten": "Hot water only",
+ "Sänkt värmestopp": "Lowered heat stop",
+ "okänd strategi": "unknown strategy",
+ "värmepumpen är inte påslagen i installationen": "the heat pump is not enabled in the installation",
+ "Styr pumpen när det är sommar: endast varmvatten, sänkt värmestopp med Auto kvar, eller av (rör ingenting).": "Controls the pump in summer: hot water only, a lowered heat stop with Auto kept, or off (touches nothing)."
 }

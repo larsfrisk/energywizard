@@ -3530,5 +3530,12 @@
  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "Test nařídí nejvyšší povolený výkon na pět minut v každém směru, pozastaví nabíjení auta a drží se v rámci hlavní pojistky. Vybíjení jde do sítě. Plán počítá s # % naměřené hodnoty po dobu sedmi dnů. Automatický noční test je ve výchozím stavu vypnutý.",
  "Det automatiska provet hoppas över när den uppmätta effekten redan når taket (max_power_w i house_config.yaml).": "Automatický test se přeskočí, když naměřený výkon již dosahuje stropu (max_power_w v house_config.yaml).",
  "Slå på styrning av batteriet först (battery: control: styr). Provet skickar riktiga kommandon.": "Nejprve zapněte řízení baterie (battery: control: styr). Test posílá skutečné příkazy.",
- "Urladdning": "Vybíjení"
+ "Urladdning": "Vybíjení",
+ "Värme: sommarstrategi": "Vytápění: letní strategie",
+ "Sommarstrategi": "Letní strategie",
+ "Endast varmvatten": "Pouze teplá voda",
+ "Sänkt värmestopp": "Snížená teplota zastavení vytápění",
+ "okänd strategi": "neznámá strategie",
+ "värmepumpen är inte påslagen i installationen": "tepelné čerpadlo není v instalaci zapnuté",
+ "Styr pumpen när det är sommar: endast varmvatten, sänkt värmestopp med Auto kvar, eller av (rör ingenting).": "Řídí čerpadlo v létě: pouze teplá voda, snížená teplota zastavení vytápění se zachovaným režimem Auto, nebo vypnuto (ničeho se nedotýká)."
 }
