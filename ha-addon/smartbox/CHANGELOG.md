@@ -2,6 +2,93 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.242 (2026-12-09)
+- **Smarta kontakter: sparhistorik per dygn (#217).** Statuskortet under Inställningar visar nu uppskattad besparing för idag, denna vecka, denna månad och totalt, fördelat på kontakt och orsak (högt pris, standby, frånvaro), med senaste 14 dagarna. Historiken börjar samlas när den här versionen körs; äldre besparing var aldrig sparad. Vyn är fortfarande bara läsning och styr ingen kontakt.
+- **Sommarstrategi på Värme-kortet (#557).** Med MQTT påslaget och en påslagen värmepump får Home Assistant väljaren `select.energywizard_summer_strategy` (Endast varmvatten, Sänkt värmestopp, Av), och Värme-kortet visar den som knappar. Kommandot sätter samma inställning som motorn läser och journalförs i Historik, även när det avvisas.
+
+## 1.2.241 (2026-12-09)
+- **Smarta kontakter: sparhistorik per dygn (#217).** Statuskortet under Inställningar visar nu uppskattad besparing för idag, denna vecka, denna månad och totalt, fördelat på kontakt och orsak (högt pris, standby, frånvaro), med senaste 14 dagarna. Historiken börjar samlas när den här versionen körs; äldre besparing var aldrig sparad. Vyn är fortfarande bara läsning och styr ingen kontakt.
+
+## 1.2.240 (2026-12-09)
+- **Batteriet flip-floppar inte längre mot effekttaket (#491).** När timbudgeten var nådd laddade batteriet ur med full effekt, vilket släckte peak-regeln så fort lasten sjönk (t.ex. när värmepumpen stannade) och planen laddade tillbaka direkt - upp till 39 riktningsvändningar i timmen. Nu dimensioneras urladdningen mot husets behov med lite import kvar, och planerad nätladdning pausas under peak-timmen i stället för att pendla mot den. Laddning från solöverskott påverkas inte.
+
+## 1.2.239 (2026-12-09)
+- **Batteriets effekttest.** Under Inställningar finns en ny ruta "Batteriets effekt" med knappen "Starta batteriprov nu". Provet beställer största tillåtna effekt i fem minuter åt vardera håll (ladda och ladda ur mot nätet), pausar billaddningen och håller sig inom huvudsäkringen (import vid laddning, export vid urladdning, räknat på fasströmmarna). Det kan också köras automatiskt varje natt kl 23:00 (av som standard - slå på det i samma ruta, där tiden också ställs) när batteriet är styrt, men hoppas över när den uppmätta effekten redan når taket (`max_power_w`). Batteriplanen räknar med 90 % av den uppmätta effekten i sju dygn, och hela värdet visas som tillgänglig effekt. Batteriet lämnas alltid tillbaka till auto, även efter en omstart mitt i.
+
+## 1.2.238 (2026-12-08)
+- **Thermia-skrivfel klassas rätt (#660).** När Husdata-gatewayen inte gick att nå kunde felet dyka upp som programfel i loggen. Nu är anslutningsfel, uteblivet svar och upptagen pump driftvarningar, medan pumpens egen avvisning av ett värde fortfarande visas som fel med felkod - utan onödiga omförsök.
+
+## 1.2.237 (2026-12-08)
+- **Databasfrågor kan inte längre hänga motorn (#723, #730-#733, #737, #738).** En fråga som väntade på ett lås eller själv gick i minuter blockerade huvudloopen utan tidsgräns. Nu ger låsväntan fel efter 5 sekunder och varje fråga har ett tak på 5 minuter, och schemaläsningarna säkrar tabellerna en gång i stället för vid varje läsning.
+- **Färre falska stilleståndslarm (#723, #728, #730-#733, #737-#740, #742, #743).** Efter att datorn sovit, containern pausats eller klockan hoppat rapporterades motorn som stillastående på en slumpmässig rad fast den bara höll på att avsluta ett långt varv. Vakttråden mäter nu stilleståndet med den monotona klockan, så ett riktigt stillestånd fortfarande syns men uppvaknanden inte längre larmar.
+
+## 1.2.236 (2026-12-08)
+- **Husbatteriets laddnivå visar när den lästes (#469).** Skiljer sig nivån från Home Assistant syns nu om värdet är gammalt, med en hint om att en annan sensor kan vara vald i installationen.
+- **Sol utan solceller (#734).** Ett hus utan paneler fick en påhittad solprognos och texten "Sol väntas (19 kWh)". Nu räknas ingen solel utan solceller (prognos, logg och batteriplan), och värmetexten säger vad som menas: soligt väder värmer huset genom fönstren. Varmvattenkortet förklarar också varför laddnivån saknas i stället för att visa "Laddas till –°C".
+- **HA-korten och Marknadsplatsen (#736).** Dokumentationen anvisade Marknadsplatsen (HA 2026.11+) för korten, men den vägrar det här arkivet eftersom det också innehåller EnergyWizard-appen. Nu står det rakt ut, med manuell installation som väg tills korten får ett eget arkiv.
+
+## 1.2.235 (2026-12-08)
+- **Smarta kontakter syns i webben (#217).** Inställningar visar nu ett kort med status och uppskattad besparing för inskrivna smarta kontakter: vilka EnergyWizard håller avstängda och varför (pris, standby eller frånvaro), trösklarna och undviken energi sedan motorstart. Kortet är bara läsning och styr ingenting; inskrivning sker fortfarande i `house_config.yaml`.
+- **HA-kommandon journalförs (#557).** Varje kommando från Home Assistant via MQTT (bilens laddläge, Hemma/Borta, värme och brytarna) skrivs nu i Historik med källa, enhet och läge, även avvisade kommandon med orsaken.
+- **Visuell redigerare för HA-korten (#558).** Alla sex korten kan nu ställas in i Home Assistants gränssnitt (sensor, titel, språk och kortets egna val) i stället för bara YAML.
+- **Tillsatsen syns i "Dygnet timme för timme" (#587).** För pumpar som rapporterar elpatronen (Thermia via Husdata) markeras timmarna i värmepumpsbanan med steg 1, 2 eller 1+2, och tooltipen visar hur många minuter varje steg gick. Då syns direkt när det dyra hände. HGW visas inte, eftersom den inte läses.
+- **Batteriets laddnivå i "Dygnet timme för timme" (#750).** En grön linje på egen %-axel visar uppmätt laddnivå bakåt och batteriplanens nivå framåt (streckad), så det syns direkt om planen hinner ladda klart före en prishöjning. Hus utan batteri eller laddnivå ser ingen kurva.
+- **SAJ: batteriet syns även när BMS-blocket bara svarar nollor.** På vissa SAJ-växelriktare (sett på H2 och HS3)
+  svarar batteriets BMS-register bara med nollor, så drivrutinen trodde att det inte fanns något batteri. Nu läses
+  batterinivå, spänning och ström från växelriktarens egen batterimätning i stället. Anläggningar utan batteri
+  påverkas inte. SAJ HS3 finns nu med bland de testade modellerna (läsning verifierad, styrning fortfarande av).
+
+## 1.2.234 (2026-12-08)
+- **Värmepumpen visas aldrig dra mer än huset (#751).** Översikten kunde stundtals visa pumpen dra mer el än elnätet levererade, eftersom nätet är ett minutsnitt medan pumpens effekt är momentan eller uppskattad. Nu begränsas pumpens visade effekt till husets totala förbrukning och märks som uppskattad när den begränsas.
+- **Driftläget visar inte längre mer än 24 timmar (#752).** Förklaringstexten under driftlägesremsan kunde visa till exempel "Värme 24 h 10 min" för senaste dygnet, eftersom fönstret gav 145 tiominutersrutor. Nu behålls bara de senaste 144 rutorna, så tiderna ryms inom dygnet.
+
+## 1.2.233 (2026-12-08)
+- **Batteriplanen laddar i billigaste kvartarna igen (#749).** Planeraren värderade energin avrundad till närmaste nivåsteg, så laddning kunde hamna där avrundningen råkade ge gratis energi i stället för där elen var billigast. Nu värderas den exakta energin mellan stegen, och den beräknade besparingen räknar med samma energi. Säkringsskydd och kommandon är oförändrade.
+
+## 1.2.232 (2026-12-08)
+- **Utan värmepump visas inga värmebeslut.** Har installationen ingen värmepump visar översikten inte längre
+  "Värmepump: Anti-Short-Cycle …" eller ett Varmvatten-block, och Planen framåt och planklockan visar inte
+  "Värmen sänks" eller "Värmen sänkt". Inget av det skickades till någon pump, men texterna såg ut som om det
+  hände. En tom plan när morgondagens priser redan finns säger nu "Inget planerat."
+
+## 1.2.231 (2026-12-08)
+- **SAJ: batteriet syns även när BMS-blocket bara svarar nollor.** På vissa SAJ-växelriktare (sett på H2 och HS3)
+  svarar batteriets BMS-register bara med nollor, så drivrutinen trodde att det inte fanns något batteri. Nu läses
+  batterinivå, spänning och ström från växelriktarens egen batterimätning i stället. Anläggningar utan batteri
+  påverkas inte. SAJ HS3 finns nu med bland de testade modellerna (läsning verifierad, styrning fortfarande av).
+
+## 1.2.230 (2026-12-08)
+- **HA-kommandon journalförs (#557).** Varje kommando från Home Assistant via MQTT (bilens laddläge, Hemma/Borta, värme och brytarna) skrivs nu i Historik med källa, enhet och läge, även avvisade kommandon med orsaken.
+- **Visuell redigerare för HA-korten (#558).** Alla sex korten kan nu ställas in i Home Assistants gränssnitt (sensor, titel, språk och kortets egna val) i stället för bara YAML.
+
+## 1.2.229 (2026-12-08)
+- **Smarta kontakter syns i webben (#217).** Inställningar visar nu ett kort med status och uppskattad besparing för inskrivna smarta kontakter: vilka EnergyWizard håller avstängda och varför (pris, standby eller frånvaro), trösklarna och undviken energi sedan motorstart. Kortet är bara läsning och styr ingenting; inskrivning sker fortfarande i `house_config.yaml`.
+
+## 1.2.228 (2026-12-08)
+- **Delade lästjänster och installationens egen tidszon.** Besparingen, energiflödet och planklockan räknas nu på ett ställe som webben, mobilappen och Core-API:t delar, och Core-API:t publicerar även besparing och flöde. Tider räknas i elprisområdets tidszon i stället för alltid svensk tid, vilket rättar klockslag för installationer utanför Sverige. Huvudloopen är uppdelad i mindre funktioner, utan ändrat beteende.
+
+## 1.2.227 (2026-12-08)
+- **"Just nu" visar watt i varje ruta.** Värmepump, varmvatten, spabad och bilar visar alltid vad de drar som stor siffra. Temperatur och laddnivå står i hörnet och tillsatsen på statusraden. Text som inte ryms blir mindre i stället för att klämmas ihop med grannen (förut stod "ingen tillsats" och "vilar" ihop i pumprutan, utan effekt). Varmvattnet visar pumpens el när den gör varmvatten, annars 0 W.
+- **Webben, appen och tillägget svarar igen efter en ny bild.** opentelemetry-api 1.46.0 (släppt 2026-12-04) gick inte ihop med fastapi 0.165.1, så varje sida gav fel 500. Versionen är låst under 1.46 tills fastapi är uppdaterad.
+
+## 1.2.226 (2026-12-08)
+- **Varmvatten och spabad räknar på det du faktiskt betalar.** AI Dusch, varmvatten-ML och spabadets schema jämför nu spotpris plus tidstariff, som värmepumpen och elbilen redan gör. Spabadet undviker effekttariffens höglasttid när effektvakten är på.
+- **Varmvatten-ML ser över midnatt.** När morgondagens priser är publicerade väntar den på nattens billigaste kvartar inför morgonduschen i stället för att fylla tanken på kvällen.
+- **Spabadet räknar med prognosens utetemperatur.** Uppvärmningstiden beräknas med den prognostiserade temperaturen för varje kvart, så badet hinner bli varmt även en kall natt efter en varm dag.
+- **Sparat genom tajmning räknar med tidstariffen.** Besparingen och Pris och komfort-kortet jämför nu spotpris plus tidstariff, samma pris som styrningen använder, så att flyttad förbrukning från dyra tariffimmar syns.
+- **Prisgränserna skalas efter valuta.** Gränsen för billig dag, hysteresen, kylningstillägget och elbilens poängvikter var kalibrerade i kronor. I euro, tjeckiska kronor och andra valutor räknas de nu om, så att en vanlig dag i euro inte längre klassas som billig. I SEK är allt som förut.
+
+## 1.2.225 (2026-12-08)
+- **Kompressorlåset kör inte längre över bortaläge, sommarstopp, överhettningsskydd och kallhus-räddning.** Låset hindrar fortfarande att läget växlar fram och tillbaka, men börvärdet som reglerna valt står kvar, och ett överordnat läge får igenom sitt läge direkt i stället för efter 45–60 minuter.
+- **Kallhus-räddningen rampar i stället för att hoppa.** När huset är kallt höjs börvärdet med snabbrampen (dubbla steget) och inte över pumpens inlärda kapacitetstak när elen kostar, så att elpatronen inte drar igång i onödan. Aldrig under komfortgolvet.
+
+## 1.2.224 (2026-12-08)
+- **Pris och komfort i Ekonomivyn.** Ett nytt kort visar betalt snittpris mot dygnsmedel och ett vanligt hushåll, sida vid sida med tid i komfortbandet, tid under golvet och över taket, varmvatten under 40 °C och elpatron i dyr el. För de senaste 7 och 30 dygnen och de 30 dygnen före dem, så att en ändring i styrningen syns som före och efter.
+
+## 1.2.223 (2026-12-07)
+- **Svaret på en loggbegäran visar bara fasta felmeddelanden (kodskanning #39).** När ägaren svarar på en begäran om den fullständiga loggen får webbläsaren aldrig undantagets egen text, bara "Ingen begäran väntar", "Ogiltigt svar" eller ett allmänt fel.
+- **NIBE visar varmvatten som varmvatten (#724).** Den lokala drivrutinen läser driftprioriteten. När pumpen laddar varmvatten visas den uppmätta eleffekten på varmvattenkortet, och driftläge och värmemodell får samma uppmätta status.
+
 ## 1.2.222 (2026-12-04)
 - **NIBE: värme, varmvatten och aktuell effekt (#644).** En NIBE i Home Assistant som har driftprioritering och momentan effekt visar på värmepumpssidan vilket läge som går, effekten just nu och hur många kWh som gått till värme, varmvatten och övrigt idag. Under 100 W räknas som övrigt. Nästa skanning kopplar givarna. En pump som redan är sparad får samma uppdelning när `duty` och `power_w` står under värmepumpens entiteter.
 

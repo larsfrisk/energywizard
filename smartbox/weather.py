@@ -302,8 +302,10 @@ def sunny_verdict(forecast_kwh, clear_kwh):
 
 
 def sun_outlook(start, hours):
-    """{'kwh', 'clear_kwh', 'sunny'} för solcellerna de kommande timmarna (väderprognos mot klarväder).
-    Solcellerna är husets bästa mått på solinstrålning: soligt för panelerna = sol genom fönstren också."""
+    """{'kwh', 'clear_kwh', 'sunny'} för solskenet de kommande timmarna (väderprognos mot klarväder).
+    Det här är solinstrålning, inte solel: den värmer huset genom fönstren även utan solceller (#734),
+    så 'sunny' gäller alla hus. kwh är modellens mått på instrålningen och ska inte visas som
+    väntad elproduktion för ett hus utan paneler."""
     profile = learning.get_solar_profile()
     kwh = clear = 0.0
     h0 = start.replace(minute=0, second=0, microsecond=0)

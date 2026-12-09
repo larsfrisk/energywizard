@@ -1,0 +1,1 @@
+- Återställt allt som oavsiktligt försvann i 1e5a188 (drivrutiner v0.2.5, LoopStall-, lås- och solnet-fixar, batteriprov, HGW, sommarstrategi, kontaktshistorik m.m.); kontraktens API-version 1.2.0 behållen.

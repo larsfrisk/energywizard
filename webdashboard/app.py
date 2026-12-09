@@ -407,8 +407,7 @@ async def api_heat_feedback():
     """Rumsåterkoppling för värmepumpen (gpm.py Prio 5b): av / skugga / på."""
     st = ew_settings.load()
     return {"mode": st.get("heat_feedback") or "av", "min_sp": st.get("heat_feedback_min_sp"), "max_sp": st.get("heat_feedback_max_sp"),
-            "lead_min": st.get("heat_lead_minutes"), "lead_up_min": st.get("heat_lead_up_minutes"),
-            "glide_hours": st.get("heat_glide_hours")}
+            "lead_min": st.get("heat_lead_minutes"), "lead_up_min": st.get("heat_lead_up_minutes")}
 
 
 @app.post("/api/heat-feedback")
@@ -448,18 +447,6 @@ async def api_heat_feedback_save(request: Request):
             if not 0.0 <= v <= 240.0:
                 return JSONResponse({"detail": "Ledtiden ska vara 0–240 minuter"}, status_code=400)
             upd[key] = v
-    if "glide_hours" in body:                                    # timmar för mjuk glidning, 0–12 (tomt = standard 3 h)
-        v = body["glide_hours"]
-        if v in (None, ""):
-            upd["heat_glide_hours"] = None
-        else:
-            try:
-                v = float(v)
-            except (TypeError, ValueError):
-                return JSONResponse({"detail": "Glidtiden ska vara ett tal"}, status_code=400)
-            if not 0.0 <= v <= 12.0:
-                return JSONResponse({"detail": "Glidtiden ska vara 0–12 timmar"}, status_code=400)
-            upd["heat_glide_hours"] = v
     lo, hi = upd.get("heat_feedback_min_sp", ew_settings.get("heat_feedback_min_sp")), upd.get("heat_feedback_max_sp", ew_settings.get("heat_feedback_max_sp"))
     if lo is not None and hi is not None and lo > hi:
         return JSONResponse({"detail": "Lägsta börvärdet kan inte vara högre än högsta"}, status_code=400)
@@ -482,6 +469,81 @@ async def api_battery_plan_settings():
             "allow_export": st.get("battery_allow_export", bs.get("allow_export", True)) is not False,
             "support_arbitrage": st.get("battery_support_arbitrage") is True,
             "styles": list(battery_plan.PLAN_STYLES), "has_battery": bs.get("control", "av") != "av"}
+
+
+@app.get("/api/battery-power-test")
+async def api_battery_power_test():
+    """Batteriets effekttest (smartbox/battery_power_test.py): senaste uppmätta effekt, förlopp och om det nattliga provet är på.
+    Motorn skriver förloppet i överstyrningen battery_power_test_status; webben läser bara."""
+    import json as _json
+    import battery_power_test as bpt
+    st = ew_settings.load()
+    try:
+        bs = house_config.battery_settings(house_config.load_house_config(HOUSE_CONFIG_FILE))
+    except Exception:
+        bs = {}
+    with ENGINE.connect() as c:
+        ov = _overrides(c, (bpt.OVERRIDE_STATUS, bpt.OVERRIDE_REQ))
+    try:
+        status = _json.loads(ov.get(bpt.OVERRIDE_STATUS) or "null")
+    except ValueError:
+        status = None
+    req = ov.get(bpt.OVERRIDE_REQ)
+    result = st.get(bpt.SETTING_RESULT) or {}
+    return {"has_battery": bs.get("control", "av") != "av", "can_run": bs.get("control") == "styr",
+            "enabled": bpt.enabled(st), "time": st.get(bpt.SETTING_TIME) or bpt.DEFAULT_TIME,
+            "max_w": bpt.max_w_by(bs), "result": {k: result.get(k) for k in ("charge", "discharge")},
+            "valid_w": {k: bpt.measured_w(result, k) for k in ("charge", "discharge")},
+            "status": status, "requested": bool(req) and str(req).lower() != "false"}
+
+
+@app.post("/api/battery-power-test/start")
+async def api_battery_power_test_start(request: Request):
+    """Begär provet nu (bara ägaren, med uttrycklig bekräftelse). Motorn startar det inom några sekunder."""
+    import json as _json
+    import battery_power_test as bpt
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren kan starta batteriprovet"}, status_code=403)
+    body = await request.json()
+    if body.get("confirm") is not True:
+        return JSONResponse({"detail": "Bekräfta att provet får ladda och ladda ur batteriet"}, status_code=400)
+    with ENGINE.begin() as c:
+        cur = _overrides(c, (bpt.OVERRIDE_STATUS,))
+        try:
+            running = (_json.loads(cur.get(bpt.OVERRIDE_STATUS) or "null") or {}).get("state") == "running"
+        except ValueError:
+            running = False
+        if running:
+            return JSONResponse({"detail": "Ett prov pågår redan"}, status_code=409)
+        c.execute(text("INSERT INTO overrides (device, mode) VALUES (:d, :m) ON CONFLICT (device) DO UPDATE SET mode = :m, updated_at = now()"),
+                  {"d": bpt.OVERRIDE_REQ, "m": "true"})
+        c.execute(text("DELETE FROM overrides WHERE device = :d"), {"d": bpt.OVERRIDE_STATUS})
+    return {"ok": True, "message": "Provet startar inom några sekunder."}
+
+
+@app.post("/api/battery-power-test/settings")
+async def api_battery_power_test_settings(request: Request):
+    import battery_power_test as bpt
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren kan ändra batteriprovet"}, status_code=403)
+    body = await request.json()
+    upd = {}
+    if "enabled" in body:
+        if type(body["enabled"]) is not bool:
+            return JSONResponse({"detail": "Ogiltigt värde"}, status_code=400)
+        upd[bpt.SETTING_ENABLED] = body["enabled"]
+    if "time" in body:
+        try:
+            hh, mm = str(body["time"]).split(":")
+            assert 0 <= int(hh) <= 23 and 0 <= int(mm) <= 59
+        except (ValueError, AssertionError):
+            return JSONResponse({"detail": "Ogiltig tid, skriv HH:MM"}, status_code=400)
+        upd[bpt.SETTING_TIME] = f"{int(hh):02d}:{int(mm):02d}"
+    if upd:
+        ew_settings.update(**upd)
+    return {"ok": True}
 
 
 @app.post("/api/battery-plan-settings")
@@ -815,8 +877,11 @@ async def api_support_request(request: Request):
         cfg = {}
     try:
         return telemetry.answer_log_request(cfg, str(body.get("decision") or ""))
-    except ValueError as e:
-        return JSONResponse({"error": str(e)}, status_code=409)
+    # Fasta texter: undantagets egen text skickas aldrig till webbläsaren (CodeQL py/stack-trace-exposure).
+    except telemetry.NoPendingLogRequest:
+        return JSONResponse({"error": "Ingen begäran väntar"}, status_code=409)
+    except telemetry.InvalidLogDecision:
+        return JSONResponse({"error": "Ogiltigt svar"}, status_code=409)
     except Exception:
         return JSONResponse({"error": "Kunde inte svara på begäran"}, status_code=502)
 
@@ -935,6 +1000,42 @@ def api_hot_water_control_status(request: Request):
         return {"ok": True, "enabled": True, "status": status}
     except Exception:
         return {"ok": True, "enabled": True, "status": unknown}
+
+
+@app.get("/api/smart-plug-status")
+def api_smart_plug_status(request: Request):
+    """#217: read-only status/besparing för inskrivna smarta kontakter (smartbox/smart_plug_status.py).
+
+    Bara ägaren: entitetsnamn och trösklar är husets egna inställningar.
+    Kortet visas bara när policyn faktiskt har inskrivna enheter; en ogiltig
+    konfiguration stänger policyn (se loggen) och räknas som avstängd här.
+    """
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    import smart_plug_history
+    import smart_plug_status
+    import smart_plugs
+    unknown = {"state": "unknown", "fresh": False, "shadow": False, "devices": [],
+               "totals": {"devices": 0, "held_off": 0, "paused": 0,
+                          "avoided_kwh": 0.0, "avoided_money": 0.0}}
+    no_history = smart_plug_history.empty()
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE).get("smart_plugs")
+    except Exception:
+        return {"ok": True, "enabled": None, "status": unknown, "history": no_history}
+    try:
+        enabled = bool(smart_plugs.Controller(cfg).devices)
+    except Exception:
+        enabled = False
+    if not enabled:
+        return {"ok": True, "enabled": False, "status": unknown, "history": no_history}
+    try:
+        with ENGINE.connect() as connection:
+            status = smart_plug_status.read(connection)
+            history = smart_plug_history.read(connection)
+        return {"ok": True, "enabled": True, "status": status, "history": history}
+    except Exception:
+        return {"ok": True, "enabled": True, "status": unknown, "history": no_history}
 
 
 @app.get("/api/control-journal")
@@ -1679,6 +1780,19 @@ async def api_car():
             "plan_prices": [{"t": t.astimezone(tz).replace(tzinfo=None).isoformat(), "p": float(p)} for t, p in plan_prices if p is not None]}
 
 
+def _battery_soc_age_min(row, now=None):
+    """Minuter sedan batterivärdet i raden lästes (#469). Visas bredvid laddnivån så ett gammalt
+    värde inte ser aktuellt ut: motorn loggar varje minut, så >10 min betyder att något stannat
+    (eller att sensorn i installationen inte är den man tittar på i HA)."""
+    from datetime import datetime, timezone
+    ts = row.get("timestamp")
+    if ts is None:
+        return None
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=timezone.utc)
+    return max(0.0, ((now or datetime.now(timezone.utc)) - ts).total_seconds() / 60.0)
+
+
 @app.get("/api/solar")
 async def api_solar():
     """Solceller-sidan: produktion, dagens energi, exportgräns och husbatteriet - allt
@@ -1698,6 +1812,8 @@ async def api_solar():
             "solar_today_kwh": _n(row.get("solar_today_kwh")) if row.get("solar_today_kwh") is not None else _n(pv_today),
             "solar_forecast_w": _n(row.get("solar_forecast_w")), "solar_limit_pct": _n(row.get("solar_limit_pct")),
             "inverter_status": row.get("inverter_status"), "battery_soc": _n(row.get("battery_soc")),
+            "battery_soc_at": str(row.get("sthlm_time") or "")[:16] or None,
+            "battery_soc_age_min": _battery_soc_age_min(row),
             "battery_power_w": _n(row.get("battery_power_w")), "net_power_w": _n(row.get("net_power")),
             "price": _n(row.get("price")), "price_24h": price_24h,
             "auto_export": auto, "ai_limit": auto and price_now is not None and price_now < 0,
@@ -1730,6 +1846,15 @@ async def api_economy():
         everything, _benefit = savings.cached(c, today)          # bakgrundstråd: blockerar inte sidan
         everything_money = savings.money_cached()               # fylls av samma tråd; None tills den är klar (då visas ingen period "Totalt")
         long_money, long_timing = savings.history_cached()      # fylls av samma tråd; (None, None) tills den är klar
+        comfort = None
+        try:                                                    # Pris & komfort-facit: får aldrig stoppa resten av sidan
+            import comfort_scorecard
+            band = c.execute(text("SELECT indoor_min, indoor_max FROM system_settings WHERE id = 1")).fetchone()
+            lo = float(band[0]) if band and band[0] is not None else 19.0
+            hi = float(band[1]) if band and band[1] is not None else 22.5
+            comfort = comfort_scorecard.cached(c, today, lo, hi)
+        except Exception as e:
+            print(f"Pris & komfort kunde inte räknas: {e}")
     span = savings.price_span(today_prices)
     spot, buy = span["spot"], span["buy"]
     settings = nordpool.cost_settings()
@@ -1741,7 +1866,8 @@ async def api_economy():
             "electricity_support_area": eligible_area(settings, now),
             "money": savings.money_periods(money, today, everything_money),
             "timing": savings.present_periods(savings.summarize_periods(timing, today, everything), today, settings, now),
-            "history": savings.present_history(savings.history_buckets(long_money, long_timing, today), today)}
+            "history": savings.present_history(savings.history_buckets(long_money, long_timing, today), today),
+            "comfort": comfort}
 
 
 @app.get("/api/economy/electricity-support")
@@ -2251,8 +2377,9 @@ async def api_consumption_year_history(request: Request):
 
 @app.get("/api/pump-modes")
 async def api_pump_modes(hours: int = 24):
-    """Värmepumpens driftläge per tiominuters ruta ur sensor_log: tillsats 2 > tillsats 1 > varmvatten > värme > övrigt > vilar.
+    """Värmepumpens driftläge per tiominuters ruta ur sensor_log: tillsats 2 > tillsats 1 > HGW > varmvatten > värme > övrigt > vilar.
     Tillsatsen kommer från Husdatas register för Add heat step 1/2 (Thermia Diplomat); saknas de visas inget tillsatsläge.
+    HGW (#587) visas bara när drivrutinen rapporterar hgw_running - registret är ännu inte kartlagt på hårdvara.
     #644: när pump_duty finns väljs värme, varmvatten eller övrigt efter den el som dragits i rutan."""
     hours = max(1, min(int(hours), 72))
     q = """SELECT (floor(extract(epoch FROM timestamp) / 600) * 600)::bigint t,
@@ -2265,7 +2392,8 @@ async def api_pump_modes(hours: int = 24):
                   coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'hot_water'), 0),
                   coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'other'), 0),
                   count(pump_duty),
-                  max(hotwater_valve * compressor_running), max(compressor_running), count(add_heat_1)
+                  max(hotwater_valve * compressor_running), max(compressor_running), count(add_heat_1),
+                  max(hgw_running), count(hgw_running)
            FROM sensor_log WHERE timestamp > now() - make_interval(hours => :h) GROUP BY 1 ORDER BY 1"""
     with ENGINE.connect() as c:
         try:
@@ -2280,11 +2408,12 @@ async def api_pump_modes(hours: int = 24):
                 c.rollback()
                 rows = [("plain", t, None, None, None, hw, comp, 0) for t, hw, comp, _ in
                         c.execute(text(q.format(aux="", n="0")), {"h": hours}).fetchall()]
-    out, have_add = [], False
+    out, have_add, have_hgw = [], False, False
     for row in rows:
         if row[0] == "duty":
-            _, t, a2, a1, pct, heat_w, hw_w, oth_w, n_duty, hw, comp, n_add = row
-            mode = pump_duty.slot_mode(a2, a1, heat_w, hw_w, oth_w, n_duty, hw, comp)
+            _, t, a2, a1, pct, heat_w, hw_w, oth_w, n_duty, hw, comp, n_add, hgw, n_hgw = row
+            mode = pump_duty.slot_mode(a2, a1, heat_w, hw_w, oth_w, n_duty, hw, comp, hgw=hgw)
+            have_hgw = have_hgw or bool(n_hgw)
         else:
             _, t, a2, a1, pct, hw, comp, n_add = row
             mode = pump_duty.slot_mode(a2, a1, 0, 0, 0, 0, hw, comp)
@@ -2305,7 +2434,7 @@ async def api_pump_modes(hours: int = 24):
                    "cost": round(float(r[3] or 0), 0), "since": r[4].isoformat()}
     except Exception:
         aux = None
-    return {"ok": True, "hours": hours, "step_s": 600, "has_aux": have_add, "slots": out, "aux_week": aux}
+    return {"ok": True, "hours": hours, "step_s": 600, "has_aux": have_add, "has_hgw": have_hgw, "slots": pump_duty.trim_slots(out, hours), "aux_week": aux}  # #752: max 144 rutor/24 h
 
 
 @app.get("/api/spa")

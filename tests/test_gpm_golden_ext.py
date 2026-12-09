@@ -17,6 +17,20 @@ FIX = os.path.join(os.path.dirname(__file__), "fixtures", "gpm_golden_ext.json.g
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _normaliserad_solrad(step):
+    """#734 (2026-12-08, avsiktlig ändring): solraden säger nu "Soligt väder väntas och solen värmer huset genom
+    fönstren, så lagrar 0,5 °C mindre." i stället för "Sol väntas (X kWh), lagrar 0,5 °C mindre." - ingen påhittad
+    solel för hus utan solceller. Facit gjordes före det, så båda formuleringarna jämförs i gemensam form; resten
+    av raden och allt annat måste stämma exakt."""
+    import re
+    if not isinstance(step.get("log"), list):
+        return step
+    out = dict(step)
+    out["log"] = [re.sub(r" (?:Sol väntas \(-?[\d.]+ kWh\), lagrar|Soligt väder väntas och solen värmer huset genom fönstren, så lagrar) 0,5 °C mindre\.$",
+                         " Sol väntas, lagrar 0,5 °C mindre.", l) if isinstance(l, str) else l for l in step["log"]]
+    return out
+
+
 @pytest.fixture(scope="module")
 def decisions():
     return ext.run()
@@ -29,7 +43,8 @@ def test_the_decisions_are_exactly_the_recorded_ones(decisions):
     for si, (got_seq, want_seq) in enumerate(zip(decisions, want)):
         for k, (g, w) in enumerate(zip(got_seq, want_seq)):
             # Private space-heating metadata is covered by the lab threshold tests.
-            decision = {key: value for key, value in g.items() if key != "space_heat_price_high"}
+            decision = _normaliserad_solrad({key: value for key, value in g.items() if key != "space_heat_price_high"})
+            w = _normaliserad_solrad(w)
             assert decision == w, f"scenario {si} steg {k}: {sorted(set(decision) ^ set(w)) or [x for x in decision if decision[x] != w.get(x)][:3]}"
 
 
