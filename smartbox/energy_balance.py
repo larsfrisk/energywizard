@@ -10,11 +10,15 @@ def plausible_battery_w(power_w, max_power_w=None) -> float:
     return 0.0 if abs(power_w) > limit else float(power_w)
 
 
-def pv_floor_from_export(raw_pv_w, grid_net_w, battery_w) -> float:
+def pv_floor_from_export(raw_pv_w, grid_net_w, battery_w, sun_up=True) -> float:
     """Solproduktionen kan aldrig vara mindre än den export solen står för (fryst solgivare, t.ex. SolarEdge).
     grid_net_w: + = köper, - = säljer. battery_w: + = laddar. Ett batteri som laddar ur och säljer står för en del av
-    exporten, och den delen är inte sol (#175: 7,7 kW "sol" i mörker när batteriet sålde 7,7 kW)."""
+    exporten, och den delen är inte sol (#175: 7,7 kW "sol" i mörker när batteriet sålde 7,7 kW).
+    sun_up=False (solen under horisonten): ingen sol kan finnas, så golvet gäller inte. En liten export i mörkret
+    (mätbrus eller en post som släpar efter när batteriet nyss slutat ladda ur) blev annars "Sol producerar 113 W"."""
     raw = raw_pv_w or 0.0
+    if not sun_up:
+        return raw
     export_from_sun = max(0.0, -(grid_net_w or 0.0) - max(0.0, -(battery_w or 0.0)))
     return max(raw, export_from_sun)
 
