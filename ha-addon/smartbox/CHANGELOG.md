@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.239 (2026-12-09)
+- **Batteriets effekttest.** Under Inställningar finns en ny ruta "Batteriets effekt" med knappen "Starta batteriprov nu". Provet beställer största tillåtna effekt i fem minuter åt vardera håll (ladda och ladda ur mot nätet), pausar billaddningen och håller sig inom huvudsäkringen (import vid laddning, export vid urladdning, räknat på fasströmmarna). Det kan också köras automatiskt varje natt kl 23:00 (av som standard - slå på det i samma ruta, där tiden också ställs) när batteriet är styrt, men hoppas över när den uppmätta effekten redan når taket (`max_power_w`). Batteriplanen räknar med 90 % av den uppmätta effekten i sju dygn, och hela värdet visas som tillgänglig effekt. Batteriet lämnas alltid tillbaka till auto, även efter en omstart mitt i.
+
 ## 1.2.238 (2026-12-08)
 - **Thermia-skrivfel klassas rätt (#660).** När Husdata-gatewayen inte gick att nå kunde felet dyka upp som programfel i loggen. Nu är anslutningsfel, uteblivet svar och upptagen pump driftvarningar, medan pumpens egen avvisning av ett värde fortfarande visas som fel med felkod - utan onödiga omförsök.
 
