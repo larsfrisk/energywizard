@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.240 (2026-12-09)
+- **Batteriet flip-floppar inte längre mot effekttaket (#491).** När timbudgeten var nådd laddade batteriet ur med full effekt, vilket släckte peak-regeln så fort lasten sjönk (t.ex. när värmepumpen stannade) och planen laddade tillbaka direkt - upp till 39 riktningsvändningar i timmen. Nu dimensioneras urladdningen mot husets behov med lite import kvar, och planerad nätladdning pausas under peak-timmen i stället för att pendla mot den. Laddning från solöverskott påverkas inte.
+
 ## 1.2.239 (2026-12-09)
 - **Batteriets effekttest.** Under Inställningar finns en ny ruta "Batteriets effekt" med knappen "Starta batteriprov nu". Provet beställer största tillåtna effekt i fem minuter åt vardera håll (ladda och ladda ur mot nätet), pausar billaddningen och håller sig inom huvudsäkringen (import vid laddning, export vid urladdning, räknat på fasströmmarna). Det kan också köras automatiskt varje natt kl 23:00 (av som standard - slå på det i samma ruta, där tiden också ställs) när batteriet är styrt, men hoppas över när den uppmätta effekten redan når taket (`max_power_w`). Batteriplanen räknar med 90 % av den uppmätta effekten i sju dygn, och hela värdet visas som tillgänglig effekt. Batteriet lämnas alltid tillbaka till auto, även efter en omstart mitt i.
 
