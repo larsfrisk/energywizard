@@ -150,3 +150,21 @@ def test_flode_bilar_spa_batteri_och_varfor():
     assert not n["ev_nissan"]["active"]
     assert n["spabad"]["active"] and n["batteri"]["detail"] == "Laddar ur · 60 %"
     assert d["why"]["spabad"] == "Minuspris – värmer." and d["why"]["ev_tesla"] == "Laddar enligt schema."
+
+
+def test_hgw_i_varmepumpsbanan():
+    """#587: HGW (hetgasvarmvatten) som markering och text när drivrutinen rapporterar den.
+    Utan hgw_running (None, registret ej kartlagt) gissas ingen HGW."""
+    past = _past()
+    past[H0].update({"add_heat_1": 0.0, "add_heat_2": 0.0, "hgw_running": 0.5})
+    past[H0 - timedelta(hours=1)].update({"add_heat_1": 0.25, "add_heat_2": 0.0, "hgw_running": 0.5})
+    past[H0 - timedelta(hours=2)].update({"add_heat_1": 0.0, "add_heat_2": 0.0, "hgw_running": None})
+    d = build(NOW, past, {H0 + timedelta(hours=1): 0.5}, {}, {}, {})
+    i_now = d["hours"].index(H0.isoformat())
+    lane = next(l for l in d["lanes"] if l["key"] == "varmepump")
+    assert lane["marks"][i_now] == "HGW"
+    assert lane["text"][i_now] == "Kompressorn gick 30 min · HGW i 30 min"
+    assert lane["marks"][i_now - 1] == "1+HGW"
+    assert "HGW i 30 min" in lane["text"][i_now - 1]
+    assert lane["marks"][i_now - 2] is None and lane["text"][i_now - 2].endswith("ingen tillsats")
+    assert lane["marks"][i_now + 1] is None        # ingen HGW gissas framåt

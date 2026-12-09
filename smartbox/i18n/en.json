@@ -18,6 +18,8 @@
  "mål": "target",
  "spotpris {amount} {currency}/kWh": "spot price {amount} {currency}/kWh",
  "Tillsats 1": "Auxiliary heat 1",
+ "HGW (hetgas)": "HGW (hot gas)",
+ "HGW i # min": "HGW for # min",
  "Tillsats 2": "Auxiliary heat 2",
  "Tillsats visas bara för pumpar som rapporterar den (Thermia Diplomat via Husdata). Historiken börjar när funktionen kom.": "Auxiliary heat is shown only for heat pumps that report it (Thermia Diplomat via Husdata). History starts when this feature was enabled.",
  "När elpriset blir negativt får du betala för att sälja.": "When electricity prices turn negative, you pay to export.",

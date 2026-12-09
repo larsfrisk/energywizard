@@ -141,3 +141,13 @@ def test_remsan_rymmer_inte_mer_an_fonstret_752():
     assert trimmed[0]["t"] == 600 and trimmed[-1]["t"] == 144 * 600
     assert len(pump_duty.trim_slots(slots, 72)) == 145          # större fönster rörs inte
     assert pump_duty.trim_slots([], 24) == []
+
+
+def test_slot_mode_hgw():
+    """#587: HGW vinner över värme/varmvatten men inte över tillsats; utan rapporterad
+    hgw (0/None) ändras ingenting."""
+    assert pump_duty.slot_mode(0, 0, 100, 5000, 0, 10, 0, 1, hgw=1) == "hgw"
+    assert pump_duty.slot_mode(0, 1, 0, 0, 0, 0, 0, 1, hgw=1) == "aux1"
+    assert pump_duty.slot_mode(1, 1, 0, 0, 0, 0, 0, 1, hgw=1) == "aux2"
+    assert pump_duty.slot_mode(0, 0, 0, 0, 0, 0, 0, 1, hgw=None) == "heat"
+    assert pump_duty.slot_mode(0, 0, 0, 0, 0, 0, 0, 1) == "heat"

@@ -205,6 +205,7 @@ def init_log_db():
                         ADD COLUMN IF NOT EXISTS add_heat_1            SMALLINT,
                         ADD COLUMN IF NOT EXISTS add_heat_2            SMALLINT,
                         ADD COLUMN IF NOT EXISTS add_heat_pct          NUMERIC,
+                        ADD COLUMN IF NOT EXISTS hgw_running           SMALLINT,
                         ADD COLUMN IF NOT EXISTS power_consumption_w   NUMERIC,
                         ADD COLUMN IF NOT EXISTS accumulated_consumption_kwh NUMERIC,
                         ADD COLUMN IF NOT EXISTS active_mode           VARCHAR(50),
@@ -512,6 +513,9 @@ def log_status(
             "add_heat_1": p.get("add_heat_1"),
             "add_heat_2": p.get("add_heat_2"),
             "add_heat_pct": p.get("add_heat_pct"),
+            # HGW (hetgasvarmvatten, #587): drivrutinen rapporterar hgw_running 0/1 när registret är
+            # kartlagt på riktig hårdvara; tills dess saknas fältet och kolumnen blir NULL (okänt, inte av).
+            "hgw_running": (1 if p.get("hgw_running") else 0) if p.get("hgw_running") is not None else None,
             "power_consumption_w": p.get("power_consumption_w"),
             "accumulated_consumption_kwh": p.get("accumulated_consumption_kwh"),
             "active_mode": active_mode,
