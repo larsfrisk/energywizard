@@ -3583,5 +3583,6 @@
  "Ange ett enhetsnamn": "Enter a device name",
  "Kunde inte kopiera": "Could not copy",
  "Token hittades inte eller är redan återkallad": "Token not found or already revoked",
- "Mobil-API:t är inte tillgängligt i den här versionen": "The mobile API is not available in this version"
+ "Mobil-API:t är inte tillgängligt i den här versionen": "The mobile API is not available in this version",
+ "Öppna i Android-appen": "Open in the Android app"
 }

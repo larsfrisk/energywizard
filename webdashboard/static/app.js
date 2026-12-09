@@ -3190,9 +3190,17 @@ async function mountPairAndroid() {
         local_url: document.getElementById("pairlocal").value.trim(),
       }) });
       const box = document.getElementById("pairresult");
+      // På själva telefonen går QR-koden inte att skanna: visa en tryckbar
+      // länk med samma ewpair://v1-URI som QR-koden innehåller. Appen
+      // registrerar schemat som deep link (AndroidManifest). På dator
+      // utelämnas knappen, där är QR/kopiera rätt väg.
+      const openInApp = /Android/i.test(navigator.userAgent)
+        ? `<div style="margin-top:8px"><a class="icobtn" id="pairopen" href="${esc(res.pairing_uri)}">Öppna i Android-appen</a></div>`
+        : "";
       box.innerHTML = `
         <div style="display:inline-block;padding:12px;background:#fff;border-radius:12px" id="pairqr"></div>
         <div class="note" style="margin-top:8px"><b>Visas bara en gång</b> – skanna nu med EnergyWizard-appen.</div>
+        ${openInApp}
         <button class="icobtn" id="paircopy" style="margin-top:8px">Kopiera parningslänk</button>`;
       const svgDoc = new DOMParser().parseFromString(res.qr_svg, "image/svg+xml");
       document.getElementById("pairqr").appendChild(document.importNode(svgDoc.documentElement, true));
