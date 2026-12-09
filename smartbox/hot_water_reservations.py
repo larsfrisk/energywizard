@@ -14,6 +14,30 @@ def configuration(house):
     return {'background_kw': float(value)}
 
 
+def planned_window(runtime, house, now):
+    """Boostens planerade fönster {start, end, power_kw} (epoch) eller None.
+
+    Samma fönster som window() reserverar i batteriplanen, men utan krav på
+    reservations-opt-in: den gemensamma flexlastprognosen (#782) publicerar
+    varmvattenkvartarna så elbilen kan spridas runt dem. Ingen enhetsåtkomst;
+    ett osäkert ägt start/släpp förblir en reservation. Kräver den explicita
+    effektmodellen (comfort_policy.electrical_power_kw) - ingen effekt gissas."""
+    water = (house.get('heat_pump') or {}).get('hot_water_control') or {}
+    if water.get('enabled') is not True:
+        return None
+    cycle = runtime.controller.state if runtime.controller is not None else {}
+    if cycle.get('phase') not in {'planned', 'start_pending', 'active', 'release_pending'}:
+        return None
+    power = (water.get('comfort_policy') or {}).get('electrical_power_kw')
+    if type(power) not in (int, float) or not math.isfinite(power) or not 0 < power <= 30:
+        raise ValueError('Explicit hot-water electrical load model required')
+    start = max(float(cycle['start']), now)
+    end = min(float(cycle['end']), float(cycle['deadline']))
+    if cycle.get('attempted_at') is not None:
+        end = min(end, cycle['attempted_at'] + cycle['max_runtime_s'])
+    return {'start': start, 'end': end, 'power_kw': power} if start < end else None
+
+
 def window(runtime, house, now):
     """No device access. An uncertain owned start/release remains a reservation."""
     cfg = configuration(house)
@@ -22,20 +46,7 @@ def window(runtime, house, now):
     water = (house.get('heat_pump') or {}).get('hot_water_control') or {}
     if water.get('enabled') is not True:
         return None
-    result = {'background_kw': cfg['background_kw'], 'window': None}
-    cycle = runtime.controller.state if runtime.controller is not None else {}
-    if cycle.get('phase') not in {'planned', 'start_pending', 'active', 'release_pending'}:
-        return result
-    power = (water.get('comfort_policy') or {}).get('electrical_power_kw')
-    if type(power) not in (int, float) or not math.isfinite(power) or not 0 < power <= 30:
-        raise ValueError('Explicit hot-water electrical load model required')
-    start = max(float(cycle['start']), now)
-    end = min(float(cycle['end']), float(cycle['deadline']))
-    if cycle.get('attempted_at') is not None:
-        end = min(end, cycle['attempted_at'] + cycle['max_runtime_s'])
-    if start < end:
-        result['window'] = {'start': start, 'end': end, 'power_kw': power}
-    return result
+    return {'background_kw': cfg['background_kw'], 'window': planned_window(runtime, house, now)}
 
 
 def identity(reservation):

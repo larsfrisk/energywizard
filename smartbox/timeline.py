@@ -14,8 +14,8 @@ Grafen tar med hela den serien. FUTURE_CAP_H är bara ett tak mot en felaktig ti
                                 elbilarnas planerade laddning (ev_plan_slots) och batteriplanens
                                 laddnivå (battery_plan_slots.soc_pct, timmedelvärde).
 
-Spabadet har ingen plan framåt (det beslutas minut för minut) - de timmarna lämnas tomma
-hellre än gissade.
+Spabadets och varmvattenboostens planerade kvartar framåt kommer ur den gemensamma
+flexlastprognosen (#782, flex_plan_slots); saknas den lämnas timmarna tomma hellre än gissade.
 
 Laddboxarna i sensor_log heter ev_power_kw (Lite) och ev_carport_power_kw (Carport); de
 kopplas till bilnamn på samma sätt som resten av gränssnittet (CHARGER_CAR). build() är ren
@@ -79,11 +79,14 @@ def _soc(v):
 
 
 def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_ids=None, battery_plan=None,
-          car_names=None, has_spa=True, has_heat=True, battery_soc_plan=None):
+          car_names=None, has_spa=True, has_heat=True, battery_soc_plan=None, flex_plan=None):
     """now: tz-medveten. past: {timme: {'price','solar_kw','compressor','spa','ev': {car: kW},
     'battery_soc': %}}. future_prices/future_solar_kw: {timme: värde}.
     heat_modes: {timme: 'CHEAP'|'EXPENSIVE'|'COMFORT'}. ev_plan: {timme: {car: kWh}}.
-    battery_soc_plan: {timme: planerad laddnivå %}. Returnerar en dict för grafen."""
+    battery_soc_plan: {timme: planerad laddnivå %}.
+    flex_plan (#782): {timme: {'spa_share': andel av timmen, 'spa_kwh': kWh,
+    'hot_water_share': andel, 'hot_water_kwh': kWh}} ur flexlastprognosen.
+    Returnerar en dict för grafen."""
     h0 = _hour(now)
     last_future = max(list(future_prices) + [h0])
     end = min(last_future, h0 + timedelta(hours=FUTURE_CAP_H))
@@ -96,8 +99,10 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
     cars = list(dict.fromkeys(list(car_ids or []) +
                               [c for v in past.values() for c in (v.get("ev") or {})] +
                               [c for v in ev_plan.values() for c in v]))
+    flex_plan = flex_plan or {}
     price, solar, is_future = [], [], []
     hp, hp_text, hp_marks, spa, spa_text = [], [], [], [], []
+    hw, hw_text = [], []
     ev = {c: ([], []) for c in cars}
     for h in hours:
         fut = h > h0 or (h == h0 and h not in past)
@@ -115,6 +120,8 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
             s = p.get("spa")
             spa.append(s)
             spa_text.append((f"Värmde {round(s * 60)} min" if s and s > 0.01 else "Värmde inte") if s is not None else "Ingen data")
+            hw.append(None)
+            hw_text.append("Ingen data")
             for c in cars:
                 kw = (p.get("ev") or {}).get(c)
                 ev[c][0].append(kw if kw and kw > 0.05 else 0.0 if kw is not None else None)
@@ -128,8 +135,23 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
                             "COMFORT": "Planerat: jämn komfort",
                             "EXPENSIVE": "Planerat: sänkt – dyr el"}.get(m, "Ingen plan"))
             hp_marks.append(None)     # tillsats framåt planeras inte här - ingen markering gissas
-            spa.append(None)
-            spa_text.append("Beslutas minut för minut")
+            flex = flex_plan.get(h) or {}
+            if flex.get("spa_share") is not None:
+                share = min(1.0, max(0.0, float(flex["spa_share"])))
+                spa.append(share)
+                spa_text.append(f"Planerat: värmer {round(share * 60)} min" if share > 0.01
+                                else "Ingen värmning planerad")
+            else:
+                spa.append(None)
+                spa_text.append("Beslutas minut för minut")
+            if flex.get("hot_water_share") is not None:
+                share = min(1.0, max(0.0, float(flex["hot_water_share"])))
+                hw.append(share)
+                hw_text.append(f"Planerat: varmvattenboost {round(share * 60)} min" if share > 0.01
+                               else "Ingen boost planerad")
+            else:
+                hw.append(None)
+                hw_text.append("Ingen plan")
             for c in cars:
                 kwh = (ev_plan.get(h) or {}).get(c, 0.0)
                 ev[c][0].append(kwh)
@@ -169,6 +191,8 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
     lanes = ([{"key": "varmepump", "label": "Värmepump", "color": "#fb923c", "values": hp, "text": hp_text,
                "marks": hp_marks}] if has_heat else []) + \
             ([{"key": "spabad", "label": "Spabad", "color": "#a78bfa", "values": spa, "text": spa_text}] if has_spa else []) + \
+            ([{"key": "varmvatten", "label": "Varmvatten", "color": "#60a5fa", "values": hw, "text": hw_text}]
+             if any(v is not None for v in hw) else []) + \
         [{"key": f"ev_{c}", "label": names.get(c) or c.replace("_", " ").capitalize(), "color": CAR_COLORS[i % len(CAR_COLORS)],
           "values": [None if v is None else min(1.0, v / ev_max) for v in ev[c][0]], "text": ev[c][1]}
          for i, c in enumerate(cars)]
@@ -290,9 +314,22 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
     except Exception:
         conn.rollback()
 
+    flex_plan = {}
+    try:
+        for kind, t_slot, kw in conn.execute(text("SELECT kind, t_slot, kw FROM flex_plan_slots")).fetchall():
+            if kw is None or float(kw) <= 0 or kind not in ("spa", "hot_water"):
+                continue
+            hh = _hour(t_slot)
+            entry = flex_plan.setdefault(hh, {"spa_share": 0.0, "spa_kwh": 0.0,
+                                              "hot_water_share": 0.0, "hot_water_kwh": 0.0})
+            entry[f"{kind}_share"] = min(1.0, entry[f"{kind}_share"] + 0.25)
+            entry[f"{kind}_kwh"] += float(kw) / 4.0
+    except Exception:
+        conn.rollback()
+
     car_ids = [c for c, _n, _col in cars] if cars is not None else list(charger_car.values())
     if cars is not None:      # bara installationens bilar i planen (gamla bil-id i ev_plan_slots döljs)
         ev_plan = {h: {c: v for c, v in d.items() if c in car_ids} for h, d in ev_plan.items()}
     return build(now, past, fut_prices, fut_solar, heat_modes, ev_plan, car_ids=car_ids,
                  battery_plan=bat_plan, car_names=car_names, has_spa=has_spa is not False, has_heat=has_heat is not False,
-                 battery_soc_plan=bat_soc_plan)
+                 battery_soc_plan=bat_soc_plan, flex_plan=flex_plan)

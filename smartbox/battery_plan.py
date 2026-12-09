@@ -537,7 +537,7 @@ def _charge_samples(engine, now):
     return [(float(t), float(p)) for t, p in rows if t is not None and p is not None]
 
 
-def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc_evidence=None, comparison=False, pv_forecast=None, tariff_model=None, hot_water=None, support_fuse_a=None):
+def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc_evidence=None, comparison=False, pv_forecast=None, tariff_model=None, hot_water=None, support_fuse_a=None, flex_rows=None):
     """Bygger kvartarna från nu till slutet av kända elpriser och kör optimize(). Sparar planen i
     battery_plan_slots. Returnerar resultatet + 'action_now' för pågående kvart.
     comparison=True only captures a labelled candidate; no active/learning writes or dispatch fields."""
@@ -585,6 +585,12 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         except Exception:
             c.rollback()
             ev = []
+        if flex_rows is None:   # #782: spabadets/varmvattnets planerade kvartar (flex_plan_slots)
+            try:
+                flex_rows = c.execute(text("SELECT kind, t_slot, kw FROM flex_plan_slots")).fetchall()
+            except Exception:
+                c.rollback()
+                flex_rows = []
         if not use_lab_support:
             try:
                 import electricity_support
@@ -671,6 +677,16 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         water_background = hot_water_reservations.off_profile(engine, now)
         slots = hot_water_reservations.apply(slots, hot_water, water_background, now.timestamp())
         forecast = [(t, slots[i]['load_kw'], solar) for i, (t, _, solar) in enumerate(forecast)]
+    # Gemensam flexlastprognos (#782): spabadets planerade värmekvartar läggs på lastprognosen
+    # (profilen smetar annars ut dem över dygnet). Varmvatten bara när reservationen ovan inte
+    # redan lagt boostfönstret - annars dubbelräknas det. Prognosen som sparas för
+    # plan-mot-utfall (forecast) rörs inte: den är baslastprofilen som den är.
+    _flex_forecast = []
+    if flex_rows:
+        import flex_load_forecast
+        _flex_forecast = flex_load_forecast.merge(flex_load_forecast.from_rows(flex_rows))
+        slots = flex_load_forecast.apply_to_battery_slots(
+            slots, _flex_forecast, include_hot_water=hot_water is None)
     slots = apply_import_discount(slots, now, support_rate)
     command_kw = battery_learning.planning_kw(settings, "charge")
     schedule_kw = command_kw if comparison else live_charge_kw(command_kw, _charge_samples(engine, now))
@@ -729,6 +745,10 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         "soc": soc_input_quality(soc_pct, soc_evidence, now.timestamp()),
     }
     r["input_quality"] = quality
+    if _flex_forecast:
+        quality['flex_load'] = {'source': 'flex_plan_slots',
+                                'spa_quarters': sum(1 for r in _flex_forecast if r['spa_kw'] > 0),
+                                'hot_water_quarters': sum(1 for r in _flex_forecast if r['hot_water_kw'] > 0)}
     if hot_water is not None:
         coverage = sum((s['t'].weekday(), s['t'].hour) in water_background for s in slots) / n
         quality['load'] = {'source': 'boost_excluded_profile' if coverage == 1 else

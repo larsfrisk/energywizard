@@ -12,9 +12,10 @@ STIGANDE (kumulativ) serie - Predbat räknar lasten per minut som skillnaden mel
 Därför skrivs varje slott med en punkt vid start OCH slut, så att Predbats utjämning inte smetar
 ut energin över luckorna mellan slottarna.
 
-Bara elbilens laddplan ingår: det är den enda last EnergyWizard planerar framåt i tiden.
-Värmepump och spabad bestäms minut för minut utifrån nuläget (gpm.py) och har ingen plan att
-publicera - att hitta på en sådan vore en gissning, inte en plan.
+Elbilens laddplan plus spabadets och varmvattenboostens planerade kvartar ur den gemensamma
+flexlastprognosen (#782, flex_load_forecast.py) ingår. Värmepumpens förvärmning bestäms
+fortfarande minut för minut utifrån nuläget (gpm.py) och har ingen plan att publicera -
+att hitta på en sådan vore en gissning, inte en plan.
 
 Rena funktioner utan I/O - testas i tests/test_planned_load.py.
 """
@@ -31,13 +32,15 @@ def _local(ts):
     return ts.replace(tzinfo=SWE) if ts.tzinfo is None else ts.astimezone(SWE)
 
 
-def build_forecast(rows, now):
+def build_forecast(rows, now, flex_rows=None):
     """rows = [(car_id, t_slot, kw), ...] från ev_plan_slots. now = tz-medveten datetime.
+    flex_rows = [(kind, t_slot, kw), ...] från flex_plan_slots (kind: 'spa'/'hot_water', #782).
 
     Returnerar (kw_nu, attribut) för sensorn:
-      - kw_nu: planerad elbilseffekt i den pågående slotten (kW)
+      - kw_nu: planerad flexibel effekt i den pågående slotten (kW)
       - attribut['predbat']: {iso: kumulativ kWh} - peka Predbats load_forecast hit
-      - attribut['slottar']: [{start, slut, kw, bilar}] - läsbar form för dashboards
+      - attribut['slottar']: [{start, slut, kw, bilar}] - läsbar form för dashboards;
+        med flex_rows även 'laster': {ev/spa/hot_water: kW} per slott
       - attribut['totalt_kwh']: summa planerad energi framåt
     Slottar som redan är helt passerade tas bort; flera bilar i samma slott summeras."""
     now = _local(now)
@@ -48,9 +51,19 @@ def build_forecast(rows, now):
         start = _local(t_slot)
         if start + SLOT <= now:
             continue
-        s = per_slot.setdefault(start, {"kw": 0.0, "bilar": set()})
+        s = per_slot.setdefault(start, {"kw": 0.0, "bilar": set(), "laster": {}})
         s["kw"] += float(kw)
         s["bilar"].add(str(car_id))
+        s["laster"]["ev"] = s["laster"].get("ev", 0.0) + float(kw)
+    for kind, t_slot, kw in flex_rows or []:
+        if t_slot is None or kw is None or float(kw) <= 0 or kind not in ("spa", "hot_water"):
+            continue
+        start = _local(t_slot)
+        if start + SLOT <= now:
+            continue
+        s = per_slot.setdefault(start, {"kw": 0.0, "bilar": set(), "laster": {}})
+        s["kw"] += float(kw)
+        s["laster"][kind] = s["laster"].get(kind, 0.0) + float(kw)
 
     predbat = {}
     slottar = []
@@ -65,8 +78,11 @@ def build_forecast(rows, now):
         predbat[eff_start.isoformat(timespec="seconds")] = round(cum, 4)
         cum += kw * (end - eff_start).total_seconds() / 3600.0
         predbat[end.isoformat(timespec="seconds")] = round(cum, 4)
-        slottar.append({"start": start.isoformat(timespec="minutes"), "slut": end.isoformat(timespec="minutes"),
-                        "kw": round(kw, 2), "bilar": sorted(per_slot[start]["bilar"])})
+        slott = {"start": start.isoformat(timespec="minutes"), "slut": end.isoformat(timespec="minutes"),
+                 "kw": round(kw, 2), "bilar": sorted(per_slot[start]["bilar"])}
+        if flex_rows:
+            slott["laster"] = {k: round(v, 2) for k, v in sorted(per_slot[start]["laster"].items())}
+        slottar.append(slott)
 
     attrs = {
         "predbat": predbat,
