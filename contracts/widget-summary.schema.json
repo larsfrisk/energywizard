@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://energywizard.open/contracts/widget-summary.schema.json",
+  "title": "EnergyWizard Widget Summary",
+  "description": "Kompakt, rollmedveten sammanfattning från /api/widget/summary för Android-widgets, mobilklienter och externa klienter (#785, #786).",
+  "x-api-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "v", "ts", "currency", "unit", "role", "price", "flow", "savings", "cars"],
+  "properties": {
+    "ok": { "type": "boolean" },
+    "v": { "type": "integer", "const": 1 },
+    "ts": { "type": "string", "minLength": 10 },
+    "currency": { "type": "string", "minLength": 3, "maxLength": 8 },
+    "unit": { "type": "string", "minLength": 1, "maxLength": 8 },
+    "role": { "type": "string", "enum": ["owner", "family", "guest"] },
+    "price": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["now", "spot", "mode", "level"],
+      "properties": {
+        "now": { "type": ["number", "null"] },
+        "spot": { "type": ["number", "null"] },
+        "mode": { "type": "string", "enum": ["", "C", "E"] },
+        "level": { "type": "string", "enum": ["cheap", "normal", "expensive", "unknown"] }
+      }
+    },
+    "flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["solar_w", "grid_w", "house_w", "battery_w", "battery_soc", "ev_w"],
+      "properties": {
+        "solar_w": { "type": ["integer", "null"] },
+        "grid_w": { "type": ["integer", "null"] },
+        "house_w": { "type": ["integer", "null"] },
+        "battery_w": { "type": ["integer", "null"] },
+        "battery_soc": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "ev_w": { "type": ["integer", "null"] }
+      }
+    },
+    "savings": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["today_kr", "month_kr", "pct"],
+      "properties": {
+        "today_kr": { "type": ["number", "null"] },
+        "month_kr": { "type": ["number", "null"] },
+        "pct": { "type": ["number", "null"] }
+      }
+    },
+    "cars": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "soc", "charging", "plugged", "power_kw", "mode", "next_start", "next_end"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "soc": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+          "charging": { "type": "boolean" },
+          "plugged": { "type": "boolean" },
+          "power_kw": { "type": ["number", "null"] },
+          "mode": { "type": "string", "enum": ["auto", "manual", "hold"] },
+          "next_start": { "type": ["integer", "null"] },
+          "next_end": { "type": ["integer", "null"] }
+        }
+      }
+    },
+    "summary": { "type": ["string", "null"], "maxLength": 240 }
+  }
+}

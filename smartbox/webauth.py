@@ -62,12 +62,16 @@ def session_key(password: str, purpose: str) -> bytes:
 
 
 class Auth:
-    def __init__(self, salt: str, family_write_prefixes: tuple = (), cookie: str = "ew"):
+    def __init__(self, salt: str, family_write_prefixes: tuple = (), cookie: str = "ew", token_verifier=None):
         self._salt = salt
         # Kakans namn: webben och mobilappen ligger på samma domän med olika nycklar. Med samma namn ("ew") skrev
         # inloggningen i den ena över den andra, så man loggades ut hela tiden (2026-11-03).
         self.cookie = cookie
         self.family_write_prefixes = family_write_prefixes
+        # Valfri Bearer-krok (#785): callable(request) -> (roll, användare) eller None.
+        # Bara appar som uttryckligen kopplar in den accepterar enhetstokens;
+        # den ger aldrig ew2/omverifiering, bara samma roller som kakan.
+        self.token_verifier = token_verifier
         self._fails: dict = {}
 
     @property
@@ -106,6 +110,20 @@ class Auth:
                 return role, user
         except Exception:
             pass
+        if self.token_verifier is not None and request.headers.get("authorization"):
+            # Cacha per anrop: databasen frågas en gång även om guard +
+            # endpoint båda kollar sessionen.
+            cached = getattr(request.state, "_ew_bearer_session", None)
+            if cached is not None:
+                return cached
+            try:
+                res = self.token_verifier(request)
+            except Exception:
+                res = None
+            if res and res[0] in ("owner", "family", "guest"):
+                request.state._ew_bearer_session = (res[0], res[1])
+                return request.state._ew_bearer_session
+            request.state._ew_bearer_session = (None, None)
         return None, None
 
     def role(self, request: Request):
@@ -177,9 +195,9 @@ class Auth:
         role = self.role(request)
         if role is None:
             return JSONResponse({"detail": "Inte inloggad"}, status_code=401)
-        if role == "guest" and request.method != "GET" and p != "/api/clienterr":
+        if role == "guest" and request.method != "GET" and p not in ("/api/clienterr", "/api/mobile/session"):
             return JSONResponse({"detail": "Gästläge: du kan bara titta, inte ändra något"}, status_code=403)
-        if role == "family" and request.method != "GET" and not p.startswith(self.family_write_prefixes):
+        if role == "family" and request.method != "GET" and p != "/api/mobile/session" and not p.startswith(self.family_write_prefixes):
             return JSONResponse({"detail": "Det här kan bara administratören ändra"}, status_code=403)
         return None
 
