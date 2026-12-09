@@ -63,6 +63,7 @@ import night_charge          # #645: laddbox som bara kan på/av, de billigaste 
 import ev_handshake      # Generisk laddar-handskakning (vilken fysisk laddare hör till vilken bil)
 import decision_summary  # Vad görs nu och varför, per enhet (ur gpm.py:s logg)
 import solar_write_guard # Hur ofta exportgränsen får skrivas (flashminnet i växelriktaren)
+import solar_net  # Export ur batteriet räknas inte som solöverskott
 import config_watch      # Startar om motorn när house_config.yaml ändras
 import battery_control   # Husbatteriet som del av hela systemet (styr / samarbete / av)
 import sofar_shadow      # Sofar HYD: skuggrecept, skriver inga register (#395)
@@ -2593,7 +2594,10 @@ while True:
             # ============================================================
             gpm_state = {
                 'now': now, 'current_price': current_price, 'all_prices': all_prices,
-                'pv_power_w': solar_now, 'avg_net_w': avg_net,
+                'pv_power_w': solar_now,
+                # Export ur batteriet är inte solöverskott: gpm startar värme, varmvatten, spa och bil på avg_net_w < 0.
+                # grid_net_w är verkligt nät (PI-regulatorn vid minuspris ska se allt som lämnar huset).
+                'avg_net_w': solar_net.solar_attributed_net(avg_net, _bat_w, solar_now), 'grid_net_w': avg_net,
                 'predicted_base_load_kw': dynamic_predicted_base_load_kw,
                 'consumed_kwh_this_hour': float(consumed_kwh_this_hour),
                 'predicted_cooling_rate': predicted_cooling_rate,

@@ -778,7 +778,7 @@ class GlobalPriorityManager:
             
             # PI-regulator för att hålla nettoexporten på 0 W
             setpoint = 0.0
-            error = setpoint - avg_net
+            error = setpoint - (state['grid_net_w'] if 'grid_net_w' in state else avg_net)    # verkligt nät, inte solandelen (solar_net.py)
 
             # Beräkna dt (tidsskillnad sedan senaste körning, antar 60s första gången)
             dt = (now - self.last_pi_time).total_seconds() if self.last_pi_time is not None else 60.0
