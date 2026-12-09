@@ -115,7 +115,8 @@ def ewapp_client(monkeypatch, tmp_path):
     (tmp_path / "static" / "icons").mkdir(parents=True)  # ikoner genereras i Dockerbygget
     monkeypatch.chdir(tmp_path)  # ewapp monterar static/icons relativt
     ewapp_dir = str(ROOT / "ewapp")
-    if ewapp_dir not in sys.path:
+    ewapp_dir_added = ewapp_dir not in sys.path
+    if ewapp_dir_added:
         sys.path.insert(0, ewapp_dir)
     sys.modules.pop("app", None)
     ewapp_mod = importlib.import_module("app")
@@ -186,6 +187,8 @@ def ewapp_client(monkeypatch, tmp_path):
     }
     eng.dispose()
     sys.modules.pop("app", None)
+    if ewapp_dir_added and ewapp_dir in sys.path:
+        sys.path.remove(ewapp_dir)        # ewappens app.py får inte skugga webdashboardens för senare tester i samma körning
 
 
 def test_ewapp_mobile_endpoints_and_token_rbac(ewapp_client):
