@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.251 (2026-12-09)
+- **Misslyckad läsning räknas inte längre som 0 (#800).** Svarar elmätaren, solgivaren eller batteriet inte - eller med ett implausibelt värde, t.ex. fel enhet eller en sentinel som 999999 - markeras värdet som saknat i stället för 0 W: det loggas som tomt i historiken, husets förbrukning blir okänd i stället för 0, solgrenarna startar inte på ett påhittat överskott och batteriet lämnar styrningen till växelriktaren. Implausibla värden (t.ex. 85 °C från en temperaturgivare eller 255 % laddnivå) ignoreras med en loggrad. Enheter som inte finns i installationen (ingen sol, inget batteri) är fortfarande verkligen 0.
+
 ## 1.2.250 (2026-12-09)
 - **Gemensam effektbudget för elbil, spabad och varmvatten (#782).** Spabadets och varmvattenboostens planerade kvartar publiceras nu i en gemensam 15-minuters prognos som elbilsplanen, batteriplanen, tidslinjen och Predbat-sensorn läser. Varmvatten och spabad prioriteras före elbilen: deras kvartar reserveras i effektbudgeten och elbilen sprids över de billiga kvartar som blir kvar i stället för att alla laster krockar i samma billigaste timme. Värmepumpens förvärmning ingår inte i det här steget.
 
