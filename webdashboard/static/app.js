@@ -3141,6 +3141,60 @@ async function mountConfiguredCars() {
   }
 }
 
+// Para Android-app (#785): QR-koden genereras lokalt på servern (smartbox/qr_svg.py),
+// råtoken visas en gång och sparas aldrig i webbläsaren. Bara ägaren: kortet
+// visas först när GET api/tokens lyckas (403 för familj/gäst/flottkonto).
+async function mountPairAndroid() {
+  const card = document.getElementById("paircard");
+  if (!card) return;
+  let tokens;
+  try { tokens = (await api("api/tokens")).tokens || []; } catch (e) { return; }
+  card.hidden = false;
+  document.getElementById("pairremote").value = `${window.location.origin}/m`;
+  const roleName = { owner: "Ägare", family: "Familj", guest: "Gäst" };
+  const renderList = (list) => {
+    const box = document.getElementById("pairlist");
+    if (!list.length) { box.innerHTML = `<div class="note">Inga parade enheter än.</div>`; return; }
+    box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Parade enheter</div>` + list.map(t => `
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)">
+        <div><b>${esc(t.name)}</b> <span class="note">${esc(roleName[t.role] || t.role)} · ${esc(t.prefix)}… · ${t.last_used_at ? "senast använd " + esc(String(t.last_used_at).slice(0, 10)) : "aldrig använd"}</span></div>
+        <button class="icobtn" data-revoke="${esc(t.id)}">Återkalla</button>
+      </div>`).join("");
+    box.querySelectorAll("[data-revoke]").forEach(b => b.onclick = async () => {
+      try {
+        await api(`api/tokens/${encodeURIComponent(b.dataset.revoke)}`, { method: "DELETE" });
+        toast("Enhetstoken återkallad");
+        renderList((await api("api/tokens")).tokens || []);
+      } catch (e) { toast("⚠️ " + e.message); }
+    });
+  };
+  renderList(tokens);
+  document.getElementById("pairbtn").onclick = async () => {
+    const name = document.getElementById("pairname").value.trim();
+    if (!name) { toast("⚠️ Ange ett enhetsnamn"); return; }
+    try {
+      const res = await api("api/tokens", { method: "POST", body: JSON.stringify({
+        name,
+        role: document.getElementById("pairrole").value,
+        remote_url: document.getElementById("pairremote").value.trim(),
+        local_url: document.getElementById("pairlocal").value.trim(),
+      }) });
+      const box = document.getElementById("pairresult");
+      box.innerHTML = `
+        <div style="display:inline-block;padding:12px;background:#fff;border-radius:12px" id="pairqr"></div>
+        <div class="note" style="margin-top:8px"><b>Visas bara en gång</b> – skanna nu med EnergyWizard-appen.</div>
+        <button class="icobtn" id="paircopy" style="margin-top:8px">Kopiera parningslänk</button>`;
+      const svgDoc = new DOMParser().parseFromString(res.qr_svg, "image/svg+xml");
+      document.getElementById("pairqr").appendChild(document.importNode(svgDoc.documentElement, true));
+      document.getElementById("paircopy").onclick = async () => {
+        try { await navigator.clipboard.writeText(res.pairing_uri); toast("Parningslänken kopierad"); }
+        catch (e) { toast("⚠️ Kunde inte kopiera"); }
+      };
+      renderList((await api("api/tokens")).tokens || []);
+    } catch (e) { toast("⚠️ " + e.message); }
+  };
+}
+
 async function renderInstallningar() {
   const main = document.getElementById("main");
   main.innerHTML = `
@@ -3152,6 +3206,28 @@ async function renderInstallningar() {
       <div style="font-size:1.1rem;font-weight:700">⚙️ Entitetsväljare</div>
       <div class="note" style="margin-top:4px">Skannar ditt Home Assistant efter värmepump, bilar, solceller, batteri, spa och laddare. Kryssa i det som stämmer och tryck <b>Spara och starta</b>.</div>
       <button class="icobtn" id="scanbtn" style="margin-top:10px">Skanna mitt Home Assistant</button>
+    </div>
+
+    <div class="card" style="margin-bottom:16px" id="paircard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">📱 Para Android-app</div>
+      <div class="note" style="margin-top:4px">Skapa en QR-kod och skanna den med EnergyWizard-appen på Android-telefonen. Telefonen får en egen enhetstoken som du kan återkalla här när som helst.</div>
+      <div style="display:grid;gap:10px;margin-top:12px;max-width:520px">
+        <label>Enhetsnamn
+          <input id="pairname" type="text" maxlength="80" placeholder="Min Android"></label>
+        <label>Roll
+          <select id="pairrole">
+            <option value="owner">Ägare</option>
+            <option value="family">Familj</option>
+            <option value="guest">Gäst</option>
+          </select></label>
+        <label>Extern adress (HTTPS)
+          <input id="pairremote" type="url"></label>
+        <label>Lokal adress (valfri)
+          <input id="pairlocal" type="url" placeholder="http://energywizard.local:8502"></label>
+        <div><button class="icobtn" id="pairbtn">Skapa QR-kod</button></div>
+      </div>
+      <div id="pairresult" style="margin-top:14px"></div>
+      <div id="pairlist" style="margin-top:14px"></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="mqttcard" hidden>
       <div style="font-size:1.1rem;font-weight:700">📡 Home Assistant via MQTT</div>
@@ -3279,6 +3355,7 @@ async function renderInstallningar() {
     <div id="modbusScanResults"></div>
     <div id="discoverResults"></div>`;
   mountConfiguredCars();
+  mountPairAndroid();
   document.getElementById("scanbtn").onclick = runDiscovery;
   // #168: senaste skanningen ligger sparad på servern och visas alltid när man kommer tillbaka (även efter att man
   // sparat, och även när Home Assistant-appen startat en ny session)

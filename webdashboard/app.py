@@ -29,6 +29,11 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, text
 
 import webauth
+try:
+    import device_tokens
+    import qr_svg
+except ImportError:                   # äldre smartbox/ på värden: QR-parning (#785) är av, resten som förut
+    device_tokens = qr_svg = None
 import discovery
 import electric_heat
 import house_config
@@ -259,6 +264,51 @@ async def login(request: Request):
 @app.post("/api/logout")
 async def logout():
     return AUTH.logout()
+
+
+# ---------- Enhetstokens och QR-parning för Android-appen (#785) ----------
+# Bara ägaren, bara via sessionskakan: Bearer är medvetet inte inkopplad i
+# webdashboardens AUTH, så en enhetstoken kan aldrig hantera tokens här.
+def _require_token_owner(request: Request) -> str:
+    role, user = AUTH.session(request)
+    if role != "owner":
+        raise HTTPException(403, "Det här kan bara administratören ändra")
+    if device_tokens is None:
+        raise HTTPException(503, "Mobil-API:t är inte tillgängligt i den här versionen")
+    return user
+
+
+@app.get("/api/tokens")
+async def list_device_tokens(request: Request):
+    _require_token_owner(request)
+    with ENGINE.begin() as conn:
+        return {"ok": True, "tokens": device_tokens.list_tokens(conn)}
+
+
+@app.post("/api/tokens")
+async def create_device_token(request: Request):
+    user = _require_token_owner(request)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    try:
+        with ENGINE.begin() as conn:
+            result = device_tokens.create_token_with_pairing(
+                conn, body=body, created_by=user, render_qr=qr_svg.render_svg)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+@app.delete("/api/tokens/{token_id}")
+async def delete_device_token(token_id: str, request: Request):
+    user = _require_token_owner(request)
+    with ENGINE.begin() as conn:
+        revoked = device_tokens.revoke_token(conn, token_id, revoked_by=user)
+    if not revoked:
+        raise HTTPException(404, "Token hittades inte eller är redan återkallad")
+    return {"ok": True}
 
 
 # ---------- Startguiden: lösenord, Home Assistant, prylar (allt i webben) ----------
