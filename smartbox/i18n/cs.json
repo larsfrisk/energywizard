@@ -11,6 +11,8 @@
   "mål": "cíl",
   "spotpris {amount} {currency}/kWh": "spotová cena {amount} {currency}/kWh",
   "Tillsats 1": "Přídavný ohřev 1",
+ "HGW (hetgas)": "HGW (horký plyn)",
+ "HGW i # min": "HGW # min",
   "Tillsats 2": "Přídavný ohřev 2",
   "Tillsats visas bara för pumpar som rapporterar den (Thermia Diplomat via Husdata). Historiken börjar när funktionen kom.": "Přídavný ohřev se zobrazuje jen u čerpadel, která jej hlásí (Thermia Diplomat přes Husdata). Historie začíná zapnutím této funkce.",
   "När elpriset blir negativt får du betala för att sälja.": "Při záporné ceně elektřiny za vývoz platíte.",

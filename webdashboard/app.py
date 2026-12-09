@@ -2374,8 +2374,9 @@ async def api_consumption_year_history(request: Request):
 
 @app.get("/api/pump-modes")
 async def api_pump_modes(hours: int = 24):
-    """Värmepumpens driftläge per tiominuters ruta ur sensor_log: tillsats 2 > tillsats 1 > varmvatten > värme > övrigt > vilar.
+    """Värmepumpens driftläge per tiominuters ruta ur sensor_log: tillsats 2 > tillsats 1 > HGW > varmvatten > värme > övrigt > vilar.
     Tillsatsen kommer från Husdatas register för Add heat step 1/2 (Thermia Diplomat); saknas de visas inget tillsatsläge.
+    HGW (#587) visas bara när drivrutinen rapporterar hgw_running - registret är ännu inte kartlagt på hårdvara.
     #644: när pump_duty finns väljs värme, varmvatten eller övrigt efter den el som dragits i rutan."""
     hours = max(1, min(int(hours), 72))
     q = """SELECT (floor(extract(epoch FROM timestamp) / 600) * 600)::bigint t,
@@ -2388,7 +2389,8 @@ async def api_pump_modes(hours: int = 24):
                   coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'hot_water'), 0),
                   coalesce(sum(compressor_power_w) FILTER (WHERE pump_duty = 'other'), 0),
                   count(pump_duty),
-                  max(hotwater_valve * compressor_running), max(compressor_running), count(add_heat_1)
+                  max(hotwater_valve * compressor_running), max(compressor_running), count(add_heat_1),
+                  max(hgw_running), count(hgw_running)
            FROM sensor_log WHERE timestamp > now() - make_interval(hours => :h) GROUP BY 1 ORDER BY 1"""
     with ENGINE.connect() as c:
         try:
@@ -2403,11 +2405,12 @@ async def api_pump_modes(hours: int = 24):
                 c.rollback()
                 rows = [("plain", t, None, None, None, hw, comp, 0) for t, hw, comp, _ in
                         c.execute(text(q.format(aux="", n="0")), {"h": hours}).fetchall()]
-    out, have_add = [], False
+    out, have_add, have_hgw = [], False, False
     for row in rows:
         if row[0] == "duty":
-            _, t, a2, a1, pct, heat_w, hw_w, oth_w, n_duty, hw, comp, n_add = row
-            mode = pump_duty.slot_mode(a2, a1, heat_w, hw_w, oth_w, n_duty, hw, comp)
+            _, t, a2, a1, pct, heat_w, hw_w, oth_w, n_duty, hw, comp, n_add, hgw, n_hgw = row
+            mode = pump_duty.slot_mode(a2, a1, heat_w, hw_w, oth_w, n_duty, hw, comp, hgw=hgw)
+            have_hgw = have_hgw or bool(n_hgw)
         else:
             _, t, a2, a1, pct, hw, comp, n_add = row
             mode = pump_duty.slot_mode(a2, a1, 0, 0, 0, 0, hw, comp)
@@ -2428,7 +2431,7 @@ async def api_pump_modes(hours: int = 24):
                    "cost": round(float(r[3] or 0), 0), "since": r[4].isoformat()}
     except Exception:
         aux = None
-    return {"ok": True, "hours": hours, "step_s": 600, "has_aux": have_add, "slots": pump_duty.trim_slots(out, hours), "aux_week": aux}  # #752: max 144 rutor/24 h
+    return {"ok": True, "hours": hours, "step_s": 600, "has_aux": have_add, "has_hgw": have_hgw, "slots": pump_duty.trim_slots(out, hours), "aux_week": aux}  # #752: max 144 rutor/24 h
 
 
 @app.get("/api/spa")

@@ -463,7 +463,7 @@ function timelineChart(elId, d) {
           // För smala celler (mobil, många timmar) får en prick i stället - texten finns i tooltipen.
           const mark = lanes[li].marks && lanes[li].marks[i];
           if (!mark) return cell;
-          const badge = mark.includes("2") ? "#991b1b" : "#92400e";
+          const badge = mark.includes("2") ? "#991b1b" : mark.includes("HGW") && !mark.includes("1") ? "#0e7490" : "#92400e";
           if (bw < 12) return { type: "group", children: [cell,
             { type: "circle", shape: { cx: p0[0], cy: p0[1], r: 2.5 }, style: { fill: badge, stroke: "#fff", lineWidth: 0.75 } }] };
           const bw2 = Math.min(bw - 2, mark.length * 7 + 7);
@@ -2645,7 +2645,7 @@ function pumpCardHtml(p) {
 }
 
 // Driftläge som färgremsa: en ruta per tio minuter. Tillsatsen (elpatron) är röd så att den syns direkt.
-const PUMP_MODES = { aux2: ["Tillsats 2", "#b91c1c"], aux1: ["Tillsats 1", "#f97316"], hotwater: ["Varmvatten", "#2563eb"],
+const PUMP_MODES = { aux2: ["Tillsats 2", "#b91c1c"], aux1: ["Tillsats 1", "#f97316"], hgw: ["HGW (hetgas)", "#0e7490"], hotwater: ["Varmvatten", "#2563eb"],
                      heat: ["Värme", "#16a34a"], other: ["Övrigt", "#64748b"], idle: ["Vilar", "#9ca3af"] };
 async function loadPumpModes() {
   const el = document.getElementById("pumpmodes");
@@ -2665,7 +2665,7 @@ async function loadPumpModes() {
     }
     const lab = (t) => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
     const dur = (s) => (s >= 3600 ? Math.floor(s / 3600) + " h " : "") + Math.round((s % 3600) / 60) + " min";
-    const legend = Object.keys(PUMP_MODES).filter((k) => (k !== "aux2" || d.has_aux) && (k !== "other" || secs[k])).map((k) =>
+    const legend = Object.keys(PUMP_MODES).filter((k) => (k !== "aux2" || d.has_aux) && (k !== "hgw" || d.has_hgw) && (k !== "other" || secs[k])).map((k) =>
       `<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PUMP_MODES[k][1]};margin-right:4px"></span><span>${PUMP_MODES[k][0]}</span>${secs[k] ? " " + dur(secs[k]) : ""}</span>`).join("");
     const aw = d.aux_week, awh = aw ? (aw.minutes >= 60 ? Math.floor(aw.minutes / 60) + " h " : "") + (aw.minutes % 60) + " min" : "";
     const auxLine = aw ? `<div style="margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:${aw.minutes ? "rgba(239,68,68,.12)" : "rgba(34,197,94,.12)"}">

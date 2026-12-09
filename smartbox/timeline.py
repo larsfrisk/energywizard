@@ -42,19 +42,29 @@ def _hour(ts):
 
 
 def _aux_heat(p):
-    """Tillsats (elpatron steg 1/2, #587) ur en timmes medelvärden: (markering, textdelar).
-    add_heat_1/2 är andelen av timmen steget gick, add_heat_pct nivån i snitt när den gick.
+    """Tillsats (elpatron steg 1/2) och HGW (#587) ur en timmes medelvärden: (markering, textdelar).
+    add_heat_1/2 och hgw_running är andelen av timmen läget gick, add_heat_pct nivån i snitt.
     Pumpar som inte rapporterar registren har None och får ingen text alls - det är skillnad
-    på "ingen tillsats" och "vet inte". HGW läses inte och visas därför inte."""
+    på "ingen tillsats" och "vet inte". HGW (hetgasvarmvatten) visas bara när drivrutinen
+    rapporterar hgw_running; registret är ännu inte kartlagt på riktig hårdvara, så fältet
+    saknas tills dess och ingen HGW-markering gissas."""
     shares = [p.get("add_heat_1"), p.get("add_heat_2")]
     steps = [(i + 1, min(1.0, max(0.0, float(s)))) for i, s in enumerate(shares)
              if s is not None and float(s) > 0.005]
+    hgw = p.get("hgw_running")
+    hgw_share = min(1.0, max(0.0, float(hgw))) if hgw is not None and float(hgw) > 0.005 else None
+    parts, marks = [], []
     if steps:
-        parts = [f"tillsats {step} i {max(1, round(share * 60))} min" for step, share in steps]
+        parts += [f"tillsats {step} i {max(1, round(share * 60))} min" for step, share in steps]
         pct = p.get("add_heat_pct")
         if pct is not None and 0 < float(pct) <= 100:
             parts.append(f"tillsats {round(float(pct))} % i snitt")
-        return "+".join(str(step) for step, _s in steps), parts
+        marks.append("+".join(str(step) for step, _s in steps))
+    if hgw_share is not None:
+        parts.append(f"HGW i {max(1, round(hgw_share * 60))} min")
+        marks.append("HGW")
+    if marks:
+        return "+".join(marks), parts
     if all(s is not None for s in shares):
         return None, ["ingen tillsats"]
     return None, []
@@ -190,11 +200,11 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
                avg(ev_power_kw), avg(ev_carport_power_kw), avg(battery_power_w),
                avg(battery_soc) FILTER (WHERE battery_soc BETWEEN 0 AND 100),
                avg(add_heat_1), avg(add_heat_2),
-               avg(add_heat_pct) FILTER (WHERE add_heat_pct > 0 AND add_heat_pct <= 100)
+               avg(add_heat_pct) FILTER (WHERE add_heat_pct > 0 AND add_heat_pct <= 100), avg(hgw_running)
         FROM sensor_log WHERE timestamp >= :start GROUP BY 1 ORDER BY 1""")),
         {"start": h0 - timedelta(hours=24)}).fetchall()
     f = lambda v: float(v) if v is not None else None
-    for h, pr, pv, comp, spa, ev1, ev2, bat, bat_soc, ah1, ah2, ah_pct in rows:
+    for h, pr, pv, comp, spa, ev1, ev2, bat, bat_soc, ah1, ah2, ah_pct, hgw in rows:
         evs = {}
         for col, val in (("ev_power_kw", ev1), ("ev_carport_power_kw", ev2)):
             if val is not None:
@@ -205,7 +215,7 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
                                        "compressor": f(comp), "spa": f(spa), "ev": evs,
                                        "battery_kw": f(bat) / 1000.0 if bat is not None else None,
                                        "battery_soc": f(bat_soc),
-                                       "add_heat_1": f(ah1), "add_heat_2": f(ah2), "add_heat_pct": f(ah_pct)}
+                                       "add_heat_1": f(ah1), "add_heat_2": f(ah2), "add_heat_pct": f(ah_pct), "hgw_running": f(hgw)}
 
     prices_q = conn.execute(text("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= :a AND time_start < :b "
                                  "ORDER BY time_start"), {"a": h0 - timedelta(hours=24), "b": h0 + timedelta(hours=FUTURE_CAP_H + 1)}).fetchall()

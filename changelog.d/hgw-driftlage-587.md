@@ -1,0 +1,1 @@
+- **HGW i driftläget (#587).** Tidslinjen ("Dygnet timme för timme") och driftlägesremsan kan nu visa HGW (varmvatten via hetgasen) bredvid tillsats steg 1/2. Markeringen visas bara för pumpar vars drivrutin rapporterar HGW-status; för Thermia/Husdata är registret ännu inte kartlagt på riktig hårdvara, så inget visas eller gissas tills det är verifierat.
