@@ -92,6 +92,7 @@ import hot_water_monitor  # Default-off advisory shadow monitor; no device write
 import hot_water_runtime  # Explicit opt-in bounded local boost owner
 import nibe_space_heating
 import hot_water_reservations
+import flex_load_forecast  # Gemensam effektbudget (#782): spa/varmvatten reserveras före elbilen
 import hot_water_status
 import hot_water_hygiene
 import hot_water_power  # Optional dedicated electrical-load evidence, cache/read-only
@@ -1087,6 +1088,66 @@ def _persist_ev_plan(df):
         c.execute(_t("DELETE FROM ev_plan_slots"))
         if rows:
             c.execute(_t("INSERT INTO ev_plan_slots (car_id, t_slot, kw, start_soc, end_soc) VALUES (:c, :t, :kw, :s, :e)"), rows)
+
+
+# --- Gemensam effektbudget (#782): spabadets och varmvattenboostens planerade kvartar ---------------
+# Spa-planen räknas om var ~14:e minut och varmvattenfönstret läses i batteridelen av loopen, båda
+# EFTER att EV-planen räknats i samma varv. Därför cachas delarna här: EV-planen läser förra varvets
+# prognos (kvartarna ligger framåt i tiden och är fortfarande giltiga) och batteriplan/tidslinje/
+# Predbat-sensorn läser samma prognos ur flex_plan_slots. Värmepumpens förvärmning ingår inte i
+# det här steget (planeras minut för minut, se flex_load_forecast.py).
+_flex_parts = {"spa": [], "hot_water": []}
+_flex_spa_measured_kw = {"kw": None}
+
+
+def _persist_flex_plan():
+    """Sparar spa-/varmvattenkvartarna i flex_plan_slots (ersätts vid varje ändring)."""
+    from database_engine import engine
+    from sqlalchemy import text as _t
+    rows = [{"k": e["kind"], "t": e["t"], "kw": float(e["kw"])}
+            for entries in _flex_parts.values() for e in entries if e["kw"] > 0]
+    with engine.begin() as c:
+        c.execute(_t("CREATE TABLE IF NOT EXISTS flex_plan_slots (kind TEXT, t_slot TIMESTAMP, kw DOUBLE PRECISION, updated_at TIMESTAMPTZ DEFAULT NOW(), PRIMARY KEY (kind, t_slot))"))
+        c.execute(_t("DELETE FROM flex_plan_slots"))
+        if rows:
+            c.execute(_t("INSERT INTO flex_plan_slots (kind, t_slot, kw) VALUES (:k, :t, :kw)"), rows)
+
+
+def _update_flex_plan(kind, entries):
+    """Uppdaterar en last i flexprognosen och sparar den om den ändrats. Fel här får aldrig
+    stoppa huvudloopen - då planerar elbilen som förut tills nästa försök."""
+    try:
+        entries = list(entries or [])
+        # Varmvattenfönstrets start flyttar sig med klockan varje varv; jämför på
+        # kvartnivå med avrundad effekt så databasen inte skrivs om varje minut.
+        key = lambda es: [(e["kind"], e["t"], round(float(e["kw"]), 2)) for e in es]
+        if key(entries) == key(_flex_parts.get(kind) or []):
+            return
+        _flex_parts[kind] = entries
+        _persist_flex_plan()
+    except Exception as _e:
+        print(f"⚠️ Flexlastprognosen ({kind}) kunde inte sparas: {_e}")
+
+
+def _flex_reserved_kw():
+    """{kvartstart: kW} spa+varmvatten som EV-allokeringen reserverar i effektbudgeten (#782)."""
+    try:
+        return flex_load_forecast.reserved_by_quarter(
+            flex_load_forecast.merge(_flex_parts["spa"], _flex_parts["hot_water"]))
+    except Exception:
+        return {}
+
+
+def _spa_heater_kw(cfg, spa_power_w):
+    """Spabadets värmareffekt för prognosen: inställd (spa_heater_kw), annars senaste uppmätta
+    värmeeffekt, annars 3,0 kW (samma schablon som baslastberäkningen nedan använder)."""
+    if spa_power_w and float(spa_power_w) > 500:
+        _flex_spa_measured_kw["kw"] = float(spa_power_w) / 1000.0
+    try:
+        configured = float(cfg.get("spa_heater_kw") or 0)
+    except (TypeError, ValueError):
+        configured = 0.0
+    return configured if configured > 0 else (_flex_spa_measured_kw["kw"] or 3.0)
 
 
 def _persist_solar_state(active, amps, phases, now):
@@ -2086,6 +2147,7 @@ while True:
                 car_data_for_plan.update({
                     "car_ids": list(car_ids), "car_specs": CAR_SPECS,     # bilarna ur installationen (laddplanen har inga bilnamn)
                     "heating_model": _ev_heating_model(now), "has_solar": HAS_SOLAR,
+                    "flex_reserved_kw": _flex_reserved_kw(),   # #782: spa/varmvatten före elbilen i budgeten
                 })
                 _ev_cfg = cfg
                 try:    # effekttariffens gräns + nattvikt till EV-planen (#781); av = cfg som förut
@@ -2492,7 +2554,7 @@ while True:
                 if last_spa_schedule_eval_time is None or (now - last_spa_schedule_eval_time) > timedelta(minutes=14):
                     h_intercept, h_slope_out, h_slope_spa = learning.get_heating_rate_model()
                     cooling_k, _ = learning.get_cooling_rate_model()
-                    spa_should_heat_now, _ = decisions.check_spa_schedule_plan(
+                    spa_should_heat_now, _, _spa_quarters = decisions.spa_schedule_plan(
                         now, target_dt, gecko_data.get("current_temp", 38.0) if gecko_data else 38.0, 
                         _spa_sched_temp, h_intercept, h_slope_out, h_slope_spa, cooling_k, 
                         cfg.get("spa_max_temp", 40.0),
@@ -2500,8 +2562,12 @@ while True:
                         peak_shaving=cfg.get("peak_shaving_enabled", True), has_solar=HAS_SOLAR
                     )
                     last_spa_schedule_eval_time = now
+                    # #782: publicera värmekvartarna i flexprognosen så elbilen sprids runt dem.
+                    _update_flex_plan("spa", flex_load_forecast.quarter_entries(
+                        "spa", _spa_quarters, _spa_heater_kw(cfg, spa_power_w)))
             else:
                 spa_should_heat_now = False
+                _update_flex_plan("spa", [])   # ingen spa-plan: inga reserverade kvartar (#782)
 
             solar_w_roll_3h = 0.0
             try:
@@ -2768,6 +2834,15 @@ while True:
                 if hasattr(battery_driver, 'configure_limits'):
                     battery_driver.configure_limits(*_limits_key)
                 _water_reservation = hot_water_reservations.window(_hot_water_runtime, house_cfg, time.time())
+                # #782: boostfönstret i flexprognosen även utan reservations-opt-in (batteriplanen
+                # använder fortfarande window() ovan; elbilen/tidslinjen läser flexprognosen).
+                try:
+                    _hw_window = hot_water_reservations.planned_window(_hot_water_runtime, house_cfg, time.time())
+                except Exception:
+                    _hw_window = None
+                _update_flex_plan("hot_water", flex_load_forecast.window_entries(
+                    "hot_water", _hw_window["start"], _hw_window["end"], _hw_window["power_kw"],
+                    tz=now.tzinfo) if _hw_window else [])
                 _water_key = hot_water_reservations.identity(_water_reservation)
                 if _battery.get('water_key') != _water_key:
                     _battery.update(plan=None, plan_at=None, water_key=_water_key)

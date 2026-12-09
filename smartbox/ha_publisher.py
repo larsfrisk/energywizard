@@ -144,12 +144,17 @@ def _collect():
             if _saved is not None:
                 ent["sensor.smartbox_besparing_idag"] = (_num(_saved, 2), {"friendly_name": "Smartbox Besparing idag", "unit_of_measurement": currency_symbol, "icon": "mdi:piggy-bank",
                                                                          "jamfort_med": "vanlig hushållsprofil, inkl. moms"})
-    # Planerad last framåt (elbilens laddplan) - läsbar för Predbat via load_forecast:
+    # Planerad last framåt (elbil + spabad/varmvatten, #782) - läsbar för Predbat via load_forecast:
     #   load_forecast: [sensor.smartbox_planerad_last$predbat]   (se planned_load.py)
     try:
         with engine.connect() as c:
             rows = c.execute(text("SELECT car_id, t_slot, kw FROM ev_plan_slots")).fetchall()
-        kw_now, pl_attrs = planned_load.build_forecast(rows, datetime.now(SWE))
+            try:    # #782: spabad/varmvatten ur flexlastprognosen, om tabellen hunnit skapas
+                flex_rows = c.execute(text("SELECT kind, t_slot, kw FROM flex_plan_slots")).fetchall()
+            except Exception:
+                c.rollback()
+                flex_rows = []
+        kw_now, pl_attrs = planned_load.build_forecast(rows, datetime.now(SWE), flex_rows)
         pl_attrs.update({"friendly_name": "Smartbox Planerad last", "unit_of_measurement": "kW",
                          "device_class": "power", "icon": "mdi:calendar-clock"})
         ent["sensor.smartbox_planerad_last"] = (kw_now, pl_attrs)

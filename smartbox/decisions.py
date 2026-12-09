@@ -62,14 +62,25 @@ def is_price_low(current_price):
 
 def check_spa_schedule_plan(now, target_dt, curr_temp, target_temp, model_intercept, model_slope_out, model_slope_spa, cooling_k, spa_max_temp, outdoor_temp, spa_low_temp=15.0, peak_shaving=True, has_solar=True):  # FIX: tog bort oanvänd param spa_normal_temp
     """Kollar om nuvarande timme är vald för uppvärmning baserat på pris och framtida solprognos."""
+    heat_now, solar_now, _quarters = spa_schedule_plan(
+        now, target_dt, curr_temp, target_temp, model_intercept, model_slope_out, model_slope_spa,
+        cooling_k, spa_max_temp, outdoor_temp, spa_low_temp, peak_shaving, has_solar)
+    return heat_now, solar_now
+
+
+def spa_schedule_plan(now, target_dt, curr_temp, target_temp, model_intercept, model_slope_out, model_slope_spa, cooling_k, spa_max_temp, outdoor_temp, spa_low_temp=15.0, peak_shaving=True, has_solar=True):
+    """Som check_spa_schedule_plan, men returnerar också planens värmekvartar (#782):
+    (värma nu, sol nu, [kvartstart (naiv väggtid), ...]) för den gemensamma
+    flexlastprognosen (flex_load_forecast.py), så elbilen kan spridas runt spabadet
+    i stället för att krocka med det i samma billiga kvartar."""
     # Spa drivers return None while the water-temperature sensor is unavailable (#230).
     # A schedule needs a measured starting temperature; wait for the next valid reading.
     try:
         curr_temp = float(curr_temp)
     except (TypeError, ValueError):
-        return False, False
+        return False, False, []
     if not math.isfinite(curr_temp):
-        return False, False
+        return False, False, []
 
     try:
         import pandas as pd
@@ -195,17 +206,18 @@ def check_spa_schedule_plan(now, target_dt, curr_temp, target_temp, model_interc
                 if temp_at_target >= float(target_temp):
                     break
 
+        quarters = [t.to_pydatetime() for t in df_plan.loc[df_plan['is_heating'], 't_slot']]
         current_plan = df_plan[df_plan['t_slot'] == now_dt_naive]
         if not current_plan.empty:
-            return bool(current_plan.iloc[0]['is_heating']), current_plan.iloc[0]['solar_w'] > 1500
-        return False, False
+            return bool(current_plan.iloc[0]['is_heating']), current_plan.iloc[0]['solar_w'] > 1500, quarters
+        return False, False, quarters
     except Exception as e:
         # FIX: logga full traceback så tysta fel i spa-planen blir synliga i loggen.
         # Behåller den säkra fallbacken (False, False) och catch-all så att ett fel här
         # aldrig kraschar minut-tasken i main.py.
         import traceback
         print(f"❌ Fel i check_spa_schedule_plan: {e}\n{traceback.format_exc()}")
-        return False, False
+        return False, False, []
 
 # --- EV Charging Plan ---
 # Bilarnas batteristorlek, faser och maxström kommer från installationen (car_data["car_specs"], byggd av
@@ -426,6 +438,19 @@ def calculate_ev_charge_plan(now, ev_schedule, car_data, cfg):
         lambda r: _slot_base_kw(r['t_slot'], r['temp'], _display_base_load_profile), axis=1)
     df_plan['solar_kw'] = df_plan['solar_w'] / 1000.0
     df_plan['hour_val'] = df_plan['t_slot'].dt.hour
+    # Gemensam effektbudget (#782): spabadets och varmvattenboostens planerade kvartar
+    # (flex_load_forecast.reserved_by_quarter, {kvartstart naiv väggtid: kW}) prioriteras
+    # före elbilen och räknas som baslast i budgeten nedan, så bilen sprids över de
+    # billiga kvartar som blir kvar i stället för att krocka med dem. Tom/saknas = som förut.
+    _flex_reserved = car_data.get('flex_reserved_kw') or {}
+    df_plan['flex_kw'] = df_plan['t_slot'].apply(lambda t: float(_flex_reserved.get(t.to_pydatetime(), 0.0) or 0.0))
+    # Budgeten är ett timmedelvärde: reserverad energi per klocktimme (kWh) dras av hela
+    # timmen, även i kvartar där spa/varmvatten inte går - annars sprängs timmen ändå.
+    _flex_kwh_per_hour = {}
+    for _t, _kw in zip(df_plan['t_slot'], df_plan['flex_kw']):
+        if _kw:
+            _h = _t.strftime('%Y-%m-%d %H:00')
+            _flex_kwh_per_hour[_h] = _flex_kwh_per_hour.get(_h, 0.0) + float(_kw) / 4.0
     # Effekttariffens höglasttid (inställd eller standard, nordpool.high_load_window) ska undvikas så länge effektvakten
     # är på - en laddning där sätter månadens topp. Tidigare fick ALLA kvartar 07-20 straffet, även helger och med
     # effektvakten avstängd: 2026-11-15 (söndag) valde planen natten för ~1,00 kr före 13:30 för 0,90 kr.
@@ -491,7 +516,7 @@ def calculate_ev_charge_plan(now, ev_schedule, car_data, cfg):
         limit = row['slot_power_limit']
         if limit == 0: limit = 99.0
         
-        assumed_base = _slot_base_kw(row['t_slot'], row['temp'], base_load_profile)
+        assumed_base = _slot_base_kw(row['t_slot'], row['temp'], base_load_profile) + float(row.get('flex_kw') or 0.0)
         available_kw = max(0.0, limit - assumed_base)
         available_kw = min(13.8, available_kw)
         
@@ -565,11 +590,15 @@ def calculate_ev_charge_plan(now, ev_schedule, car_data, cfg):
                 hourly_limit_kwh = limit if peak_shaving_enabled and limit > 0 else 99.0
             
                 base_load_profile = learning.get_base_load_profile()
-                assumed_base_load_kwh = _slot_base_kw(slot_dt, df_plan.at[idx, 'temp'], base_load_profile)
+                # #782: reserverad spa-/varmvattenlast i kvarten är baslast i budgeten.
+                assumed_base_load_kwh = (_slot_base_kw(slot_dt, df_plan.at[idx, 'temp'], base_load_profile)
+                                         + _flex_kwh_per_hour.get(hour_key, 0.0))
                 available_ev_kwh_for_hour = max(0.0, hourly_limit_kwh - assumed_base_load_kwh)
             
                 min_kwh_per_slot = car_min_kw / 4.0
-                if 0 < available_ev_kwh_for_hour < min_kwh_per_slot:
+                # Tvinga inte upp till minsta laddenergi i en kvart där spa/varmvatten redan
+                # fyller budgeten - då sprids bilen till nästa billiga kvart i stället (#782).
+                if 0 < available_ev_kwh_for_hour < min_kwh_per_slot and not df_plan.at[idx, 'flex_kw']:
                     available_ev_kwh_for_hour = min_kwh_per_slot
                 
                 already_allocated_this_hour = hourly_energy_allocated.get(hour_key, 0.0)
@@ -603,14 +632,20 @@ def calculate_ev_charge_plan(now, ev_schedule, car_data, cfg):
             # Garantin "golvet ska alltid nås" får annars inte hållas om användaren glömt kryssa i panic.
             stage_is_panic = (stage_idx == 0) or car['panic_mode']
             if kwh_rem > 0 and stage_is_panic:
-                for idx in charge_slots_indices:
+                # #782: måste budgeten sprängas för att nå målet, gör det i kvartar utan
+                # reserverad spa-/varmvattenlast först. Utan flexlast: samma ordning som förut.
+                panic_order = sorted(charge_slots_indices,
+                                     key=lambda i: (float(df_plan.at[i, 'flex_kw'] or 0.0),)) \
+                    if df_plan['flex_kw'].any() else charge_slots_indices
+                for idx in panic_order:
                     if kwh_rem <= 0: break
                     current_allocated = df_plan.at[idx, f"{car['id']}_kw"]
                     available_extra_kw = car_max_kw - current_allocated
                 
                     # Fysiskt tak: Huvudsäkring - Förväntad baslast i detta 15-min fönster
                     slot_dt = df_plan.at[idx, 't_slot']
-                    assumed_base_load_kw = _slot_base_kw(slot_dt, df_plan.at[idx, 'temp'], base_load_profile)
+                    assumed_base_load_kw = (_slot_base_kw(slot_dt, df_plan.at[idx, 'temp'], base_load_profile)
+                                            + float(df_plan.at[idx, 'flex_kw'] or 0.0))
                     fuse_limit_kw = (fuse_a * 230 * 3 / 1000.0) - assumed_base_load_kw
                 
                     room_in_slot = max(0.0, fuse_limit_kw - df_plan.at[idx, 'allocated_kw'])
