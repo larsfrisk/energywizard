@@ -163,6 +163,14 @@ def publish(report):
         cur.execute('INSERT INTO overrides(device,mode,updated_at) VALUES (%s,%s,NOW()) '
                     'ON CONFLICT(device) DO UPDATE SET mode=EXCLUDED.mode,updated_at=NOW()',
                     (DEVICE, json.dumps(safe, allow_nan=False)))
+    # #217 history: book this report's savings delta into the daily ledger
+    # (smart_plug_history.py). Separate transaction, failure swallowed there:
+    # the ledger can never block or undo the status snapshot above.
+    try:
+        import smart_plug_history
+        smart_plug_history.publish(safe)
+    except Exception:
+        pass
 
 
 class Publisher:

@@ -1012,27 +1012,30 @@ def api_smart_plug_status(request: Request):
     """
     if AUTH.session(request)[0] != "owner":
         return JSONResponse({"detail": "Forbidden"}, status_code=403)
+    import smart_plug_history
     import smart_plug_status
     import smart_plugs
     unknown = {"state": "unknown", "fresh": False, "shadow": False, "devices": [],
                "totals": {"devices": 0, "held_off": 0, "paused": 0,
                           "avoided_kwh": 0.0, "avoided_money": 0.0}}
+    no_history = smart_plug_history.empty()
     try:
         cfg = house_config.load_house_config(HOUSE_CONFIG_FILE).get("smart_plugs")
     except Exception:
-        return {"ok": True, "enabled": None, "status": unknown}
+        return {"ok": True, "enabled": None, "status": unknown, "history": no_history}
     try:
         enabled = bool(smart_plugs.Controller(cfg).devices)
     except Exception:
         enabled = False
     if not enabled:
-        return {"ok": True, "enabled": False, "status": unknown}
+        return {"ok": True, "enabled": False, "status": unknown, "history": no_history}
     try:
         with ENGINE.connect() as connection:
             status = smart_plug_status.read(connection)
-        return {"ok": True, "enabled": True, "status": status}
+            history = smart_plug_history.read(connection)
+        return {"ok": True, "enabled": True, "status": status, "history": history}
     except Exception:
-        return {"ok": True, "enabled": True, "status": unknown}
+        return {"ok": True, "enabled": True, "status": unknown, "history": no_history}
 
 
 @app.get("/api/control-journal")
