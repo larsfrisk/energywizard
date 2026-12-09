@@ -54,7 +54,16 @@ def test_oversikten_laser_gemen_kolumn_for_versal_id():
     node = next(n for n in d["nodes"] if n["key"] == "ev_Volvo_Ex40")
     assert node["label"] == "Volvo EX40"
     assert "42 %" in node["detail"]
-    assert "Laddar inte" in node["detail"]
+    # #800: ingen laddboxeffekt i raden = okänd effekt (–), inte "laddar inte".
+    assert node["detail"] == "– · 42 %"
+    d0 = live_flow.nodes(
+        {"net_power": 100, "pv_power_w": 0, "house_consumption_w": 100,
+         "volvo_ex40_soc": 42, "ev_power_kw": 0},
+        cars=[("Volvo_Ex40", "Volvo EX40", "ev_power_kw")],
+        has_spa=False,
+    )
+    node0 = next(n for n in d0["nodes"] if n["key"] == "ev_Volvo_Ex40")
+    assert "Laddar inte" in node0["detail"]
 
 
 def test_oversikten_utan_logg_och_effekt_visar_inte_tom_bil():
