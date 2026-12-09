@@ -707,9 +707,15 @@ let NEWS = null, newsAt = 0;            // veckobrevet: {status: none|pending|co
 function verBadge() {
   const u = UPD && UPD.status, v = (u && u.running) || (S && S.version);
   if (u && u.outdated && u.latest) return `<button class="ver" data-a="update" style="color:var(--warn);background:none;border:0;padding:0;font:inherit;cursor:pointer">⬆️ Ny version ${esc(u.latest)} · tryck här</button>`;
-  if (isNativeApp()) return "";   // ingen versionstext i Android-appen (bara uppdateringsknappen ovan när den behövs)
+  // Ingen versionstext på Hem (varken native eller webbläsare): versionen står
+  // längst ner i Inställningar (versionFooter). Bara uppdateringsknappen ovan
+  // visas här, när den behövs.
+  return "";
+}
+function versionFooter() {                             // versionen längst ner i Inställningar, inte på Hem
+  const u = UPD && UPD.status, v = (u && u.running) || (S && S.version);
   if (!v || v === "dev" || v === "local") return "";
-  return `<span class="ver">v${esc(v)}${u && u.latest && !u.outdated ? " ✓ senaste" : ""}</span>`;
+  return `<div class="note" style="text-align:center;margin-top:10px">EnergyWizard v${esc(v)}${u && u.latest && !u.outdated ? " ✓ senaste" : ""}</div>`;
 }
 function updateSheet() {
   const u = (UPD && UPD.status) || {};
@@ -1047,7 +1053,7 @@ async function settingsSheet() {
       ${ER() === "owner" ? `<div class="seg"><button data-s="sponsornotice" class="${SPONSOR && SPONSOR.enabled ? "on" : ""}">Påminn mig en gång i månaden</button></div>` : ""}`,
     konto: () => `${ROLE === "owner" ? `<div class="seg"><button data-a="viewas" data-v="" class="${!VIEWAS ? "on" : ""}">Jag (admin)</button><button data-a="viewas" data-v="family" class="${VIEWAS === "family" ? "on" : ""}">Visa som familj</button><button data-a="viewas" data-v="guest" class="${VIEWAS === "guest" ? "on" : ""}">Visa som gäst</button></div>` : ""}${ER() !== "owner" ? `<div class="note">${ER() === "guest" ? "Gästläge: du kan titta på allt men inte ändra." : "Dina inställningar är bara bil, schema och ljus."}</div>` : ""}<button class="mini" data-a="log">Visa familjelogg</button><div class="note" style="text-align:center">Inloggad som ${esc(ME === "owner" ? "ägare" : ME)}</div><div class="seg"><button data-s="logout">Logga ut</button></div>`,
   }[setSec]();
-  sheet(`<h3>Inställningar</h3>${tabs}${body}`);
+  sheet(`<h3>Inställningar</h3>${tabs}${body}${versionFooter()}`);
   $("#sheet").onclick = async (e) => {
     if (e.target.id === "sheet") return closeSheet();
     const x = e.target.closest("[data-set]");

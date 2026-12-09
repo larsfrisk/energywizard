@@ -48,7 +48,8 @@ assert.equal(vm.runInContext('typeof window.__ewOpenHouseSettings', ctx), 'funct
 ({ ctx } = makeCtx(BROWSER_UA));
 assert.equal(vm.runInContext('document.documentElement.dataset.native', ctx), undefined);
 vm.runInContext('S = { version: "1.2.3" }; UPD = null; NEWS = { status: "none" }; ROLE = "owner"; VIEWAS = "";', ctx);
-assert.match(vm.runInContext('verBadge()', ctx), /v1\.2\.3/);
+assert.equal(vm.runInContext('verBadge()', ctx), '', 'webbläsare: ingen versionstext på Hem heller');
+assert.match(vm.runInContext('versionFooter()', ctx), /EnergyWizard v1\.2\.3/, 'versionen står i Inställningar');
 assert.match(vm.runInContext('newsLine()', ctx), /Anmäl/);
 
 // --- fit(): Hem scrollar (tscroll) utan t1-t5; andra flikar krymper som förut ---
