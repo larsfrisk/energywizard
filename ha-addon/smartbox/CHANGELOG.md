@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.249 (2026-12-09)
+- **Mobilappen via Home Assistant (#784).** Öppna EnergyWizard-panelen i HA:s sidomeny och tryck 📱 Mobilappen, så nås mobilappen även via Nabu Casa utan extra portöppning. Portarna 8502/8503 finns kvar för direkt åtkomst.
+
 ## 1.2.248 (2026-12-09)
 - **Mobilappens genvägar och tider följer installationen (#779).** Långtrycksgenvägarna på appikonen byggs nu ur dina egna bilar och valda lampor i stället för fasta namn, och alla tider i mobilappen (priser, laddblock, ETA, gästladdning) visas i installationens tidszon i stället för alltid svensk tid.
 - **Varför laddar bilen inte? (#802).** Bilkortet (appen och webben) visar nu senaste laddstoppets skäl med tid: laddboxens eget skäl när den rapporterar ett (Easee), bilens läge, eller EnergyWizards eget beslut - och "okänt skäl" rakt ut när laddaren inte rapporterar något, i stället för tystnad. Journalens avvikelse får samma förklaring i stället för "Laddade inte". Laddboxdata som inte rapporterats på över en halvtimme markeras som gammal, och Easee-diagnostik (status, skäl, erbjuden ström och gränser) visas under notisen när laddboxen rapporterar den.
