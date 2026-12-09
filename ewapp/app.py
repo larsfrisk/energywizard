@@ -598,6 +598,30 @@ def age_h(st: dict, e: str):
         return None
 
 
+def _charger_age_h(st: dict, e: str):
+    """Timmar sedan laddboxen senast rapporterade status (#802). last_reported går före
+    last_updated: en oförändrad status som integrationen ändå rapporterar om är färsk data."""
+    s = st.get(e) or {}
+    try:
+        stamp = s.get("last_reported") or s["last_updated"]
+        return round(max(0.0, (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(stamp)).total_seconds()) / 3600.0, 2)
+    except Exception:
+        return None
+
+
+def _stop_note(raw):
+    """Motorns stoppnotis (#802, ev_stop.py) som dict, eller None. Bara kända fält släpps vidare."""
+    try:
+        d = json.loads(raw or "")
+    except Exception:
+        return None
+    if not isinstance(d, dict) or not d.get("text"):
+        return None
+    return {"kind": d.get("kind") if d.get("kind") in ("stop", "waiting") else "waiting",
+            "at": d.get("at"), "text": str(d["text"])[:300],
+            "diag": str(d["diag"])[:200] if d.get("diag") else None, "stale": bool(d.get("stale"))}
+
+
 def car_facts(key: str, st: dict) -> list:
     """Validerade nyckeltal för första sidan (bara sådant som har ett giltigt, färskt värde och som är valt i installationen)."""
     c, out = CARS[key], []
@@ -709,6 +733,10 @@ def car_state(key: str, st: dict, ov: dict) -> dict:
             "trip": {"at": _trip[0].isoformat(), "soc": _trip[1]} if _trip else None,
             "limit_note": (ov.get(f"{key}_limit_note") or None) if charging else None,     # #385
             "goal_risk": (ov.get(f"{key}_goal_risk") or None) if plugged else None,
+            # #802: senaste laddstoppets skäl / varför bilen väntar (motorn, ev_stop.py). Visas bara
+            # inkopplad och inte laddande - ett gammalt stopp ska inte se ut som nuvarande läge.
+            "stop_note": _stop_note(ov.get(f"{key}_stop_note")) if plugged and not charging else None,
+            "charger_age_h": _charger_age_h(st, c["status"]) if plugged else None,   # pilotdata-utgång (#802)
             "soc": None if soc is None else round(soc), "soc_stale": soc_stale, "status": status, "plugged": plugged, "home": home, "charging": charging, "power_kw": round(power_kw, 1),
             "mode": mode, "amps": amps, "phases": phases, "eta": eta, "away": away, "online": (val(st, c["online"]) or "off") == "on", "default_phases": c["phases"],
             # Klimatet är igång när man kör - det är inte "förvärmning". Bara när bilen står hemma och inte är i körläge.
