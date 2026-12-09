@@ -1,1 +1,0 @@
-- **Mobilappens genvägar och tider följer installationen (#779).** Långtrycksgenvägarna på appikonen byggs nu ur dina egna bilar och valda lampor i stället för fasta namn, och alla tider i mobilappen (priser, laddblock, ETA, gästladdning) visas i installationens tidszon i stället för alltid svensk tid.

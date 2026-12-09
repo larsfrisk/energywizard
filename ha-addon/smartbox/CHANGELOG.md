@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.248 (2026-12-09)
+- **Mobilappens genvägar och tider följer installationen (#779).** Långtrycksgenvägarna på appikonen byggs nu ur dina egna bilar och valda lampor i stället för fasta namn, och alla tider i mobilappen (priser, laddblock, ETA, gästladdning) visas i installationens tidszon i stället för alltid svensk tid.
+- **Varför laddar bilen inte? (#802).** Bilkortet (appen och webben) visar nu senaste laddstoppets skäl med tid: laddboxens eget skäl när den rapporterar ett (Easee), bilens läge, eller EnergyWizards eget beslut - och "okänt skäl" rakt ut när laddaren inte rapporterar något, i stället för tystnad. Journalens avvikelse får samma förklaring i stället för "Laddade inte". Laddboxdata som inte rapporterats på över en halvtimme markeras som gammal, och Easee-diagnostik (status, skäl, erbjuden ström och gränser) visas under notisen när laddboxen rapporterar den.
+
 ## 1.2.247 (2026-12-09)
 - **Rekommenderat värmeskydd med ett klick (#780).** Har du rumsgivare men rumsåterkopplingen av visas nu en rekommendation i givarkortet och på Värmepump-sidan: starta i skuggläge först (loggen visar så här hade det styrt), aktivera sedan med ett klick. Ramp (1 °C per 15 min) och tillsatsvakt (-600 gradminuter) fylls i som standard när pumpen rapporterar gradminuter eller framledning, och en statusrad visar vilka skydd som är aktiva. Redan sparade inställningar ändras aldrig.
 
