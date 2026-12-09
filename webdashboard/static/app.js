@@ -1525,10 +1525,13 @@ async function renderElforbrukning() {
     const b = d.breakdown;
     const maxW = b ? Math.max(b.total_w || 0, 1) : 1;
     const fuse = d.fuse_size_a || 25;
+    // #765: house_consumption_w är husets TOTALA effekt (sol + nät − batteri, som översiktens flöde),
+    // avg_w_tot är värmepumpens el (uppmätt eller schablon). Förut stod pumpen under "Just nu" och
+    // totalen under "Hus (bas)", så en vilande pump såg ut som ett hus som drog 0,00 kW.
     return `
     <div class="grid" style="margin-bottom:16px">
-      ${statTile("⚡ Just nu", fmt(d.avg_w_tot != null ? d.avg_w_tot / 1000 : null, 2, " kW"))}
-      ${statTile("🏠 Hus (bas)", fmt(d.house_consumption_w != null ? d.house_consumption_w / 1000 : null, 2, " kW"))}
+      ${statTile("⚡ Hus totalt just nu", fmt(d.house_consumption_w != null ? d.house_consumption_w / 1000 : null, 2, " kW"), "nät + sol − batteri")}
+      ${d.has_heat === false ? "" : statTile("♨️ Värmepump nu", fmt(d.avg_w_tot != null ? d.avg_w_tot / 1000 : null, 2, " kW"))}
       ${statTile("📐 Prognos baslast", fmt(d.predicted_base_load_kw, 2, " kW"))}
       ${statTile("🛡️ Effektvakt", d.peak_shaving_active ? badge("warn", "griper in") : badge("on", "normal läge"))}
     </div>
