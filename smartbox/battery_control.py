@@ -16,8 +16,7 @@ Tre lägen (battery.control i house_config.yaml):
 Reglerna, i prioritetsordning (första som gäller vinner):
   1. Gammal data (batteriet eller elmätaren svarar inte)  -> auto  (växelriktaren tar över)
   2. Säkringen överbelastad / över 1,2 x                   -> ladda ur (om över reservnivån)
-  3. Effekttaket nått och huset köper el                   -> ladda ur lagom mycket (om över reservnivån;
-                                                             planerad nätladdning pausas, se #491 nedan)
+  3. Effekttaket nått och huset köper el                   -> ladda ur (om över reservnivån)
   3b. "Toppa nu till X %" (appen, #396)                   -> ladda tills målet (inom säkringen)
   4. Minuspris                                             -> ladda (även från nätet), upp till max
   5. Elbilen laddar från nätet                             -> håll (töm inte batteriet i bilen)
@@ -43,8 +42,6 @@ SAFETY_RULES = {"stale", "fuse", "fuse_cap", "peak", "soc_limit", "reserve"}
 # RC Timeout så batteriet annars laddar ur under reserven (#615).
 KEEPALIVE_SKIP_RULES = SAFETY_RULES - {"reserve"}
 FUSE_MIN_W = 500
-PEAK_IMPORT_W = 100           # #491: huset (utan batteri) köper mer än så här -> effekttaket gäller
-PEAK_TARGET_NET_W = 200       # #491: peak-urladdningen siktar på så här mycket import kvar, inte export
 FROZEN_AFTER_S = 600          # elmätaren visar exakt samma värde så här länge -> räknas som död
 
 
@@ -162,29 +159,8 @@ def decide(s, cfg, supported=frozenset({"auto"})):
             p = max(FUSE_MIN_W, excess_a * 230.0 * 3 * 1.2)
             p = min(pmax, p) if pmax else p
         return out("discharge", "fuse", f"Säkringen är överbelastad - batteriet laddar ur för att avlasta ({soc:.0f} %).", p)
-    if s.get("peak_reached") and above_reserve:
-        # #491: grinden och effekten räknas på husets netto UTAN batteriet. Förut gällde
-        # avg_net_w > 100 med full urladdningseffekt: urladdningen (5 kW) översteg lasten
-        # när värmepumpen stannade, nätet exporterade, peak-regeln släckte sig själv och
-        # planen laddade direkt (säkerhetsutträde kringgår min_change) - vilket tände
-        # peak igen nästa minut. Uppmätt 39 riktningsvändningar/timme. Nu dimensioneras
-        # urladdningen mot husets behov (som säkringsregeln: bara överskottet) med
-        # PEAK_TARGET_NET_W import kvar som hysteres, och regeln håller i så länge huset
-        # självt köper el - planerad nätladdning pausas alltså under peak-timmen i
-        # stället för att flip-floppa mot den. Solöverskott (husnetto <= PEAK_IMPORT_W)
-        # släpps igenom till planen som förut. Okänd batterieffekt: gammalt beteende
-        # (avg_net-grind, full effekt), eftersom husnettot då inte går att räkna ut.
-        battery_w = s.get("battery_w")
-        house_net_w = (s.get("avg_net_w") or 0) - (battery_w or 0)
-        if house_net_w > PEAK_IMPORT_W:
-            if battery_w is None:
-                return out("discharge", "peak", f"Effekttaket är nått - batteriet täcker toppen ({soc:.0f} %).", pmax)
-            p = min(pmax, house_net_w - PEAK_TARGET_NET_W) if pmax else house_net_w - PEAK_TARGET_NET_W
-            if p < FUSE_MIN_W:
-                # Liten import: pausa laddning i stället för en urladdning under
-                # drivrutinsgolvet, som annars pendlar hold/urladdning varje minut.
-                return out("hold", "peak", "Effekttaket är nått - laddningen pausas tills timbudgeten räcker igen.")
-            return out("discharge", "peak", f"Effekttaket är nått - batteriet täcker toppen ({soc:.0f} %).", p)
+    if s.get("peak_reached") and (s.get("avg_net_w") or 0) > 100 and above_reserve:
+        return out("discharge", "peak", f"Effekttaket är nått - batteriet täcker toppen ({soc:.0f} %).", pmax)
     price = s.get("price")
     topup = s.get("topup_target")
     if topup and soc < min(float(topup), max_soc):           # #396: "Toppa nu till X %" (säkringstaket gäller)
@@ -245,11 +221,8 @@ def should_apply(new, last, last_change_at, now, min_change_minutes=5.0):
         a, b = new.get("power_w"), last.get("power_w")
         if a is not None and b is not None:
             return a <= b - FUSE_CAP_STEP_W or a >= b + max(POWER_DEADBAND_W, abs(b) * 0.10)
-    # #194: samma läge, liten effektändring -> skriv inte (effektbörvärden sparas ofta i växelriktarens flash).
-    # #491: gäller även peak->peak, där effekten nu följer husets last och annars skrivs om varje minut;
-    # inträde i/ur peak (annan regel eller annat läge) skrivs fortfarande direkt nedan.
-    if new["intent"] == last.get("intent") and ((new.get("rule") not in SAFETY_RULES and last.get("rule") not in SAFETY_RULES)
-                                                 or (new.get("rule") == "peak" and last.get("rule") == "peak")):
+    # #194: samma läge, liten effektändring -> skriv inte (effektbörvärden sparas ofta i växelriktarens flash)
+    if new["intent"] == last.get("intent") and new.get("rule") not in SAFETY_RULES and last.get("rule") not in SAFETY_RULES:
         a, b = new.get("power_w"), last.get("power_w")
         if a is not None and b is not None and abs(a - b) < max(POWER_DEADBAND_W, abs(b) * 0.10):
             return False

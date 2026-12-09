@@ -181,14 +181,11 @@ def test_ensidigt_exportskydd_urladdning_aldrig_over_husets_behov():
     cfg = {"control": "styr", "reserve_soc": 20, "priority_soc": 50, "max_power_w": 5000, "allow_export": False}
     s = {"soc": 80, "meter_fresh": True, "peak_reached": True, "avg_net_w": 1200, "battery_w": 0, "price": 2.0}
     d = decide(s, cfg, {"auto", "discharge", "charge", "hold"})
-    # #491: peak dimensioneras mot husnettot med 200 W import kvar (förut full
-    # effekt kapad av exportskyddet till 1150/2150, okapad 5000 - det var
-    # överskjutningen som släckte peak-grinden och flip-floppade mot planen).
-    assert d["intent"] == "discharge" and d["power_w"] == 1000         # 1200 W husnetto - 200 W målimport
+    assert d["intent"] == "discharge" and d["power_w"] == 1150         # 1200 W import - 50 W marginal
     s["battery_w"] = -1000                                             # laddar redan ur 1 kW, nätet visar resten
-    assert decide(s, cfg, {"auto", "discharge", "charge", "hold"})["power_w"] == 2000
+    assert decide(s, cfg, {"auto", "discharge", "charge", "hold"})["power_w"] == 2150
     cfg["allow_export"] = True
-    assert decide(s, cfg, {"auto", "discharge", "charge", "hold"})["power_w"] == 2000
+    assert decide(s, cfg, {"auto", "discharge", "charge", "hold"})["power_w"] == 5000
 
 
 def test_liten_effektandring_i_samma_lage_skrivs_inte():

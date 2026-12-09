@@ -394,36 +394,26 @@ function timelineChart(elId, d) {
   const nowIdx = d.hours.indexOf(d.now);
   const lanes = d.lanes, n = labels.length;
   const laneData = [];
-  // En cell med tillsatsmarkering (#587) ritas även om kompressorn stod still den timmen.
-  lanes.forEach((ln, li) => ln.values.forEach((v, i) => {
-    const mark = ln.marks && ln.marks[i];
-    if ((v != null && v > 0.02) || mark) laneData.push([i, li, v || 0, d.future[i] ? 1 : 0]);
-  }));
+  lanes.forEach((ln, li) => ln.values.forEach((v, i) => { if (v != null && v > 0.02) laneData.push([i, li, v, d.future[i] ? 1 : 0]); }));
   // Markeringar på x-axeln anges som timmens plats i listan. Etiketterna är bara timmen ("07") och finns en gång per dygn,
   // och ECharts översätter en etikett till dess sista förekomst, alltså fel dygn.
   const futArea = nowIdx >= 0 ? [[{ xAxis: nowIdx, itemStyle: { color: "rgba(148,163,184,.08)" } }, { xAxis: n - 1 }]] : [];
-  // Batteriets laddnivå (#750) bara när den är känd; då växer högermarginalen för %-axeln längst till höger.
-  const soc = d.soc && [...(d.soc.measured || []), ...(d.soc.plan || [])].some((v) => v != null) ? d.soc : null;
   // Mobil: smalare etikettkolumn, färre klockslag och axelnamnen i förklaringen (förut överlappade allt)
-  const narrow = el.clientWidth < 560, L = narrow ? 70 : 120, R = (narrow ? 30 : 52) + (soc ? (narrow ? 30 : 40) : 0);
+  const narrow = el.clientWidth < 560, L = narrow ? 70 : 120, R = narrow ? 30 : 52;
   const short = (t) => (narrow && t.length > 9 ? t.split(" ")[0].slice(0, 9) : t);
   const step = Math.max(1, Math.ceil(n / Math.max(4, Math.floor((el.clientWidth - L - R) / 34))));
   chart.setOption({
     axisPointer: { link: [{ xAxisIndex: "all" }] },
-    // Fyra förklaringsposter på mobil radbryts; ge dem plats så de inte lägger sig över grafen.
-    grid: [{ left: L, right: R, top: soc && narrow ? 52 : 30, height: "36%" }, { left: L, right: R, top: "52%", bottom: 34 }],
-    legend: { data: soc ? ["Elpris", "Sol", "Batteri %", "Batteri plan %"] : ["Elpris", "Sol"], top: 0, left: narrow ? "center" : L, itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 },
-              formatter: (nm) => (nm === "Elpris" ? `Elpris ${moneyUnit()}/kWh` : nm === "Sol" ? "Sol kW" : nm) },
+    grid: [{ left: L, right: R, top: 30, height: "36%" }, { left: L, right: R, top: "52%", bottom: 34 }],
+    legend: { data: ["Elpris", "Sol"], top: 0, left: narrow ? "center" : L, itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 },
+              formatter: (nm) => (nm === "Elpris" ? `Elpris ${moneyUnit()}/kWh` : "Sol kW") },
     xAxis: [
       { type: "category", data: labels, gridIndex: 0, axisLabel: { show: false }, axisTick: { show: false }, axisLine: { lineStyle: { color: mut } } },
       { type: "category", data: labels, gridIndex: 1, axisLabel: { color: mut, interval: step - 1, fontSize: narrow ? 10 : 12 }, axisTick: { interval: step - 1 }, axisLine: { lineStyle: { color: mut } } },
     ],
     yAxis: [
-      { type: "value", gridIndex: 0, position: "left", axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { lineStyle: { color: "rgba(148,163,184,.12)" } } },
-      { type: "value", gridIndex: 0, position: "right", axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { show: false } },
-      // Laddnivå 0-100 % på egen axel utanför solaxeln; bara 0/50/100 så det inte blir trångt.
-      ...(soc ? [{ type: "value", gridIndex: 0, position: "right", offset: narrow ? 26 : 38, min: 0, max: 100, interval: 50,
-                   axisLabel: { color: "#22c55e", fontSize: narrow ? 10 : 12, formatter: "{value} %" }, splitLine: { show: false } }] : []),
+      { type: "value", gridIndex: 0, axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { lineStyle: { color: "rgba(148,163,184,.12)" } } },
+      { type: "value", gridIndex: 0, axisLabel: { color: mut, fontSize: narrow ? 10 : 12 }, splitLine: { show: false } },
       { type: "category", gridIndex: 1, data: lanes.map((l) => short(l.label)), inverse: true, axisLabel: { color: css.getPropertyValue("--txt").trim() || "#fff", fontWeight: 600, fontSize: narrow ? 11 : 12 }, axisLine: { show: false }, axisTick: { show: false } },
     ],
     tooltip: {
@@ -436,10 +426,7 @@ function timelineChart(elId, d) {
         const head = `<b>${h.slice(11, 16)}${d.future[i] ? " · planerat" : ""}</b>`;
         const pr = d.price[i] != null ? `Elpris ${d.price[i].toFixed(2)} ${moneyUnit()}/kWh` : "";
         const sol = d.solar_kw[i] != null ? `Sol ${d.solar_kw[i].toFixed(1)} kW${d.future[i] ? " (prognos)" : ""}` : "";
-        const socM = soc ? (soc.measured || [])[i] : null, socP = soc ? (soc.plan || [])[i] : null;
-        const socTxt = !d.future[i] && socM != null ? `Batteri ${Math.round(socM)} %`
-                     : socP != null ? `Batteri ${Math.round(socP)} % (plan)` : "";
-        return [head, pr, sol, socTxt, ...lanes.map((l) => `${esc(l.label)}: ${esc(l.text[i] || "–")}`)].filter(Boolean).join("<br>");
+        return [head, pr, sol, ...lanes.map((l) => `${esc(l.label)}: ${esc(l.text[i] || "–")}`)].filter(Boolean).join("<br>");
       },
     },
     series: [
@@ -447,29 +434,13 @@ function timelineChart(elId, d) {
       { name: "Elpris", type: "line", color: "#38bdf8", step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: d.price, symbol: "none", lineStyle: { color: "#38bdf8", width: 2 },
         markLine: nowIdx >= 0 ? { symbol: "none", label: { formatter: "nu", color: mut, position: "insideStartTop" }, lineStyle: { color: mut, type: "dashed" }, data: [{ xAxis: nowIdx }] } : undefined,
         markArea: { silent: true, data: futArea } },
-      // Uppmätt heldraget bakåt, plan streckad framåt; de möts vid "nu" (förankringen görs i timeline.py).
-      ...(soc ? [
-        { name: "Batteri %", type: "line", color: "#22c55e", xAxisIndex: 0, yAxisIndex: 2, data: soc.measured, symbol: "none", lineStyle: { color: "#22c55e", width: 2 } },
-        { name: "Batteri plan %", type: "line", color: "#22c55e", xAxisIndex: 0, yAxisIndex: 2, data: soc.plan, symbol: "none", lineStyle: { color: "#22c55e", width: 2, type: "dashed" } },
-      ] : []),
-      { type: "custom", xAxisIndex: 1, yAxisIndex: soc ? 3 : 2, data: laneData, renderItem: (params, api) => {
+      { type: "custom", xAxisIndex: 1, yAxisIndex: 2, data: laneData, renderItem: (params, api) => {
           const i = api.value(0), li = api.value(1), v = api.value(2), fut = api.value(3);
           const p0 = api.coord([i, li]), bw = api.size([1, 0])[0], bh = api.size([0, 1])[1] * 0.62;
           const color = lanes[li].color;
           const gap = bw > 8 ? 1 : 0.25;
-          const cell = { type: "rect", shape: { x: p0[0] - bw / 2 + gap, y: p0[1] - bh / 2, width: Math.max(1, bw - 2 * gap), height: bh, r: bw > 8 ? 4 : 1 },
+          return { type: "rect", shape: { x: p0[0] - bw / 2 + gap, y: p0[1] - bh / 2, width: Math.max(1, bw - 2 * gap), height: bh, r: bw > 8 ? 4 : 1 },
                    style: { fill: color, opacity: (fut ? 0.12 : 0.2) + v * (fut ? 0.45 : 0.8), stroke: fut ? color : null, lineDash: fut ? [3, 3] : null, lineWidth: fut ? 1 : 0 } };
-          // Tillsats steg 1/2 (#587): mörk bricka med steget, röd när steg 2 gick (det dyra).
-          // För smala celler (mobil, många timmar) får en prick i stället - texten finns i tooltipen.
-          const mark = lanes[li].marks && lanes[li].marks[i];
-          if (!mark) return cell;
-          const badge = mark.includes("2") ? "#991b1b" : mark.includes("HGW") && !mark.includes("1") ? "#0e7490" : "#92400e";
-          if (bw < 12) return { type: "group", children: [cell,
-            { type: "circle", shape: { cx: p0[0], cy: p0[1], r: 2.5 }, style: { fill: badge, stroke: "#fff", lineWidth: 0.75 } }] };
-          const bw2 = Math.min(bw - 2, mark.length * 7 + 7);
-          return { type: "group", children: [cell,
-            { type: "rect", shape: { x: p0[0] - bw2 / 2, y: p0[1] - 6, width: bw2, height: 12, r: 3 }, style: { fill: badge } },
-            { type: "text", style: { x: p0[0], y: p0[1], text: mark, fill: "#fff", font: "bold 9px sans-serif", textAlign: "center", textVerticalAlign: "middle" } }] };
         } },
     ],
   });
@@ -886,7 +857,6 @@ async function renderSolceller() {
       <h2>🔋 Husbatteri</h2>
       ${barRow("Laddning", d.battery_soc, d.battery_soc.toFixed(0) + "%")}
       <div class="note" style="margin-top:6px">${fmt(d.battery_power_w, 0, " W")} ${d.battery_power_w > 0 ? "(laddar)" : d.battery_power_w < 0 ? "(laddar ur)" : ""}</div>
-      ${d.battery_soc_at ? `<div class="note" style="margin-top:6px">${d.battery_soc_age_min != null && d.battery_soc_age_min > 10 ? "⚠️ Värdet är gammalt – senast läst" : "Senast läst"} ${esc(d.battery_soc_at)}. Stämmer det inte med Home Assistant är det troligen en annan sensor som valts i installationen.</div>` : ""}
     </div>` : ""}
     <div class="card" style="margin-bottom:16px">
       <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
@@ -1113,32 +1083,6 @@ function econSavedTile(t, money) {
   return statTile("🎯 Sparat", (sum >= 0 ? "+" : "") + money(sum), sub);
 }
 
-// Pris & komfort (smartbox/comfort_scorecard.py): betalt snittpris och komforten sida vid sida, 7 och 30 dygn och de 30 före.
-function econComfortCard(c) {
-  if (!c) return "";
-  const cols = [["week", "7 dagar"], ["month", "30 dagar"], ["before", "30 dagar innan"]];
-  const price = (v) => v == null ? "–" : fmtKrOre(v);
-  const pct = (v) => fmt(v, 1, " %");
-  const hours = (v) => fmt(v, 1, " h");
-  const rows = [
-    ["Betalt snittpris", (p) => price(p.paid_avg)],
-    ["Dygnsmedel", (p) => price(p.flat_avg)],
-    ["Vanligt hushåll", (p) => price(p.profile_avg)],
-    ["Lägre än dygnsmedel", (p) => pct(p.below_flat_pct)],
-    ["Tid i komfortbandet", (p) => pct(p.in_band_pct)],
-    ["Tid under golvet", (p) => hours(p.below_h)],
-    ["Tid över taket", (p) => hours(p.above_h)],
-    ["Varmvatten under 40 °C", (p) => hours(p.water_low_h)],
-    ["Elpatron i dyr el", (p) => fmt(p.aux_expensive_h, 0, " h")],
-  ];
-  const head = cols.map(([, label]) => `<th style="text-align:right;padding:4px 8px">${label}</th>`).join("");
-  const body = rows.map(([label, f]) => `<tr><td style="padding:4px 8px">${label}</td>${cols.map(([k]) => `<td style="text-align:right;padding:4px 8px" data-noi18n>${c[k] ? f(c[k]) : "–"}</td>`).join("")}</tr>`).join("");
-  const band = `<span data-noi18n>${fmt(c.indoor_min, 1, "")}–${fmt(c.indoor_max, 1, " °C")}</span>`;
-  return `<div class="card" style="margin-bottom:16px"><h2>⚖️ Pris och komfort</h2>
-    <div class="note"><span>Betalade vi mindre utan att huset blev kallare? Spotpris med tidstariff, inklusive moms.</span> <span>Komfortbandet</span> ${band}. <span>Innetemperaturen är medianen av rumsgivarna.</span></div>
-    <div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div></div>`;
-}
-
 function electricitySupportHtml(d) {
   if (!d.available) return '<div class="note">Elstödet kan inte beräknas just nu.</div>';
   const amount = d.estimate_kr == null ? "" : `<div><b>${fmt(d.estimate_kr, 2, " kr")}</b></div>`;
@@ -1248,7 +1192,6 @@ async function renderEkonomi() {
       ${statTile("💰 Netto", money(m.net), econPeriod === "all" ? `köpt minus sålt · ${m.days} dagar med data` : "köpt minus sålt")}
       ${econSavedTile(t, money)}
     </div>
-    ${econComfortCard(d.comfort)}
     ${d.electricity_support_area ? `<div class="card" style="margin-bottom:16px">
       <h2><span>Uppskattat elstöd denna månad</span> · <span data-noi18n>${esc(d.electricity_support_area)}</span></h2>
       <div class="note"><span>En uppskattning enligt regeringens förslag. Eventuellt stöd betalas ut separat.</span>
@@ -1525,13 +1468,10 @@ async function renderElforbrukning() {
     const b = d.breakdown;
     const maxW = b ? Math.max(b.total_w || 0, 1) : 1;
     const fuse = d.fuse_size_a || 25;
-    // #765: house_consumption_w är husets TOTALA effekt (sol + nät − batteri, som översiktens flöde),
-    // avg_w_tot är värmepumpens el (uppmätt eller schablon). Förut stod pumpen under "Just nu" och
-    // totalen under "Hus (bas)", så en vilande pump såg ut som ett hus som drog 0,00 kW.
     return `
     <div class="grid" style="margin-bottom:16px">
-      ${statTile("⚡ Hus totalt just nu", fmt(d.house_consumption_w != null ? d.house_consumption_w / 1000 : null, 2, " kW"), "nät + sol − batteri")}
-      ${d.has_heat === false ? "" : statTile("♨️ Värmepump nu", fmt(d.avg_w_tot != null ? d.avg_w_tot / 1000 : null, 2, " kW"))}
+      ${statTile("⚡ Just nu", fmt(d.avg_w_tot != null ? d.avg_w_tot / 1000 : null, 2, " kW"))}
+      ${statTile("🏠 Hus (bas)", fmt(d.house_consumption_w != null ? d.house_consumption_w / 1000 : null, 2, " kW"))}
       ${statTile("📐 Prognos baslast", fmt(d.predicted_base_load_kw, 2, " kW"))}
       ${statTile("🛡️ Effektvakt", d.peak_shaving_active ? badge("warn", "griper in") : badge("on", "normal läge"))}
     </div>
@@ -2030,92 +1970,6 @@ async function mountHotWaterControl() {
   }, 30000);
 }
 
-// #217: read-only status/besparing för inskrivna smarta kontakter. Vyn styr
-// ingenting - den visar motorns senaste rapport (smartbox/smart_plug_status.py)
-// och den sparade sparhistoriken per dygn (smartbox/smart_plug_history.py).
-function smartPlugStatusHtml(status, history) {
-  const tr = text => window.I18N ? I18N.tr(text) : text;
-  const num = (v, digits) => Number.isFinite(v)
-    ? v.toLocaleString((window.I18N && I18N.lang) || "sv-SE", {maximumFractionDigits: digits}) : "–";
-  const amount = r => `${esc(num(r && r.avoided_kwh, 2))} kWh · ${esc(num(r && r.avoided_money, 2))} ${esc(moneyUnit())}`;
-  const historyHtml = (() => {
-    if (!history || history.available !== true || !history.first_day)
-      return `<div style="margin-top:10px"><b>${esc(tr("Sparhistorik (uppskattning)"))}</b></div>
-        <div class="note">${esc(tr("Ingen sparhistorik sparad än. Den börjar samlas automatiskt när motorn rapporterar besparing."))}</div>`;
-    const period = (label, r) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0">
-      <span>${esc(tr(label))}</span><b>${amount(r)}</b></div>`;
-    const reasonLabels = {price: "vid högt pris", standby: "i standby",
-      presence: "vid frånvaro", other: "övrigt"};
-    const reasonBits = (history.reasons || []).filter(r => r.avoided_kwh > 0)
-      .map(r => `${esc(tr(reasonLabels[r.reason] || reasonLabels.other))}: ${amount(r)}`).join(" · ");
-    const deviceRows = (history.devices || []).map(d =>
-      `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0">
-        <span style="overflow-wrap:anywhere">${esc(d.entity)}</span><span>${amount(d)}${
-          d.held_off_minutes > 0 ? ` · ${esc(num(d.held_off_minutes / 60, 1))} ${esc(tr("timmar"))} ${esc(tr("hållen avstängd"))}` : ""}</span></div>`).join("");
-    const dayRows = (history.days || []).filter(d => d.avoided_kwh > 0).slice().reverse().map(d =>
-      `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0">
-        <span>${esc(d.day)}</span><span>${amount(d)}</span></div>`).join("");
-    return `<div style="margin-top:10px"><b>${esc(tr("Sparhistorik (uppskattning)"))}</b>
-      <span class="note">· ${esc(tr("Historik sedan"))} ${esc(history.first_day)}</span></div>
-      ${period("Idag", history.today)}${period("Denna vecka", history.week)}
-      ${period("Denna månad", history.month)}${period("Totalt", history.total)}
-      ${reasonBits ? `<div class="note">${esc(tr("Fördelat på orsak"))}: ${reasonBits}</div>` : ""}
-      ${deviceRows}
-      ${dayRows ? `<div class="note" style="margin-top:6px">${esc(tr("Senaste 14 dagarna"))}</div>${dayRows}` : ""}`;
-  })();
-  const age = status ? Date.now() / 1000 - status.reported_at : NaN;
-  const fresh = status && status.fresh === true && Number.isFinite(age) && age >= 0 && age <= 180
-    && Array.isArray(status.devices);
-  if (!fresh) return `<div><b>${esc(tr("Okänd eller inaktuell status"))}</b></div>
-    <div class="note">${esc(tr("Motorn rapporterar läget varje minut när smarta kontakter är inskrivna."))}</div>
-    ${historyHtml}`;
-  const reasons = {price: "avstängd av EnergyWizard vid högt pris",
-    standby: "avstängd av EnergyWizard i standby",
-    presence: "avstängd av EnergyWizard vid frånvaro"};
-  const states = {on: "På", off: "Av", paused: "Pausad tills motorn startar om",
-    unseen: "Inte sedd än"};
-  const t = status.totals || {};
-  const rows = status.devices.map(d => {
-    const label = d.held_off && reasons[d.reason] ? tr(reasons[d.reason]) : tr(states[d.state] || states.unseen);
-    const bits = [];
-    if (Number.isFinite(d.last_w)) bits.push(`${esc(tr("Senaste effekt"))}: ${esc(num(d.last_w, 0))} W`);
-    if (d.standby_since) bits.push(esc(tr("I standby")));
-    if (d.presence_cut) bits.push(esc(tr("Frånvaro vill stänga av")));
-    if (Number.isFinite(d.off_above) && Number.isFinite(d.restore_below))
-      bits.push(`${esc(tr("Stäng av över"))} ${esc(num(d.off_above, 2))} · ${esc(tr("slå på under"))} ${esc(num(d.restore_below, 2))} ${esc(moneyUnit())}/kWh`);
-    if (d.avoided_kwh > 0)
-      bits.push(`${esc(tr("Undviken energi (uppskattning)"))}: ${esc(num(d.avoided_kwh, 2))} kWh · ${esc(num(d.avoided_money, 2))} ${esc(moneyUnit())}`);
-    return `<div style="padding:6px 0;border-top:1px solid var(--line)">
-      <b style="overflow-wrap:anywhere">${esc(d.entity)}</b> — ${esc(label)}
-      ${bits.length ? `<div class="note">${bits.join(" · ")}</div>` : ""}</div>`;
-  }).join("");
-  return `<div><b>${esc(num(t.devices, 0))} ${esc(tr("inskrivna kontakter"))}</b>
-    · ${esc(num(t.held_off, 0))} ${esc(tr("hålls avstängda av EnergyWizard"))}
-    ${t.paused ? `· ${esc(num(t.paused, 0))} ${esc(tr("pausade"))}` : ""}</div>
-    <div class="note" style="margin:4px 0">${esc(tr("Undviken energi sedan motorstart (uppskattning)"))}:
-      ${esc(num(t.avoided_kwh, 2))} kWh · ${esc(num(t.avoided_money, 2))} ${esc(moneyUnit())}</div>
-    ${status.shadow ? `<div class="note">${esc(tr("Skuggläge: EnergyWizard styr inga kontakter just nu."))}</div>` : ""}
-    ${rows}
-    ${historyHtml}
-    <div class="note" style="margin-top:6px">${esc(tr("Bara läsning. Uppskattningen bygger på senaste effekten medan kontakten var på. Siffran sedan motorstart nollställs vid omstart, sparhistoriken sparas per dygn."))}</div>`;
-}
-
-let smartPlugStatusTimer = null;
-async function mountSmartPlugStatus() {
-  clearTimeout(smartPlugStatusTimer);
-  const card = document.getElementById("smartplugstatuscard"), body = document.getElementById("smartplugstatusbody");
-  if (!card || !body) return;
-  let data;
-  try { data = await api("api/smart-plug-status"); }
-  catch (_) { card.hidden = true; return; }
-  if (!body.isConnected || document.getElementById("smartplugstatusbody") !== body) return;
-  card.hidden = data.enabled !== true;
-  if (!card.hidden) body.innerHTML = smartPlugStatusHtml(data.status, data.history);
-  smartPlugStatusTimer = setTimeout(() => {
-    if (body.isConnected && document.getElementById("smartplugstatusbody") === body) mountSmartPlugStatus();
-  }, 30000);
-}
-
 async function mountMqtt() {
   let d;
   try { d = await api("api/mqtt-settings"); } catch (e) { return; }
@@ -2548,43 +2402,6 @@ async function mountPriceSource(slotId, country) {
   };
 }
 
-async function mountBatteryPowerTest() {
-  let d;
-  try { d = await api("api/battery-power-test"); } catch (e) { return; }
-  if (!d.has_battery) return;
-  document.getElementById("batpowercard").hidden = false;
-  const kw = (w) => (w == null ? "ej uppmätt" : `${(w / 1000).toFixed(1)} kW`);
-  const draw = () => {
-    const r = d.result || {}, v = d.valid_w || {}, s = d.status;
-    const line = (k, name) => `${name}: <b>${kw(v[k])}</b> (tak ${(d.max_w[k] / 1000).toFixed(1)} kW)` +
-      (r[k] && v[k] == null ? ` <span class="note">senast ${esc(String(r[k].at).slice(0, 10))}, för gammalt</span>` : r[k] && v[k] != null ? ` <span class="note">${esc(String(r[k].at).replace("T", " ").slice(0, 16))}${r[k].limited ? ", begränsat av säkringen" : ""}</span>` : "");
-    let html = `<div>${line("charge", "Laddning")}</div><div>${line("discharge", "Urladdning")}</div>`;
-    if (s && s.state === "running") html += `<div class="note" style="margin-top:6px">⏳ Provet pågår${(s.steps || []).length ? ": " + esc(s.steps.map((x) => x.note || x.name).filter(Boolean).join(" ")) : ""}</div>`;
-    else if (s && s.summary) html += `<div class="note" style="margin-top:6px">${esc(s.summary)} ${(s.steps || []).map((x) => esc(x.note || "")).join(" ")}</div>`;
-    document.getElementById("batpowerbody").innerHTML = html;
-    const busy = (s && s.state === "running") || d.requested;
-    const btn = document.getElementById("batpowerrun");
-    btn.disabled = busy || !d.can_run;
-    document.getElementById("batpowernote").textContent = d.can_run ? "Det automatiska provet hoppas över när den uppmätta effekten redan når taket (max_power_w i house_config.yaml)."
-      : "Slå på styrning av batteriet först (battery: control: styr). Provet skickar riktiga kommandon.";
-  };
-  const nightly = document.getElementById("batpowernight"), tm = document.getElementById("batpowertime");
-  nightly.checked = d.enabled; tm.value = d.time;
-  draw();
-  nightly.onchange = async () => { try { await postJSON("api/battery-power-test/settings", { enabled: nightly.checked }); toast("Sparat"); } catch (e) { nightly.checked = !nightly.checked; toast(e.message); } };
-  tm.onchange = async () => { try { await postJSON("api/battery-power-test/settings", { time: tm.value }); toast("Sparat"); } catch (e) { tm.value = d.time; toast(e.message); } };
-  document.getElementById("batpowerrun").onclick = async () => {
-    if (!confirm("Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?")) return;
-    try { await postJSON("api/battery-power-test/start", { confirm: true }); d.requested = true; draw(); toast("Provet startar inom några sekunder"); } catch (e) { toast(e.message); }
-  };
-  const poll = async () => {
-    if (!document.getElementById("batpowercard")) return;
-    try { d = await api("api/battery-power-test"); draw(); } catch (_) {}
-    setTimeout(poll, (d.status && d.status.state === "running") || d.requested ? 5000 : 60000);
-  };
-  setTimeout(poll, 5000);
-}
-
 async function mountBatteryPlanSettings() {
   let d;
   try { d = await api("api/battery-plan-settings"); } catch (e) { return; }
@@ -2677,7 +2494,7 @@ function pumpCardHtml(p) {
 }
 
 // Driftläge som färgremsa: en ruta per tio minuter. Tillsatsen (elpatron) är röd så att den syns direkt.
-const PUMP_MODES = { aux2: ["Tillsats 2", "#b91c1c"], aux1: ["Tillsats 1", "#f97316"], hgw: ["HGW (hetgas)", "#0e7490"], hotwater: ["Varmvatten", "#2563eb"],
+const PUMP_MODES = { aux2: ["Tillsats 2", "#b91c1c"], aux1: ["Tillsats 1", "#f97316"], hotwater: ["Varmvatten", "#2563eb"],
                      heat: ["Värme", "#16a34a"], other: ["Övrigt", "#64748b"], idle: ["Vilar", "#9ca3af"] };
 async function loadPumpModes() {
   const el = document.getElementById("pumpmodes");
@@ -2697,7 +2514,7 @@ async function loadPumpModes() {
     }
     const lab = (t) => new Date(t * 1000).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
     const dur = (s) => (s >= 3600 ? Math.floor(s / 3600) + " h " : "") + Math.round((s % 3600) / 60) + " min";
-    const legend = Object.keys(PUMP_MODES).filter((k) => (k !== "aux2" || d.has_aux) && (k !== "hgw" || d.has_hgw) && (k !== "other" || secs[k])).map((k) =>
+    const legend = Object.keys(PUMP_MODES).filter((k) => (k !== "aux2" || d.has_aux) && (k !== "other" || secs[k])).map((k) =>
       `<span style="white-space:nowrap;margin-right:12px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PUMP_MODES[k][1]};margin-right:4px"></span><span>${PUMP_MODES[k][0]}</span>${secs[k] ? " " + dur(secs[k]) : ""}</span>`).join("");
     const aw = d.aux_week, awh = aw ? (aw.minutes >= 60 ? Math.floor(aw.minutes / 60) + " h " : "") + (aw.minutes % 60) + " min" : "";
     const auxLine = aw ? `<div style="margin:6px 0 2px;padding:8px 10px;border-radius:10px;background:${aw.minutes ? "rgba(239,68,68,.12)" : "rgba(34,197,94,.12)"}">
@@ -2725,7 +2542,7 @@ async function renderVarmepump() {
     <div class="card" style="margin-bottom:16px" id="pumpmodes"><h2>🔥 Driftläge, senaste 24 timmarna</h2><div class="note">Laddar…</div></div>
     <div class="card" style="margin-bottom:16px">
       <h2>🔋 Varmvattenberedaren som värmebatteri</h2>
-      <div class="note">${d.heat_battery ? `Laddas till ${d.heat_battery.ceiling.toFixed(0)}°C när elen är billig eller solen räcker - töms (kompressorn vilar) när elen är dyr.` : "Varmvattnets start- och stopptemperatur syns inte än, så laddnivån kan inte visas. Kontrollera att värmepumpens varmvattenentiteter är valda i installationen."}</div>
+      <div class="note">Laddas till ${d.heat_battery ? d.heat_battery.ceiling.toFixed(0) : "–"}°C när elen är billig eller solen räcker - töms (kompressorn vilar) när elen är dyr.</div>
       <div style="margin-top:18px">${heatBatteryHtml(d.heat_battery, false)}</div>
     </div>
     <div class="grid" style="margin-bottom:16px">
@@ -3207,11 +3024,6 @@ async function renderInstallningar() {
       <div id="hotwatercontrolbody" class="note">Laddar…</div>
       <button class="icobtn" id="hotwatercontrolrefresh" style="margin-top:8px">Uppdatera status</button>
     </div>
-    <div class="card" style="margin-bottom:16px" id="smartplugstatuscard" hidden>
-      <h2>🔌 <span>Smarta kontakter – status och besparing</span></h2>
-      <div id="smartplugstatusbody" class="note">Laddar…</div>
-      <button class="icobtn" id="smartplugstatusrefresh" style="margin-top:8px">Uppdatera status</button>
-    </div>
     <div class="card" style="margin-bottom:16px" id="sensorcard" hidden>
       <div style="font-size:1.1rem;font-weight:700">🏠 Givare inne och ute</div>
       <div class="note" style="margin-top:4px">Välj vilka temperaturgivare som visar husets innetemperatur (medianen används när du har tre eller fler) och vilken som sitter ute. Förslagen är markerade ⭐.</div>
@@ -3241,15 +3053,6 @@ async function renderInstallningar() {
           <span class="note">Påverkar den aktiva batteriplanen. Beräkningen förutsätter att laddning för återförsäljning omfattas av stödet.</span><br>
           <span class="note">Ordinarie priser används utanför stödperioden och när underlaget för stöd saknas.</span>
         </span></label>
-    </div>
-    <div class="card" style="margin-bottom:16px" id="batpowercard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">⚡ Batteriets effekt</div>
-      <div class="note" style="margin-top:4px">Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med 90 % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.</div>
-      <div id="batpowerbody" style="margin-top:10px"></div>
-      <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-        <button class="icobtn" id="batpowerrun">Starta batteriprov nu</button>
-        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" role="switch" id="batpowernight"> Prova automatiskt kl <input type="text" id="batpowertime" size="5" style="width:4.5em"></label></div>
-      <div class="note" style="margin-top:8px" id="batpowernote"></div>
     </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
@@ -3292,7 +3095,6 @@ async function renderInstallningar() {
   document.getElementById("scanmodbusbtn").onclick = runModbusScan;
   mountLangSelect("setlang", true);
   mountBatteryPlanSettings();
-  mountBatteryPowerTest();
   mountPriceSettings();
   mountSensorSettings();
   mountSignSettings();
@@ -3307,8 +3109,6 @@ async function renderInstallningar() {
   document.getElementById("hotwaterstatusrefresh").onclick = mountHotWaterStatus;
   mountHotWaterControl();
   document.getElementById("hotwatercontrolrefresh").onclick = mountHotWaterControl;
-  mountSmartPlugStatus();
-  document.getElementById("smartplugstatusrefresh").onclick = mountSmartPlugStatus;
   if (window.I18N && I18N.lang !== "sv") {
     const mb = document.getElementById("missingbtn");
     mb.hidden = false; mb.onclick = () => I18N.downloadMissing();

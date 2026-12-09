@@ -17,14 +17,7 @@ Paus och klockhopp (#643, #716-#720): stod hela processen still (containern frys
 pausades) eller hoppade klockan fram (NTP rättar en dator utan batteriklocka) ser livstecknet gammalt ut fast loopen
 aldrig fastnade, och "var den står" blir en slumpmässig rad (heartbeat.beat, get_db, update_states ...). Vakttråden mäter
 därför sitt eget varv med den monotona klockan: kom den själv inte till tals i tid, eller gick väggklockan ett annat
-steg än den monotona, hoppas den kontrollen över.
-
-Att bara hoppa över ett varv räckte inte (#723, #728, #730-#733, #737-#740, #742, #743): efter en paus/ett klockhopp är
-livstecknets väggklocksålder fortfarande > STALL_S i nästa varv, och huvudloopen - som vaknat mitt i ett långt
-minut-/kvartsvarv och ännu inte hunnit till nästa beat() - rapporterades som stillastående på den slumpmässiga rad den
-råkade stå på (os.stat i ew_settings.load, en pandas-sortering, ...). Vakttråden mäter därför stilleståndet monotont:
-samma livstecken ska ha observerats oförändrat i STALL_S monoton tid innan den rapporterar, och en paus/ett klockhopp
-startar om det observationsfönstret. Ett riktigt stillestånd rapporteras fortfarande, bara inte på väggklockans ord.
+steg än den monotona, hoppas den kontrollen över. Ett riktigt stillestånd syns ändå i nästa varv, 30 s senare.
 """
 from __future__ import annotations
 
@@ -112,26 +105,13 @@ def paused(d_wall: float, d_mono: float, every_s: float = WATCH_EVERY_S, jump_s:
     return d_mono > every_s + jump_s or abs(d_wall - d_mono) > jump_s
 
 
-def _read_beat(path: str | None = None) -> dict | None:
-    try:
-        with open(path or PATH, encoding="utf-8") as f:
-            d = json.load(f)
-        return {"t": float(d["t"]), "busy_until": float(d.get("busy_until") or 0), "task": str(d.get("task") or "")}
-    except Exception:
-        return None
-
-
 def watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = WATCH_EVERY_S, path: str | None = None,
           clock=time.time, sleep=time.sleep, main_frame=_main_frame, stop=lambda: False, mono=None) -> None:
     """Se efter livstecknet tills stop() är sann. on_stall({text, where, stack}) en gång per stillestånd, on_recover(text) när
-    det löst sig. Fel i anropen eller i själva kontrollen får aldrig fälla vakttråden. mono (time.monotonic): stilleståndet
-    mäts som samma livstecken observerat oförändrat i stall_s monoton tid, och en paus/ett klockhopp (paused()) startar om
-    observationsfönstret i stället för att bara hoppa över ett varv - annars rapporteras en loop som vaknat mitt i ett långt
-    varv som stillastående på en slumpmässig rad (#723 m.fl.). Utan mono gäller väggklockans ålder som förut."""
+    det löst sig. Fel i anropen eller i själva kontrollen får aldrig fälla vakttråden. mono (time.monotonic): hoppa över
+    kontrollen efter en paus eller ett klockhopp (paused())."""
     stalled = False
     prev = None
-    seen_t = None          # livstecknets tidsstämpel senast vi såg den ändras
-    seen_since = None      # monoton tid då det nuvarande livstecknet först observerades oförändrat
     if mono is not None:
         try:
             prev = (clock(), mono())
@@ -141,30 +121,13 @@ def watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = 
         sleep(every_s)
         try:
             now = clock()
-            if mono is None:
-                ok, text = status(now=now, path=path, max_age=stall_s)
-            else:
-                cur_mono = mono()
-                skip = prev is not None and paused(now - prev[0], cur_mono - prev[1], every_s)
-                prev = (now, cur_mono)
-                beat_d = _read_beat(path)
-                beat_t = beat_d["t"] if beat_d else None
-                if skip or beat_t != seen_t or seen_since is None:
-                    # Paus/klockhopp, eller ett nytt livstecken: börja om observationen härifrån.
-                    seen_t, seen_since = beat_t, cur_mono
-                    if stalled and beat_t is not None:
-                        stalled = False
-                        if on_recover:
-                            on_recover(f"livstecken för {max(0.0, now - beat_t):.0f} s sedan")
+            if mono is not None:
+                cur = (now, mono())
+                skip = prev is not None and paused(cur[0] - prev[0], cur[1] - prev[1], every_s)
+                prev = cur
+                if skip:
                     continue
-                if beat_d and now < beat_d["busy_until"]:
-                    seen_since = cur_mono        # med flit upptagen: fönstret börjar när uppgiftens tid är ute
-                    ok, text = True, f"upptagen med {beat_d['task'] or 'en lång uppgift'}"
-                else:
-                    unchanged = cur_mono - seen_since if seen_since is not None else 0.0
-                    ok = unchanged < stall_s
-                    text = (f"livstecken för {max(0.0, now - beat_t):.0f} s sedan" if ok and beat_t is not None else
-                            f"motorn har inte gett livstecken på {unchanged:.0f} s (gräns {stall_s:.0f} s)")
+            ok, text = status(now=now, path=path, max_age=stall_s)
             if not ok and not stalled:
                 stalled = True
                 where, stack = describe_stack(main_frame())

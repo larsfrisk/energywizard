@@ -79,8 +79,8 @@ ownership, so a plug left off stays off until someone turns it on. Shadow mode
 still sends no plug calls.
 
 This is a price-policy milestone, not the complete #217 feature. It does not infer
-occupancy, handle room/vacation policies, coordinate fuse/phase
-restoration budgets, or provide setup dashboard controls. No runtime device
+occupancy, handle room/vacation policies, show a savings dashboard, coordinate fuse/phase
+restoration budgets, or provide setup/status dashboard controls. No runtime device
 has been tested or enrolled by this change.
 Optional `occupied`, `home` and `vacation` add a log line. They switch a relay
 only when that plug sets `presence_off: true`. `occupied` is per plug
@@ -123,26 +123,6 @@ A reading of 0 W while the plug is off does not replace the last on-reading. The
 estimate does not change any switching. Restart clears it.
 
 This is a price-policy milestone, not the complete #217 feature. It does not learn
-standby power, coordinate fuse/phase restoration budgets, or provide setup
-dashboard controls. No runtime device has been tested or enrolled by this change.
-
-The owner web dashboard (Settings) shows a read-only status and savings card
-while plugs are enrolled: each plug's observed state, whether EnergyWizard is
-holding it off and why (price, standby or presence), standby/presence notes,
-the configured thresholds, and the avoided-energy estimate per plug and in
-total since engine start. The engine publishes a bounded, sanitized snapshot
-once a minute; a missing or stale report shows as unknown. The card never
-switches a plug and offers no setup controls — enrollment stays in
-`house_config.yaml`. The since-engine-start estimate resets on engine restart.
-
-The same publication also books each report's savings delta into a daily
-ledger (`smart_plug_savings_daily`, one row per local day, plug and reason),
-so the card can show estimated savings for today, this week, this month and
-in total, split by plug and by reason (price, standby, presence), with the
-last 14 days and sampled held-off time. The ledger is still the same estimate,
-attributed to the local day and reason of the report that first shows the
-delta; a failed booking is retried in full with the next report and can never
-affect control. History starts when this version first runs — savings from
-before that were never stored and are not reconstructed. There is no room
-split (plugs have no room in the configuration) and no before/after
-consumption comparison; both need data the policy does not have.
+standby power, coordinate fuse/phase restoration budgets, or provide setup/status
+dashboard controls. The avoided-energy lines above are an estimate in the log, not
+that dashboard. No runtime device has been tested or enrolled by this change.

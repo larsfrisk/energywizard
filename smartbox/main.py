@@ -34,7 +34,6 @@ def _heat_horizon(now, dyn_limit):
 import homeassistant    # Hämtar data från Home Assistant (temperaturer + Easee-laddare)
 import notifier         # Skickar push-notiser till Emil
 import energy_balance   # Husets energibalans (solgolv ur exporten, rimlig batterieffekt)
-import solar_net        # #787: nätnetto tillskrivet solen (batteriexport är inte solöverskott)
 import telemetry        # Strikt opt-in: fel + aktiva drivrutinkategorier, se telemetry.py
 from urllib.parse import urlsplit, urlunsplit
 import decisions        # Besluts- och styrlogik för pump och radiatorer
@@ -48,7 +47,6 @@ import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veck
 import house_config      # EnergyWizard Open: drivrutinsarkitektur (bil/laddare/värmepump/sol/spa)
 import smart_plugs
 import system_test         # "Testa ditt system": kontrollerar att batteriet gör som det blir tillsagt
-import battery_power_test  # nattligt effekttest: hur mycket laddar/laddar batteriet ur på riktigt (planen använder det)
 import ev_schedule_auto    # nivå för automatiskt skapade laddscheman (#576)
 import spa_bath_learn      # logg över badtillfällen och förslag på badtider
 import aux_heat_watch    # tillsats (elpatron) i värmepumpen -> notis
@@ -58,7 +56,6 @@ import car_climate_schedule   # kupévärme: normalisering och hålltid efter sl
 import spa_error_watch     # nytt fel från spabadet (Gecko: error-sensorn) -> notis
 import spa_filter          # #447: filtercykeln vilar på dyr el, skugga tills control är true
 import plug_presence
-import smart_plug_status   # #217: read-only status/besparing till webben, styr aldrig en plugg
 import electric_heat_control  # #431: prisstyrning av elvärme med egen termostat (zoner), skugga tills control är true
 import night_charge          # #645: laddbox som bara kan på/av, de billigaste timmarna under natten
 import ev_handshake      # Generisk laddar-handskakning (vilken fysisk laddare hör till vilken bil)
@@ -265,13 +262,8 @@ heat_pump_driver = _build_or_null("Värmepumpen", house_config.build_heat_pump_d
 hot_water_driver = _build_or_null("Varmvattnet", lambda cfg: house_config.build_hot_water_driver(cfg, heat_pump_driver),
                                 house_config.NullHeatPumpDriver)
 solar_driver = _build_or_null("Solcellerna", house_config.build_solar_driver, house_config.NullSolarDriver)
-HAS_SOLAR = not isinstance(solar_driver, house_config.NullSolarDriver)   # utan solceller: ingen solprognos (#734)
 spa_driver = _build_or_null("Spabadet", house_config.build_spa_driver, house_config.NullSpaDriver)
 HAS_SPA = not isinstance(spa_driver, house_config.NullSpaDriver)   # inget spa i installationen: ingen spa-bevakning eller -styrning
-# Översikten ("vad görs nu") visar inte block för enheter som saknas: gpm.py loggar värmepumpens beslut ändå.
-_SUMMARY_MISSING = decision_summary.missing_devices(
-    heat_pump=not isinstance(heat_pump_driver, house_config.NullHeatPumpDriver),
-    hot_water=not isinstance(hot_water_driver, house_config.NullHeatPumpDriver), spa=HAS_SPA)
 _spa_filter = spa_filter.Policy(((house_cfg.get("spa") or {}).get("filter")))
 if _spa_filter.enabled:
     print(f"Spabadets filtercykel: {'styr' if _spa_filter.control else 'skugga'}")
@@ -352,59 +344,6 @@ def _system_test_ctx():
                        {"driver": battery_driver, "cfg": battery_cfg, "apply": _system_test_apply},
             "heatpump": None if isinstance(heat_pump_driver, house_config.NullHeatPumpDriver) else heat_pump_driver,
             "spa": spa_driver if HAS_SPA else None, "chargers": chargers}
-
-
-def _bpt_cap(intent, battery_w, assumed_w=None):
-    """Batteriprovets säkringsutrymme (W): laddning mot huvudsäkringen, urladdning (export) mot samma säkring. None = ingen färsk mätdata."""
-    if assumed_w:       # nyss beställd effekt: fasströmmarna visar den redan men batteriets egen mätning släpar
-        battery_w = max(float(battery_w or 0.0), float(assumed_w)) if intent == "charge" else min(float(battery_w or 0.0), -float(assumed_w))
-    if intent == "charge":
-        cap = _battery_fuse_cap_w(battery_w)
-    elif not fuse_model.is_fresh():
-        return None
-    else:
-        cap = fuse_model.battery_discharge_cap_w(_fuse_cfg["fuse_a"], battery_w, battery_cfg["phases"], _fuse_cfg["margin_a"])
-    if cap is not None and cap < battery_power_test.MIN_ORDER_W:        # till loggen: varför blev det inget utrymme?
-        try:
-            _lm = load_model.battery_charge_cap_w(LOAD_FUSE_A, battery_w, battery_cfg["phases"], _fuse_cfg["margin_a"]) if load_model is not None and load_model.is_fresh() else None
-            print(f"🔋 Batteriprov, litet säkringsutrymme ({intent}): tak {cap:.0f} W, batteri {battery_w} W, säkring {_fuse_cfg['fuse_a']} A "
-                  f"marginal {_fuse_cfg['margin_a']} A, faser {battery_cfg['phases']}, nätmodell: ström {[round(x, 1) for x in fuse_model._last]} "
-                  f"filtrerad {[round(x, 1) for x in fuse_model.filtered_a()]} återhämtning {fuse_model.in_recovery()}, "
-                  f"reserverat {_ramp.pending_a('battery'):.1f} A, lastsida {'-' if _lm is None else round(_lm)} W")
-        except Exception as _de:
-            print(f"🔋 Batteriprov, litet säkringsutrymme ({intent}): tak {cap:.0f} W (diagnos misslyckades: {_de})")
-    return cap
-
-
-def _bpt_pause_ev(wait_s):
-    """Sätter laddande bilar till 0 A medan batteriet provas och väntar (högst wait_s) tills strömmen försvunnit. True om något pausades."""
-    paused = []
-    for cid, drv in list(_system_test_ctx()["chargers"].items()):
-        try:
-            if float((drv["driver"].read_state() or {}).get("current_a") or 0) >= 1.5:
-                drv["driver"].set_limit_a(0, reason="batteriprov")
-                paused.append(drv["driver"])
-        except Exception as _pe:
-            print(f"⚠️ Batteriprov: kunde inte pausa laddbox {cid}: {_pe}")
-    t0 = time.time()
-    while paused and time.time() - t0 < wait_s:
-        time.sleep(5)
-        try:
-            if all(float((d.read_state() or {}).get("current_a") or 0) < 1.5 for d in paused):
-                break
-        except Exception:
-            break
-    return bool(paused)
-
-
-def _bpt_resume_ev():
-    last_sent_ev_limit.clear()         # motorn skickar bilarnas gränser på nytt i nästa varv
-
-
-def _bpt_ctx():
-    base = _system_test_ctx()["battery"]
-    return None if base is None else {"driver": base["driver"], "cfg": base["cfg"], "apply": base["apply"], "cap": _bpt_cap,
-                                      "pause_ev": _bpt_pause_ev, "resume_ev": _bpt_resume_ev}
 
 
 def _on_sigterm(signum, frame):
@@ -541,7 +480,6 @@ _space_heat = nibe_space_heating.Control(
     save=lambda command: _ew_settings.update(nibe_space_heating_last_command=command),
 )
 _hot_water_status = hot_water_status.Publisher()
-_smart_plug_status = smart_plug_status.Publisher()
 _battery_shadow_monitor = battery_shadow.Monitor()
 last_sent_spa_target     = None
 last_sent_spa_eco        = None
@@ -1548,19 +1486,6 @@ while True:
                 except Exception as _ste2:
                     print(f"⚠️ Systemtest: {_ste2}")
 
-            # --- Nattligt batteriprov (battery_power_test.py): på schema (standard 23:00) eller på begäran från webben ---
-            try:
-                _bp_req = all_overrides.get(battery_power_test.OVERRIDE_REQ)
-                if _bp_req and _bp_req != "false":
-                    logger.set_override(battery_power_test.OVERRIDE_REQ, "false")
-                if (_bp_req and _bp_req != "false") or battery_power_test.due(_ew_settings, now.replace(tzinfo=None), battery_power_test.max_w_by(battery_cfg)):
-                    _bp_ctx = _bpt_ctx()
-                    if _bp_ctx is not None and battery_cfg["control"] == "styr":
-                        _bp_ok, _bp_why = battery_power_test.start(_bp_ctx, _ew_settings, logger.set_override, shadow)
-                        print("🔋 Batteriprov startat." if _bp_ok else f"🔋 Batteriprov startades inte: {_bp_why}")
-            except Exception as _bpe:
-                print(f"⚠️ Batteriprov: {_bpe}")
-
             # --- SÄKERSTÄLL TVÅNGSVÄRME (Midnattsreset) ---
             try:
                 with logger.get_db() as conn_main, conn_main.cursor() as cur_main:
@@ -1717,9 +1642,6 @@ while True:
                     smart_plugs.run(_smart_plugs, _plug_price, now.timestamp(), cut)
                 except Exception as e:
                     print(f"Smart plug policy skipped: {type(e).__name__}")
-                # #217: read-only status/besparingsvy i webben. Publicering kan
-                # aldrig påverka styrningen (egen tråd, fel sväljs i Publisher).
-                _smart_plug_status.submit(_smart_plugs, cut, now.timestamp(), shadow=shadow.active())
 
             # Notis (deduppad per dygn) om vi kör på gårdagens prisprofil pga prisbortfall
             if strategy and strategy.get("price_fallback") and last_price_fallback_notify_date != now.date():
@@ -1746,7 +1668,7 @@ while True:
                     last_pump_offline_notify_time = None
 
             cloud_cover, wind_speed, wind_dir, forecast_temp = weather.get_current_weather()
-            solar_now, solar_next = weather.get_solar_forecast_now_and_next(has_solar=HAS_SOLAR)
+            solar_now, solar_next = weather.get_solar_forecast_now_and_next()
             # Solutsikt för husvärmen (Prio 5): sol de närmaste timmarna och nästa dagsljus värmer huset genom
             # fönstren, så motorn lagrar mindre värme då. Räknas om var 15:e minut (väderprognosen ändras inte oftare).
             if time.time() - _sun_cache["t"] > 900:
@@ -2025,7 +1947,7 @@ while True:
                     car_data_for_plan[f"{_c}_open_until"] = ev_rules.open_until(now, _rule["max_wait_h"]) if _rule["open_soc"] else None
                 car_data_for_plan.update({
                     "car_ids": list(car_ids), "car_specs": CAR_SPECS,     # bilarna ur installationen (laddplanen har inga bilnamn)
-                    "heating_model": _ev_heating_model(now), "has_solar": HAS_SOLAR,
+                    "heating_model": _ev_heating_model(now),
                 })
                 ev_charge_plan = decisions.calculate_ev_charge_plan(now, ev_schedule, car_data_for_plan, cfg)
                 try:
@@ -2321,14 +2243,7 @@ while True:
                           f"betyda laddar (annars battery.power_invert: true) och enheten W eller kW.", flush=True)
                     last_house_neg_warn = now
                 house_consumption_w = 0.0
-            grid_import_w = max(0, avg_net)
-            # #787: nettot solgrenarna ska se. Säljer batteriet exporterar huset, men det är
-            # inte solöverskott - urladdningen dras bort (solar_net.py). _bat_w är redan
-            # rimlighetsfiltrerad ovan (+ = laddar), solar_prod_w verklig produktion.
-            # Verkliga nätet (avg_net) skickas separat som grid_net_w till gpm:s PI-reglering
-            # och används oförändrat överallt där export/import i sig är det som räknas
-            # (batteristyrning, husförbrukning, loggning).
-            solar_net_w = solar_net.solar_attributed_net(avg_net, _bat_w, solar_prod_w)
+            grid_import_w = max(0, avg_net) 
             
             pi_p_term, pi_i_term = 0.0, 0.0
             if current_chosen_temp is not None and indoor_temp is not None:
@@ -2445,8 +2360,7 @@ while True:
                         now, target_dt, gecko_data.get("current_temp", 38.0) if gecko_data else 38.0, 
                         _spa_sched_temp, h_intercept, h_slope_out, h_slope_spa, cooling_k, 
                         cfg.get("spa_max_temp", 40.0),
-                        outdoor_temp or 0.0, cfg.get("spa_low_temp", 15.0),
-                        peak_shaving=cfg.get("peak_shaving_enabled", True), has_solar=HAS_SOLAR
+                        outdoor_temp or 0.0, cfg.get("spa_low_temp", 15.0)
                     )
                     last_spa_schedule_eval_time = now
             else:
@@ -2601,7 +2515,7 @@ while True:
             # ============================================================
             gpm_state = {
                 'now': now, 'current_price': current_price, 'all_prices': all_prices,
-                'pv_power_w': solar_now, 'avg_net_w': solar_net_w, 'grid_net_w': avg_net,  # #787
+                'pv_power_w': solar_now, 'avg_net_w': avg_net,
                 'predicted_base_load_kw': dynamic_predicted_base_load_kw,
                 'consumed_kwh_this_hour': float(consumed_kwh_this_hour),
                 'predicted_cooling_rate': predicted_cooling_rate,
@@ -2634,13 +2548,13 @@ while True:
                 'heat_feedback_min_sp': _ew_settings.get("heat_feedback_min_sp"), 'heat_feedback_max_sp': _ew_settings.get("heat_feedback_max_sp"),
                 'heat_lead_minutes': _ew_settings.get("heat_lead_minutes"), 'heat_lead_up_minutes': _ew_settings.get("heat_lead_up_minutes"),
                 'heat_ramp_minutes': _ew_settings.get("heat_ramp_minutes"), 'heat_ramp_step': _ew_settings.get("heat_ramp_step"), 'heat_ramp_step_cold': _ew_settings.get("heat_ramp_step_cold"),
+                'heat_glide_hours': _ew_settings.get("heat_glide_hours"),
                 'indoor_sensors_missing': indoor_sensors_missing, 'heat_missing_min_sp': _ew_settings.get("heat_missing_min_sp"),
                 'outdoor_avg_5d': _cached_outdoor_avg_5d,  # FIX: saknades → is_summer var alltid False (dött sommarläge)
                 'outdoor_temp': outdoor_temp,              # FIX: saknades → Prio 9-watchdog antog alltid "kallt ute"
                 'heat_stop_outdoor': (pump_data.get('heat_stop_outdoor') if pump_data else None),  # pumpens egen värmestopp-tröskel (reg 19) → GPM samverkar i stället för hårdkodad gräns
                 'hysteresis': strategy.get("hysteresis", 0.10), 'dynamic_limit': dynamic_limit if dynamic_limit else 99.0,
                 'all_prices_tou': strategy.get("prices_tou"),    # spot + tidstariff per kvart (#179), för pumpens prisval
-                'prices_tomorrow_tou': nordpool.tomorrow_prices_tou(now),   # morgondagens dito när de är publicerade, annars None (varmvatten-ML över midnatt)
                 'max_fuse_a': cfg.get('fuse_size_a', decisions.MAX_FUSE_A), 'house_load_a': house_load_excluding_ev_a, 'ev_actual_a': 0,
                 'ev_fuse_cap_a': ev_fuse_cap_a, 'ev_load_cap_a': ev_load_cap_a,
                 'current_solar_limit_pct': current_solar_limit_pct, 'current_target_limit': current_target_limit,
@@ -2678,7 +2592,7 @@ while True:
             _hw_manual = (all_overrides.get("hotwater", "auto") != "auto"
                           or all_overrides.get("pump_smart_mode", "auto") == "manual")
             _hw_hygiene = bool(days_since_leg >= leg_max_days or (days_since_leg >= leg_max_days - 2
-                and ((current_price is not None and current_price < 0) or solar_net_w < -2000)))
+                and ((current_price is not None and current_price < 0) or avg_net < -2000)))
             _hw_selected = hot_water_runtime.selected(house_cfg)
             if gpm_actions.get("heat_ml_rate") is not None:          # ML-börvärdet: nivårättning mot verkligt utfall
                 _heat_bias.update(now, indoor_temp, gpm_actions["heat_ml_rate"])
@@ -2686,7 +2600,7 @@ while True:
                 _hot_water_monitor.submit(house_cfg, pump_data, now=now.timestamp(), shadow=shadow.active(),
                     manual=all_overrides.get("hotwater", "auto") != "auto", away=bool(away_mode_enabled),
                     hygiene=days_since_leg >= leg_max_days or (days_since_leg >= leg_max_days - 2
-                        and ((current_price is not None and current_price < 0) or solar_net_w < -2000)))
+                        and ((current_price is not None and current_price < 0) or avg_net < -2000)))
             try:
                 _persist_solar_state(getattr(gpm_engine, 'ev_solar_charge_active', False), getattr(gpm_engine, 'ev_solar_target_amps', 0), getattr(gpm_engine, 'ev_solar_target_phases', 0), now)
             except Exception as _e:
@@ -2701,11 +2615,6 @@ while True:
                 battery_state = _battery_early or battery_driver.read_state() or {}   # redan läst ovan (husets förbrukning)
                 _battery_settings = _ew_settings.load()
                 battery_cfg = battery_limits.resolve(house_config.battery_settings(house_cfg), _battery_settings)
-                for _bk, _bd in (("available_charge_w", "charge"), ("available_discharge_w", "discharge")):      # uppmätt av nattens batteriprov
-                    if battery_state.get(_bk) is None:
-                        _bm = battery_power_test.measured_w(_battery_settings.get(battery_power_test.SETTING_RESULT), _bd)
-                        if _bm:
-                            battery_state[_bk] = _bm
                 _limits_key = (battery_cfg['normal_max_soc'], battery_cfg['discharge_floor_soc'])
                 if _battery.get('limits_key') != _limits_key:
                     _battery.update(plan=None, plan_at=None, limits_key=_limits_key)
@@ -2760,7 +2669,7 @@ while True:
                             try:
                                 from database_engine import engine as _peng
                                 _battery["plan"] = battery_plan.plan_from_db(_peng, now, battery_state.get("soc_pct"),
-                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"], _ew_settings.get(battery_power_test.SETTING_RESULT)), balance_request=_balance,
+                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"]), balance_request=_balance,
                                                                                  grid_limit_kw=_plan_grid_limit_kw()),
                                                                              dynamic_base_load_profile, battery_driver.supported_intents(),
                                                                              soc_evidence=battery_state,
@@ -2795,7 +2704,7 @@ while True:
                         "fuse_excess_a": fuse_model.check(_fuse_cfg["fuse_a"], _fuse_cfg["margin_a"])[1] if fuse_model.is_fresh() else 0,
                         "peak_reached": bool(cfg.get("peak_shaving_enabled", True)) and float(consumed_kwh_this_hour) >= float(allowed_kwh_now),
                         "ev_charging_grid": _ev_on and not _ev_sol, "ev_solar_active": _ev_on and _ev_sol,
-                        "solar_yield_to": _solar_yield(gpm_actions, solar_net_w, battery_state.get("power_w")),     # #430
+                        "solar_yield_to": _solar_yield(gpm_actions, avg_net, battery_state.get("power_w")),     # #430
                         "prices_rest_of_day": (all_prices or [])[_q:],
                         "planned_action": (_bplan or {}).get("action_now"), "plan_saving_kr": (_bplan or {}).get("saving_kr"),
                         "planned_power_w": (_bplan or {}).get("power_now_w"),
@@ -3351,7 +3260,7 @@ while True:
             # 🔧 KVARTS-TASK – Exekvera modbus & tyngre uppgifter
             # ============================================================
             _summary = decision_summary.summarize(gpm_actions["log"], gpm_actions,
-                                                  hot_water=_hw_summary_status, now=now, missing=_SUMMARY_MISSING)
+                                                  hot_water=_hw_summary_status, now=now)
             current_decision = _summary["headline"]
             current_decision_items = _summary["items"]
             if _space_heat.enabled:
@@ -3516,7 +3425,7 @@ while True:
                 try:
                     _eh_price = nordpool.planning_buy_price(current_price, now) if current_price is not None else None
                     electric_heat_run = _electric_heat.tick(
-                        now, _eh_price, dynamic_limit, (strategy or {}).get("hysteresis", 0.10), solar_net_w,
+                        now, _eh_price, dynamic_limit, (strategy or {}).get("hysteresis", 0.10), avg_net,
                         is_summer_now, away_mode_enabled, bool(strategy and strategy.get("price_fallback")),
                         lambda entity: homeassistant._get_numeric_attribute(entity, "temperature"),
                         homeassistant.set_climate_temperature, shadow.record, shadow.active())

@@ -55,21 +55,17 @@ HA_GATEWAY_UPSTREAM_HOST=192.168.1.X   # din HA:s lokala IP
 HA_GATEWAY_UPSTREAM_PORT=8123
 HA_GATEWAY_UPSTREAM_PROTO=https        # http om din HA inte terminerar egen TLS
 HA_GATEWAY_PORT=8199                   # din egen port - kan vara permanent (se ovan)</pre>
-  <p><code>HA_GATEWAY_CERT_DIR</code> ska innehålla
-  <code>fullchain.pem</code>/<code>privkey.pem</code>. <strong>Symlänkfällan:</strong>
-  använder du Certbot eller SWAG är filerna i
-  <code>etc/letsencrypt/live/&lt;domän&gt;/</code> symlänkar till
-  <code>../../archive/&lt;domän&gt;/...</code> - pekar du bara
-  <code>HA_GATEWAY_CERT_DIR</code> dit är länkarna brutna inne i containern,
-  nginx hittar inget certifikat och gatewayn startar om i loop. Sätt då
-  även <code>HA_GATEWAY_CERT_ARCHIVE_DIR</code> till archive-mappen, så
-  monteras den på <code>/archive</code> i containern och symlänkarna löser
-  sig - även efter certifikatförnyelse:</p>
-  <pre>HA_GATEWAY_CERT_DIR=/sökväg/till/etc/letsencrypt/live/din-domän.se
-HA_GATEWAY_CERT_ARCHIVE_DIR=/sökväg/till/etc/letsencrypt/archive</pre>
-  <p>Har du i stället riktiga certifikatfiler i cert-mappen (t.ex.
-  standardmappen <code>./secrets/ha-gateway-certs</code>) behövs ingen
-  archive-variabel.</p>
+  <p><code>HA_GATEWAY_CERT_DIR</code> måste innehålla riktiga
+  <code>fullchain.pem</code>/<code>privkey.pem</code>-filer. Använder du
+  Certbot kan dessa vara symlänkar som pekar utanför mappen (vanligt) - då
+  räcker inte en enkel mappmontering. Lös det med en lokal
+  <code>docker-compose.override.yml</code> (checkas aldrig in, se
+  <code>.gitignore</code>) som monterar de faktiska filerna direkt:</p>
+  <pre>services:
+  ha-gateway:
+    volumes:
+      - /sökväg/till/archive/dindomän/fullchain1.pem:/certs/fullchain.pem:ro
+      - /sökväg/till/archive/dindomän/privkey1.pem:/certs/privkey.pem:ro</pre>
 
   <h3>Steg 2 - starta och testa</h3>
   <p><code>docker compose --profile ha-gateway up -d ha-gateway</code> och

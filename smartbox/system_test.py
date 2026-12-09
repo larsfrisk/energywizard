@@ -52,18 +52,6 @@ def active() -> bool:
     return _active.is_set()
 
 
-def acquire() -> bool:
-    """För andra tester som behöver motorns skrivningar pausade (battery_power_test.py). False om något test redan pågår."""
-    if _active.is_set():
-        return False
-    _active.set()
-    return True
-
-
-def release() -> None:
-    _active.clear()
-
-
 def eligibility(cfg: dict | None, intents) -> tuple:
     """(går det att prova, förklaring). cfg = house_config.battery_settings(...); intents = drivrutinens stödda avsikter."""
     cfg = cfg or {}

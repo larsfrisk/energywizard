@@ -62,18 +62,8 @@ def _lock_note(line):
     return "Anti-Short-Cycle" in text or "Byter läge till" in text
 
 
-def missing_devices(*, heat_pump, hot_water, spa):
-    """Nycklarna i DEVICES för enheter som inte finns i installationen (main.py: drivrutinen är Null)."""
-    return frozenset(k for k, present in (("varmepump", heat_pump), ("varmvatten", hot_water), ("spabad", spa))
-                     if not present)
-
-
-def summarize(log_lines, actions=None, *, hot_water=None, now=None, missing=frozenset()):
-    """{'headline': str, 'items': [{'key', 'icon', 'label', 'text'}]} ur gpm.py:s logg.
-
-    missing: enheter som inte finns i installationen. gpm.py utvärderar och loggar värmepumpens och varmvattnets
-    prioriteringar även utan värmepump (t.ex. kompressorlåset, legionella), men ingenting skickas till någon pump.
-    De raderna är inget beslut om huset och visas inte."""
+def summarize(log_lines, actions=None, *, hot_water=None, now=None):
+    """{'headline': str, 'items': [{'key', 'icon', 'label', 'text'}]} ur gpm.py:s logg."""
     latest = {}
     for line in log_lines or []:
         if any(n in line for n in _NOISE) or _lock_note(line):
@@ -100,7 +90,7 @@ def summarize(log_lines, actions=None, *, hot_water=None, now=None, missing=froz
     actions = actions or {}
     items = []
     for key, icon, label, _ in DEVICES:
-        if key in latest and key not in missing:
+        if key in latest:
             items.append({"key": key, "icon": icon, "label": label, "text": latest[key]})
 
     def first(*keys):

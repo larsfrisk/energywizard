@@ -58,15 +58,6 @@ def get_db():
     with p.connection() as conn:
         yield conn
 
-
-def _is_lock_contention(e) -> bool:
-    """#788/#789: lock_timeout (5 s, settings.CONNECT_OPTS) ger LockNotAvailable när en annan transaktion
-    (webbens historikfrågor, årssammanställningar, en överlappande uppgradering) håller ett lås på tabellen.
-    Det är drift, inte programfel: ⚠️ i stället för ❌ (telemetrin gör ärenden av ❌-rader), hoppa över
-    minuten och försök igen nästa - låshållaren är klar då. Klassnamn/sqlstate som DiskFull-kollen nedan,
-    så att det går att simulera i tester."""
-    return e.__class__.__name__ == "LockNotAvailable" or getattr(e, "sqlstate", None) == "55P03"
-
 def init_log_db():
     try:
         with get_db() as conn:
@@ -205,7 +196,6 @@ def init_log_db():
                         ADD COLUMN IF NOT EXISTS add_heat_1            SMALLINT,
                         ADD COLUMN IF NOT EXISTS add_heat_2            SMALLINT,
                         ADD COLUMN IF NOT EXISTS add_heat_pct          NUMERIC,
-                        ADD COLUMN IF NOT EXISTS hgw_running           SMALLINT,
                         ADD COLUMN IF NOT EXISTS power_consumption_w   NUMERIC,
                         ADD COLUMN IF NOT EXISTS accumulated_consumption_kwh NUMERIC,
                         ADD COLUMN IF NOT EXISTS active_mode           VARCHAR(50),
@@ -283,36 +273,17 @@ _CAR_COLUMN_TYPES = {"soc": "NUMERIC", "soc_stale": "SMALLINT", "charge_complete
 _car_columns_ok: set = set()
 
 
-def _ensure_car_column(col: str, kind: str) -> bool:
-    """True om kolumnen går att logga till den här minuten.
-
-    #788: ALTER TABLE tar ACCESS EXCLUSIVE på sensor_log även när kolumnen redan finns (IF NOT EXISTS
-    hjälper inte), så första minuten efter varje omstart - innan cachen fyllts - kunde vänta på webbens
-    läsningar och falla med LockNotAvailable efter lock_timeout, om och om igen varje minut eftersom
-    felet inte cachades. Kolla därför katalogen först (tar inget lås på sensor_log): finns kolumnen
-    behövs ingen DDL alls. Bara en verkligt ny bilkolumn ALTER:as, med kort låsväntan så huvudloopen
-    inte står stilla 5 s per kolumn; vid låskonkurrens hoppas kolumnen över den här minuten (resten av
-    raden sparas) och nästa minut försöker igen."""
+def _ensure_car_column(col: str, kind: str) -> None:
     if col in _car_columns_ok:
-        return True
+        return
     try:
         with get_db() as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('sensor_log') "
-                            "AND attname = %s AND NOT attisdropped", (col,))
-                if cur.fetchone() is None:
-                    cur.execute("SET LOCAL lock_timeout = '1000'")
-                    cur.execute(f"ALTER TABLE sensor_log ADD COLUMN IF NOT EXISTS {col} {_CAR_COLUMN_TYPES[kind]}")
+                cur.execute(f"ALTER TABLE sensor_log ADD COLUMN IF NOT EXISTS {col} {_CAR_COLUMN_TYPES[kind]}")
             conn.commit()
         _car_columns_ok.add(col)
-        return True
     except Exception as e:
-        if _is_lock_contention(e):
-            print(f"⚠️ Loggkolumnen {col}: databasen upptagen av en annan transaktion, "
-                  f"hoppar över bilvärdet den här minuten och försöker igen nästa ({e.__class__.__name__}).")
-        else:
-            print(f"❌ Kunde inte skapa loggkolumnen {col}: {e}")
-        return False
+        print(f"❌ Kunde inte skapa loggkolumnen {col}: {e}")
 
 
 _bool_columns = None
@@ -513,9 +484,6 @@ def log_status(
             "add_heat_1": p.get("add_heat_1"),
             "add_heat_2": p.get("add_heat_2"),
             "add_heat_pct": p.get("add_heat_pct"),
-            # HGW (hetgasvarmvatten, #587): drivrutinen rapporterar hgw_running 0/1 när registret är
-            # kartlagt på riktig hårdvara; tills dess saknas fältet och kolumnen blir NULL (okänt, inte av).
-            "hgw_running": (1 if p.get("hgw_running") else 0) if p.get("hgw_running") is not None else None,
             "power_consumption_w": p.get("power_consumption_w"),
             "accumulated_consumption_kwh": p.get("accumulated_consumption_kwh"),
             "active_mode": active_mode,
@@ -540,10 +508,8 @@ def log_status(
         # eller andra tecken (Volvo_Ex40) vekas till ett giltigt namn (#293).
         # Emils befintliga kolumner har samma namn som förut.
         for col, (kind, v) in car_log.car_log_fields(cd).items():
-            # #788: gick kolumnen inte att säkerställa (låskonkurrens) utelämnas den den här minuten -
-            # annars fäller en saknad kolumn hela minutraden i INSERT:en nedan.
-            if _ensure_car_column(col, kind):
-                data[col] = v
+            _ensure_car_column(col, kind)
+            data[col] = v
 
         data = _coerce_bools(data)
         # #186: "inf"/"nan" från en givare (#171) sparades och gjorde att historiken inte gick att visa (JSON tål inte
@@ -568,10 +534,6 @@ def log_status(
                 env_errors.should_report_db("DiskFull")   # markera: databasfel närmaste dygnet beror på disken
             except Exception:
                 pass
-        elif _is_lock_contention(e):
-            # #788: samma låskonkurrens kan träffa själva INSERT:en (någon annans DDL på sensor_log).
-            # Drift, inte programfel - hoppa över minuten, nästa försöker igen.
-            print("⚠️ Databasen upptagen av en annan transaktion – hoppar över 1-minutsloggen den här minuten.")
         else:
             print(f"❌ Fel vid loggning till databas: {e}")
 
@@ -696,18 +658,6 @@ def log_spa_phase(phase_a_w, phase_b_w, phase_c_w, activities: dict):
 
 
 def _ensure_load_breakdown(cur):
-    """Skapa tabellen/extra_w bara om de saknas.
-
-    #789: förut kördes CREATE + ALTER varje minut före INSERT:en, och ALTER TABLE tar ACCESS EXCLUSIVE
-    även som no-op - det krockar med dashboardens/HA-publicerarens läsningar av samma tabell och gav
-    LockNotAvailable när en läsning höll låset längre än lock_timeout. Katalogkollen tar inget lås på
-    load_breakdown, så i drift (tabellen finns sedan länge) är det här en billig SELECT och ingen DDL.
-    DDL:en som verkligen behövs får kort låsväntan i stället för att bromsa huvudloopen i 5 s."""
-    cur.execute("SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass('load_breakdown') "
-                "AND attname = 'extra_w' AND NOT attisdropped")
-    if cur.fetchone() is not None:
-        return
-    cur.execute("SET LOCAL lock_timeout = '1000'")
     cur.execute("""
         CREATE TABLE IF NOT EXISTS load_breakdown (
             id BIGSERIAL PRIMARY KEY,
@@ -725,11 +675,7 @@ def init_load_breakdown_db():
             _ensure_load_breakdown(cur)
             conn.commit()
     except Exception as e:
-        if _is_lock_contention(e):
-            # #789: drift - första log_load_breakdown-minuten försöker igen.
-            print("⚠️ init_load_breakdown_db: databasen upptagen av en annan transaktion, försöker igen vid första loggningen.")
-        else:
-            print(f"❌ init_load_breakdown_db: {e}")
+        print(f"❌ init_load_breakdown_db: {e}")
 
 
 def log_load_breakdown(total_w, ev_w, pump_w, spa_w, unexplained_w, extra=None):
@@ -745,11 +691,7 @@ def log_load_breakdown(total_w, ev_w, pump_w, spa_w, unexplained_w, extra=None):
             conn.commit()
         return True
     except Exception as e:
-        if _is_lock_contention(e):
-            # #789: låskonkurrens är drift, inte programfel - hoppa över minuten, nästa försöker igen.
-            print("⚠️ log_load_breakdown: databasen upptagen av en annan transaktion, hoppar över den här minuten.")
-        else:
-            print(f"❌ log_load_breakdown: {e}")
+        print(f"❌ log_load_breakdown: {e}")
         return False
 
 

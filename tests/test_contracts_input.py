@@ -75,7 +75,7 @@ def test_schema_is_valid_versioned_and_states_its_evidence():
     jsonschema.Draft202012Validator.check_schema(SCHEMA)
     assert SCHEMA["x-api-version"] == contracts.API_VERSION and SCHEMA["required"] == []
     ev = {k: v["x-evidence"] for k, v in PROPS.items()}
-    assert set(ev.values()) == {"golden", "main-code", "scenario", "unverified"}
+    assert set(ev.values()) == {"golden", "main-code", "scenario"}
     assert sum(1 for v in ev.values() if v == "golden") >= 40
 
 
@@ -97,10 +97,10 @@ def test_the_schema_matches_what_gpm_reads_and_main_sends_in_both_directions():
 
 
 def test_known_gaps_are_the_ones_we_documented():
-    """Det enda som är kvar: en inställning gpm läser men main aldrig skickar. Rättas den ska flaggan tas bort här och i schemat."""
-    assert {k for k, v in PROPS.items() if v.get("x-not-provided-by-main")} == {"heat_glide_hours"}
+    """Inga kända gap kvar: alla nycklar gpm läser skickas från main.py (inkl. heat_glide_hours)."""
+    assert {k for k, v in PROPS.items() if v.get("x-not-provided-by-main")} == set()
     assert {k for k, v in PROPS.items() if v.get("x-unused-by-planner")} == set()                 # städat i steg 4a
-    assert {k for k, v in PROPS.items() if v["x-evidence"] == "unverified"} == {"heat_glide_hours"}
+    assert {k for k, v in PROPS.items() if v["x-evidence"] == "unverified"} == set()
 
 
 def test_every_golden_scenario_input_follows_the_contract():

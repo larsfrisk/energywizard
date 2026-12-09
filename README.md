@@ -128,10 +128,8 @@ som Home Assistant (Container-installation utan Supervisor), se
 ## Kort i Home Assistant
 
 Sex kort i appens stil: **Hemmet** (energiflöde, elpris med planklocka, bilar), **Värme** (termostatratt, varmvatten), **Bil**
-(laddnivå och planerade pass över elpriset), **Ekonomi** (köpt och såld el, sparat genom tajmning) **Sol och batteri** (produktion, prognos och batteriets plan) och **Varmvatten och spabad** (temperatur och nästa badtid). De fungerar likadant för tillägget och Docker. På HA 2026.10 och äldre installeras de via HACS
-(Anpassade arkiv → `https://github.com/murre87/energywizard`, kategori Dashboard). I Marknadsplatsen
-(HA 2026.11+) går det inte än: samma arkiv innehåller EnergyWizard-appen, och Marknadsplatsen
-installerar inte arkiv med appar (#736) – installera manuellt så länge. Se [ha-cards/README.md](ha-cards/README.md).
+(laddnivå och planerade pass över elpriset), **Ekonomi** (köpt och såld el, sparat genom tajmning) **Sol och batteri** (produktion, prognos och batteriets plan) och **Varmvatten och spabad** (temperatur och nästa badtid). De fungerar likadant för tillägget och Docker. Installera via HACS
+(Anpassade arkiv → `https://github.com/murre87/energywizard`, kategori Dashboard). Se [ha-cards/README.md](ha-cards/README.md).
 
 ## Vilka märken stöds idag
 

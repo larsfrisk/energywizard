@@ -12,17 +12,13 @@ def test_connection_reset_closes_failed_client(monkeypatch, capsys, fallback):
     monkeypatch.setattr(pump, "PUMP_IPS", ["primary.invalid", "fallback.invalid"])
     monkeypatch.setattr(pump, "_READ_RETRY", False)   # testet gäller ett försök (omförsöket: test_pump_husdata_466)
     monkeypatch.setattr(pump, "_active_ip_index", 0)
-    # Sedan drivers v0.2.5 (#660) propagerar ett anslutningsfel aldrig: även när
-    # primära IP:n resetas provas fallback-IP:n innan läsningen ger upp.
     failed = Mock()
     failed.connect.side_effect = ConnectionResetError("peer reset")
-    second = Mock()
-    second.connect.side_effect = ConnectionResetError("peer reset")
-    clients = [failed, second]
+    clients = [failed]
     if fallback:
         primary = Mock()
         primary.connect.return_value = False
-        clients = [primary, failed]
+        clients.insert(0, primary)
     factory = Mock(side_effect=clients)
     monkeypatch.setattr(pump, "ModbusTcpClient", factory)
 

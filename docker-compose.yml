@@ -188,12 +188,6 @@ services:
       - ./ha-gateway/nginx.conf.template:/etc/nginx/templates/nginx.conf.template:ro
       - ./ha-gateway/print-url.sh:/docker-entrypoint.d/99-print-url.sh:ro
       - ${HA_GATEWAY_CERT_DIR:-./secrets/ha-gateway-certs}:/certs:ro
-      # Certbot/SWAG: filerna i live/<domän> är symlänkar till
-      # ../../archive/<domän>/..., som i containern blir /archive/<domän>/...
-      # Sätt då HA_GATEWAY_CERT_ARCHIVE_DIR till etc/letsencrypt/archive.
-      # Defaulten (samma mapp som certifikaten) är harmlös för installationer
-      # med riktiga filer i cert-mappen: /archive används då aldrig.
-      - ${HA_GATEWAY_CERT_ARCHIVE_DIR:-./secrets/ha-gateway-certs}:/archive:ro
     environment:
       - DOMAIN=${HA_GATEWAY_DOMAIN}
       - HA_HOST=${HA_GATEWAY_UPSTREAM_HOST}

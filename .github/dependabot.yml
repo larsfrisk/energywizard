@@ -6,11 +6,6 @@ updates:
   - package-ecosystem: pip
     directory: /smartbox
     schedule: {interval: weekly}
-    ignore:
-      # 1.46.0 bryter fastapi 0.165.1 (500 på varje anrop, commit 80ca083).
-      # Taket <1.46 i requirements.txt är medvetet tills fastapi är kompatibel.
-      - dependency-name: opentelemetry-api
-        versions: [">=1.46"]
   - package-ecosystem: docker
     directories: [/smartbox, /webdashboard, /ewapp, /telemetry-collector, /ha-addon/smartbox]
     schedule: {interval: weekly}
