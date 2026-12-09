@@ -1436,14 +1436,16 @@ function yearUseHtml(d) {
   const parts = d.parts || {};
   const costs = parts.costs || {};
   const showHot = (d.months || []).some((m) => m.hot_water_kwh != null) || parts.hot_water_kwh != null;
+  // Inget spabad i huset: dölj raden och kolumnen, men visa dem om det ändå finns spabadsdata (inskriven eller uppmätt).
+  const showSpa = d.has_spa !== false || (parts.spa_kwh || 0) > 0 || (d.months || []).some((m) => (m.spa_kwh || 0) > 0);
   const rows = (d.months || []).map((m) => {
     const c = m.costs || {};
     return `<tr>
     <td>${_MONTHS[m.month - 1]}</td><td>${cell(m.used_kwh)}</td><td>${cell(m.bought_kwh)}</td>
     <td>${partCell(m.ev_kwh, c.ev)}</td><td>${partCell(m.pump_kwh, c.pump)}</td>${showHot ? `<td>${partCell(m.hot_water_kwh, c.hot_water)}</td>` : ""}
-    <td>${partCell(m.spa_kwh, c.spa)}</td><td>${partCell(m.other_kwh, c.other)}</td><td>${m.source ? _YEAR_SOURCE[m.source] || "" : "–"}</td></tr>`;
+    ${showSpa ? `<td>${partCell(m.spa_kwh, c.spa)}</td>` : ""}<td>${partCell(m.other_kwh, c.other)}</td><td>${m.source ? _YEAR_SOURCE[m.source] || "" : "–"}</td></tr>`;
   }).join("");
-  const partKeys = ["ev_kwh", "pump_kwh", "spa_kwh", "other_kwh"].concat(showHot ? ["hot_water_kwh"] : []);
+  const partKeys = ["ev_kwh", "pump_kwh", "other_kwh"].concat(showSpa ? ["spa_kwh"] : []).concat(showHot ? ["hot_water_kwh"] : []);
   const partSum = partKeys.reduce((s, k) => s + (parts[k] || 0), 0) || 1;
   const winterMark = (m) => m.source === "entered" ? " inskriven" : m.source === "mixed" ? " båda" : "";
   const winter = (d.winters || []).map((w) => `<div class="note">${esc(w.label)}: ${w.months.map((m) => `${_MONTHS[m.month - 1]} ${cell(m.used_kwh)}${winterMark(m)}`).join(" · ")}</div>`).join("");
@@ -1469,12 +1471,12 @@ function yearUseHtml(d) {
       ${barRow("🚗 Elbil", (parts.ev_kwh || 0) / partSum * 100, partLabel(parts.ev_kwh, costs.ev))}
       ${barRow("♨️ Värmepump", (parts.pump_kwh || 0) / partSum * 100, partLabel(parts.pump_kwh, costs.pump))}
       ${showHot ? barRow("🚿 Varmvatten", (parts.hot_water_kwh || 0) / partSum * 100, partLabel(parts.hot_water_kwh, costs.hot_water)) : ""}
-      ${barRow("🛁 Spabad", (parts.spa_kwh || 0) / partSum * 100, partLabel(parts.spa_kwh, costs.spa))}
+      ${showSpa ? barRow("🛁 Spabad", (parts.spa_kwh || 0) / partSum * 100, partLabel(parts.spa_kwh, costs.spa)) : ""}
       ${barRow("❓ Övrigt", (parts.other_kwh || 0) / partSum * 100, partLabel(parts.other_kwh, costs.other))}
     </div>
     <div style="overflow-x:auto">
     <table style="width:100%;margin-top:12px;font-size:.85rem;border-collapse:collapse">
-      <thead><tr><th></th><th>Använt</th><th>Köpt</th><th>Elbil</th><th>Värmepump</th>${showHot ? "<th>Varmvatten</th>" : ""}<th>Spabad</th><th>Övrigt</th><th>Källa</th></tr></thead>
+      <thead><tr><th></th><th>Använt</th><th>Köpt</th><th>Elbil</th><th>Värmepump</th>${showHot ? "<th>Varmvatten</th>" : ""}${showSpa ? "<th>Spabad</th>" : ""}<th>Övrigt</th><th>Källa</th></tr></thead>
       <tbody>${rows}</tbody></table>
     </div>
     ${form}

@@ -82,3 +82,13 @@ def test_manader_laggs_till_ersatts_och_syns_i_aret(monkeypatch):
     assert february["hot_water_kwh"] == 140.0 and february["spa_kwh"] == 0.0
     assert february["source"] == "entered"
     assert out["months"][0]["source"] is None
+
+
+def test_arets_forbrukning_skickar_med_om_huset_har_spa(monkeypatch):
+    """Utan spabad ska sidan kunna dölja Spabad-raden och -kolumnen. Okänt (None) betyder visa allt."""
+    import year_use
+    mod = _mod(monkeypatch)
+    monkeypatch.setattr(year_use, "load", lambda c, y, history=None: {"months": []})
+    for parts, expected in (((None, False, True), False), ((None, True, True), True), ((None, None, None), None)):
+        monkeypatch.setattr(mod, "_house_parts", lambda parts=parts: parts)
+        assert asyncio.run(mod.api_consumption_year(Req(), 2026))["has_spa"] is expected
