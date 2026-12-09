@@ -38,3 +38,10 @@ def test_pv_golvet_galler_inte_i_morkret():
     assert eb.pv_floor_from_export(0, -113, 0, sun_up=False) == 0
     assert eb.pv_floor_from_export(0, -113, 0, sun_up=True) == 113      # dagtid som förut (fryst givare)
     assert eb.pv_floor_from_export(5876, -7000, 0, sun_up=False) == 5876   # rå givare orörd
+
+
+def test_pv_golvet_kan_stangas_av():
+    """pv_floor_from_export-inställningen: standard på, av med false/0/nej/off."""
+    assert eb.pv_floor_enabled(True) and eb.pv_floor_enabled(None) and eb.pv_floor_enabled("true")
+    assert not eb.pv_floor_enabled(False)
+    assert not eb.pv_floor_enabled("false") and not eb.pv_floor_enabled("Nej") and not eb.pv_floor_enabled(0)

@@ -1948,7 +1948,7 @@ while True:
                 _battery_early = battery_driver.read_state() or {}
             except Exception:
                 _battery_early = {}
-            if solar_data is not None:
+            if solar_data is not None and energy_balance.pv_floor_enabled(_ew_settings.get('pv_floor_from_export', True)):
                 _raw_pv = solar_data.get('pv_power_w') or 0
                 _bat_pre = energy_balance.plausible_battery_w(_battery_early.get("power_w"),
                                                               getattr(battery_driver, "max_power_w", None))
