@@ -2267,6 +2267,41 @@ async function mountNotifyPrefs() {
   });
 }
 
+// #780: rekommenderat skydd (rumsåterkoppling + ramp + tillsatsvakt). Visas i givarkortet
+// (startguiden/entitetsväljaren) och på Värmepump-sidan: mjuk rekommendation när rumsgivare
+// finns men återkopplingen är av, skugga först, aktivera med ett klick, och en statusrad som
+// visar vilka skydd som är aktiva. Standardvärden fylls bara i för osatta nycklar (servern).
+async function mountHeatFeedbackBox(el, alwaysStatus, onDone) {
+  if (!el) return;
+  let r;
+  try { r = await api("api/heat-feedback"); } catch (e) { return; }
+  const modeLabel = { av: "Av", skugga: "Skugga", "på": "På" }[r.mode] || r.mode;
+  const ramp = r.ramp_active ? `${String(r.ramp_step).replace(".", ",")} °C / ${r.ramp_minutes} min` : "Av";
+  const aux = r.aux_guard_active ? `${r.aux_guard_dm} <span>gradminuter</span>` : "Av";
+  const status = `<div class="note" style="margin-top:8px"><span>Skydd:</span> <span>Rumsåterkoppling</span> ${modeLabel} · <span>Ramp</span> ${ramp} · <span>Tillsatsvakt</span> ${aux}</div>`;
+  let box = "";
+  if (r.recommend) {
+    box = `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12)">
+      <b>Rekommenderat: rumsåterkoppling</b>
+      <div class="note" style="margin-top:4px">Du har rumsgivare men rumsåterkopplingen är av. Den är oftast den största pris-mot-komfort-vinsten: börvärdet följer hur varmt huset faktiskt är i stället för bara värmekurvan.</div>
+      <div class="note" style="margin-top:4px">Starta i skuggläge först: då loggas bara vad den hade gjort, så du ser att givaren sitter bra (inte i sol, vid kamin eller i kök) innan den styr på riktigt. Ramp och tillsatsvakt följer med som skydd när pumpen rapporterar gradminuter eller framledning.</div>
+      <button class="icobtn" data-hf-rec="skugga" style="margin-top:8px">Starta rekommenderat skydd i skuggläge</button></div>`;
+  } else if (r.mode === "skugga") {
+    box = `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(56,189,248,.12)">
+      <b>Rumsåterkopplingen går i skuggläge</b>
+      <div class="note" style="margin-top:4px">I loggen (Prio 5b) ser du så här hade det styrt, utan att pumpen påverkas. Ser det bra ut aktiverar du med ett klick.</div>
+      <button class="icobtn" data-hf-rec="på" style="margin-top:8px">Aktivera rumsåterkopplingen</button></div>`;
+  }
+  el.innerHTML = box + (alwaysStatus || box ? status : "");
+  el.querySelectorAll("[data-hf-rec]").forEach((b) => b.onclick = async () => {
+    try {
+      await postJSON("api/heat-feedback", { recommended: b.dataset.hfRec });
+      toast("Sparat - gäller från nästa beslut (inom 15 min)");
+      if (onDone) onDone(); else mountHeatFeedbackBox(el, alwaysStatus, onDone);
+    } catch (e) { toast(e.message); }
+  });
+}
+
 // Givare: innegivare (med korrigering och fukt), utegivare. Inget förval i koden - förslagen kommer från namnen i HA.
 async function mountSensorSettings() {
   let d;
@@ -2300,7 +2335,9 @@ async function mountSensorSettings() {
     <div id="senslist" style="max-height:420px;overflow-y:auto">${rows || `<div class="note">Inga temperaturgivare hittades.</div>`}</div>
     <label style="display:flex;flex-direction:column;gap:4px;margin-top:12px"><span class="note">Utegivare (annars används värmepumpens)</span>
       <select id="sensout"><option value="">– ingen –</option>${d.temperatures.map((t) => `<option value="${esc(t.entity)}"${t.entity === outdoor ? " selected" : ""}>${t.suggest_outdoor ? "⭐ " : ""}${esc(t.name)} (${num(t.value)})</option>`).join("")}</select></label>
-    <button class="icobtn" id="senssave" style="margin-top:10px">Spara givare</button>`;
+    <button class="icobtn" id="senssave" style="margin-top:10px">Spara givare</button>
+    <div id="senshf"></div>`;
+  mountHeatFeedbackBox(document.getElementById("senshf"));
   document.getElementById("sensfilter").oninput = (ev) => {
     const q = ev.target.value.toLowerCase();
     body.querySelectorAll(".sensrow").forEach((r) => r.hidden = q && !r.textContent.toLowerCase().includes(q) && !r.dataset.e.includes(q));
@@ -2772,6 +2809,7 @@ async function renderVarmepump() {
         <button class="icobtn" id="savetempbtn">Spara</button></div>
       <div class="note" style="margin-top:12px">Följ rumsgivarna: när det är dyrt och huset har värme att ge av sänks börvärdet en grad under dyrt-temperaturen, och när det är billigt lagras värme med en grad över billigt-temperaturen tills huset är 0,5 °C under maxgränsen. Nära golvet höjs börvärdet alltid. Skugga loggar bara vad som skulle ha gjorts.</div>
       <div class="seg" id="hfseg" style="margin-top:6px">${[["av", "Av"], ["skugga", "Skugga"], ["på", "På"]].map(([k, l]) => `<button data-hf="${k}">${l}</button>`).join("")}</div>
+      <div id="hfbox"></div>
       <div class="numfield" style="margin-top:8px">Börvärde lägst: <input type="number" id="hfmin" step="0.5" min="15" max="25" placeholder="${d.temp_expensive != null ? d.temp_expensive - 1 : 19}"> °C
         högst: <input type="number" id="hfmax" step="0.5" min="15" max="25" placeholder="${d.temp_cheap != null ? d.temp_cheap + 1 : 23}"> °C
         <button class="icobtn" id="hfsave">Spara</button></div>
@@ -2796,6 +2834,7 @@ async function renderVarmepump() {
   api("api/heat-feedback").then((r) => { document.querySelectorAll("#hfseg button").forEach((b) => b.classList.toggle("on", b.dataset.hf === r.mode));
     if (r.min_sp != null) document.getElementById("hfmin").value = r.min_sp; if (r.max_sp != null) document.getElementById("hfmax").value = r.max_sp;
     if (r.lead_min != null) document.getElementById("hfleaddn").value = r.lead_min; if (r.lead_up_min != null) document.getElementById("hfleadup").value = r.lead_up_min; }).catch(() => {});
+  mountHeatFeedbackBox(document.getElementById("hfbox"), true, renderVarmepump);
   loadPumpModes();
   document.getElementById("hfsave").onclick = async () => {
     try { await postJSON("api/heat-feedback", { min_sp: document.getElementById("hfmin").value, max_sp: document.getElementById("hfmax").value }); toast("Sparat - gäller från nästa beslut (inom 15 min)"); }

@@ -452,12 +452,26 @@ async def api_hw_ml_save(request: Request):
     return {"ok": True, "mode": mode}
 
 
+def _heat_feedback_status(st):
+    """#780: läge + skydd (ramp/tillsatsvakt) + om rekommendationen ska visas.
+    Rumsgivare = valda innegivare; pumprapportering läses ur husets config,
+    så det fungerar redan i startguiden innan motorn loggat något."""
+    import heat_defaults
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+    except Exception:
+        cfg = {}
+    return heat_defaults.status(st, len(homeassistant.indoor_sensors()),
+                                heat_defaults.pump_reports_dm_or_forward(cfg))
+
+
 @app.get("/api/heat-feedback")
 async def api_heat_feedback():
     """Rumsåterkoppling för värmepumpen (gpm.py Prio 5b): av / skugga / på."""
     st = ew_settings.load()
     return {"mode": st.get("heat_feedback") or "av", "min_sp": st.get("heat_feedback_min_sp"), "max_sp": st.get("heat_feedback_max_sp"),
-            "lead_min": st.get("heat_lead_minutes"), "lead_up_min": st.get("heat_lead_up_minutes")}
+            "lead_min": st.get("heat_lead_minutes"), "lead_up_min": st.get("heat_lead_up_minutes"),
+            **_heat_feedback_status(st)}
 
 
 @app.post("/api/heat-feedback")
@@ -467,6 +481,12 @@ async def api_heat_feedback_save(request: Request):
         return JSONResponse({"detail": "Bara ägaren kan ändra värmestyrningen"}, status_code=403)
     body = await request.json()
     upd = {}
+    if "recommended" in body:      # #780: ett klick - läge + beprövade standardvärden för osatta nycklar
+        if body["recommended"] not in ("skugga", "på"):
+            return JSONResponse({"detail": "Okänt läge"}, status_code=400)
+        import heat_defaults
+        upd.update(heat_defaults.recommended_update(
+            ew_settings.load(), body["recommended"], _heat_feedback_status(ew_settings.load())["pump_reports"]))
     if "mode" in body:
         if body["mode"] not in ("av", "skugga", "på"):
             return JSONResponse({"detail": "Okänt läge"}, status_code=400)
