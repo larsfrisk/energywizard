@@ -10,6 +10,12 @@ def plausible_battery_w(power_w, max_power_w=None) -> float:
     return 0.0 if abs(power_w) > limit else float(power_w)
 
 
+def pv_floor_enabled(setting) -> bool:
+    """Inställningen pv_floor_from_export (standard på). Av för den som har en pålitlig solgivare och en annan källa
+    som exporterar bakom samma mätare (t.ex. ett batteri med stödtjänster): då tolkas inte den exporten som sol."""
+    return str(setting).strip().lower() not in ("false", "0", "nej", "no", "off")
+
+
 def pv_floor_from_export(raw_pv_w, grid_net_w, battery_w, sun_up=True) -> float:
     """Solproduktionen kan aldrig vara mindre än den export solen står för (fryst solgivare, t.ex. SolarEdge).
     grid_net_w: + = köper, - = säljer. battery_w: + = laddar. Ett batteri som laddar ur och säljer står för en del av
