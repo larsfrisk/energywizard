@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-07",
- "installations": 95,
+ "updated": "2026-12-09",
+ "installations": 93,
  "equipment": {
   "heatpump": [
    {
@@ -44,15 +44,15 @@
     "n": 7
    },
    {
+    "name": "Growatt",
+    "n": 4
+   },
+   {
     "name": "Huawei",
     "n": 4
    },
    {
     "name": "GoodWe",
-    "n": 3
-   },
-   {
-    "name": "Growatt",
     "n": 3
    },
    {
@@ -90,10 +90,6 @@
    {
     "name": "Victron",
     "n": 1
-   },
-   {
-    "name": "Zonneplan",
-    "n": 1
    }
   ],
   "battery": [
@@ -102,11 +98,11 @@
     "n": 6
    },
    {
-    "name": "Huawei",
-    "n": 3
+    "name": "Solis",
+    "n": 4
    },
    {
-    "name": "Solis",
+    "name": "Huawei",
     "n": 3
    },
    {
@@ -119,10 +115,6 @@
    },
    {
     "name": "SolaX",
-    "n": 2
-   },
-   {
-    "name": "Sonnen",
     "n": 2
    },
    {
@@ -148,20 +140,20 @@
    {
     "name": "SolarEdge",
     "n": 1
+   },
+   {
+    "name": "Sonnen",
+    "n": 1
    }
   ],
   "charger": [
    {
     "name": "Easee",
-    "n": 17
+    "n": 16
    },
    {
     "name": "Zaptec",
-    "n": 7
-   },
-   {
-    "name": "Wallbox",
-    "n": 3
+    "n": 5
    },
    {
     "name": "Charge Amps",
@@ -169,6 +161,10 @@
    },
    {
     "name": "Garo",
+    "n": 2
+   },
+   {
+    "name": "Wallbox",
     "n": 2
    },
    {
@@ -187,7 +183,7 @@
   "car": [
    {
     "name": "Tesla",
-    "n": 15
+    "n": 13
    },
    {
     "name": "Volkswagen",
@@ -199,14 +195,14 @@
    },
    {
     "name": "Kia",
-    "n": 6
-   },
-   {
-    "name": "Škoda",
-    "n": 4
+    "n": 5
    },
    {
     "name": "Nissan",
+    "n": 3
+   },
+   {
+    "name": "Škoda",
     "n": 3
    },
    {
@@ -216,6 +212,10 @@
    {
     "name": "Mercedes-Benz",
     "n": 2
+   },
+   {
+    "name": "Audi",
+    "n": 1
    },
    {
     "name": "Cupra",
@@ -234,10 +234,6 @@
     "n": 1
    },
    {
-    "name": "Renault",
-    "n": 1
-   },
-   {
     "name": "Zeekr",
     "n": 1
    }
@@ -245,7 +241,7 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 29
+    "n": 28
    },
    {
     "name": "HomeWizard",
@@ -261,10 +257,6 @@
    },
    {
     "name": "Solis",
-    "n": 2
-   },
-   {
-    "name": "Sonnen",
     "n": 2
    },
    {
@@ -296,11 +288,11 @@
     "n": 1
    },
    {
-    "name": "Sungrow",
+    "name": "Sonnen",
     "n": 1
    },
    {
-    "name": "Zonneplan",
+    "name": "Sungrow",
     "n": 1
    }
   ]

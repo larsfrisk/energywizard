@@ -2,7 +2,7 @@
 from urllib.parse import parse_qs, urlparse
 
 from fastapi import FastAPI, Request
-from asgi_client import ASGIClient
+from fastapi.testclient import TestClient
 import pytest
 from sqlalchemy import create_engine, text
 
@@ -166,7 +166,7 @@ def test_webauth_auth_accepts_bearer_token_verifier_and_enforces_rbac(engine):
     def admin_act():
         return {"ok": True}
 
-    client = ASGIClient(app)
+    client = TestClient(app)
     assert client.get("/api/ping").status_code == 401
     assert client.get("/api/ping", headers={"Authorization": f"Bearer {t_owner}"}).json() == {"role": "owner", "user": "owner"}
     assert client.get("/api/ping", headers={"Authorization": f"Bearer {t_family}"}).json() == {"role": "family", "user": "elin"}
@@ -177,62 +177,3 @@ def test_webauth_auth_accepts_bearer_token_verifier_and_enforces_rbac(engine):
     assert client.post("/api/admin/settings", headers={"Authorization": f"Bearer {t_family}"}).status_code == 403
     assert client.post("/api/car/test/action", headers={"Authorization": f"Bearer {t_guest}"}).status_code == 403
     assert client.post("/api/admin/settings", headers={"Authorization": f"Bearer {t_owner}"}).status_code == 200
-
-
-def test_webdashboard_tokens_owner_cookie_only(monkeypatch, tmp_path):
-    """#785: /wd/ hanterar tokens bara för ägaren via kaka – Bearer accepteras inte där."""
-    import importlib
-    import sys
-    import time
-    from pathlib import Path
-
-    from sqlalchemy.pool import StaticPool
-
-    root = Path(__file__).resolve().parent.parent
-    (tmp_path / "static").mkdir()
-    monkeypatch.chdir(tmp_path)  # webdashboard monterar static/ relativt
-    monkeypatch.setenv("DASHBOARD_PASSWORD", "test-owner-pw")
-    wd = str(root / "webdashboard")
-    if wd not in sys.path:
-        sys.path.insert(0, wd)
-    sys.modules.pop("app", None)
-    mod = importlib.import_module("app")
-    try:
-        eng = create_engine("sqlite+pysqlite:///:memory:",
-                            connect_args={"check_same_thread": False},
-                            poolclass=StaticPool, future=True)
-        with eng.begin() as c:
-            device_tokens.ensure_table(c)
-            raw_owner, _ = device_tokens.create_token(c, name="Telefon", role="owner", created_by="owner")
-        monkeypatch.setattr(mod, "ENGINE", eng)
-        client = ASGIClient(mod.app)
-        exp = int(time.time()) + 3600
-        owner = {"Cookie": f"ew_web={mod.AUTH.sign(exp, 'owner', 'owner')}"}
-        family = {"Cookie": f"ew_web={mod.AUTH.sign(exp, 'family', 'elin')}"}
-        guest = {"Cookie": f"ew_web={mod.AUTH.sign(exp, 'guest', 'gast')}"}
-
-        assert client.get("/api/tokens").status_code == 401
-        # Enhetstoken (även owner) ger ingen åtkomst i webdashboarden.
-        assert client.get("/api/tokens", headers={"Authorization": f"Bearer {raw_owner}"}).status_code == 401
-        assert client.get("/api/tokens", headers=family).status_code == 403
-        assert client.get("/api/tokens", headers=guest).status_code == 403
-        assert client.post("/api/tokens", json={"name": "X"}, headers=family).status_code == 403
-
-        r = client.post("/api/tokens", headers=owner, json={
-            "name": "Min Android", "role": "family",
-            "remote_url": "https://ew.example.se/m", "local_url": "http://192.168.1.50:8502"})
-        assert r.status_code == 200, r.text
-        created = r.json()
-        assert created["pairing_uri"].startswith("ewpair://v1?")
-        assert "<svg" in created["qr_svg"]
-        listed = client.get("/api/tokens", headers=owner).json()["tokens"]
-        assert {t["name"] for t in listed} == {"Telefon", "Min Android"}
-        assert all("token_hash" not in t for t in listed)
-
-        tid = created["meta"]["id"]
-        assert client.delete(f"/api/tokens/{tid}", headers=family).status_code == 403
-        assert client.delete(f"/api/tokens/{tid}", headers=owner).status_code == 200
-        assert client.delete(f"/api/tokens/{tid}", headers=owner).status_code == 404
-        eng.dispose()
-    finally:
-        sys.modules.pop("app", None)

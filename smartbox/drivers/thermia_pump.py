@@ -54,15 +54,28 @@ def _serialized(fn):
             return fn(*a, **kw)
     return wrapper
 
-def _connect_client(ip):
-    client = ModbusTcpClient(ip, port=PORT, timeout=TIMEOUT)
-    connected = False
+def _close_client(client) -> None:
     try:
-        connected = client.connect()
-        return client if connected else None
-    finally:
-        if not connected:
-            client.close()
+        client.close()
+    except Exception:
+        pass
+
+
+def _connect_client(ip):
+    """Ansluten klient eller None. pymodbus connect() kan kasta (ConnectionException) i stället för att returnera
+    False; det får aldrig propagera till anroparen (#660: _write_holding anropar _get_client utanför sin try, så ett
+    anslutningsfel blev ett programfel i loggen i stället för drift-⚠️)."""
+    try:
+        client = ModbusTcpClient(ip, port=PORT, timeout=TIMEOUT)
+    except Exception:
+        return None
+    try:
+        if client.connect():
+            return client
+    except Exception:
+        pass
+    _close_client(client)
+    return None
 
 def _get_client():
     """Försöker ansluta till Husdata. Byter automatiskt IP om den primära är nere."""
@@ -154,7 +167,7 @@ def _read_sensors_once():
                         res_in = client.read_input_registers(address=0, count=40)
                         res_hold = client.read_holding_registers(address=13, count=11)
         finally:
-            client.close()
+            _close_client(client)
 
         # FIX: Skydda mot None-svar (t.ex. om biblioteket returnerar None) innan isError()
         if res_in is None or res_hold is None:
@@ -266,8 +279,11 @@ def _write_holding(reg_addr, value, retries=3):
     if shadow.active():                       # skuggläge: pumpen rörs inte, åtgärden loggas
         shadow.record("Thermia (Husdata) register", f"{reg_addr} = {value}")
         return True
-    rejected = None                           # pumpens felsvar (Modbus-undantag), om den svarade med ett
+    rejected = None                           # sista försökets felsvar från pumpen, om det var ett sådant
+    attempts = 0
     for attempt in range(retries):
+        attempts = attempt + 1
+        rejected = None
         client = _get_client()
         if client:
             try:
@@ -288,28 +304,43 @@ def _write_holding(reg_addr, value, retries=3):
                 elif not res.isError():
                     return True
                 else:
-                    rejected = _describe_error(res)
-                    print(f"⚠️ Husdata: Fick fel från värmepumpen vid skrivning till register {reg_addr}: {rejected} "
-                          f"(Försök {attempt+1})")
+                    # Upptagen (6) är transient drift som nätverksfel, inte en avvisning (#660).
+                    rejected = None if _error_code(res) == 6 else _describe_error(res)
+                    print(f"⚠️ Husdata: Fick fel från värmepumpen vid skrivning till register {reg_addr}: "
+                          f"{_describe_error(res)} (Försök {attempt+1})")
+                    if _error_code(res) in (1, 2, 3):
+                        break                 # otillåten funktion/register/värde: samma svar varje försök, retrya inte (#660)
             except _READ_TRANSPORT_ERRORS as e:
                 print(f"⚠️ Husdata: Nätverksfel vid skrivning till {reg_addr} (Modbus): {e} (Försök {attempt+1})")
             except Exception as e:
                 print(f"⚠️ Husdata: Oväntat fel vid skrivning till {reg_addr} (Modbus): {e} (Försök {attempt+1})")
             finally:
-                client.close()
+                _close_client(client)
         else:
             print(f"⚠️ Husdata: Kunde inte ansluta via Modbus för att skriva till {reg_addr} (Försök {attempt+1})")
         
         if attempt < retries - 1:
-            time.sleep(2)
-    # #660: pumpen eller H66:an gick inte att nå (nätverk, inget svar) är drift och blir ⚠️, inte ett programfel. Bara
-    # ett felsvar från pumpen själv (avvisat värde eller register) är ❌, och då med pumpens felkod så att det går att rätta.
+            time.sleep(_WRITE_RETRY_PAUSE_S)
+    # #660: pumpen eller H66:an gick inte att nå (nätverk, inget svar, upptagen) är drift och blir ⚠️, inte ett
+    # programfel. Bara ett felsvar från pumpen själv i sista försöket (avvisat värde eller register) är ❌, och då med
+    # pumpens felkod så att det går att rätta. Ett tidigare felsvar följt av nätverksfel klassas efter sista försöket.
     if rejected is None:
-        print(f"⚠️ Husdata: Kunde inte skriva till register {reg_addr} efter {retries} försök: värmepumpen svarade inte "
+        print(f"⚠️ Husdata: Kunde inte skriva till register {reg_addr} efter {attempts} försök: värmepumpen svarade inte "
               f"(nätverk eller H66).")
     else:
         print(f"❌ Husdata: Värmepumpen avvisade skrivningen av {value} till register {reg_addr} ({rejected}).")
     return False
+
+
+_WRITE_RETRY_PAUSE_S = 2
+
+
+def _error_code(res) -> int | None:
+    try:
+        code = getattr(res, "exception_code", None)
+        return int(code) if code is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _describe_error(res) -> str:

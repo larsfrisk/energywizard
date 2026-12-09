@@ -14,7 +14,14 @@ from psycopg_pool import ConnectionPool, PoolTimeout
 _pool = None
 # #716-#719: en anslutning som aldrig svarar (databasen nere, nätet borta) ska ge fel efter några sekunder, inte hänga
 # huvudloopen tills operativsystemets TCP-gräns (flera minuter). Keepalive upptäcker en tyst död anslutning.
-CONNECT_OPTS = "connect_timeout=10 keepalives=1 keepalives_idle=60 keepalives_interval=10 keepalives_count=3"
+# #723/#730-#733/#737/#738: connect_timeout räcker inte - en fråga som väntar på ett lås (t.ex. DDL i schemaläsningen
+# bakom en annan process transaktion) eller en fråga som själv går i minuter blockerade huvudloopen utan gräns, och
+# stilleståndet rapporterades på frågans rad. lock_timeout ger fel efter 5 s låsväntan (anroparen faller tillbaka på
+# senast kända/default), statement_timeout sätter ett tak på 5 min per fråga - långt över de tyngsta legitima
+# frågorna (månadstoppar, 45 dygns lärdata) men under stilleståndsgränsens 15 min. Gäller båda poolerna (logger
+# använder samma CONNECT_OPTS).
+CONNECT_OPTS = ("connect_timeout=10 keepalives=1 keepalives_idle=60 keepalives_interval=10 keepalives_count=3 "
+                "options='-c lock_timeout=5000 -c statement_timeout=300000'")
 
 
 def _no_prepare(conn):
@@ -304,24 +311,46 @@ def _migrate_schedule_car_id(cur, table_name):
             psycopg.sql.Identifier(table_name)))
 
 
+# Schemat säkras en gång per (databas, schema) och process, inte vid varje läsning: get_ev_schedule/get_climate_schedule
+# anropas i huvudloopens minut-/kvartsvarv, och CREATE/ALTER TABLE tar ett exklusivt lås även när tabellen redan finns.
+# Bakom en annan process öppna transaktion väntade läsningen utan gräns och huvudloopen stod still (#732, #733; nu
+# dessutom avgränsat av lock_timeout i CONNECT_OPTS). Nyckeln läses ur anslutningen så att ett annat schema (tester,
+# återställd databas) säkras på nytt; försvinner tabellen ändå rensas nyckeln vid UndefinedTable nedan.
+_schema_ensured: set = set()
+
+
+def _ensure_schema_once(key, cur, ensure):
+    cur.execute("SELECT current_database(), current_schema()")
+    token = (key,) + tuple(cur.fetchone())
+    if token not in _schema_ensured:
+        ensure(cur)
+        _schema_ensured.add(token)
+    return token
+
+
+def _ensure_climate_schedule(cur):
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS climate_schedule (
+            car_id TEXT PRIMARY KEY,
+            target_time TIME,
+            target_temp NUMERIC,
+            enabled BOOLEAN DEFAULT FALSE
+        )
+    """)
+    cur.execute("ALTER TABLE climate_schedule ADD COLUMN IF NOT EXISTS hold_min INTEGER DEFAULT 0")
+    _migrate_schedule_car_id(cur, "climate_schedule")
+    _ensure_climate_week_table(cur)
+
+
 def get_climate_schedule(car_ids=None):
     """Hämtar klimatschemat från databasen - en rad per bil i installationen (car_ids), inga fasta bilnamn."""
     import car_climate_schedule as _cc
     schedule = {c: {'enabled': False, 'target_time': '07:00', 'target_temp': 21.0, 'hold_min': 0, 'week': _cc.default_week()} for c in (car_ids or [])}
+    token = None
     try:
         with get_db() as conn:
             with conn.cursor() as cur:
-                cur.execute("""
-                    CREATE TABLE IF NOT EXISTS climate_schedule (
-                        car_id TEXT PRIMARY KEY,
-                        target_time TIME,
-                        target_temp NUMERIC,
-                        enabled BOOLEAN DEFAULT FALSE
-                    )
-                """)
-                cur.execute("ALTER TABLE climate_schedule ADD COLUMN IF NOT EXISTS hold_min INTEGER DEFAULT 0")
-                _migrate_schedule_car_id(cur, "climate_schedule")
-                _ensure_climate_week_table(cur)
+                token = _ensure_schema_once("climate_schedule", cur, _ensure_climate_schedule)
             conn.commit()
             df = pd.read_sql("SELECT * FROM climate_schedule", conn)
             for _, row in df.iterrows():
@@ -347,6 +376,8 @@ def get_climate_schedule(car_ids=None):
                 v.pop('_week_saved', None)
                 v['enabled'] = _cc.week_enabled(v['week'])
     except Exception as e:
+        if isinstance(e, psycopg.errors.UndefinedTable):
+            _schema_ensured.discard(token)      # tabellen försvann: säkra schemat igen nästa läsning
         print(f"❌ Kunde inte ladda klimatschema: {e}")
     return schedule
 
@@ -371,24 +402,11 @@ def get_ev_schedule(car_ids=None):
     """Hämtar laddningsschemat från databasen - en vecka per bil i installationen (car_ids). Förut fasta nycklarna
     nissan/tesla: andra bilars scheman ignorerades och "Nissan" syntes i hus utan Nissan."""
     schedule = {c: _empty_week() for c in (car_ids or [])}
+    token = None
     try:
         with get_db() as conn:
             with conn.cursor() as cur:
-                cur.execute("""
-                    CREATE TABLE IF NOT EXISTS ev_charging_schedule (
-                        car_id TEXT,
-                        day_of_week INTEGER,
-                        target_time TIME,
-                        target_soc INTEGER DEFAULT 100,
-                        enabled BOOLEAN DEFAULT FALSE,
-                        panic_mode BOOLEAN DEFAULT FALSE,
-                        PRIMARY KEY (car_id, day_of_week)
-                    )
-                """)
-                _migrate_schedule_car_id(cur, "ev_charging_schedule")
-                cur.execute("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='ev_charging_schedule' AND column_name='panic_mode'")
-                if cur.fetchone() is None:
-                    cur.execute("ALTER TABLE ev_charging_schedule ADD COLUMN panic_mode BOOLEAN DEFAULT FALSE")
+                token = _ensure_schema_once("ev_charging_schedule", cur, _ensure_ev_charging_schedule)
             conn.commit()
 
             df = pd.read_sql("SELECT * FROM ev_charging_schedule", conn)
@@ -406,6 +424,7 @@ def get_ev_schedule(car_ids=None):
                     }
     except psycopg.errors.UndefinedTable:
         # Tabellen finns inte, returnera default. Den skapas av app.py eller nästa körning.
+        _schema_ensured.discard(token)
         print("⚠️ Tabellen ev_charging_schedule finns inte, använder standardschema.")
     except Exception as e:
         print(f"❌ Kunde inte ladda EV-schema: {e}")

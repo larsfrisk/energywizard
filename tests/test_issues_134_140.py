@@ -58,7 +58,7 @@ def test_tidslinjen_kopplar_laddbox_till_ratt_bil():
             s = str(q)
             if "FROM sensor_log WHERE timestamp >= :start" in s:
                 h = datetime(2026, 11, 5, 11, 0)
-                return _Res([(h, 1.0, 200.0, 0.5, 0, 7.0, None, None)])     # laddbox 1 laddar 7 kW
+                return _Res([(h, 1.0, 200.0, 0.5, 0, 7.0, None, None, None, None, None, None, None)])     # laddbox 1 laddar 7 kW (sista None = hgw_running, #587)
             return _Res([])
 
         def rollback(self):

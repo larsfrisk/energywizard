@@ -6,7 +6,7 @@
   body.light { background:#f2f2f2; --primary-text-color:#212121; --secondary-text-color:#727272; --card-background-color:#fff; --divider-color:rgba(0,0,0,.12); --primary-color:#03a9f4; }
   .wrap { max-width:420px; margin:0 auto 20px; }
   ha-card { display:block; background:var(--card-background-color); border-radius:12px; box-shadow:0 2px 6px rgba(0,0,0,.25); color:var(--primary-text-color); }
-</style></head><body class="dark"><div class="wrap" id="w"></div>
+</style></head><body class="dark"><div class="wrap" id="w"></div><div class="wrap" id="ed"></div>
 <script src="energywizard-cards.js"></script>
 <script>
 const q = new URLSearchParams(location.search);
@@ -62,6 +62,7 @@ if (!q.get("missing") && q.get("controls") !== "0") {
   states["select.energywizard_ev_tesla_mode"] = { state: "Ladda nu", attributes: { options: opts } };
   states["select.energywizard_away_mode"] = { state: q.get("away") || "Hemma", attributes: { options: ["Hemma", "Borta"], blocked: q.get("blocked") || "" } };
   states["select.energywizard_heat_mode"] = { state: q.get("heatmode") || "Varm", attributes: { options: ["Auto", "Varm", "Sänkt"], blocked: q.get("blocked") || "" } };
+  states["select.energywizard_summer_strategy"] = { state: q.get("summer") || "Endast varmvatten", attributes: { options: ["Endast varmvatten", "Sänkt värmestopp", "Av"] } };
 }
 function callService(d, s, data) {
   console.log("callService", d, s, JSON.stringify(data));
@@ -71,4 +72,20 @@ function callService(d, s, data) {
   el.hass = { language: q.get("lang") || "sv", states, callService };
 }
 el.hass = { language: q.get("lang") || "sv", states, callService };
+// ?editor=1: den visuella kortredigeraren (getConfigElement) under kortet, med konfigurationen den skriver.
+if (q.get("editor") === "1") {
+  const editor = customElements.get(tag).getConfigElement();
+  const out = document.createElement("pre");
+  const start = { type: "custom:" + tag, tab: q.get("tab") || undefined, language: q.get("lang") || undefined, period: q.get("period") || undefined };
+  Object.keys(start).forEach((k) => start[k] === undefined && delete start[k]);
+  editor.setConfig(start);
+  editor.hass = el.hass || { language: q.get("lang") || "sv", states, callService };
+  out.textContent = JSON.stringify(start, null, 2);
+  editor.addEventListener("config-changed", (ev) => {
+    out.textContent = JSON.stringify(ev.detail.config, null, 2);
+    el.setConfig(ev.detail.config);
+    el.hass = { language: q.get("lang") || "sv", states, callService };
+  });
+  document.getElementById("ed").append(editor, out);
+}
 </script></body></html>

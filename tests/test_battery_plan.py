@@ -117,6 +117,9 @@ def test_zero_new_costs_preserve_original_main_rows():
 
     Keep the reference independent of the current optimizer and available without Git.
     Both cases cover prices, PV, EV load, terminal styles and different export policies.
+    Rows, cost and baseline_cost are still exact; saving_kr was corrected in #749,
+    when the energy between level steps started being valued instead of rounded away
+    (1.14 -> 1.20 and 1.12 -> 1.26), so the fixture carries the corrected savings.
     """
     import json
     from pathlib import Path
@@ -388,3 +391,36 @@ def test_lagre_laddeffekt_tar_fler_billiga_kvartar():
     assert sum(row["action"] == "charge" for row in fast["rows"][8:12]) >= 1
     assert slow_early > fast_early
     assert min(row["soc_kwh"] for row in slow["rows"]) >= 2.0 - 0.11
+
+
+def test_laddning_valjs_efter_pris_inte_efter_avrundning_av_nivasteget():
+    """#749: säkringen ger 0,96 kW i den billiga kvarten (+0,24 kWh, avrundas ned till
+    steget 0,2) och 1,04 kW i den dyrare (+0,26 kWh, avrundas upp till 0,3). Utan
+    värdering av den exakta energin vann den dyrare kvarten på gratis avrundningsenergi,
+    trots att den billiga är billigare i verklig energi (4,714 mot 4,784 kr totalt)."""
+    slots = [
+        {"t": "billig", "buy": 0.90, "sell": 0.0, "load_kw": 9.04, "solar_kw": 0.0, "ev_kw": 0.0},
+        {"t": "dyrare", "buy": 1.10, "sell": 0.0, "load_kw": 8.96, "solar_kw": 0.0, "ev_kw": 0.0},
+        {"t": "urladdning", "buy": 2.00, "sell": 2.00, "load_kw": 0.96, "solar_kw": 0.0, "ev_kw": 0.0},
+        # Sista kvarten sätter slutvärdet till 0, så bara urladdningskvarten ger energin värde.
+        {"t": "slut", "buy": 0.0, "sell": 0.0, "load_kw": 10.0, "solar_kw": 0.0, "ev_kw": 0.0},
+    ]
+    r = optimize(slots, soc0_kwh=0.0, capacity_kwh=10.0, reserve_kwh=0.0, max_kwh=10.0,
+                 charge_kw=10.0, discharge_kw=10.0, eff=1.0, switch_cost=0.0,
+                 grid_limit_kw=10.0, allow_export=False, terminal_pct=0)
+    assert r["rows"][0]["action"] == "charge"
+    assert r["rows"][1]["action"] != "charge"
+    # Besparingen värderar energin mellan stegen (var 0,19 före fixen).
+    assert r["saving_kr"] == pytest.approx(0.22, abs=0.01)
+
+
+def test_besparing_varderar_exakt_startenergi_mellan_stegen():
+    """#749: startenergi 0,24 kWh ligger mellan stegen 0,2 och 0,3. Planen gör samma
+    sak som baslinjen (auto), så besparingen ska vara 0 - inte -0,08 kr för den
+    energi som avrundningen av startnivån tappade bort."""
+    slots = [{"t": "t0", "buy": 2.0, "sell": 2.0, "load_kw": 1.04, "solar_kw": 0.0, "ev_kw": 0.0}]
+    r = optimize(slots, soc0_kwh=0.24, capacity_kwh=10.0, reserve_kwh=0.0, max_kwh=10.0,
+                 charge_kw=10.0, discharge_kw=10.0, eff=1.0, switch_cost=0.0,
+                 allowed={"auto", "hold"}, allow_export=False)
+    assert r["rows"][0]["action"] == "auto"
+    assert r["saving_kr"] == pytest.approx(0.0, abs=0.01)

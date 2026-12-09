@@ -271,6 +271,13 @@ def charger_vehicle_entities(cfg: dict) -> dict:
     return out
 
 
+def has_heat_pump(cfg: dict) -> bool:
+    """Finns en värmepump i installationen? Samma villkor som build_heat_pump_driver: påslagen och en känd drivrutin
+    (annars blir det NullHeatPumpDriver). Utan att bygga drivrutinen, så att webben kan fråga utan att ansluta till pumpen."""
+    hp = (cfg or {}).get("heat_pump") or {}
+    return bool(hp.get("enabled")) and HEAT_PUMP_DRIVER_REGISTRY.get(hp.get("driver"), NullHeatPumpDriver) is not NullHeatPumpDriver
+
+
 def build_heat_pump_driver(cfg: dict) -> HeatPumpDriver:
     hp = (cfg.get("heat_pump") or {})
     if not hp.get("enabled"):
@@ -379,7 +386,14 @@ def battery_settings(cfg: dict) -> dict:
             # sälja till nätet - kan också ändras i webben (sparas då i /data/energywizard.json)
             "plan_style": str(bat.get("plan_style", "balanced")),
             "allow_export": str(bat.get("allow_export", True)).lower() not in ("false", "0", "nej", "no"),
+            "has_solar": has_solar(cfg),   # batteriplanen räknar ingen solel utan solceller (#734)
             "balance": battery_balance.settings(bat)}
+
+
+def has_solar(cfg: dict) -> bool:
+    """Har huset solceller i installationen? Utan dem ska ingen solprognos räknas eller visas (#734):
+    den interna modellen antar annars en 16 kW-anläggning och hittar på solel som aldrig kommer."""
+    return bool(((cfg or {}).get("solar") or {}).get("enabled"))
 
 
 def build_solar_driver(cfg: dict) -> SolarDriver:

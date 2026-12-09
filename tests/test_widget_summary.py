@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sys
 
-from asgi_client import ASGIClient
+from fastapi.testclient import TestClient
 import jsonschema
 import pytest
 from sqlalchemy import create_engine
@@ -105,15 +105,13 @@ def test_build_summary_empty_inputs_still_valid():
 
 
 @pytest.fixture()
-def ewapp_client(monkeypatch, tmp_path):
+def ewapp_client(monkeypatch):
     """Laddar ewapp/app.py med en isolerad SQLite-in-memory-databas för API- och RBAC-tester."""
     monkeypatch.setenv("POSTGRES_USER", "postgres")
     monkeypatch.setenv("POSTGRES_PASSWORD", "test")
     monkeypatch.setenv("POSTGRES_DB", "smartbox_test")
     monkeypatch.setenv("DASHBOARD_PASSWORD", "test-owner-pw")
 
-    (tmp_path / "static" / "icons").mkdir(parents=True)  # ikoner genereras i Dockerbygget
-    monkeypatch.chdir(tmp_path)  # ewapp monterar static/icons relativt
     ewapp_dir = str(ROOT / "ewapp")
     if ewapp_dir not in sys.path:
         sys.path.insert(0, ewapp_dir)
@@ -177,7 +175,7 @@ def ewapp_client(monkeypatch, tmp_path):
         tok_family, _ = device_tokens.create_token(c, name="Familj Mobil", role="family", created_by="owner", user_name="elin")
         tok_guest, _ = device_tokens.create_token(c, name="Gästplatta", role="guest", created_by="owner", user_name="gast")
 
-    yield ASGIClient(ewapp_mod.app), {
+    yield TestClient(ewapp_mod.app), {
         "owner": tok_owner,
         "owner_id": meta_owner["id"],
         "family": tok_family,

@@ -41,6 +41,7 @@ def scenarios(seed=SEED, n=N, steps=STEPS):
             "heat_cap_sp": rnd.choice([None, 21.0, 22.5]),
             "heat_ramp_minutes": None, "heat_lead_minutes": None, "heat_lead_up_minutes": None, "heat_ramp_step": None, "heat_ramp_step_cold": None, "indoor_sensors_missing": None, "heat_missing_min_sp": None,       # rampen och ledtiden är av här: facit är oförändrat, de har egna tester
             "support_rate": None,       # elstödet (#606) är av i facit: null lämnar börvärdena som förut, nyckeln är ändå med
+            "prices_tomorrow_tou": None,    # morgondagens priser (varmvatten-ML över midnatt) har egna tester, facit som förut
             "away_mode_active": rnd.random() < 0.15,
         }
         new = []
@@ -65,6 +66,7 @@ def scenarios(seed=SEED, n=N, steps=STEPS):
                 "spa_should_heat_now": rnd.random() < 0.3,
                 "spa_target_scheduled_active": fixed["spa_target_scheduled"] is not None and rnd.random() < 0.5,      # main skickar dem ihop
                 "ev_load_cap_a": rnd.choice([None, 10, 16, 25]),
+                "grid_net_w": st.get("avg_net_w"),   # #787: verkligt nät = soltillskrivet i facit (ingen batteriexport), besluten oförändrade
             })
             new.append(st)
         out.append(new)

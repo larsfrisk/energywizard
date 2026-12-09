@@ -47,19 +47,7 @@ def _hash_token(raw_token: str) -> str:
 
 
 def ensure_table(conn) -> None:
-    """Skapar tabellen `device_tokens` om den saknas.
-
-    Katalogkoll först på Postgres: CREATE TABLE i het väg tar lås och
-    krockade med dashboardens läsningar (#788/#789), så när tabellen
-    redan finns körs ingen DDL alls. Verifiering sker per API-anrop.
-    """
-    try:
-        if conn.dialect.name == "postgresql":
-            exists = conn.execute(text("SELECT to_regclass('device_tokens')")).scalar()
-            if exists:
-                return
-    except Exception:
-        pass
+    """Skapar tabellen `device_tokens` om den saknas."""
     conn.execute(text(_CREATE_TABLE_SQL))
 
 
@@ -84,20 +72,6 @@ def _validate_url(url: str, *, allow_http: bool = False) -> str:
     allowed_schemes = ("https", "http") if allow_http else ("https",)
     if parsed.scheme.lower() not in allowed_schemes or not parsed.netloc:
         raise ValueError(f"Ogiltig URL-adress: {cleaned}")
-    if parsed.scheme.lower() == "http":
-        # Klartext bara mot hemmanätet (kontraktet): en QR-kod ska aldrig
-        # kunna skicka råtoken över http till en publik adress.
-        import ipaddress
-
-        host = (parsed.hostname or "").lower()
-        private = host == "localhost" or host.endswith(".local")
-        if not private:
-            try:
-                private = ipaddress.ip_address(host).is_private
-            except ValueError:
-                private = False
-        if not private:
-            raise ValueError("Lokal adress över http måste vara ett privat nätverk eller .local")
     return cleaned
 
 
@@ -308,33 +282,3 @@ def revoke_token(conn, token_id: str, *, revoked_by: str = "owner", now_ts: int 
         {"ts": ts, "by": str(revoked_by or "owner")[:60], "id": tid},
     )
     return (res.rowcount or 0) > 0
-
-
-def create_token_with_pairing(conn, *, body: dict, created_by: str, render_qr) -> dict:
-    """Skapar token + parnings-URI + QR i anroparens transaktion (#785).
-
-    Ogiltig URL/roll/namn kastar ValueError innan commit, så transaktionen
-    rullar tillbaka utan föräldralösa tokens. Råtoken finns bara i svaret.
-    """
-    body = body if isinstance(body, dict) else {}
-    role = str(body.get("role") or "owner").strip().lower()
-    name = str(body.get("name") or "").strip()
-    expires = body.get("expires_days", 365)
-    if expires is not None:
-        try:
-            expires = int(expires)
-        except (TypeError, ValueError):
-            raise ValueError("Giltighetstid måste vara ett antal dagar")
-    user_name = str(body.get("user") or "").strip() or (created_by if role == "owner" else name)
-    raw, meta = create_token(
-        conn, name=name, role=role, created_by=created_by,
-        user_name=user_name, expires_days=expires,
-    )
-    uri = pairing_uri(
-        raw,
-        local_url=str(body.get("local_url") or ""),
-        remote_url=str(body.get("remote_url") or ""),
-        name=str(body.get("pairing_name") or "EnergyWizard"),
-    )
-    return {"ok": True, "token": raw, "pairing_uri": uri,
-            "qr_svg": render_qr(uri, size_px=240), "meta": meta}
