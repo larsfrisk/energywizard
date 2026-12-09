@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.244 (2026-12-09)
+- **Batterislitage och effekttariff i planeringen (#801, #781).** Under Inställningar → Batteriets planering kan du sätta en slitagekostnad i öre per kWh som passerar batteriet (laddning + urladdning), så dygnsplanen undviker cykler som inte lönar sig; tomt behåller standardvärdet per urladdad kWh och 0 stänger av. När effekttariffen är påslagen räknar nu även batteri- och billaddningsplanerna med månadens toppgräns och nattviktningen: batteriet sparar laddning inför förväntade höglasttoppar i stället för att tömma sig på arbitrage före dem, och nattimmar (22–06) får högre tillgänglig effekt i laddplanen när natten räknas lägre.
+
 ## 1.2.243 (2026-12-09)
 - **HGW i driftläget (#587).** Tidslinjen ("Dygnet timme för timme") och driftlägesremsan kan nu visa HGW (varmvatten via hetgasen) bredvid tillsats steg 1/2. Markeringen visas bara för pumpar vars drivrutin rapporterar HGW-status; för Thermia/Husdata är registret ännu inte kartlagt på riktig hårdvara, så inget visas eller gissas tills det är verifierat.
 - Hus utan solceller får åter ingen påhittad solprognos i batteri-, elbil- och spaplanen (#734 återställd efter oavsiktlig revert).
