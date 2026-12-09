@@ -207,6 +207,8 @@ function checkScreenshotCards(lang,tr) {
     I18N: {lang: 'en'}, NEWS: null, NF: null,
     ER: () => loadCtx.ROLE, document: {body: {classList: {toggle() {}}}},
     loadGreeting() {}, loadClock() {}, sheetOpen: () => false, render() {}, checkVersion() {}, openStream() {},
+    OFFLINE: false, H: null, cacheState() {}, restoreCachedState: () => false,
+    isOfflineErr: e => !!(e && (e.offline || e.status >= 500)), showOffline() {}, showLogin() {},
     api: async path => {
       requests.push(path);
       return {plan: {items: []}, energy, savings, 'news/issues?lang=en': {issues: []}}[path];
