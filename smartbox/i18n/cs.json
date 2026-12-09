@@ -1,5 +1,12 @@
 {
   "Varmvatten planerat": "Ohřev vody naplánován",
+  "Värme: sommarstrategi": "Vytápění: letní strategie",
+  "Sommarstrategi": "Letní strategie",
+  "Endast varmvatten": "Pouze teplá voda",
+  "Sänkt värmestopp": "Snížená teplota zastavení vytápění",
+  "okänd strategi": "neznámá strategie",
+  "värmepumpen är inte påslagen i installationen": "tepelné čerpadlo není v instalaci zapnuté",
+  "Styr pumpen när det är sommar: endast varmvatten, sänkt värmestopp med Auto kvar, eller av (rör ingenting).": "Řídí čerpadlo v létě: pouze teplá voda, snížená teplota zastavení vytápění se zachovaným režimem Auto, nebo vypnuto (ničeho se nedotýká).",
   "Varmvattenboost är bekräftad": "Zrychlený ohřev vody je potvrzen",
   "Planerat tidsfönster för varmvatten.": "Naplánované časové okno pro ohřev vody.",
   "Innetemperatur": "Vnitřní teplota",

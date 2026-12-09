@@ -218,3 +218,45 @@ def test_journal_command_skriver_kalla_och_avvisande_i_historiken():
     assert ("Home Assistant via MQTT", txt) in [r[1] for r in rows if r[1]]
     # control_journal (planuppföljning per minut) ska inte få kommandorader
     assert not any("control_journal" in (r[0] or "") for r in rows)
+
+
+def test_sommarstrategi_som_vaeljare_i_ha():
+    """#557: Värme-kortet visar sommarstrategin från samma överstyrning som motorn läser."""
+    topic, p = mqtt_bridge.summer_strategy_payload()
+    assert topic == "homeassistant/select/energywizard/energywizard_summer_strategy/config"
+    assert p["options"] == ["Endast varmvatten", "Sänkt värmestopp", "Av"]
+    assert p["default_entity_id"] == "select.energywizard_summer_strategy"
+    assert p["command_topic"] == "energywizard/select/summer_strategy/set"
+    assert p["state_topic"] == "energywizard/select/summer_strategy/state"
+    json.dumps(p)
+    assert mqtt_bridge.summer_strategy({}) == "Endast varmvatten"          # motorns standard (hot_water)
+    assert mqtt_bridge.summer_strategy({"summer_mode_strategy": "heat_stop"}) == "Sänkt värmestopp"
+    assert mqtt_bridge.summer_strategy({"summer_mode_strategy": "off"}) == "Av"
+    assert mqtt_bridge.summer_strategy({"summer_mode_strategy": "något annat"}) == "Av"   # okänt gör ingenting i motorn
+
+
+def test_sommarstrategiknapparna_satter_motorns_overstyrning_och_journalfors():
+    events, got = [], {}
+    for option, value in (("Endast varmvatten", "hot_water"), ("Sänkt värmestopp", "heat_stop"), ("Av", "off")):
+        got.clear(); events.clear()
+        assert mqtt_bridge.apply_summer_strategy(option, got.__setitem__, journal=events.append)
+        assert got == {"summer_mode_strategy": value}
+        assert events == [{"source": "Home Assistant via MQTT", "device": "Värme: sommarstrategi",
+                           "mode": option, "accepted": True, "reason": ""}]
+    got.clear(); events.clear()
+    assert mqtt_bridge.apply_summer_strategy("Auto", got.__setitem__, journal=events.append) is False
+    assert got == {} and events[0]["accepted"] is False and events[0]["reason"] == "okänd strategi"
+
+
+def test_sommarstrategins_tillstand_publiceras_bara_med_pump(monkeypatch):
+    import logger
+    sent = []
+    client = type("C", (), {"publish": lambda self, topic, payload, retain=False: sent.append((topic, payload, retain))})()
+    monkeypatch.setattr(logger, "get_all_overrides", lambda: {"summer_mode_strategy": "heat_stop"})
+    monkeypatch.setattr(mqtt_bridge, "heat_enabled", lambda: True)
+    mqtt_bridge._publish_summer_strategy(client)
+    assert sent == [("energywizard/select/summer_strategy/state", "Sänkt värmestopp", True)]
+    sent.clear()
+    monkeypatch.setattr(mqtt_bridge, "heat_enabled", lambda: False)
+    mqtt_bridge._publish_summer_strategy(client)
+    assert sent == []

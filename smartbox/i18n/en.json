@@ -1,5 +1,12 @@
 {
  "Varmvatten planerat": "Hot water scheduled",
+ "Värme: sommarstrategi": "Heating: summer strategy",
+ "Sommarstrategi": "Summer strategy",
+ "Endast varmvatten": "Hot water only",
+ "Sänkt värmestopp": "Lowered heat stop",
+ "okänd strategi": "unknown strategy",
+ "värmepumpen är inte påslagen i installationen": "the heat pump is not enabled in the installation",
+ "Styr pumpen när det är sommar: endast varmvatten, sänkt värmestopp med Auto kvar, eller av (rör ingenting).": "Controls the pump in summer: hot water only, a lowered heat stop with Auto kept, or off (touches nothing).",
  "Varmvattenboost är bekräftad": "Hot-water boost is confirmed active",
  "Planerat tidsfönster för varmvatten.": "Scheduled hot-water window.",
  "Innetemperatur": "Indoor temperature",
