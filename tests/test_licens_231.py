@@ -32,3 +32,14 @@ def test_inget_anvandningsvillkor_for_telemetrin():
         t = (ROOT / f).read_text()
         assert "villkor för att använda" not in t and "condition for using" not in t, f
         assert "AGPL" in t, f
+
+
+def test_pahittade_ftw_drivrutiner_borta():
+    # easee.lua/zaptec.lua togs bort uppströms som påhittade registerkartor;
+    # de får inte komma tillbaka vid en synk (#560-städningen).
+    d = ROOT / "smartbox/ftw_drivers"
+    assert not (d / "easee.lua").exists()
+    assert not (d / "zaptec.lua").exists()
+    # Molndrivrutinerna är de riktiga vägarna och ska finnas kvar.
+    assert (d / "easee_cloud.lua").is_file()
+    assert (d / "zaptec_cloud.lua").is_file()
