@@ -34,6 +34,7 @@ def _heat_horizon(now, dyn_limit):
 import homeassistant    # Hämtar data från Home Assistant (temperaturer + Easee-laddare)
 import notifier         # Skickar push-notiser till Emil
 import energy_balance   # Husets energibalans (solgolv ur exporten, rimlig batterieffekt)
+import reading          # #800: läsningsinvarianten - saknat/implausibelt är None, aldrig 0
 import solar_net        # #787: nätnetto tillskrivet solen (batteriexport är inte solöverskott)
 import telemetry        # Strikt opt-in: fel + aktiva drivrutinkategorier, se telemetry.py
 from urllib.parse import urlsplit, urlunsplit
@@ -276,6 +277,7 @@ _spa_filter = spa_filter.Policy(((house_cfg.get("spa") or {}).get("filter")))
 if _spa_filter.enabled:
     print(f"Spabadets filtercykel: {'styr' if _spa_filter.control else 'skugga'}")
 battery_driver = _build_or_null("Batteriet", house_config.build_battery_driver, house_config.NullBatteryDriver)
+HAS_BATTERY = not isinstance(battery_driver, house_config.NullBatteryDriver)   # inget batteri = verkligen 0 W, inte saknad data (#800)
 
 
 # Laddboxar: skriv via laddarens drivrutin (Easee: samma tjänster som förut; generisk/OCPP: switch +
@@ -871,9 +873,12 @@ def _remember_soc(car, data, now_dt):
     """Ersätter saknad SOC (unknown) med senast kända värde. Returnerar True om värdet är föråldrat/ersatt."""
     if data is None:
         return False
-    live = data.get("soc")
+    # #800: implausibel SOC (255 %, -1, NaN) är saknad data, inte ett laddmål -
+    # den faller tillbaka på senast kända värde som en utebliven läsning.
+    live = reading.percent(data.get("soc"), f"bilens laddnivå ({car})")
+    data["soc"] = live
     if live is not None:
-        _soc_mem[car] = (float(live), now_dt)
+        _soc_mem[car] = (live, now_dt)
         return False
     val, ts = _soc_mem[car]
     if val is not None and ts is not None and (now_dt - ts) < timedelta(hours=CAR_SOC_MAX_AGE_H):
@@ -1406,8 +1411,9 @@ def _run_load_breakdown_and_alerts(now, _charger_list, car_charger_data, avg_tot
             (house_cfg or {}).get("electric_heat"),
             lambda _e, _used=_used_power: None if _e in _used else homeassistant.get_power_w(_e)))
         _known_w = _ev_w + _pump_w + _spa_w + sum(x["w"] for x in _extra)
-        _total_w = max(_known_w, max(0.0, house_consumption_w))
-        _pv_hist.append(round(solar_prod_w or 0))
+        _total_w = max(_known_w, max(0.0, house_consumption_w)) if house_consumption_w is not None else _known_w
+        if solar_prod_w is not None:      # okänd sol (#800) ska inte se ut som fryst 0 W
+            _pv_hist.append(round(solar_prod_w))
         del _pv_hist[:-5]
         _pv_frozen = len(_pv_hist) == 5 and len(set(_pv_hist)) == 1 and _pv_hist[0] > 0
         _meter_frozen = _meter_freeze.frozen(avg_net, (avg_hl1, avg_hl2, avg_hl3), time.time())
@@ -1657,7 +1663,10 @@ while True:
             p_peaks = logger.get_monthly_power_peaks()
 
             # Beräkna minutsnitt
-            avg_net = round(sum(fast_net)  / len(fast_net),  1) if fast_net  else 0.0
+            # #800: inga mätarsampel denna minut = elmätaren svarade inte. Det är
+            # saknad data (None), inte 0 W netto - förut loggades/planderades det
+            # som ett hus i perfekt balans. Fasströmmarna gjorde redan så.
+            avg_net = round(sum(fast_net)  / len(fast_net),  1) if fast_net  else None
             avg_hl1 = round(sum(fast_hl1) / len(fast_hl1), 1) if fast_hl1 else None
             avg_hl2 = round(sum(fast_hl2) / len(fast_hl2), 1) if fast_hl2 else None
             avg_hl3 = round(sum(fast_hl3) / len(fast_hl3), 1) if fast_hl3 else None
@@ -1775,7 +1784,7 @@ while True:
             _charger_list = [physical_charger_data.get(p) for p in physical_charger_drivers]
             gecko_data   = spa_driver.read_state()
             spa_power_data = spa_driver.read_power_detail() if HAS_SPA else {}
-            spa_power_w  = spa_power_data.get('total_w')
+            spa_power_w  = reading.power_w(spa_power_data.get('total_w'), "spabadets effektgivare", lo=0.0) if HAS_SPA else None
             # Spa-säkerhet: larma (strypt 1/timme) om skyddssensorerna slår till.
             _spa_faults = [k for k in ('overcurrent', 'overvoltage', 'overheated', 'power_exceeded')
                            if spa_power_data.get(k)]
@@ -1948,21 +1957,27 @@ while True:
                 _battery_early = battery_driver.read_state() or {}
             except Exception:
                 _battery_early = {}
+            # #800: solgivare som saknas/svarar implausibelt (negativt, sentinel) är
+            # okänd produktion (None) och loggas som NULL - inte 0 W. Utan solceller
+            # i installationen är produktionen däremot verkligen 0.
+            _raw_pv = reading.power_w((solar_data or {}).get('pv_power_w'), "solcellernas effektgivare",
+                                      lo=0.0) if HAS_SOLAR else 0.0
             if solar_data is not None:
-                _raw_pv = solar_data.get('pv_power_w') or 0
-                _bat_pre = energy_balance.plausible_battery_w(_battery_early.get("power_w"),
-                                                              getattr(battery_driver, "max_power_w", None))
+                solar_data['pv_power_w'] = _raw_pv
+                _bat_pre = (energy_balance.plausible_battery_w(_battery_early.get("power_w"),
+                                                               getattr(battery_driver, "max_power_w", None))
+                            if HAS_BATTERY else 0.0)
                 _pv_floor = energy_balance.pv_floor_from_export(_raw_pv, avg_net, _bat_pre)
-                if _raw_pv < _pv_floor:
+                if _pv_floor is not None and (_raw_pv is None or _raw_pv < _pv_floor):
                     solar_data['pv_power_w'] = _pv_floor
-            solar_prod_w = (solar_data.get('pv_power_w') or 0) if solar_data else 0  # pv kan vara None → 0
+            solar_prod_w = (solar_data.get('pv_power_w') if solar_data else None) if HAS_SOLAR else 0.0
             solar_is_shaky = False
             
             clear_sky_w = solar_profile.get((now.month, now.hour)) if solar_profile else None
             if clear_sky_w is None:
                 clear_sky_w = weather.estimate_solar_w(0.0, now)
             
-            if clear_sky_w > 1000:
+            if clear_sky_w > 1000 and solar_prod_w is not None and cloud_cover is not None:
                 csi = solar_prod_w / clear_sky_w
                 expected_csi = 1.0 - (cloud_cover / 100.0) * 0.85
                 
@@ -1979,7 +1994,7 @@ while True:
                             solar_diff = row[0] - row[1]
                             if solar_diff > max(clear_sky_w * 0.35, 1500.0):
                                 solar_is_shaky = True
-                        if solar_prod_w >= 5000.0:
+                        if solar_prod_w is not None and solar_prod_w >= 5000.0:
                             solar_is_shaky = False
                 except Exception as e:
                     print(f"❌ Fel vid CSI-varians-koll: {e}")
@@ -2284,17 +2299,14 @@ while True:
             # Huset = sol + nät - batteriets effekt (+ = laddar): laddar batteriet går en del av solen/nätet dit, laddar
             # det ur får huset mer än sol + nät (issue #125: översikten och historiken visade fel med batteri).
             # (_battery_early lästes före solkorrigeringen ovan, samma varv)
-            # Orimlig batterieffekt (mer än 1,5 × batteriets max, standard 15 kW) räknas inte in: troligen fel givare,
-            # t.ex. energi i kWh eller växelriktarens totala effekt (#139: 18,2 kW "urladdning" gav huset 0)
-            _bat_w = _battery_early.get("power_w") or 0.0
-            _bat_max = max(float(getattr(battery_driver, "max_power_w", None) or 0), 10000.0) * 1.5
-            if abs(_bat_w) > _bat_max:
-                if last_house_neg_warn is None or (now - last_house_neg_warn) > timedelta(hours=1):
-                    print(f"⚠️ Batteriets effekt {_bat_w / 1000:.1f} kW är orimlig för ett husbatteri - räknas inte in i husets "
-                          f"förbrukning. Kontrollera batteriets effektgivare i installationen.", flush=True)
-                    last_house_neg_warn = now
-                _bat_w = 0.0
-            house_consumption_w = solar_prod_w + avg_net - _bat_w
+            # Orimlig/saknad batterieffekt (mer än 1,5 × batteriets max, standard 15 kW) är
+            # okänd (None, loggas av reading.py): troligen fel givare, t.ex. energi i kWh
+            # eller växelriktarens totala effekt (#139). Förut räknades den som 0 W, ett
+            # stillastående batteri (#800). Inget batteri i installationen = verkligen 0.
+            _bat_w = (energy_balance.plausible_battery_w(_battery_early.get("power_w"),
+                                                         getattr(battery_driver, "max_power_w", None))
+                      if HAS_BATTERY else 0.0)
+            house_consumption_w = energy_balance.house_consumption_w(solar_prod_w, avg_net, _bat_w)
             # Ser mätaren elbilen? (ev_in_meter.py, kollas en gång per dygn) Om inte: bilen läggs till husets förbrukning
             # här, så att allt som drar av bilen längre ner (grundlast, prognoser, vad som drar strömmen) blir rätt.
             if time.time() - _EV_METER["at"] > 86400:
@@ -2309,19 +2321,19 @@ while True:
                         _EV_METER["in"] = _ans
                 except Exception as _me:
                     print(f"⚠️ Kontrollen om mätaren ser elbilen: {_me}")
-            if _EV_METER["in"] is False:
+            if _EV_METER["in"] is False and house_consumption_w is not None:
                 _evk = sum(((d or {}).get("power_kw") or 0.0) for d in _charger_list)
                 house_consumption_w += 1000.0 * (_evk / 1000.0 if _evk > 100 else _evk)
-            # Ett hus kan inte producera el: kraftigt negativt betyder att någon givare har fel tecken eller enhet (#139).
-            # Logga delarna (högst en gång i timmen) och visa 0 i stället för t.ex. -17 kW.
-            if house_consumption_w < -300:
+            # Ett hus kan inte producera el: kraftigt negativ summa betyder att någon givare
+            # har fel tecken eller enhet (#139). energy_balance ger då None (loggat) i
+            # stället för 0 W (#800); delarna loggas här högst en gång i timmen.
+            if house_consumption_w is None and None not in (solar_prod_w, avg_net, _bat_w):
                 if last_house_neg_warn is None or (now - last_house_neg_warn) > timedelta(hours=1):
-                    print(f"⚠️ Husets förbrukning blev {house_consumption_w:.0f} W (sol {solar_prod_w:.0f} + nät {avg_net:.0f} "
-                          f"- batteri {(_battery_early.get('power_w') or 0.0):.0f}). Kontrollera batteriets effektsensor: + ska "
+                    print(f"⚠️ Husets förbrukning blev implausibel (sol {solar_prod_w:.0f} + nät {avg_net:.0f} "
+                          f"- batteri {_bat_w:.0f}). Kontrollera batteriets effektsensor: + ska "
                           f"betyda laddar (annars battery.power_invert: true) och enheten W eller kW.", flush=True)
                     last_house_neg_warn = now
-                house_consumption_w = 0.0
-            grid_import_w = max(0, avg_net)
+            grid_import_w = max(0, avg_net) if avg_net is not None else None
             # #787: nettot solgrenarna ska se. Säljer batteriet exporterar huset, men det är
             # inte solöverskott - urladdningen dras bort (solar_net.py). _bat_w är redan
             # rimlighetsfiltrerad ovan (+ = laddar), solar_prod_w verklig produktion.
@@ -2411,7 +2423,7 @@ while True:
                 print(f"⚠️ Effektavgiften (högsta timmar): {_cte}")
 
             power_limit_w = current_target_limit * 1000
-            peak_shaving_active = 1 if house_consumption_w > power_limit_w else 0
+            peak_shaving_active = 1 if (house_consumption_w is not None and house_consumption_w > power_limit_w) else 0
             force_heating_active = 1 if cfg.get("spa_force_heat", False) else 0
             watchdog_trips = 0 
             
@@ -2464,9 +2476,9 @@ while True:
 
             house_model = learning.get_house_cooling_rate_model()
             predicted_cooling_rate = learning.predict_house_cooling_rate(
-                outdoor_temp or 0.0, wind_speed or 2.0, solar_prod_w, solar_w_roll_3h, now.hour, house_model
+                outdoor_temp or 0.0, wind_speed or 2.0, solar_prod_w or 0.0, solar_w_roll_3h, now.hour, house_model
             )
-            expected_energy_wh = house_consumption_w * 1.0
+            expected_energy_wh = house_consumption_w * 1.0 if house_consumption_w is not None else None
             
             # --- BORTALÄGE ---
             away_recovering, away_mode_enabled = _evaluate_away_recovery(
@@ -2542,9 +2554,11 @@ while True:
             ev_kw_now = sum(((d or {}).get("power_kw") or 0.0) for d in _charger_list)
             if ev_kw_now > 100: ev_kw_now /= 1000.0 
             spa_kw_now = 3.0 if (gecko_data and str(gecko_data.get("heater_state", "")).lower() in ["heating", "heat"]) else 0.0
-            current_actual_base_load_kw = max(0.5, (house_consumption_w / 1000.0) - ev_kw_now - spa_kw_now)
+            # Okänd husförbrukning (#800): nuet får vikt 0, grundlasten blir historiken.
+            current_actual_base_load_kw = (max(0.5, (house_consumption_w / 1000.0) - ev_kw_now - spa_kw_now)
+                                           if house_consumption_w is not None else historical_base_load_kw)
             
-            weight_actual = (60 - minutes_left_burn) / 60.0
+            weight_actual = (60 - minutes_left_burn) / 60.0 if house_consumption_w is not None else 0.0
             weight_historical = 1.0 - weight_actual
             dynamic_predicted_base_load_kw = (current_actual_base_load_kw * weight_actual) + (historical_base_load_kw * weight_historical)
             
@@ -2678,7 +2692,7 @@ while True:
             _hw_manual = (all_overrides.get("hotwater", "auto") != "auto"
                           or all_overrides.get("pump_smart_mode", "auto") == "manual")
             _hw_hygiene = bool(days_since_leg >= leg_max_days or (days_since_leg >= leg_max_days - 2
-                and ((current_price is not None and current_price < 0) or solar_net_w < -2000)))
+                and ((current_price is not None and current_price < 0) or (solar_net_w is not None and solar_net_w < -2000))))
             _hw_selected = hot_water_runtime.selected(house_cfg)
             if gpm_actions.get("heat_ml_rate") is not None:          # ML-börvärdet: nivårättning mot verkligt utfall
                 _heat_bias.update(now, indoor_temp, gpm_actions["heat_ml_rate"])
@@ -2686,7 +2700,7 @@ while True:
                 _hot_water_monitor.submit(house_cfg, pump_data, now=now.timestamp(), shadow=shadow.active(),
                     manual=all_overrides.get("hotwater", "auto") != "auto", away=bool(away_mode_enabled),
                     hygiene=days_since_leg >= leg_max_days or (days_since_leg >= leg_max_days - 2
-                        and ((current_price is not None and current_price < 0) or solar_net_w < -2000)))
+                        and ((current_price is not None and current_price < 0) or (solar_net_w is not None and solar_net_w < -2000))))
             try:
                 _persist_solar_state(getattr(gpm_engine, 'ev_solar_charge_active', False), getattr(gpm_engine, 'ev_solar_target_amps', 0), getattr(gpm_engine, 'ev_solar_target_phases', 0), now)
             except Exception as _e:
@@ -2699,6 +2713,11 @@ while True:
                 if _battery_released:
                     _battery.update(last=None, at=None)
                 battery_state = _battery_early or battery_driver.read_state() or {}   # redan läst ovan (husets förbrukning)
+                if HAS_BATTERY:   # #800: implausibel SOC/effekt är saknad data i logg och beslut
+                    battery_state = dict(battery_state,
+                                         soc_pct=reading.percent(battery_state.get("soc_pct"), "husbatteriets laddnivå"),
+                                         power_w=energy_balance.plausible_battery_w(
+                                             battery_state.get("power_w"), getattr(battery_driver, "max_power_w", None)))
                 _battery_settings = _ew_settings.load()
                 battery_cfg = battery_limits.resolve(house_config.battery_settings(house_cfg), _battery_settings)
                 for _bk, _bd in (("available_charge_w", "charge"), ("available_discharge_w", "discharge")):      # uppmätt av nattens batteriprov
@@ -3154,9 +3173,9 @@ while True:
                 is_pump_running = pump_data and (pump_data.get("compressor_running", 0) == 1 or pump_data.get("pump_heat_running", 0) == 1)
                 is_spa_heating = gecko_data and str(gecko_data.get("heater_state", "")).lower() == "heating"
                 if not is_pump_running and not is_spa_heating and ev_kw_now < 0.5:
-                    actual_base_load_kw = house_consumption_w / 1000.0
+                    actual_base_load_kw = house_consumption_w / 1000.0 if house_consumption_w is not None else None
                     predicted_base_kw = learning.predict_base_load(now, dynamic_base_load_profile)
-                    if actual_base_load_kw > (predicted_base_kw * 1.5) and actual_base_load_kw > (predicted_base_kw + 1.0):
+                    if actual_base_load_kw is not None and actual_base_load_kw > (predicted_base_kw * 1.5) and actual_base_load_kw > (predicted_base_kw + 1.0):
                         if last_anomaly_notify_time is None or (now - last_anomaly_notify_time) > timedelta(hours=24):
                             notifier.send_emil("🚨 Onormal Baslast Upptäckt!", f"Huset drar {actual_base_load_kw:.1f} kW.")
                             last_anomaly_notify_time = now

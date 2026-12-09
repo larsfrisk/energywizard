@@ -218,17 +218,20 @@ def get_weather_at(dt):
                 )
                 row = cur.fetchone()
                 if row:
-                    wind_d = float(row[3]) if row[3] is not None else 0.0
-                    temp = float(row[2])
+                    wind_d = float(row[3]) if row[3] is not None else None
+                    temp = float(row[2]) if row[2] is not None else None
                     # FIX (ML-korrekthet): Applicera INTE väder-biasen här. Den loggade
                     # Vi returnerar RÅ prognostemp (ingen bias-korrigering här). En ev. framtida
                     # korrigering bör ske i en separat get_weather_at_corrected() hos de konsumenter
                     # som vill ha den – inte här – annars riskeras en återkopplingsloop mot den egna
                     # träningsdatan (forecast_temp loggas ju och används som träningssignal).
-                    return float(row[0]), float(row[1]), temp, wind_d
+                    cloud = float(row[0]) if row[0] is not None else None
+                    wind = float(row[1]) if row[1] is not None else None
+                    return cloud, wind, temp, wind_d
     except Exception as e:
         print(f"❌ Fel vid läsning av väder från DB: {e}")
-    return 0.0, 0.0, 0.0, 0.0
+    # #800: ingen prognosrad är saknad data, inte klar himmel, vindstilla och 0 °C.
+    return None, None, None, None
 
 def get_current_weather():
     cloud, wind, temp, wind_dir = get_weather_at(datetime.now(_local_tz()))
@@ -269,12 +272,16 @@ def estimate_solar_w(cloud_cover_pct, dt):
     return round(clear_sky_prod * cloud_factor, 1)
 
 def get_smart_solar_w(cloud_cover_pct, dt, solar_profile=None, *, use_external=True):
-    """Prefer configured HA intervals, then the learned profile/internal model."""
+    """Prefer configured HA intervals, then the learned profile/internal model.
+    Okänt molntäcke utan extern prognos ger None (#800) - förut räknades det som
+    klar himmel och planeringen väntade sig full solproduktion vid väderbortfall."""
     if use_external:
         import ha_solar_forecast
         external = ha_solar_forecast.power_at(dt)
         if external is not None:
             return external
+    if cloud_cover_pct is None:
+        return None
     if solar_profile is None:
         solar_profile = learning.get_solar_profile()
     if solar_profile:
@@ -308,12 +315,19 @@ def sun_outlook(start, hours):
     väntad elproduktion för ett hus utan paneler."""
     profile = learning.get_solar_profile()
     kwh = clear = 0.0
+    known = 0
     h0 = start.replace(minute=0, second=0, microsecond=0)
     for i in range(int(hours)):
         h = h0 + timedelta(hours=i)
         cloud, _, _, _ = get_weather_at(h)
-        kwh += get_hourly_solar_w(cloud, h, profile) / 1000.0
+        w = get_hourly_solar_w(cloud, h, profile)
+        if w is None:      # okänd timme räknas varken som sol eller mulet (#800)
+            continue
+        known += 1
+        kwh += w / 1000.0
         clear += get_smart_solar_w(0.0, h, profile, use_external=False) / 1000.0
+    if not known:
+        return {"kwh": None, "clear_kwh": None, "sunny": False}
     return {"kwh": round(kwh, 1), "clear_kwh": round(clear, 1), "sunny": sunny_verdict(kwh, clear)}
 
 

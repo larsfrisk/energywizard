@@ -26,6 +26,8 @@ requests = _GuardedRequests()
 import urllib3
 import traceback
 
+import reading
+
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # --- INSTÄLLNINGAR ---
@@ -144,7 +146,8 @@ def read_load_meter():
     e = LOAD_METER
     if not all(e.get(k) for k in ("current_l1", "current_l2", "current_l3")):
         return None
-    cur = [_get_numeric_state(e[k]) for k in ("current_l1", "current_l2", "current_l3")]
+    cur = [reading.current_a(_get_numeric_state(e[k]), f"lastmätarens fasström {k}", lo=0.0)
+           for k in ("current_l1", "current_l2", "current_l3")]
     if None in cur:
         return None
     return {"l1_a": cur[0], "l2_a": cur[1], "l3_a": cur[2]}
@@ -379,8 +382,9 @@ def room_temps():
         if chosen:
             update_states()
         for sn in chosen:
-            v = _get_numeric_state(sn["entity"]) if sn.get("entity") else None
-            if isinstance(v, (int, float)):
+            v = reading.temp_c(_get_numeric_state(sn["entity"]), f"innegivaren {sn.get('label') or sn['entity']}") \
+                if sn.get("entity") else None
+            if v is not None:
                 out.append({"name": sn.get("label") or sn["entity"], "temp": round(float(v) + float(sn.get("offset") or 0), 1)})
     except Exception as e:
         print(f"⚠️ Rumstemperaturerna: {e}", flush=True)
@@ -420,17 +424,19 @@ def read_temperatures():
     så att loggen behåller givarens eget värde. ESPHome-adressen används när entiteten saknar värde."""
     out = {}
     for s in indoor_sensors():
-        v = _get_numeric_state(s["entity"]) if s.get("entity") else None
+        v = reading.temp_c(_get_numeric_state(s["entity"]), f"innegivaren {s.get('label') or s['entity']}") \
+            if s.get("entity") else None
         if v is None and s.get("esphome_ip"):
             v = read_esphome_temp(s["esphome_ip"])
         out[s["key"]] = v
     ute = sensor_config().get("outdoor")
-    out["ute"] = _get_numeric_state(ute) if ute else None
+    out["ute"] = reading.temp_c(_get_numeric_state(ute), "utegivaren") if ute else None
     return out
 
 def read_humidities():
     """Luftfuktighet (%) per innegivare som har en fuktentitet, samma nycklar som read_temperatures."""
-    return {s["key"]: _get_numeric_state(s["humidity"]) for s in indoor_sensors() if s.get("humidity") and not is_own_entity(s["humidity"])}
+    return {s["key"]: reading.percent(_get_numeric_state(s["humidity"]), f"fuktgivaren {s.get('label') or s['humidity']}")
+            for s in indoor_sensors() if s.get("humidity") and not is_own_entity(s["humidity"])}
 
 
 
@@ -510,33 +516,40 @@ def read_power_meter():
         print(f"🔌 Elmätare: ingen power_meter i house_config.yaml - hittade en Tibber Pulse automatiskt ({how}).")
         e = POWER_METER
     try:
-        cur = [_get_numeric_state(e[k]) if e.get(k) else None for k in ("current_l1", "current_l2", "current_l3")]
+        cur = [reading.current_a(_get_numeric_state(e[k]), f"elmätarens fasström {k}") if e.get(k) else None
+               for k in ("current_l1", "current_l2", "current_l3")]
         phase_power = {}
         for ph in (1, 2, 3):
             imp_key, exp_key = f"import_l{ph}_w", f"export_l{ph}_w"
             if e.get(imp_key) or e.get(exp_key):
-                imp = get_power_w(e[imp_key]) if e.get(imp_key) else None
-                exp = get_power_w(e[exp_key]) if e.get(exp_key) else None
+                imp = reading.power_w(get_power_w(e[imp_key]), f"elmätarens köpeffekt fas {ph}", lo=0.0) \
+                    if e.get(imp_key) else None
+                exp = reading.power_w(get_power_w(e[exp_key]), f"elmätarens säljeffekt fas {ph}", lo=0.0) \
+                    if e.get(exp_key) else None
                 # Missing/unavailable measurements must not become zero power.
                 phase_power[f"l{ph}_w"] = imp - exp if imp is not None and exp is not None else None
         if e.get("import_w") and e.get("export_w"):
             # Verklig köp- och säljeffekt går före U x I: fasströmmen (t.ex. Tibber Pulse) saknar ofta tecken, så
             # export syns inte, och U x I är skenbar effekt (issue #114).
-            imp, exp = get_power_w(e["import_w"]), get_power_w(e["export_w"])
-            if imp is None and exp is None:
+            # Båda är konfigurerade, så båda krävs (#800): saknas den ena är nettot okänt -
+            # förut räknades den saknade som 0, vilket hittade på import eller export.
+            imp = reading.power_w(get_power_w(e["import_w"]), "elmätarens köpeffekt", lo=0.0)
+            exp = reading.power_w(get_power_w(e["export_w"]), "elmätarens säljeffekt", lo=0.0)
+            if imp is None or exp is None:
                 return None
-            net = (imp or 0.0) - (exp or 0.0)
+            net = imp - exp
         elif not e.get("power_w") and not e.get("import_w") and phase_power:
             if len(phase_power) != 3 or any(v is None for v in phase_power.values()):
                 return None
             net = sum(phase_power.values())
         elif all(e.get(k) for k in ("voltage_l1", "voltage_l2", "voltage_l3", "current_l1", "current_l2", "current_l3")):
-            volt = [_get_numeric_state(e[k]) for k in ("voltage_l1", "voltage_l2", "voltage_l3")]
+            volt = [reading.plausible(_get_numeric_state(e[k]), name=f"elmätarens fasspänning {k}",
+                                       lo=0.0, hi=500.0, unit="V") for k in ("voltage_l1", "voltage_l2", "voltage_l3")]
             if None in volt or None in cur:
                 return None
             net = sum(v * i for v, i in zip(volt, cur))          # P = U × I, negativ ström = export
         elif e.get("power_w"):
-            net = get_power_w(e["power_w"])
+            net = reading.power_w(get_power_w(e["power_w"]), "elmätarens nettoeffekt")
             if net is None:
                 return None
             if str(e.get("power_w_invert", "")).lower() in ("1", "true", "yes", "ja"):
@@ -544,12 +557,16 @@ def read_power_meter():
             elif "power_w_invert" not in e and _setting("grid_power_invert"):     # valet i webben (#171)
                 net = -net
         elif e.get("import_w"):
-            imp = get_power_w(e["import_w"])
-            exp = get_power_w(e["export_w"]) if e.get("export_w") else 0.0
+            # Bara köpeffekt konfigurerad: export finns inte i installationen, så den är
+            # verkligen 0 - till skillnad från fallet ovan där båda är konfigurerade (#800).
+            imp = reading.power_w(get_power_w(e["import_w"]), "elmätarens köpeffekt", lo=0.0)
             if imp is None:
                 return None
-            net = imp - (exp or 0.0)
+            net = imp
         else:
+            return None
+        net = reading.power_w(net, "elmätarens nettoeffekt")
+        if net is None:
             return None
         return {"net_power_w": net, "l1_a": cur[0], "l2_a": cur[1], "l3_a": cur[2], **phase_power}
     except Exception as ex:
@@ -560,7 +577,12 @@ def read_power_meter():
 def read_hour_kwh():
     """Förbrukad energi denna timme från mätarens egen sensor, None om den inte är konfigurerad."""
     k = POWER_METER.get("hour_kwh")
-    return _get_numeric_state(k) if k else None
+    if not k:
+        return None
+    # Negativ eller absurd timenergi är en trasig givare, inte 0 kWh: None låter
+    # effektvakten falla tillbaka på integrerad nettoeffekt i stället (#800).
+    return reading.plausible(_get_numeric_state(k), name="elmätarens timenergi",
+                              lo=0.0, hi=500.0, unit="kWh")
 
 
 read_tibber_data = read_power_meter      # gammalt namn, kvar för bakåtkompatibilitet
@@ -880,7 +902,10 @@ def read_esphome_temp(ip):
             if r.status_code == 200:
                 val = r.json().get("value")
                 if val is not None:
-                    return float(val)
+                    # DS18B20:s felvärde 85 °C (och -127 vid bortfall) är inte rumstemperatur (#800).
+                    v = reading.temp_c(float(val), f"ESPHome-givaren {ip}")
+                    if v is not None:
+                        return v
         except Exception:
             continue
     return None

@@ -16,10 +16,12 @@ def test_fryst_solgivare_korrigeras_fortfarande_uppat():
     assert eb.pv_floor_from_export(0, -5000, -2000) == 3000
 
 
-def test_orimlig_batterieffekt_raknas_som_noll():
-    assert eb.plausible_battery_w(-18200, 5000) == 0.0
+def test_orimlig_batterieffekt_ar_saknad_inte_noll():
+    # #800: implausibel/saknad batterieffekt är None, inte ett stillastående batteri.
+    assert eb.plausible_battery_w(-18200, 5000) is None
     assert eb.plausible_battery_w(-8700, 10000) == -8700
-    assert eb.plausible_battery_w(None) == 0.0 and eb.plausible_battery_w(float("nan")) == 0.0
+    assert eb.plausible_battery_w(None) is None and eb.plausible_battery_w(float("nan")) is None
+    assert eb.plausible_battery_w(0, 5000) == 0.0      # verklig nolla är fortfarande nolla
 
 
 def test_uppmatt_pumpeffekt_gar_fore_kurvan():

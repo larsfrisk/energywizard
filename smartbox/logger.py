@@ -399,9 +399,9 @@ def log_status(
             if raw_inv.isdigit():
                 inv_status = int(raw_inv)
             else:
-                inv_status = se_status_map.get(raw_inv, 0)
+                inv_status = se_status_map.get(raw_inv)   # okänd status är NULL, inte OFF=0 (#800)
         else:
-            inv_status = raw_inv if raw_inv is not None else 0
+            inv_status = raw_inv
 
         # Skapa en ordlista (dictionary) där nyckeln är kolumnens namn i databasen
         # Python kommer dynamiskt bygga SQL-frågan utifrån detta, så det alltid matchar perfekt.

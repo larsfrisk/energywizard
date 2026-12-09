@@ -15,8 +15,11 @@ solar_attributed_net() ger det netto solgrenarna ska se: bara export medan
 batteriet laddar ur ändras, och då dras urladdningen bort ur exporten. Det som
 återstår är den export solen faktiskt står för - eller positivt (huset hade
 köpt el utan batteriet), vilket korrekt släcker alla solgrenar. Allt annat
-(import, batteriladdning, stillastående/okänt batteri) är oförändrat, så
-beteendet utan batteriexport är exakt som förut.
+(import, batteriladdning, stillastående batteri) är oförändrat, så
+beteendet utan batteriexport är exakt som förut. Saknad nätmätare ger
+None, aldrig 0 (#800), och export med okänd batterieffekt ger också
+None: överskottet kan vara batteriets, och att anta sol vore #787 igen.
+Batteri som inte finns i installationen skickas in som 0 av anroparen.
 
 Känd solproduktion > 0 takar dessutom solandelen: solen kan aldrig stå för mer
 export än den producerar (givare som mäter olika ögonblick kan annars ge ett
@@ -39,13 +42,16 @@ def _finite_w(value):
     return float(value)
 
 
-def solar_attributed_net(net_w, battery_w, pv_w=None) -> float:
-    """Nätnetto (W) där batteriexport inte räknas som solöverskott. Se moduldocstringen."""
+def solar_attributed_net(net_w, battery_w, pv_w=None):
+    """Nätnetto (W) där batteriexport inte räknas som solöverskott, eller None när
+    nätet (eller, vid export, batteriet) är okänt. Se moduldocstringen."""
     net = _finite_w(net_w)
     if net is None:
-        return 0.0
+        return None
     battery = _finite_w(battery_w)
-    if net >= 0 or battery is None or battery >= 0:
+    if net < 0 and battery is None:
+        return None
+    if net >= 0 or battery >= 0:
         return net
     # Export medan batteriet laddar ur: dra bort urladdningen ur exporten.
     attributed = net - battery  # battery < 0, så detta adderar urladdningen
