@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.241 (2026-12-09)
+- **Smarta kontakter: sparhistorik per dygn (#217).** Statuskortet under Inställningar visar nu uppskattad besparing för idag, denna vecka, denna månad och totalt, fördelat på kontakt och orsak (högt pris, standby, frånvaro), med senaste 14 dagarna. Historiken börjar samlas när den här versionen körs; äldre besparing var aldrig sparad. Vyn är fortfarande bara läsning och styr ingen kontakt.
+
 ## 1.2.240 (2026-12-09)
 - **Batteriet flip-floppar inte längre mot effekttaket (#491).** När timbudgeten var nådd laddade batteriet ur med full effekt, vilket släckte peak-regeln så fort lasten sjönk (t.ex. när värmepumpen stannade) och planen laddade tillbaka direkt - upp till 39 riktningsvändningar i timmen. Nu dimensioneras urladdningen mot husets behov med lite import kvar, och planerad nätladdning pausas under peak-timmen i stället för att pendla mot den. Laddning från solöverskott påverkas inte.
 
