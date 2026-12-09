@@ -12,12 +12,13 @@ De ser ut som appen och fungerar likadant för **HA-tillägget** och för **Dock
 
 ## Installera
 
-**Marknadsplatsen (Home Assistant 2026.11 eller senare)**
-1. Inställningar → Marknadsplats → **Lägg till från länk**.
-2. Ange `https://github.com/murre87/energywizard` (eller `murre87/energywizard`) och välj **Lägg till**. Hittar den inte typen själv, välj **Dashboard**. Home Assistant ber dig först ansluta GitHub (inloggning med enhetskod).
-3. Installera *EnergyWizard cards* och ladda om webbläsaren. Resursen läggs till automatiskt under `/local/community/`. Har du dina resurser i YAML måste du lägga till raden för hand, och dialogen visar vilken.
-
-Har du redan installerat korten via HACS flyttas de över automatiskt när Home Assistant startar efter uppdateringen, och uppdateringsentiteterna behåller sina id. Gamla `/hacsfiles/`-sökvägar fungerar fortfarande. Anpassade arkiv utan `hacs.json` kan inte uppdateras av Marknadsplatsen, men vårt arkiv har en (`hacs.json` i roten).
+**Marknadsplatsen (Home Assistant 2026.11 eller senare) – fungerar inte än (#736)**
+Lägg **inte** till `https://github.com/murre87/energywizard` i Marknadsplatsen. Samma arkiv är också
+tilläggsarkivet för EnergyWizard-appen (`repository.yaml` + `ha-addon/`), och Marknadsplatsen vägrar
+arkiv som innehåller appar: den svarar att arkivet "innehåller appar" och att den inte installerar appar.
+Ett arkiv kan bara vara en sak i taget, så korten behöver ett eget arkiv utan appen innan de kan
+installeras den vägen. Tills dess: installera manuellt nedan (fungerar på alla versioner), eller via
+HACS på HA 2026.10 och äldre.
 
 **HACS (HA 2026.10 och äldre)**
 1. HACS → ⋮ → Anpassade arkiv → lägg till `https://github.com/murre87/energywizard`, kategori **Dashboard**.
@@ -29,6 +30,8 @@ Har du redan installerat korten via HACS flyttas de över automatiskt när Home 
 2. Inställningar → Dashboards → ⋮ → Resurser → lägg till `/local/energywizard-cards.js` som *JavaScript-modul*.
 
 ## Lägg till korten
+
+Alla sex korten har en **visuell redigerare**: lägg till kortet i HA:s gränssnitt och ställ in sensor, titel och språk där, plus startflik på Hemmet, bilens id på Bil, startperiod på Ekonomi och **Visa knappar** på korten med knappar. YAML fungerar som förut och redigeraren skriver samma nycklar; standardvärden lämnas ute.
 
 ```yaml
 type: custom:energywizard-house-card
@@ -54,7 +57,7 @@ type: custom:energywizard-heat-card
 controls: true      # false döljer knapparna
 ```
 
-Med MQTT påslaget (Inställningar → Home Assistant via MQTT) och en påslagen värmepump får huset väljaren `select.energywizard_heat_mode`. Kortet visar den som **Auto**, **Varm** och **Sänkt**, samma lägen som i appen. Värme-kortet visar också samma **Hemma** och **Borta** när den väljaren finns. Saknas väljarna, eller `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, visas varför börvärdet inte skickas.
+Med MQTT påslaget (Inställningar → Home Assistant via MQTT) och en påslagen värmepump får huset väljaren `select.energywizard_heat_mode`. Kortet visar den som **Auto**, **Varm** och **Sänkt**, samma lägen som i appen. Värme-kortet visar också samma **Hemma** och **Borta** när den väljaren finns, och **sommarstrategin** (`select.energywizard_summer_strategy`): **Endast varmvatten**, **Sänkt värmestopp** eller **Av**, samma inställning som motorn läser (`summer_mode_strategy`). Strategin styr pumpen när det är sommar; Av rör ingenting. Saknas väljarna, eller `controls: false`, läser kortet bara. Står pumpen i manuellt driftläge, eller är skuggläge på, visas varför börvärdet inte skickas.
 
 ```yaml
 type: custom:energywizard-car-card
@@ -80,7 +83,7 @@ type: custom:energywizard-battery-card
 type: custom:energywizard-bath-card
 ```
 
-Bil-kortet kan visa Ladda nu, Pausa och Auto när bilens MQTT-väljare finns. Hemmet och Värme kan visa Hemma och Borta, och Värme dessutom Auto, Varm och Sänkt. Övriga kort läser bara.
+Bil-kortet kan visa Ladda nu, Pausa och Auto när bilens MQTT-väljare finns. Hemmet och Värme kan visa Hemma och Borta, och Värme dessutom Auto, Varm och Sänkt samt sommarstrategin. Övriga kort läser bara. Varje kommando, även avvisade, journalförs i Historik med källa, enhet och läge.
 
 Tider visas alltid som 24-timmarsklocka (TT:MM), aldrig AM/PM.
 
@@ -89,7 +92,7 @@ Tider visas alltid som 24-timmarsklocka (TT:MM), aldrig AM/PM.
 Källan är `ha-cards/energywizard-cards.js`. Efter en ändring kopieras den till `dist/` (det är den filen HACS hämtar), annars stoppar testet `tests/test_ha_cards_dist.py`.
 
 `preview.html` visar kortet med exempeldata, utan Home Assistant. Öppna den i en webbläsare. Parametrar: `?theme=light`,
-`?tab=plan`, `?lang=en`, `?empty=1` (ingen data), `?missing=1` (sensorn saknas), `?away=Borta`, `?blocked=shadow` eller `?blocked=manual`, `?fail=1` (kommandot misslyckas), `?controls=0` (inga knappar).
+`?tab=plan`, `?lang=en`, `?empty=1` (ingen data), `?missing=1` (sensorn saknas), `?away=Borta`, `?summer=Av`, `?blocked=shadow` eller `?blocked=manual`, `?fail=1` (kommandot misslyckas), `?controls=0` (inga knappar), `?editor=1` (den visuella redigeraren under kortet, med konfigurationen den skriver).
 
 ?card=heat, ?card=car, ?card=economy, ?card=battery och ?card=bath visar de andra korten. `?period=week` och `?nobat=1` hör till ekonomikortet.
 
