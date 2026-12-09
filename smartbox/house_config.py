@@ -373,6 +373,9 @@ def battery_settings(cfg: dict) -> dict:
             # Batteriets slitage, kr per urladdad kWh: cellernas pris / (kapacitet x antal cykler).
             # T.ex. 40 000 kr / (10 kWh x 6000 cykler) ≈ 0,67 kr; 0,30 kr är ett försiktigt standardvärde.
             "cycle_cost": f("cycle_cost", 0.30),
+            # Alternativt slitage (#801): öre per lagrad kWh genomströmning (laddning + urladdning).
+            # Satt värde ersätter cycle_cost i dygnsplanen; kan också sättas i webben. Tomt = cycle_cost.
+            "wear_ore_per_kwh": f("wear_ore_per_kwh", None),
             # Valfria extra slitagekostnader per lagrad kWh (utöver cycle_cost).
             "charge_wear_cost_sek_per_kwh": f("charge_wear_cost_sek_per_kwh", 0.0),
             "discharge_wear_cost_sek_per_kwh": f("discharge_wear_cost_sek_per_kwh", 0.0),

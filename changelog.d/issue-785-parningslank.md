@@ -1,0 +1,1 @@
+- **Tryckbar parningslänk på telefonen (#785).** Öppnar du webdashboarden på själva Android-telefonen går QR-koden inte att skanna, så parningskortet visar nu knappen "Öppna i Android-appen" på Android-enheter. Den öppnar appen direkt med samma `ewpair://v1`-länk som QR-koden innehåller, med samma engångsvarning. På dator visas som förut bara QR-kod och kopiera-knapp.

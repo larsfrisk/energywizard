@@ -717,6 +717,8 @@ async function renderElbil() {
         <div style="font-size:1.05rem;font-weight:700">🚗 ${c.name}</div>
         <div class="v" style="margin:10px 0 2px;font-size:1.6rem">${fmt(c.soc, 0, "%")}</div>
         <div class="note">${c.stale ? badge("warn", "⚠️ gammalt värde") : badge("on", "live")} ${c.status ? "· " + c.status : ""}</div>
+        ${c.charger_age_h != null && c.charger_age_h > 0.5 ? `<div class="note">${badge("warn", "⚠️ laddboxdata " + (c.charger_age_h < 1 ? Math.round(c.charger_age_h * 60) + " min" : Math.round(c.charger_age_h) + " h") + " gammal")}</div>` : ""}
+        ${c.stop_note && c.stop_note.text ? `<div class="note" style="margin-top:6px">${c.stop_note.kind === "stop" ? "Senaste laddstopp" : "Laddar inte"}${c.stop_note.at ? " " + new Date(c.stop_note.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}: ${esc(c.stop_note.text)}${c.stop_note.diag ? `<div class="note">Laddboxen rapporterar: ${esc(c.stop_note.diag)}</div>` : ""}</div>` : ""}
         <div class="note" style="margin-top:6px">⚡ ${fmt(c.power_kw, 1, " kW")} just nu${c.planned_kwh_today != null ? ` · 📅 ${c.planned_kwh_today.toFixed(1)} kWh planerat idag` : ""}</div>
         ${c.limits ? `<div class="note">🔌 ${c.limits.phases === "auto" ? "Faser: auto" : c.limits.phases + "-fas"}${c.limits.phases_src === "inlärt" ? " (inlärt)" : ""} · max ${c.limits.max_a} A${c.limits.max_a_src === "inlärt" ? " (inlärt av laddningarna)" : c.limits.max_a_src === "standard" ? " (standard)" : ""}</div>` : ""}
         ${c.climate_temp != null ? `<div class="note">🌡️ Kupé ${c.climate_temp.toFixed(0)} °C${c.climate_state && c.climate_state !== "off" ? " · Värmen är på" : ""}</div>` : (c.climate_state && c.climate_state !== "off" ? `<div class="note">🌡️ Värmen är på</div>` : "")}
@@ -2267,6 +2269,41 @@ async function mountNotifyPrefs() {
   });
 }
 
+// #780: rekommenderat skydd (rumsåterkoppling + ramp + tillsatsvakt). Visas i givarkortet
+// (startguiden/entitetsväljaren) och på Värmepump-sidan: mjuk rekommendation när rumsgivare
+// finns men återkopplingen är av, skugga först, aktivera med ett klick, och en statusrad som
+// visar vilka skydd som är aktiva. Standardvärden fylls bara i för osatta nycklar (servern).
+async function mountHeatFeedbackBox(el, alwaysStatus, onDone) {
+  if (!el) return;
+  let r;
+  try { r = await api("api/heat-feedback"); } catch (e) { return; }
+  const modeLabel = { av: "Av", skugga: "Skugga", "på": "På" }[r.mode] || r.mode;
+  const ramp = r.ramp_active ? `${String(r.ramp_step).replace(".", ",")} °C / ${r.ramp_minutes} min` : "Av";
+  const aux = r.aux_guard_active ? `${r.aux_guard_dm} <span>gradminuter</span>` : "Av";
+  const status = `<div class="note" style="margin-top:8px"><span>Skydd:</span> <span>Rumsåterkoppling</span> ${modeLabel} · <span>Ramp</span> ${ramp} · <span>Tillsatsvakt</span> ${aux}</div>`;
+  let box = "";
+  if (r.recommend) {
+    box = `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(245,158,11,.12)">
+      <b>Rekommenderat: rumsåterkoppling</b>
+      <div class="note" style="margin-top:4px">Du har rumsgivare men rumsåterkopplingen är av. Den är oftast den största pris-mot-komfort-vinsten: börvärdet följer hur varmt huset faktiskt är i stället för bara värmekurvan.</div>
+      <div class="note" style="margin-top:4px">Starta i skuggläge först: då loggas bara vad den hade gjort, så du ser att givaren sitter bra (inte i sol, vid kamin eller i kök) innan den styr på riktigt. Ramp och tillsatsvakt följer med som skydd när pumpen rapporterar gradminuter eller framledning.</div>
+      <button class="icobtn" data-hf-rec="skugga" style="margin-top:8px">Starta rekommenderat skydd i skuggläge</button></div>`;
+  } else if (r.mode === "skugga") {
+    box = `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(56,189,248,.12)">
+      <b>Rumsåterkopplingen går i skuggläge</b>
+      <div class="note" style="margin-top:4px">I loggen (Prio 5b) ser du så här hade det styrt, utan att pumpen påverkas. Ser det bra ut aktiverar du med ett klick.</div>
+      <button class="icobtn" data-hf-rec="på" style="margin-top:8px">Aktivera rumsåterkopplingen</button></div>`;
+  }
+  el.innerHTML = box + (alwaysStatus || box ? status : "");
+  el.querySelectorAll("[data-hf-rec]").forEach((b) => b.onclick = async () => {
+    try {
+      await postJSON("api/heat-feedback", { recommended: b.dataset.hfRec });
+      toast("Sparat - gäller från nästa beslut (inom 15 min)");
+      if (onDone) onDone(); else mountHeatFeedbackBox(el, alwaysStatus, onDone);
+    } catch (e) { toast(e.message); }
+  });
+}
+
 // Givare: innegivare (med korrigering och fukt), utegivare. Inget förval i koden - förslagen kommer från namnen i HA.
 async function mountSensorSettings() {
   let d;
@@ -2300,7 +2337,9 @@ async function mountSensorSettings() {
     <div id="senslist" style="max-height:420px;overflow-y:auto">${rows || `<div class="note">Inga temperaturgivare hittades.</div>`}</div>
     <label style="display:flex;flex-direction:column;gap:4px;margin-top:12px"><span class="note">Utegivare (annars används värmepumpens)</span>
       <select id="sensout"><option value="">– ingen –</option>${d.temperatures.map((t) => `<option value="${esc(t.entity)}"${t.entity === outdoor ? " selected" : ""}>${t.suggest_outdoor ? "⭐ " : ""}${esc(t.name)} (${num(t.value)})</option>`).join("")}</select></label>
-    <button class="icobtn" id="senssave" style="margin-top:10px">Spara givare</button>`;
+    <button class="icobtn" id="senssave" style="margin-top:10px">Spara givare</button>
+    <div id="senshf"></div>`;
+  mountHeatFeedbackBox(document.getElementById("senshf"));
   document.getElementById("sensfilter").oninput = (ev) => {
     const q = ev.target.value.toLowerCase();
     body.querySelectorAll(".sensrow").forEach((r) => r.hidden = q && !r.textContent.toLowerCase().includes(q) && !r.dataset.e.includes(q));
@@ -2625,6 +2664,16 @@ async function mountBatteryPlanSettings() {
       support.disabled = !cb.checked;
     }
   };
+  const wear = document.getElementById("batwearore");
+  wear.value = d.wear_ore_per_kwh ?? "";
+  wear.placeholder = d.wear_default_ore_per_kwh ?? "";
+  wear.onchange = async () => {
+    try {
+      const value = String(wear.value).trim();
+      const result = await postJSON("api/battery-plan-settings", { wear_ore_per_kwh: value === "" ? null : Number(value) });
+      d.wear_ore_per_kwh = result.battery_wear_ore_per_kwh !== undefined ? result.battery_wear_ore_per_kwh : (value === "" ? null : Number(value)); wear.value = d.wear_ore_per_kwh ?? ""; toast("Sparat - gäller från nästa plan (inom 15 min)");
+    } catch (e) { wear.value = d.wear_ore_per_kwh ?? ""; toast(e.message); }
+  };
   for (const [id, key] of [["batnormalmax", "normal_max_soc"], ["batreservebuffer", "discharge_buffer_soc"]]) {
     const input = document.getElementById(id);
     input.value = d[key];
@@ -2762,6 +2811,7 @@ async function renderVarmepump() {
         <button class="icobtn" id="savetempbtn">Spara</button></div>
       <div class="note" style="margin-top:12px">Följ rumsgivarna: när det är dyrt och huset har värme att ge av sänks börvärdet en grad under dyrt-temperaturen, och när det är billigt lagras värme med en grad över billigt-temperaturen tills huset är 0,5 °C under maxgränsen. Nära golvet höjs börvärdet alltid. Skugga loggar bara vad som skulle ha gjorts.</div>
       <div class="seg" id="hfseg" style="margin-top:6px">${[["av", "Av"], ["skugga", "Skugga"], ["på", "På"]].map(([k, l]) => `<button data-hf="${k}">${l}</button>`).join("")}</div>
+      <div id="hfbox"></div>
       <div class="numfield" style="margin-top:8px">Börvärde lägst: <input type="number" id="hfmin" step="0.5" min="15" max="25" placeholder="${d.temp_expensive != null ? d.temp_expensive - 1 : 19}"> °C
         högst: <input type="number" id="hfmax" step="0.5" min="15" max="25" placeholder="${d.temp_cheap != null ? d.temp_cheap + 1 : 23}"> °C
         <button class="icobtn" id="hfsave">Spara</button></div>
@@ -2786,6 +2836,7 @@ async function renderVarmepump() {
   api("api/heat-feedback").then((r) => { document.querySelectorAll("#hfseg button").forEach((b) => b.classList.toggle("on", b.dataset.hf === r.mode));
     if (r.min_sp != null) document.getElementById("hfmin").value = r.min_sp; if (r.max_sp != null) document.getElementById("hfmax").value = r.max_sp;
     if (r.lead_min != null) document.getElementById("hfleaddn").value = r.lead_min; if (r.lead_up_min != null) document.getElementById("hfleadup").value = r.lead_up_min; }).catch(() => {});
+  mountHeatFeedbackBox(document.getElementById("hfbox"), true, renderVarmepump);
   loadPumpModes();
   document.getElementById("hfsave").onclick = async () => {
     try { await postJSON("api/heat-feedback", { min_sp: document.getElementById("hfmin").value, max_sp: document.getElementById("hfmax").value }); toast("Sparat - gäller från nästa beslut (inom 15 min)"); }
@@ -3180,9 +3231,17 @@ async function mountPairAndroid() {
         local_url: document.getElementById("pairlocal").value.trim(),
       }) });
       const box = document.getElementById("pairresult");
+      // På själva telefonen går QR-koden inte att skanna: visa en tryckbar
+      // länk med samma ewpair://v1-URI som QR-koden innehåller. Appen
+      // registrerar schemat som deep link (AndroidManifest). På dator
+      // utelämnas knappen, där är QR/kopiera rätt väg.
+      const openInApp = /Android/i.test(navigator.userAgent)
+        ? `<div style="margin-top:8px"><a class="icobtn" id="pairopen" href="${esc(res.pairing_uri)}">Öppna i Android-appen</a></div>`
+        : "";
       box.innerHTML = `
         <div style="display:inline-block;padding:12px;background:#fff;border-radius:12px" id="pairqr"></div>
         <div class="note" style="margin-top:8px"><b>Visas bara en gång</b> – skanna nu med EnergyWizard-appen.</div>
+        ${openInApp}
         <button class="icobtn" id="paircopy" style="margin-top:8px">Kopiera parningslänk</button>`;
       const svgDoc = new DOMParser().parseFromString(res.qr_svg, "image/svg+xml");
       document.getElementById("pairqr").appendChild(document.importNode(svgDoc.documentElement, true));
@@ -3310,6 +3369,9 @@ async function renderInstallningar() {
       <label style="display:block;margin-top:12px">Marginal över reservnivån (%)
         <input id="batreservebuffer" type="number" min="0" max="20" step="1"></label>
       <div class="note">Styrd urladdning stoppas vid reservnivån plus denna marginal.</div>
+      <label style="display:block;margin-top:12px">Slitagekostnad (öre/kWh genom batteriet)
+        <input id="batwearore" type="number" min="0" max="500" step="1"></label>
+      <div class="note">Tomt: standardvärdet per urladdad kWh gäller. Ett värde räknas i stället per kWh som passerar batteriet, både vid laddning och urladdning, så planen undviker cykler som inte lönar sig. 0 stänger av slitagekostnaden i planen.</div>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="batexport">
         <span>Tillåt batteriet att sälja till nätet när planen räknar med en lönsam försäljning.<br><span class="note">Av: batteriet täcker bara husets egen förbrukning. Solelen kan fortfarande säljas.</span></span></label>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" role="switch" id="batsupportarbitrage">

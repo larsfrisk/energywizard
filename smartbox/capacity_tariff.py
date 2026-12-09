@@ -96,3 +96,34 @@ def limit_kw(hour_peaks, today, top_n=3, distinct_days=True, steps=None, target_
             "free_below_kw": round(free, 2) if free != float("inf") else None,
             "limit_kw": round(limit, 2) if limit != float("inf") else None, "weight_now": wn}
     return limit, info
+
+
+def slot_limit_kw(weighted_limit_kw, local_hour, night_weight=1.0):
+    """Gräns (kW) för en kvart/timme med lokal starttid local_hour, givet månadens
+    viktade gräns (limit_kw med weight_now=1). Nattvikt < 1 ger högre tillgänglig
+    kW på natten (22-06) eftersom bara en del av effekten räknas; vikt 0 eller
+    oändlig gräns ger inf (ingen gräns den timmen). #781"""
+    w = hour_weight(local_hour, night_weight)
+    if w <= 0 or weighted_limit_kw is None:
+        return float("inf")
+    try:
+        limit = float(weighted_limit_kw)
+    except (TypeError, ValueError):
+        return float("inf")
+    return limit / w if limit == limit and limit >= 0 else float("inf")
+
+
+def plan_weighted_limits(hour_peaks, today, top_n=3, distinct_days=True, steps=None, target_kw=None):
+    """(viktad gräns för idag, viktad gräns för kommande dygn) för planering (#781).
+
+    hour_peaks är redan viktade (weigh()). Idag får dygnets egen topp ersättas;
+    ett kommande dygn har ingen egen topp än, så gränsen räknas mot de N-1 högsta
+    som står kvar. today kan vara ett datum eller ett dygnsnummer (tester)."""
+    today_limit, _ = limit_kw(hour_peaks, today, top_n, distinct_days, steps, target_kw, weight_now=1.0)
+    try:
+        from datetime import timedelta
+        future_day = today + timedelta(days=1)
+    except TypeError:
+        future_day = today + 1
+    future_limit, _ = limit_kw(hour_peaks, future_day, top_n, distinct_days, steps, target_kw, weight_now=1.0)
+    return today_limit, future_limit

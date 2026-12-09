@@ -24,7 +24,7 @@ import requests
 # Image updates must not import shared helpers from an older host checkout.
 sys.path.insert(0, "/opt/energywizard/smartbox" if os.path.isdir("/opt/energywizard/smartbox") else "/smartbox")
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, text
 
@@ -34,6 +34,10 @@ try:
     import qr_svg
 except ImportError:                   # äldre smartbox/ på värden: QR-parning (#785) är av, resten som förut
     device_tokens = qr_svg = None
+try:
+    import mobile_proxy
+except ImportError:                   # äldre smartbox/ på värden: /mobile/ är av, resten som förut
+    mobile_proxy = None
 import discovery
 import electric_heat
 import house_config
@@ -266,6 +270,74 @@ async def logout():
     return AUTH.logout()
 
 
+# ---------- Mobilappen under /mobile/ (#784) ----------
+# HA stöder bara en Ingress-port per tillägg (dashboardens 8503), så ewapp
+# proxas hit under en sökväg i stället för att kräva egen portöppning - då
+# nås mobilappen via HA:s sidomeny och Nabu Casa. Port 8502 finns kvar.
+# Kräver dashboard-session (Ingress-användaren eller egen kaka); till ewapp
+# mintas en kortlivad kaka med samma roll (smartbox/mobile_proxy.py).
+@app.get("/mobile")
+async def mobile_redirect():
+    return RedirectResponse("mobile/", status_code=307)   # relativ: rätt även under Ingress-prefixet
+
+
+@app.api_route("/mobile/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"])
+async def mobile_app(path: str, request: Request):
+    if mobile_proxy is None:
+        return JSONResponse({"detail": "Mobilappen är inte tillgänglig i den här versionen"}, status_code=503)
+    role, user = AUTH.session(request)
+    if role is None:
+        if not path:      # webbläsarnavigering: till dashboardens inloggning (relativt, Ingress-säkert)
+            return RedirectResponse("../", status_code=307)
+        return JSONResponse({"detail": "Inte inloggad"}, status_code=401)
+    if _is_fleet_admin(role, user):
+        return JSONResponse({"detail": "Flottkonto: du ser bara Installationer, inte det här huset"}, status_code=403)
+    clean = mobile_proxy.clean_path(path)
+    if clean is None:
+        return JSONResponse({"detail": "Finns inte"}, status_code=404)
+    body = await request.body()
+    secret = webauth.session_key(webauth.owner_password(), "ewapp")
+    # Ägaren mintas som "owner" (som vid direkt ewapp-inloggning), inte HA-namnet:
+    # ewapps /api/secure slår upp lösenordet på användarnamnet och hade annars
+    # nekat bil-lås via Ingress för alla vars HA-namn inte är "owner".
+    headers = mobile_proxy.upstream_headers(
+        request.headers, role, "owner" if role == "owner" else user, secret,
+        ew2=request.cookies.get("ew2", ""), client_ip=AUTH.client_ip(request),
+        proto="https" if mobile_proxy.is_https(request.headers, request.url.scheme) else "http")
+    url = f"{EWAPP_URL}/{clean}"
+    if request.url.query:
+        url += f"?{request.url.query}"
+
+    def _open():
+        # stream=True + iter_content nedan: SSE (/mobile/api/stream) och
+        # nedladdningar strömmas igenom i stället för att buffras. Läs-
+        # timeouten är längre än ewapps egna HA-anrop (25 s) men kort nog
+        # att en död ewapp märks; SSE pingar var 20:e sekund.
+        return requests.request(request.method, url, headers=headers, data=body or None,
+                                stream=True, allow_redirects=False, timeout=(5, 65))
+    try:
+        upstream = await asyncio.to_thread(_open)
+    except requests.RequestException:
+        return JSONResponse({"detail": "Nådde inte mobilappen (ewapp)"}, status_code=502)
+    prefix = mobile_proxy.browser_prefix(request.headers.get("x-ingress-path"))
+    secure = mobile_proxy.is_https(request.headers, request.url.scheme)
+    raw_headers = upstream.raw.headers.items() if upstream.raw is not None else upstream.headers.items()
+
+    def _body():
+        try:
+            yield from upstream.iter_content(chunk_size=16384)
+        except requests.RequestException:
+            return          # ewapp dog mitt i strömmen: avsluta rent, klienten ansluter om
+        finally:
+            upstream.close()
+    pairs = mobile_proxy.response_headers(raw_headers, prefix, secure)
+    resp = StreamingResponse(_body(), status_code=upstream.status_code,
+                             headers={k: v for k, v in pairs if k.lower() != "set-cookie"})
+    # Flera Set-Cookie (ew + ew2 vid utloggning) ryms inte i en dict.
+    resp.raw_headers.extend((b"set-cookie", v.encode("latin-1")) for k, v in pairs if k.lower() == "set-cookie")
+    return resp
+
+
 # ---------- Enhetstokens och QR-parning för Android-appen (#785) ----------
 # Bara ägaren, bara via sessionskakan: Bearer är medvetet inte inkopplad i
 # webdashboardens AUTH, så en enhetstoken kan aldrig hantera tokens här.
@@ -452,12 +524,26 @@ async def api_hw_ml_save(request: Request):
     return {"ok": True, "mode": mode}
 
 
+def _heat_feedback_status(st):
+    """#780: läge + skydd (ramp/tillsatsvakt) + om rekommendationen ska visas.
+    Rumsgivare = valda innegivare; pumprapportering läses ur husets config,
+    så det fungerar redan i startguiden innan motorn loggat något."""
+    import heat_defaults
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+    except Exception:
+        cfg = {}
+    return heat_defaults.status(st, len(homeassistant.indoor_sensors()),
+                                heat_defaults.pump_reports_dm_or_forward(cfg))
+
+
 @app.get("/api/heat-feedback")
 async def api_heat_feedback():
     """Rumsåterkoppling för värmepumpen (gpm.py Prio 5b): av / skugga / på."""
     st = ew_settings.load()
     return {"mode": st.get("heat_feedback") or "av", "min_sp": st.get("heat_feedback_min_sp"), "max_sp": st.get("heat_feedback_max_sp"),
-            "lead_min": st.get("heat_lead_minutes"), "lead_up_min": st.get("heat_lead_up_minutes")}
+            "lead_min": st.get("heat_lead_minutes"), "lead_up_min": st.get("heat_lead_up_minutes"),
+            **_heat_feedback_status(st)}
 
 
 @app.post("/api/heat-feedback")
@@ -467,6 +553,12 @@ async def api_heat_feedback_save(request: Request):
         return JSONResponse({"detail": "Bara ägaren kan ändra värmestyrningen"}, status_code=403)
     body = await request.json()
     upd = {}
+    if "recommended" in body:      # #780: ett klick - läge + beprövade standardvärden för osatta nycklar
+        if body["recommended"] not in ("skugga", "på"):
+            return JSONResponse({"detail": "Okänt läge"}, status_code=400)
+        import heat_defaults
+        upd.update(heat_defaults.recommended_update(
+            ew_settings.load(), body["recommended"], _heat_feedback_status(ew_settings.load())["pump_reports"]))
     if "mode" in body:
         if body["mode"] not in ("av", "skugga", "på"):
             return JSONResponse({"detail": "Okänt läge"}, status_code=400)
@@ -518,6 +610,9 @@ async def api_battery_plan_settings():
             **{k: limits[k] for k in ('normal_max_soc', 'discharge_buffer_soc', 'reserve_soc', 'max_soc')},
             "allow_export": st.get("battery_allow_export", bs.get("allow_export", True)) is not False,
             "support_arbitrage": st.get("battery_support_arbitrage") is True,
+            # Slitage öre/kWh genomströmning (#801): None = standard (cycle_cost per urladdad kWh)
+            "wear_ore_per_kwh": st.get("battery_wear_ore_per_kwh", bs.get("wear_ore_per_kwh")),
+            "wear_default_ore_per_kwh": round(float(bs.get("cycle_cost", 0.30)) * 100),
             "styles": list(battery_plan.PLAN_STYLES), "has_battery": bs.get("control", "av") != "av"}
 
 
@@ -611,6 +706,18 @@ async def api_battery_plan_settings_save(request: Request):
         upd["battery_plan_style"] = body["style"]
     if "allow_export" in body:
         upd["battery_allow_export"] = bool(body["allow_export"])
+    if "wear_ore_per_kwh" in body:
+        v = body["wear_ore_per_kwh"]
+        if v in (None, ""):
+            upd["battery_wear_ore_per_kwh"] = None       # tomt = standardvärdet igen
+        else:
+            try:
+                v = float(str(v).replace(",", "."))
+            except (TypeError, ValueError):
+                return JSONResponse({"detail": "Slitagekostnaden ska vara 0–500 öre/kWh"}, status_code=400)
+            if isinstance(body["wear_ore_per_kwh"], bool) or not 0.0 <= v <= 500.0:
+                return JSONResponse({"detail": "Slitagekostnaden ska vara 0–500 öre/kWh"}, status_code=400)
+            upd["battery_wear_ore_per_kwh"] = v
     if "support_arbitrage" in body:
         if type(body["support_arbitrage"]) is not bool:
             return JSONResponse({"detail": "Ogiltigt värde"}, status_code=400)
@@ -1795,6 +1902,7 @@ async def api_car():
     for c in _ewapp_cars():
         cars.append({"id": c.get("key"), "name": c.get("name"), "soc": _n(c.get("soc")), "stale": bool(c.get("soc_stale")),
                      "power_kw": _n(c.get("power_kw")), "status": c.get("status"),
+                     "stop_note": c.get("stop_note"), "charger_age_h": _n(c.get("charger_age_h")),   # #802
                      "climate_temp": _n(c.get("inside")), "climate_state": "heat_cool" if c.get("climate_on") else "off"})
     # Faser och maxström per bil (roadmap): installationens värde, annars det motorn lärt sig av laddningarna
     # (ev_limits.py, "learned_ev"), annars standard (auto, 16 A)
@@ -2832,7 +2940,7 @@ async def secure(request: Request):
         return JSONResponse({"detail": "För många försök – vänta en stund"}, status_code=429)
     body = await request.json()
     role, user = AUTH.session(request)
-    expected = AUTH.user_password(user or "")
+    expected = AUTH.user_password(user or "", role)   # Ingress: HA-namn, men rollen är owner
     if not expected or not _ct_eq(str(body.get("password", "")), expected):
         _secure_fails[ip] = (_secure_fails.get(ip, (0, 0))[0] + 1, time.time())
         return JSONResponse({"detail": "Fel lösenord"}, status_code=401)

@@ -32,6 +32,12 @@ import battery_learning
 
 DT_H = 0.25                 # kvart
 
+# Mjukt toppstraff (#781): kr per kWh nätimport över effekttariffens gräns i en kvart.
+# En ny månadstopp kostar typiskt hundratals kr i trappsteget, så straffet ska slå
+# arbitragevinster inom dygnet (~1 kr/kWh) med marginal, men aldrig vara en hård vägg:
+# last som ändå spränger gränsen ska fortfarande kunna täckas så långt batteriet räcker.
+DEFAULT_PEAK_PENALTY_SEK_PER_KWH = 5.0
+
 # Planeringsstil (som FTW:s "planning style"): hur mycket planen litar på prognosen.
 # Försiktig = räkna med mindre sol och mer förbrukning, och värdera energi kvar vid slutet högre
 # (behåller mer i batteriet). Djärv = planera på prognosen som den är (tjänar mest när den stämmer).
@@ -146,6 +152,19 @@ def _cost(grid_kw, buy, sell):
     return e * buy if e > 0 else e * sell
 
 
+def _peak_penalty(grid_kw, slot, rate):
+    """Straff (kr) för nätimport över kvartens effekttariff-gräns (#781).
+
+    slot["peak_limit_kw"] saknas/None/inf = ingen gräns den kvarten (effekttariff av),
+    och då är straffet exakt 0 - befintligt beteende. Gränsen är redan nattviktad
+    (capacity_tariff.slot_limit_kw) när den sätts i plan_from_db.
+    """
+    limit = slot.get("peak_limit_kw")
+    if limit is None or not rate:
+        return 0.0
+    return rate * max(0.0, grid_kw - limit) * DT_H
+
+
 def apply_import_discount(slots, now, rate):
     """Köppris minus elstödet per kWh, samma avdrag hela månaden. Säljpriset är orört.
     Kvartar i en annan månad behåller sitt köppris: den månadens snitt är inte det här."""
@@ -177,7 +196,8 @@ def apply_import_discount(slots, now, rate):
 
 def simulate(slots, soc0, actions, capacity, reserve, max_kwh, pc, pd, eff, cycle_cost=0.0,
              charge_wear_cost_sek_per_kwh=0.0, discharge_wear_cost_sek_per_kwh=0.0, *,
-             charge_efficiency=None, discharge_efficiency=None):
+             charge_efficiency=None, discharge_efficiency=None, wear_ore_per_kwh=0.0,
+             peak_penalty_sek_per_kwh=DEFAULT_PEAK_PENALTY_SEK_PER_KWH):
     """Kör en given avsiktsserie och returnerar (kostnad, rader). Används för baslinjen."""
     eff_c, eff_d = resolve_efficiencies(eff, charge_efficiency, discharge_efficiency)
     soc, cost, rows = soc0, 0.0, []
@@ -190,12 +210,20 @@ def simulate(slots, soc0, actions, capacity, reserve, max_kwh, pc, pd, eff, cycl
         soc, b = _step(soc, b, reserve, max_kwh, eff_c, eff_d)
         grid = net + b
         c = _cost(grid, s["buy"], s["sell"]) + cycle_cost * max(0.0, -b) * DT_H
-        if charge_wear_cost_sek_per_kwh:
-            c += max(0.0, soc - previous_soc) * charge_wear_cost_sek_per_kwh
-        if discharge_wear_cost_sek_per_kwh:
-            c += max(0.0, previous_soc - soc) * discharge_wear_cost_sek_per_kwh
+        # Genomströmningsslitage (#801): öre per lagrad kWh som passerar, båda riktningarna.
+        wear_rate = wear_ore_per_kwh / 100.0
+        if charge_wear_cost_sek_per_kwh or wear_rate:
+            c += max(0.0, soc - previous_soc) * (charge_wear_cost_sek_per_kwh + wear_rate)
+        if discharge_wear_cost_sek_per_kwh or wear_rate:
+            c += max(0.0, previous_soc - soc) * (discharge_wear_cost_sek_per_kwh + wear_rate)
+        peak = _peak_penalty(grid, s, peak_penalty_sek_per_kwh)
+        c += peak
         cost += c
-        rows.append({"t": s["t"], "action": a, "soc_kwh": soc, "battery_kw": b, "grid_kw": grid, "cost": c})
+        row = {"t": s["t"], "action": a, "soc_kwh": soc, "battery_kw": b, "grid_kw": grid, "cost": c}
+        if s.get("peak_limit_kw") is not None and math.isfinite(s["peak_limit_kw"]):
+            row["peak_limit_kw"] = s["peak_limit_kw"]
+            row["peak_penalty_sek"] = peak
+        rows.append(row)
     return cost, rows
 
 
@@ -205,7 +233,8 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
              discharge_wear_cost_sek_per_kwh=0.0, reversal_cost_sek=0.0, ev_mode="block",
              balance_target_kwh=0.0, balance_hold_slots=0, balance_deadline_slots=0,
              charge_efficiency=None, discharge_efficiency=None, standby_kw=0.01, balance_standby=False,
-             grid_limit_kw=None):
+             grid_limit_kw=None, wear_ore_per_kwh=0.0,
+             peak_penalty_sek_per_kwh=DEFAULT_PEAK_PENALTY_SEK_PER_KWH):
     """ev_mode: vad batteriet får göra medan elbilen laddar - "block" (ladda inte ur alls, som förut),
     "offload" (Martins förslag 2026-11-07: täck bara husets egen förbrukning, aldrig bilen) eller "free" (även bilen).
     slots: [{'t', 'buy', 'sell', 'load_kw', 'solar_kw', 'ev_kw'}] (kvartar, i tidsordning).
@@ -219,12 +248,30 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
     grid_limit_kw: högsta nätimport (kW) som huvudsäkringen tillåter (None = ingen gräns, som förut). Laddning från nätet
     kapas till det som blir över när husets last och elbilens planerade kvartar är avräknade, så planen aldrig räknar
     med laddning som säkringen inte ger plats för.
+    wear_ore_per_kwh (#801): valfri slitagekostnad i öre per lagrad kWh genomströmning - räknas både vid
+    laddning och urladdning, utöver cycle_cost/charge_/discharge_wear. 0 = av, exakt befintligt beteende.
+    peak_penalty_sek_per_kwh (#781): mjukt straff per kWh nätimport över slot["peak_limit_kw"] (månadens
+    effekttariff-gräns, redan nattviktad per kvart). Kvartar utan peak_limit_kw straffas aldrig, så med
+    effekttariffen av är beteendet exakt som förut. Straffet gör att planen sparar reserv-SoC inför en
+    förväntad höglasttopp i stället för att tömma batteriet på arbitrage före den.
     Returnerar {'rows': [...], 'cost': kr, 'baseline_cost': kr (bara auto), 'saving_kr': kr}."""
     if not slots or not capacity_kwh or capacity_kwh <= 0:
         return {"rows": [], "cost": 0.0, "baseline_cost": 0.0, "saving_kr": 0.0}
-    for value in (cycle_cost, charge_wear_cost_sek_per_kwh, discharge_wear_cost_sek_per_kwh, reversal_cost_sek):
+    for value in (cycle_cost, charge_wear_cost_sek_per_kwh, discharge_wear_cost_sek_per_kwh, reversal_cost_sek,
+                  wear_ore_per_kwh, peak_penalty_sek_per_kwh):
         if not math.isfinite(value) or value < 0:
             raise ValueError("Battery wear and reversal costs must be finite and nonnegative")
+    # Genomströmningsslitage är samma pris i båda riktningarna (#801).
+    charge_wear_cost_sek_per_kwh += wear_ore_per_kwh / 100.0
+    discharge_wear_cost_sek_per_kwh += wear_ore_per_kwh / 100.0
+    peak_active = False
+    for slot in slots:
+        limit = slot.get("peak_limit_kw")
+        if limit is None:
+            continue
+        if isinstance(limit, bool) or not isinstance(limit, (int, float)) or math.isnan(limit) or limit < 0:
+            raise ValueError("peak_limit_kw must be a nonnegative number, inf or None")
+        peak_active = peak_active or math.isfinite(limit)
     allowed = set(allowed)
     if 'standby' in allowed and (type(standby_kw) not in (int,float) or not math.isfinite(standby_kw) or not 0 < standby_kw <= .05):
         raise ValueError('Explicit standby power must be within (0, 0.05] kW')
@@ -348,9 +395,10 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                     wear += max(0.0, new - soc) * charge_wear_cost_sek_per_kwh
                 if discharge_wear_cost_sek_per_kwh:
                     wear += max(0.0, soc - new) * discharge_wear_cost_sek_per_kwh
+                peak = _peak_penalty(net + b, s, peak_penalty_sek_per_kwh) if peak_active else 0.0
                 x = new / step
                 lower, weight = (0, 0.0) if x <= 0 else (n_states - 1, 0.0) if x >= n_states - 1 else (int(x), x - int(x))
-                row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear, wear, lower, weight))
+                row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear + peak, wear, lower, weight, peak))
             trans.append(row)
         normal_trans = trans
         if balancing:
@@ -367,9 +415,10 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
                     new, b = _step(soc, t[1], min(lo, soc), hi if soc <= hi else soc, eff_c, eff_d)
                     wear = (cycle_cost * max(0.0, -b) * DT_H + max(0.0, new - soc) * charge_wear_cost_sek_per_kwh
                             + max(0.0, soc - new) * discharge_wear_cost_sek_per_kwh)
+                    peak = _peak_penalty(net + b, s, peak_penalty_sek_per_kwh) if peak_active else 0.0
                     x = new / step
                     lower, weight = (0, 0.0) if x <= 0 else (n_states - 1, 0.0) if x >= n_states - 1 else (int(x), x - int(x))
-                    normal_row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear, wear, lower, weight))
+                    normal_row.append((idx(new), b, net + b, _cost(net + b, s["buy"], s["sell"]) + wear + peak, wear, lower, weight, peak))
                 normal_trans.append(normal_row)
         # Utan balansering och riktningsprissättning beror framtidsindexet bara på
         # åtgärden, så interpolationen per (nivå, åtgärd) räknas en gång per kvart
@@ -438,12 +487,13 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
     # planen (avrundad start) med baslinjen (exakt start i simulate) på olika energi.
     _, drift_total = future_value(future, pos(soc0_kwh), i, prev)
     last_direction = 0
-    total = wear_total = reversal_total = 0.0
+    total = wear_total = reversal_total = peak_total = 0.0
     for s, (ch, trans, normal_trans, ch_drift) in zip(slots, choice):
         k = ch[i][prev]
         drift_total += ch_drift[i][prev]
         phase = prev % Q
-        nxt, b, grid, c, wear, _lower, _weight = (normal_trans if phase == done else trans)[i][k]
+        nxt, b, grid, c, wear, _lower, _weight, peak = (normal_trans if phase == done else trans)[i][k]
+        peak_total += peak
         direction = 1 if b > 1e-9 else 2 if b < -1e-9 else 0
         reversal = bool(direction and last_direction and direction != last_direction)
         wear_total += wear
@@ -462,6 +512,9 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
         rows.append({"t": s["t"], "action": a, "soc_kwh": nxt * step, "battery_kw": round(b, 3),
                      "grid_kw": round(grid, 3), "cost": c, "buy": s["buy"],
                      "wear_cost_sek": wear, "direction_reversal": reversal})
+        if peak_active and s.get("peak_limit_kw") is not None and math.isfinite(s["peak_limit_kw"]):
+            rows[-1]["peak_limit_kw"] = s["peak_limit_kw"]
+            rows[-1]["peak_penalty_sek"] = peak
         if balancing:
             rows[-1]["balance"] = maintenance and (b > 0 or holding if balance_standby else b > 0 or i * step >= balance_target_kwh-1e-9)
             rows[-1]["balance_ceiling"] = maintenance
@@ -470,7 +523,8 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
         i, prev = nxt, (k * 3 + last_direction if track_direction else k) * Q + next_phase
     base_cost, base_rows = simulate(slots, soc0_kwh, ["auto"] * len(slots), capacity_kwh, lo, hi, charge_kw, discharge_kw, eff, cycle_cost,
                                     charge_wear_cost_sek_per_kwh, discharge_wear_cost_sek_per_kwh,
-                                    charge_efficiency=charge_efficiency, discharge_efficiency=discharge_efficiency)
+                                    charge_efficiency=charge_efficiency, discharge_efficiency=discharge_efficiency,
+                                    peak_penalty_sek_per_kwh=peak_penalty_sek_per_kwh)
     # Rättvis jämförelse: värdera energin kvar vid slutet lika i båda.
     end_plan = rows[-1]["soc_kwh"] if rows else soc0_kwh
     end_base = base_rows[-1]["soc_kwh"] if base_rows else soc0_kwh
@@ -483,8 +537,11 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
     # drift_total värderar energin mellan stegen längs vägen (och vid starten);
     # cost och radkostnaderna är fortfarande bara energi + slitage, som förut.
     saving = (base_cost + base_reversals * reversal_cost_sek - end_base * terminal_value) - (total + reversal_total + drift_total - end_plan * terminal_value)
-    return {"rows": rows, "cost": total, "baseline_cost": base_cost, "saving_kr": round(saving, 2),
-            "wear_cost_sek": wear_total, "reversal_cost_sek": reversal_total}
+    result = {"rows": rows, "cost": total, "baseline_cost": base_cost, "saving_kr": round(saving, 2),
+              "wear_cost_sek": wear_total, "reversal_cost_sek": reversal_total}
+    if peak_active:
+        result["peak_penalty_sek"] = peak_total
+    return result
 
 
 REASON = {
@@ -672,6 +729,38 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         slots = hot_water_reservations.apply(slots, hot_water, water_background, now.timestamp())
         forecast = [(t, slots[i]['load_kw'], solar) for i, (t, _, solar) in enumerate(forecast)]
     slots = apply_import_discount(slots, now, support_rate)
+    # Effekttariff i planen (#781): main skickar månadens viktade gräns (idag/kommande dygn)
+    # och nattvikten i settings. Varje kvart får sin nattviktade gräns som peak_limit_kw;
+    # saknas gränsen (tariffen av) sätts ingenting och planen är exakt som förut.
+    _peak_today = settings.get("capacity_peak_limit_today_weighted_kw")
+    _peak_future = settings.get("capacity_peak_limit_weighted_kw", _peak_today)
+    if _peak_today is not None or _peak_future is not None:
+        import capacity_tariff
+        try:
+            from local_sql import installation_timezone
+            _tz = installation_timezone()
+        except Exception:
+            _tz = now.tzinfo
+        _today = now.astimezone(_tz).date() if now.tzinfo else now.date()
+        _night_weight = settings.get("capacity_peak_night_weight", 1.0)
+        for slot in slots:
+            local = slot["t"].astimezone(_tz) if slot["t"].tzinfo else slot["t"]
+            weighted = _peak_today if local.date() == _today else _peak_future
+            limit = capacity_tariff.slot_limit_kw(weighted, local.hour, _night_weight)
+            if math.isfinite(limit):
+                slot["peak_limit_kw"] = limit
+    # Slitage i öre/kWh genomströmning (#801): webbinställningen går före house_config.
+    # Satt värde ersätter cycle_cost i planen (annars dubbelräknas slitaget); tomt/ogiltigt
+    # behåller cycle_cost (standard 0,30 kr per urladdad kWh) exakt som förut. 0 = av.
+    _wear_ore = _st.get("battery_wear_ore_per_kwh")
+    if _wear_ore is None:
+        _wear_ore = settings.get("wear_ore_per_kwh")
+    try:
+        _wear_ore = float(_wear_ore) if _wear_ore is not None and not isinstance(_wear_ore, bool) else None
+    except (TypeError, ValueError):
+        _wear_ore = None
+    if _wear_ore is not None and not (math.isfinite(_wear_ore) and 0.0 <= _wear_ore <= 500.0):
+        _wear_ore = None
     command_kw = battery_learning.planning_kw(settings, "charge")
     schedule_kw = command_kw if comparison else live_charge_kw(command_kw, _charge_samples(engine, now))
     params = dict(soc0_kwh=soc_pct / 100.0 * cap, capacity_kwh=cap,
@@ -681,7 +770,11 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
                   discharge_kw=battery_learning.planning_kw(settings, "discharge"),
                   eff=settings.get("efficiency", 0.9), allowed=tuple(supported),
                   charge_efficiency=settings.get("charge_efficiency"), discharge_efficiency=settings.get("discharge_efficiency"),
-                  cycle_cost=settings.get("cycle_cost", 0.30), terminal_pct=terminal_pct,
+                  cycle_cost=0.0 if _wear_ore is not None else settings.get("cycle_cost", 0.30),
+                  wear_ore_per_kwh=_wear_ore or 0.0,
+                  peak_penalty_sek_per_kwh=settings.get("capacity_peak_penalty_sek_per_kwh",
+                                                        DEFAULT_PEAK_PENALTY_SEK_PER_KWH),
+                  terminal_pct=terminal_pct,
                   allow_export=allow_export,
                   charge_wear_cost_sek_per_kwh=settings.get("charge_wear_cost_sek_per_kwh", 0.0),
                   discharge_wear_cost_sek_per_kwh=settings.get("discharge_wear_cost_sek_per_kwh", 0.0),

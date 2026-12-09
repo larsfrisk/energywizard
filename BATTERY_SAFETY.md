@@ -11,6 +11,7 @@ defaults and adds optional charge/discharge wear and physical reversal penalties
 | `discharge_wear_cost_sek_per_kwh` | Extra SEK per stored kWh removed | 0 |
 | `reversal_cost_sek` | SEK per physical direction reversal | 0 |
 | `min_change_minutes` | Minutes between changed commands, minimum 5 | 5 |
+| `wear_ore_per_kwh` (#801) | Öre per stored kWh throughput (charge + discharge); replaces `cycle_cost` in the plan when set, also settable in the web UI | unset |
 
 `cycle_cost` keeps its existing meaning and default. Existing configured values,
 including zero, remain effective. The two new wear rates are additive, not aliases
@@ -25,6 +26,22 @@ energy and wear costs. `wear_cost_sek` separately reports total plan wear, inclu
 `cycle_cost`; `reversal_cost_sek` reports reversal penalties. Savings apply the same
 wear and reversal rates to plan and self-consumption baseline. Terminal valuation,
 planning styles and export restrictions retain main's behavior.
+
+Throughput wear (#801, `wear_ore_per_kwh` in YAML or the battery-planning card in
+the web UI) prices every stored kWh passing through the battery in both directions.
+When set it replaces `cycle_cost` in the day plan so wear is not counted twice; unset
+keeps the existing `cycle_cost` default exactly, and 0 turns plan wear off.
+
+Capacity tariff in planning (#781): when `capacity_tariff` is enabled, the month's
+weighted limit and night weight (22-06) are sent to both the EV charge plan and the
+battery DP. EV slots get limit/weight as their power cap (higher available kW at
+night when the weight is below 1). Battery slots carry the same per-quarter limit
+and the DP pays a soft penalty (default 5 SEK per kWh imported above the limit), so
+it keeps reserve SoC for an expected evening peak instead of spending it on
+arbitrage first. The penalty is economic, not a hard wall: load that exceeds the
+limit anyway is still covered as far as the battery reaches, and the fuse limit and
+realtime peak guard keep their precedence. With the tariff off, no slot carries a
+limit and both plans behave exactly as before.
 
 Negative-price charging and no-plan fallback retain their existing behavior, even
 when optional wear rates are configured. Changing that policy is outside this PR.

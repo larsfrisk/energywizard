@@ -10,11 +10,11 @@ def test_settings_controls_save_and_restore_rejected_values_in_translated_card()
     script=r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const source=fs.readFileSync('webdashboard/static/app.js','utf8');
-const elements=Object.fromEntries(['batplancard','batstyle','batstyledesc','batexport','batsupportarbitrage','batnormalmax','batreservebuffer'].map(k=>[k,{}]));
+const elements=Object.fromEntries(['batplancard','batstyle','batstyledesc','batexport','batsupportarbitrage','batnormalmax','batreservebuffer','batwearore'].map(k=>[k,{}]));
 const sent=[];let reject=false;
 const ctx={document:{getElementById:k=>elements[k],querySelectorAll:()=>[]},
   BAT_STYLES:{balanced:['Balanced','desc']},esc:x=>x,toast:()=>{},
-  api:async()=>({has_battery:true,style:'balanced',styles:['balanced'],allow_export:false,support_arbitrage:false,normal_max_soc:90,discharge_buffer_soc:2}),
+  api:async()=>({has_battery:true,style:'balanced',styles:['balanced'],allow_export:false,support_arbitrage:false,normal_max_soc:90,discharge_buffer_soc:2,wear_ore_per_kwh:null,wear_default_ore_per_kwh:30}),
   postJSON:async(path,body)=>{if(reject)throw Error('synthetic');sent.push(body);return body;}};
 vm.createContext(ctx);
 vm.runInContext(source.slice(source.indexOf('async function mountBatteryPlanSettings('),source.indexOf('function mountLangSelect(')),ctx);
@@ -31,9 +31,14 @@ vm.runInContext(source.slice(source.indexOf('async function mountBatteryPlanSett
  assert.equal(sent.at(-1).support_arbitrage,true);
  reject=true;elements.batsupportarbitrage.checked=false;await elements.batsupportarbitrage.onchange();
  assert.equal(elements.batsupportarbitrage.checked,true);
+ reject=false;
+ assert.equal(elements.batwearore.value,'');assert.equal(elements.batwearore.placeholder,30);  // #801 tomt = standard
+ elements.batwearore.value='25';await elements.batwearore.onchange();assert.equal(sent.at(-1).wear_ore_per_kwh,25);assert.equal(elements.batwearore.value,25);
+ reject=true;elements.batwearore.value='999';await elements.batwearore.onchange();assert.equal(elements.batwearore.value,25);reject=false;
+ elements.batwearore.value='';await elements.batwearore.onchange();assert.equal(sent.at(-1).wear_ore_per_kwh,null);assert.equal(elements.batwearore.value,'');
  for(const lang of ['en','cs']){
   const dict=JSON.parse(fs.readFileSync('smartbox/i18n/'+lang+'.json','utf8'));
-  for(const key of ['Normal laddgräns (%)','Marginal över reservnivån (%)','Ogiltiga batterigränser'])assert(dict[key]);
+  for(const key of ['Normal laddgräns (%)','Marginal över reservnivån (%)','Ogiltiga batterigränser','Slitagekostnad (öre/kWh genom batteriet)','Slitagekostnaden ska vara 0–500 öre/kWh'])assert(dict[key]);
  }
 })().catch(e=>{console.error(e);process.exitCode=1});
 '''
