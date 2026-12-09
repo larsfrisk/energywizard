@@ -1,6 +1,6 @@
 # FTW-drivrutiner / FTW drivers
 
-**Svenska.** Lua-drivrutinerna här (93 st) kommer från [srcfl/device-drivers](https://github.com/srcfl/device-drivers),
+**Svenska.** Lua-drivrutinerna här (91 st) kommer från [srcfl/device-drivers](https://github.com/srcfl/device-drivers),
 Copyright 2026 Sourceful Labs AB and contributors, commit
 [`e07d27038e83`](https://github.com/srcfl/device-drivers/tree/e07d27038e83e431cc01c1cd988ffcb1997355c0) (hämtade
 2026-11-05). De används och sprids enligt upstreams licens: **GNU AGPL-3.0 only**, med de villkor och notiser som står i
@@ -24,7 +24,6 @@ påstod att Sourceful gett sitt OK. Det var en övertolkning av ett vänligt sva
 | `deye-svk.lua` | 2026-11-09 | Skydd mot nil-SoC vid misslyckad poll i energiheadroom-beräkningen (samma skydd som i `50-125k-svk*.lua`). Av lazgeo, #215. Skickad till källan: [srcfl/device-drivers#224](https://github.com/srcfl/device-drivers/pull/224). | `101713e` |
 | `deye-svk.lua` | 2026-11-12 | `read_rated_w` och `detect_hv` indexerar inte en nil-tabell när Modbus svarar `(nil, fel)` utan att kasta. Det gav `LuaError` i `driver_poll` varje varv tills märkeffekten var känd (#297). | |
 | `saj.lua` | 2026-12-05 | EnergyWizard: some H2-family firmware reports an all-zero BMS block (BatNum = BatOnline = Bat1SOC = 0) while a pack is fitted and running (seen on a live HS3; HS3 added to `tested_models`, reading verified). When the BMS block says "no pack", the inverter's own battery voltage (0x4069, at least 40 V) counts as a pack, with SoC from BatEnergyPercent (0x406F). PV-only and AS2 read 0 V and stay silent on the battery stream. Read-only, no control changes. | |
-| `heishamon.lua` | 2026-11-20 | Upstreams 0.8.1 (srcfl/device-drivers#235) med en ändring: valfri `control: false` gör drivrutinen helt läsande (inga kommandon, `DRIVER.controls` tom), så att Home Assistant behåller kurvförskjutningen (#491). Skickad till källan som utkast, ej provad på hårdvara: [srcfl/device-drivers#238](https://github.com/srcfl/device-drivers/pull/238). | |
 
 Drivrutinerna körs av `smartbox/lua_host.py` och används via `smartbox/drivers/ftw_device.py` (`driver: ftw` för
 batteri och solceller i house_config.yaml). Styrning (laddning, urladdning, exportbegränsning) är avstängd för alla
@@ -34,10 +33,10 @@ drivrutiner som inte finns i `FTW_CONTROL_VERIFIED` i ftw_device.py, om inte ins
 Rättningar och förbättringar av drivrutinerna skickas i första hand till källan,
 [srcfl/device-drivers](https://github.com/srcfl/device-drivers), och nya versioner hämtas därifrån.
 
-**English.** The Lua drivers here (93) come from [srcfl/device-drivers](https://github.com/srcfl/device-drivers),
+**English.** The Lua drivers here (91) come from [srcfl/device-drivers](https://github.com/srcfl/device-drivers),
 Copyright 2026 Sourceful Labs AB and contributors, commit `e07d27038e83` (fetched 2026-11-05). They are used and
 distributed under the upstream license, **GNU AGPL-3.0 only**, with the terms and notices in the upstream files that
 are included here unchanged (`UPSTREAM-LICENSE`, `UPSTREAM-NOTICE`, `UPSTREAM-LICENSING.md`,
 `UPSTREAM-THIRD_PARTY_NOTICES.md`). No separate permission from Sourceful exists or is claimed beyond the license.
-Changes from upstream are listed in the table above (`deye-svk.lua`: nil-SoC guard #215, and the #297 guard so a failed Modbus read does not crash `driver_poll`; `heishamon.lua`: upstream 0.8.1 plus an optional `control: false` read-only mode, #491), and fixes
+Changes from upstream are listed in the table above (`deye-svk.lua`: nil-SoC guard #215, and the #297 guard so a failed Modbus read does not crash `driver_poll`), and fixes
 are sent upstream as pull requests.
