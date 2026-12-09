@@ -49,6 +49,10 @@ function toast(t, ms = 2600) { const e = $("#toast"); e.textContent = window.I18
 // Android-appens WebView markerar sig i user-agent (" EnergyWizardAndroid/<version>"): då är appen redan
 // installerad och installationsprompt/-rader ska aldrig visas. Vanlig webbläsare påverkas inte.
 const isNativeApp = () => (navigator.userAgent || "").includes("EnergyWizardAndroid/");
+// Native-läge: Android-appen äger safe-area-insets (status-/navigeringslist) och det enda kugghjulet
+// (menyn i native-topplisten: Inställningar för huset + Appinställningar). ewapp lägger därför inga
+// egna insets och visar inget eget kugghjul. data-native sätts även i index.html före CSS:en.
+if (isNativeApp()) document.documentElement.dataset.native = "1";
 const isStandalone = () => isNativeApp() || window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const needInstall = () => !isStandalone() && LS.get("ew_installed", "") !== "1";
 // Offline/serverfel är inte utloggning: 401 (och 403 vid första hämtningen i load) = login, 5xx/nätverksfel =
@@ -424,6 +428,7 @@ function flowCard() {                    // delad med webbens Översikt (smartbo
 
 // ---- Veckobrevet (2026-11-24, Emil): en liten rad längst ner på Hem; anmälan görs i ett ark så att inget skrivs in i en sida som ritas om ----
 function newsLine() {
+  if (isNativeApp()) return "";   // ingen nyhetsbrevsbanner på Hem i Android-appen (anmälan finns kvar under Nyheter)
   if (ER() !== "owner" || !NEWS || NEWS.status !== "none" || NEWS.dismissed) return "";
   return `<section class="card newsline" data-a="newsopen"><span>Vill du få de senaste nyheterna om EnergyWizard i din inkorg, varje torsdag?</span><b>Anmäl</b><button class="nlx" data-a="newsx" aria-label="Dölj">×</button></section>`;
 }
@@ -702,6 +707,7 @@ let NEWS = null, newsAt = 0;            // veckobrevet: {status: none|pending|co
 function verBadge() {
   const u = UPD && UPD.status, v = (u && u.running) || (S && S.version);
   if (u && u.outdated && u.latest) return `<button class="ver" data-a="update" style="color:var(--warn);background:none;border:0;padding:0;font:inherit;cursor:pointer">⬆️ Ny version ${esc(u.latest)} · tryck här</button>`;
+  if (isNativeApp()) return "";   // ingen versionstext i Android-appen (bara uppdateringsknappen ovan när den behövs)
   if (!v || v === "dev" || v === "local") return "";
   return `<span class="ver">v${esc(v)}${u && u.latest && !u.outdated ? " ✓ senaste" : ""}</span>`;
 }
@@ -728,7 +734,7 @@ function render() {
   // Scrollar sidan (stor text, tscroll) ska omritningen var 5:e sekund inte kasta en tillbaka till toppen
   const _oldPg = document.querySelector(".page"), _keepScroll = _oldPg && _oldPg.dataset.p === page ? _oldPg.scrollTop : 0;
   const _oldDay = document.querySelector(".dayscroll"), _keepDay = _oldDay ? _oldDay.scrollLeft : null;
-  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button></div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${OFFLINE ? `<div class="offlinebar" role="alert"><span><b>Ingen kontakt med servern</b> – visar senast kända data.${lastOkAt ? ` Senast uppdaterad ${new Date(lastOkAt).toTimeString().slice(0, 5)}.` : ""} Data kan vara gammal.</span><button class="mini" id="offretry" type="button">Försök igen</button></div>` : ""}${body}`;
+  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}${isNativeApp() ? "" : `<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button>`}</div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${OFFLINE ? `<div class="offlinebar" role="alert"><span><b>Ingen kontakt med servern</b> – visar senast kända data.${lastOkAt ? ` Senast uppdaterad ${new Date(lastOkAt).toTimeString().slice(0, 5)}.` : ""} Data kan vara gammal.</span><button class="mini" id="offretry" type="button">Försök igen</button></div>` : ""}${body}`;
   const _off = $("#offretry"); if (_off) _off.onclick = () => load();
   let tb = $("#tabs"); if (!tb) { tb = document.createElement("nav"); tb.id = "tabs"; tb.className = "tabs"; document.body.insertBefore(tb, $("#toast")); }
   tb.style.setProperty("--ntabs", tabs.length);
@@ -750,28 +756,18 @@ function overflows(pg) {
   const r = pg.getBoundingClientRect(); if (pg.scrollHeight > pg.clientHeight + 1) return true;
   return [...pg.children].some((k) => k.getBoundingClientRect().bottom > r.bottom + 1 || k.scrollHeight > k.clientHeight + 1) || [...pg.querySelectorAll(".card")].some((k) => k.scrollHeight > k.clientHeight + 1);
 }
-// "Just nu"-grafen får växa till sin naturliga storlek så länge sidan ryms: stegen t1-t5 är grova och lämnade tomt
-// utrymme under (och bredvid, eftersom grafen skalas efter höjden) på högre skärmar.
-function growFlow(pg) {
-  const sv = pg.querySelector(".flowcard svg"); if (!sv || pg.classList.contains("tscroll") || pg.classList.contains("t5")) return;
-  try {
-    const vb = sv.viewBox.baseVal, nat = sv.clientWidth * vb.height / vb.width;
-    let h = sv.getBoundingClientRect().height;
-    while (h + 8 <= nat) {
-      sv.style.maxHeight = (h + 8) + "px";
-      if (overflows(pg)) { sv.style.maxHeight = h + "px"; break; }
-      h += 8;
-    }
-  } catch (e) {}
-}
 function fit() {                                           // krymper innehållet steg för steg tills inget sticker ut eller överlappar (stora typsnitt, små skärmar)
   const pg = document.querySelector(".page"); if (!pg) return;
-  const fsv = pg.querySelector(".flowcard svg"); if (fsv) fsv.style.maxHeight = "";
   const st = pg.scrollTop;                                 // omräkningen får inte nollställa scrollen
   pg.classList.remove("t1", "t2", "t3", "t4", "t5", "tscroll");   // t5 också: annars satt den kvar och dolde "Just nu"-raderna
-  for (let l = 1; l <= 5 && overflows(pg); l++) pg.classList.add("t" + l);     // t5: hemskärmens extra steg för stor text
-  if (overflows(pg)) pg.classList.add("tscroll");          // sista utvägen: scrolla hellre än att kort överlappar eller göms
-  growFlow(pg);
+  if (page === "hem") {
+    // Hem scrollar hellre än att krympa: "Just nu"-flödet behåller full bredd/läsbar höjd och
+    // beslutstexten radbryts hel, i stället för att fit() gömmer rader och letterboxar flödet.
+    if (overflows(pg)) pg.classList.add("tscroll");
+  } else {
+    for (let l = 1; l <= 5 && overflows(pg); l++) pg.classList.add("t" + l);
+    if (overflows(pg)) pg.classList.add("tscroll");        // sista utvägen: scrolla hellre än att kort överlappar eller göms
+  }
   if (st) pg.scrollTop = st;
 }
 window.addEventListener("resize", () => fit());
@@ -1018,6 +1014,8 @@ let NP = null;                                 // notiskategorierna (smartbox/no
 let NL = null;                                 // skickade aviseringar (smartbox/notify_log.py)
 let LG = null, LGL = "";                        // loggen (smartbox/ew_journal.py)
 let LOGREQ = null;                               // #559: väntande begäran om fullständig logg
+// Native-menyns "Inställningar för huset" öppnar samma ark som kugghjulet gjorde i webbläsaren.
+window.__ewOpenHouseSettings = () => { NL = null; settingsSheet(); };
 async function settingsSheet() {
   if (!SET) { try { SET = await api("settings"); } catch (e) { return toast(e.message); } }
   if (!NP && ER() === "owner") { try { NP = (await api("notify-prefs")).categories; } catch (e) { NP = null; } }

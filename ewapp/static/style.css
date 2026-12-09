@@ -218,7 +218,7 @@ html[data-ambient][data-tod=night] body { background: radial-gradient(900px 520p
 .newsline { flex:none; display:flex; align-items:center; gap:10px; padding:9px 12px; font-size:.82rem; color:var(--mut); cursor:pointer; }
 .newsline span { flex:1; min-width:0; } .newsline b { color:var(--acc); font-weight:700; white-space:nowrap; }
 .newsline .nlx { flex:none; border:0; background:transparent; color:var(--mut); font-size:1.2rem; line-height:1; min-width:32px; min-height:32px; cursor:pointer; }
-.ljquick { flex:none; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; } .ljquick .mini { min-height:42px; font-size:.8rem; padding:0 4px; } .ljquick .night { border-color:#a5b4fc; color:#a5b4fc; }
+.ljquick { flex:none; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; } .ljquick .mini { min-height:40px; font-size:.78rem; padding:0 4px; white-space:normal; line-height:1.15; }   /* ljusen: en kompakt rad på Hem */ .ljquick .night { border-color:#a5b4fc; color:#a5b4fc; }
 .page > .seg { flex:none; }
 .planlist { flex:1; display:flex; flex-direction:column; gap:8px; min-height:0; }
 .planhead { font-weight:700; font-size:1rem; line-height:1.3; }
@@ -248,7 +248,6 @@ html[data-ambient][data-tod=night] body { background: radial-gradient(900px 520p
 .page.t1 .hxsum, .page.t1 .plnote, .page.t1 .tile .note { display:none; }
 .page.t2 .plrow .note, .page.t2 .latest { display:none; } .page.t2 .svline h4 { display:none; }
 .page.t3 .ljquick .mini:nth-child(3) { display:none; } .page.t3 .ljquick { grid-template-columns:repeat(3, minmax(0, 1fr)); } .page.t3 .plrow:nth-of-type(n+5) { display:none; }
-.page.t4 .plannow .pnrow:nth-child(n+3) { display:none; }   /* två beslutsrader står kvar (nu + nästa) */
 .page.t4 :not(.planlist) > .plrow:nth-of-type(n+4),
 .page.t4 .planlist > .plrow ~ .plrow ~ .plrow { display:none; }
 .pccard .ewpc{max-width:min(300px,72vw,28dvh)} .pccard .ewpc-strip{margin-top:8px} .pccard .ewpc-legend{margin-top:6px}
@@ -293,15 +292,14 @@ html[data-ambient][data-tod=night] body { background: radial-gradient(900px 520p
 .crbar i { display:block; height:100%; border-radius:99px; background:var(--mut); } .cr.on .crbar i { background:linear-gradient(90deg, var(--acc), var(--acc2)); }
 .cr .crn { font-size:.72rem; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .cr.on .crn { color:var(--acc); }
 /* beslutsraderna: två rader i stället för att klippas mitt i en mening */
-.pnrow > span:last-child { white-space:normal !important; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.3; }
-.page.t3 .pnrow > span:last-child { -webkit-line-clamp:1; }
+.pnrow > span:last-child, .pnrow2 > span:last-child { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:break-word; line-height:1.3; min-width:0; }   /* beslutstexten radbryts hel, klipps aldrig med … */
 .page.t2 .cr .crn { display:none; } .page.t3 .crbar { margin:5px 0 0; }
 .page.t3 .qt .qv { font-size:1.3rem; } .page.t3 .qt { padding:7px 11px 6px; }
 .page.t4 .pccard .ewpc-strip .h { display:none; }
 /* t5 (stor text): mindre klocka och legend, bara två beslutsrader, lägre knappar - innan sidan får scrolla */
 .page.t5 .pccard .ewpc { max-width:min(220px,58vw,20.5dvh); } .page.t5 .pccard .ewsk svg { max-height:15.5vh; }
 .page.t5 .pccard .ewpc-legend, .page.t5 .pccard .ewsk-leg { display:none; }
-.page.t5 .plannow .pnrow:nth-child(n+3) { display:none; } .page.t5 .ljquick .mini { min-height:36px; }
+.page.t5 .ljquick .mini { min-height:36px; }
 .page.t5 .qt .qs { font-size:.68rem; }
 .page.t5 { gap:7px; } .page.t5 .qgrid, .page.t5 .carsrow { gap:7px; } .page.t5 .plannow { padding:8px 12px; gap:4px; }
 .page.t5 .pccard { padding:10px 12px; }
@@ -319,22 +317,18 @@ html[data-glass] .card.qt, html[data-glass] .card.cr { border-color:rgba(255,255
 .flowcard { flex:none; padding:10px 12px 8px; }
 .flowcard .flh { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px; }
 .flowcard .flh b { font-size:.95rem; } .flowcard .flh .note { font-size:.75rem; }
-.flowcard svg { width:100%; height:auto; display:block; max-height:38dvh; }
-.page.t2 .flowcard svg { max-height:30dvh; } .page.t3 .flowcard svg { max-height:29dvh; } .page.t4 .flowcard svg { max-height:23dvh; }
+.flowcard svg { width:100%; height:auto; display:block; }
+/* flödet krymps aldrig av fit(): Hem scrollar i stället (fit() i app.js) */
 .page.t3 .flowcard .flh { display:none; }
-.page.t5 .flowcard { padding:6px 10px 4px; } .page.t5 .flowcard svg { max-height:15dvh; }
+.page.t5 .flowcard { padding:6px 10px 4px; }
 .page.t5 .carsrow .crn { display:none; }
 .page.t5 .pccard .ewsk .pill { display:none; } .page.t5 .pccard .ewsk .t { font-size:1.35rem; }
-.page.t5 .flowcard ~ .plannow .pnrow:nth-child(n+2) { display:none; }   /* med "Just nu" räcker en beslutsrad vid stor text */
-.page.t5 .flowcard svg { max-height:13.5dvh; }
-/* Flödet "Just nu" går före planens storlek när det blir trångt (2026-11-07) */
-.page.t5 .flowcard svg { max-height:19dvh; }
+/* (flödets max-height-tak borttagna: full bredd, Hem scrollar) */
 .page.t4 .pccard .ewsk svg { max-height:16vh; } .page.t5 .pccard .ewsk svg { max-height:11vh; }
 .page.t5 .pccard .ewpc { max-width:min(190px,50vw,17dvh); }
-.page.t5 .flowcard ~ .plannow .pnrow2:nth-child(n+2) { display:none; } .page.t4 .plannow .pnrow2:nth-child(n+3) { display:none; }   /* stor text: planrutan krymper till en beslutsrad i stället för att försvinna - försvann den hela lämnade den 150-270 px tomt längst ner (2026-11-20) */
-.page.t4 .plannow .pnrow > span:nth-child(2), .page.t4 .plannow .pnrow2 > span:last-child, .page.t5 .plannow .pnrow > span:nth-child(2), .page.t5 .plannow .pnrow2 > span:last-child { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-/* Utan planklockan på framsidan (2026-11-08) får "Just nu" mer plats */
-.flowcard svg { max-height:40dvh; }
+/* (beslutstextens line-clamp borttagen: den radbryts hel och Hem scrollar) */
+/* "Just nu" full bredd: höjden följer bredden (SVG:ns proportioner), med ett läsbart golv */
+.flowcard svg { min-height:min(210px, 56vw); max-width:min(100%, 560px); margin-inline:auto; }   /* full bredd på telefon; breddtak (inte höjdtak) på stor skärm så proportionerna behålls */
 
 /* ===== unslop 2026-11 (Emil godkände riktningen 2026-11-13, se docs/ / förhandsvisningen app-hem-forslag.html) =====
    Lugna ytor, en accent, inga gradienter/glöd/glas, inga versaler med spärrning, vikt 500-600. Flödet "Just nu" är
@@ -384,3 +378,10 @@ html:not([data-classic]) .ljquick .night { border-color:var(--line); color:var(-
 
 .srow.climrow { grid-template-columns:38px 44px 1fr 44px 1fr; gap:8px; padding:2px 10px; } .climrow .tm span { font-size:1.05rem; }
 .svline { flex-wrap:wrap; }
+
+/* Native-läge (Android-appen): native äger safe-area-insets (status-/navigeringslist i Compose),
+   så ewapp lägger inga egna - annars dubblas de. Webbläsare/PWA påverkas inte. */
+html[data-native] body { padding-top:0; }
+html[data-native] .tabs { padding-bottom:8px; }
+html[data-native] #toast { bottom:86px; }
+html[data-native] .panel { padding-bottom:18px; }

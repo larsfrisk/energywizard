@@ -1,0 +1,1 @@
+- **Hem scrollar i stället för att krympa.** "Just nu"-flödet visas i full bredd med läsbar höjd och beslutstexten radbryts hel i stället för att klippas. I Android-appen visas varken versionstext eller nyhetsbrevsbanner på Hem, ewapps kugghjul döljs (menyn i appens topplist är enda ingången till hus- och appinställningar) och safe-area-insets läggs bara av appen, inte dubbelt.
