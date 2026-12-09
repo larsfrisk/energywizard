@@ -20,6 +20,7 @@ import settings
 import ev_heating  # temperaturberoende baslast (ev_planning.heating_adjustment)
 import ev_power   # bilens maxeffekt (evs[].max_charge_kw)
 import ev_block   # enkelblock-laddning (evs[].charge_block: single)
+import capacity_tariff  # månadens effekttariff-gräns + nattvikt (#781)
 
 # Lastbalansering – Easee elbilsladdare
 MAX_FUSE_A  = 25    # Huvudsäkring (A)
@@ -459,10 +460,27 @@ def calculate_ev_charge_plan(now, ev_schedule, car_data, cfg):
 
     peak_shaving_enabled = cfg.get("peak_shaving_enabled", True)
     
+    # Månadens effekttariff (#781): main skickar den viktade gränsen och nattvikten i cfg.
+    # När den finns ersätter den bas/hög-gränsen (samma som realtidsvakten i main.py), och
+    # nattviktade timmar (22-06) får högre tillgänglig kW eftersom bara en del räknas.
+    # Saknas/ogiltig gräns eller effektvakten av: exakt befintligt beteende.
+    _cap_limit = cfg.get("capacity_tariff_limit_kw")
+    try:
+        _cap_limit = float(_cap_limit) if _cap_limit is not None else None
+    except (TypeError, ValueError):
+        _cap_limit = None
+    if _cap_limit is not None and not (0 < _cap_limit < float("inf")):
+        _cap_limit = None
+    _cap_night_weight = cfg.get("capacity_tariff_night_weight", 1.0)
+
     def get_slot_limit(ts):
+        if not peak_shaving_enabled:
+            return 99.0
+        if _cap_limit is not None:
+            lim = capacity_tariff.slot_limit_kw(_cap_limit, ts.hour, _cap_night_weight)
+            return lim if lim != float("inf") else 99.0
         is_high = settings.is_high_load_time(ts)
-        lim = power_limit_hog if is_high else power_limit_bas
-        return lim if peak_shaving_enabled else 99.0
+        return power_limit_hog if is_high else power_limit_bas
 
     df_plan['slot_power_limit'] = df_plan['t_slot'].apply(get_slot_limit)
 

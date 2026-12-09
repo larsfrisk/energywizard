@@ -518,6 +518,9 @@ async def api_battery_plan_settings():
             **{k: limits[k] for k in ('normal_max_soc', 'discharge_buffer_soc', 'reserve_soc', 'max_soc')},
             "allow_export": st.get("battery_allow_export", bs.get("allow_export", True)) is not False,
             "support_arbitrage": st.get("battery_support_arbitrage") is True,
+            # Slitage öre/kWh genomströmning (#801): None = standard (cycle_cost per urladdad kWh)
+            "wear_ore_per_kwh": st.get("battery_wear_ore_per_kwh", bs.get("wear_ore_per_kwh")),
+            "wear_default_ore_per_kwh": round(float(bs.get("cycle_cost", 0.30)) * 100),
             "styles": list(battery_plan.PLAN_STYLES), "has_battery": bs.get("control", "av") != "av"}
 
 
@@ -611,6 +614,18 @@ async def api_battery_plan_settings_save(request: Request):
         upd["battery_plan_style"] = body["style"]
     if "allow_export" in body:
         upd["battery_allow_export"] = bool(body["allow_export"])
+    if "wear_ore_per_kwh" in body:
+        v = body["wear_ore_per_kwh"]
+        if v in (None, ""):
+            upd["battery_wear_ore_per_kwh"] = None       # tomt = standardvärdet igen
+        else:
+            try:
+                v = float(str(v).replace(",", "."))
+            except (TypeError, ValueError):
+                return JSONResponse({"detail": "Slitagekostnaden ska vara 0–500 öre/kWh"}, status_code=400)
+            if isinstance(body["wear_ore_per_kwh"], bool) or not 0.0 <= v <= 500.0:
+                return JSONResponse({"detail": "Slitagekostnaden ska vara 0–500 öre/kWh"}, status_code=400)
+            upd["battery_wear_ore_per_kwh"] = v
     if "support_arbitrage" in body:
         if type(body["support_arbitrage"]) is not bool:
             return JSONResponse({"detail": "Ogiltigt värde"}, status_code=400)
