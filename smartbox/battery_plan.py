@@ -538,6 +538,8 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
     src_count = {"solar_ha": 0, "solar_open_meteo": 0, "solar_model": 0, "price_filled": 0, "load_profile": 0, "load_model": 0}   # #389
 
     def solar_at(ts):
+        if settings.get("has_solar") is False:
+            return 0.0          # inga solceller: planen får ingen påhittad solel (#734)
         import ha_solar_forecast
         if pv_forecast is not None:
             external = ha_solar_forecast.average_w(pv_forecast.get("periods", []), ts, ts+timedelta(minutes=15))
