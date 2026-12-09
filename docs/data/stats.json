@@ -1,22 +1,22 @@
 {
-  "generated_at": "2026-12-08T04:20:19.604999Z",
+  "generated_at": "2026-12-09T04:20:19.056628Z",
   "since": "2026-03-25",
-  "days_covered": 252,
-  "total_kwh_bought": 8147.0,
-  "price_timing_saved_kr": 1444.0,
+  "days_covered": 253,
+  "total_kwh_bought": 8207.0,
+  "price_timing_saved_kr": 1491.0,
   "price_timing_pct_cheaper": 12.0,
   "method": "household_profile_incl_vat",
   "solar": {
-    "value_kr": 2815.0,
-    "kwh": 2074.0
+    "value_kr": 2830.0,
+    "kwh": 2079.0
   },
   "solar_flexible_load": {
     "ev_kwh": 287.0,
     "spa_kwh": 47.0,
-    "value_kr": 211.0
+    "value_kr": 212.0
   },
-  "total_saved_kr": 4259.0,
-  "saved_kr_per_year_avg": 6169.0,
+  "total_saved_kr": 4321.0,
+  "saved_kr_per_year_avg": 6234.0,
   "heating": {
     "generated_at": "2026-12-06T17:37:06.545472+00:00",
     "days_used": 29,
@@ -74,8 +74,8 @@
     },
     {
       "month": "2026-12",
-      "timing_kr": 149.0,
-      "solar_kr": 96.0
+      "timing_kr": 195.0,
+      "solar_kr": 111.0
     }
   ]
 }
