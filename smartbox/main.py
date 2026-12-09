@@ -34,6 +34,7 @@ def _heat_horizon(now, dyn_limit):
 import homeassistant    # Hämtar data från Home Assistant (temperaturer + Easee-laddare)
 import notifier         # Skickar push-notiser till Emil
 import energy_balance   # Husets energibalans (solgolv ur exporten, rimlig batterieffekt)
+import solar_net        # #787: nätnetto tillskrivet solen (batteriexport är inte solöverskott)
 import telemetry        # Strikt opt-in: fel + aktiva drivrutinkategorier, se telemetry.py
 from urllib.parse import urlsplit, urlunsplit
 import decisions        # Besluts- och styrlogik för pump och radiatorer
@@ -2320,7 +2321,14 @@ while True:
                           f"betyda laddar (annars battery.power_invert: true) och enheten W eller kW.", flush=True)
                     last_house_neg_warn = now
                 house_consumption_w = 0.0
-            grid_import_w = max(0, avg_net) 
+            grid_import_w = max(0, avg_net)
+            # #787: nettot solgrenarna ska se. Säljer batteriet exporterar huset, men det är
+            # inte solöverskott - urladdningen dras bort (solar_net.py). _bat_w är redan
+            # rimlighetsfiltrerad ovan (+ = laddar), solar_prod_w verklig produktion.
+            # Verkliga nätet (avg_net) skickas separat som grid_net_w till gpm:s PI-reglering
+            # och används oförändrat överallt där export/import i sig är det som räknas
+            # (batteristyrning, husförbrukning, loggning).
+            solar_net_w = solar_net.solar_attributed_net(avg_net, _bat_w, solar_prod_w)
             
             pi_p_term, pi_i_term = 0.0, 0.0
             if current_chosen_temp is not None and indoor_temp is not None:
@@ -2593,7 +2601,7 @@ while True:
             # ============================================================
             gpm_state = {
                 'now': now, 'current_price': current_price, 'all_prices': all_prices,
-                'pv_power_w': solar_now, 'avg_net_w': avg_net,
+                'pv_power_w': solar_now, 'avg_net_w': solar_net_w, 'grid_net_w': avg_net,  # #787
                 'predicted_base_load_kw': dynamic_predicted_base_load_kw,
                 'consumed_kwh_this_hour': float(consumed_kwh_this_hour),
                 'predicted_cooling_rate': predicted_cooling_rate,
@@ -2670,7 +2678,7 @@ while True:
             _hw_manual = (all_overrides.get("hotwater", "auto") != "auto"
                           or all_overrides.get("pump_smart_mode", "auto") == "manual")
             _hw_hygiene = bool(days_since_leg >= leg_max_days or (days_since_leg >= leg_max_days - 2
-                and ((current_price is not None and current_price < 0) or avg_net < -2000)))
+                and ((current_price is not None and current_price < 0) or solar_net_w < -2000)))
             _hw_selected = hot_water_runtime.selected(house_cfg)
             if gpm_actions.get("heat_ml_rate") is not None:          # ML-börvärdet: nivårättning mot verkligt utfall
                 _heat_bias.update(now, indoor_temp, gpm_actions["heat_ml_rate"])
@@ -2678,7 +2686,7 @@ while True:
                 _hot_water_monitor.submit(house_cfg, pump_data, now=now.timestamp(), shadow=shadow.active(),
                     manual=all_overrides.get("hotwater", "auto") != "auto", away=bool(away_mode_enabled),
                     hygiene=days_since_leg >= leg_max_days or (days_since_leg >= leg_max_days - 2
-                        and ((current_price is not None and current_price < 0) or avg_net < -2000)))
+                        and ((current_price is not None and current_price < 0) or solar_net_w < -2000)))
             try:
                 _persist_solar_state(getattr(gpm_engine, 'ev_solar_charge_active', False), getattr(gpm_engine, 'ev_solar_target_amps', 0), getattr(gpm_engine, 'ev_solar_target_phases', 0), now)
             except Exception as _e:
@@ -2787,7 +2795,7 @@ while True:
                         "fuse_excess_a": fuse_model.check(_fuse_cfg["fuse_a"], _fuse_cfg["margin_a"])[1] if fuse_model.is_fresh() else 0,
                         "peak_reached": bool(cfg.get("peak_shaving_enabled", True)) and float(consumed_kwh_this_hour) >= float(allowed_kwh_now),
                         "ev_charging_grid": _ev_on and not _ev_sol, "ev_solar_active": _ev_on and _ev_sol,
-                        "solar_yield_to": _solar_yield(gpm_actions, avg_net, battery_state.get("power_w")),     # #430
+                        "solar_yield_to": _solar_yield(gpm_actions, solar_net_w, battery_state.get("power_w")),     # #430
                         "prices_rest_of_day": (all_prices or [])[_q:],
                         "planned_action": (_bplan or {}).get("action_now"), "plan_saving_kr": (_bplan or {}).get("saving_kr"),
                         "planned_power_w": (_bplan or {}).get("power_now_w"),
@@ -3508,7 +3516,7 @@ while True:
                 try:
                     _eh_price = nordpool.planning_buy_price(current_price, now) if current_price is not None else None
                     electric_heat_run = _electric_heat.tick(
-                        now, _eh_price, dynamic_limit, (strategy or {}).get("hysteresis", 0.10), avg_net,
+                        now, _eh_price, dynamic_limit, (strategy or {}).get("hysteresis", 0.10), solar_net_w,
                         is_summer_now, away_mode_enabled, bool(strategy and strategy.get("price_fallback")),
                         lambda entity: homeassistant._get_numeric_attribute(entity, "temperature"),
                         homeassistant.set_climate_temperature, shadow.record, shadow.active())

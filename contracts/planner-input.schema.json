@@ -57,7 +57,16 @@
     "null"
    ],
    "x-evidence": "golden",
-   "description": "Medelvärde nätflöde, W. Negativt = export.",
+   "description": "Nätflöde tillskrivet solen, W (#787). Negativt = solöverskott; batteriexport är bortdragen.",
+   "x-covered-by-scenarios": true
+  },
+  "grid_net_w": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "golden",
+   "description": "Verkligt nätflöde, W. Negativt = export. PI-regleringen vid minuspris arbetar mot det.",
    "x-covered-by-scenarios": true
   },
   "pv_power_w": {

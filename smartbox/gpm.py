@@ -435,7 +435,14 @@ class GlobalPriorityManager:
         # blir negativ → maxa nätuttag + strypa solen (importera allt → max betalning).
         paid_to_import = price is not None and nordpool.full_buy_cost(price, now) < 0
         pv_power = state.get('pv_power_w', 0.0)
+        # #787: avg_net_w är soltillskrivet (solar_net.py) - batteriexport räknas inte som
+        # solöverskott, så alla solgrenar nedan läser det. grid_net_w är verkliga nätnettot,
+        # för det som reglerar exporten i sig (PI:n vid minuspris). Saknas det (gamla state)
+        # är de samma sak, som förut.
         avg_net = state.get('avg_net_w', 0.0)
+        grid_net = state.get('grid_net_w', avg_net)
+        if grid_net is None:
+            grid_net = avg_net
         
         dyn_limit = state.get('dynamic_limit', 99.0)
         hysteresis = state.get('hysteresis', 0.10)
@@ -776,9 +783,11 @@ class GlobalPriorityManager:
             # --- AI: Auto-Tuning av PI-parametrar ---
             self.kp, self.ki = learning.get_optimal_pi_params()
             
-            # PI-regulator för att hålla nettoexporten på 0 W
+            # PI-regulator för att hålla nettoexporten på 0 W. #787: mot verkliga nätet
+            # (grid_net), inte soltillskrivna avg_net - exporten ska strypas oavsett om
+            # den kommer från solen eller batteriet.
             setpoint = 0.0
-            error = setpoint - avg_net
+            error = setpoint - grid_net
 
             # Beräkna dt (tidsskillnad sedan senaste körning, antar 60s första gången)
             dt = (now - self.last_pi_time).total_seconds() if self.last_pi_time is not None else 60.0
@@ -801,7 +810,7 @@ class GlobalPriorityManager:
             new_limit = int(max(0, min(100, new_limit)))
 
             actions["solar_limit_pct"] = new_limit
-            actions["log"].append(f"☀️ Prio 2 (SOL-PI): Minuspris. Netto: {avg_net:.0f}W. Fel: {error:.0f}. Justering: {-adjustment_pct:.2f}%. Ny gräns: {new_limit}%.")
+            actions["log"].append(f"☀️ Prio 2 (SOL-PI): Minuspris. Netto: {grid_net:.0f}W. Fel: {error:.0f}. Justering: {-adjustment_pct:.2f}%. Ny gräns: {new_limit}%.")
         elif solar_auto:
             # Återställ PI-regulatorn och gränsen när det inte är minuspris
             self.pi_integral_error = 0.0
