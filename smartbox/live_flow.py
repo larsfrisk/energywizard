@@ -70,7 +70,9 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
                     "active": bool(active), "detail": detail, "page": page, "role": role})
 
     pv = _f(r.get("pv_power_w"))
-    add("sol", "Sol", "☀️", pv or 0.0, (pv or 0) > 50, f"{(pv or 0) / 1000:.1f} kW", "solceller", "source")
+    # #800: saknad solgivare är okänd produktion (–), inte 0 W.
+    add("sol", "Sol", "☀️", pv, (pv or 0) > 50,
+        "–" if pv is None else f"{pv / 1000:.1f} kW", "solceller", "source")
 
     net = _f(r.get("net_power"))
     if net is None:
@@ -80,9 +82,10 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
             (f"Säljer {-net / 1000:.1f} kW" if net < -50 else f"Köper {net / 1000:.1f} kW"), "elforbrukning", "grid")
 
     house = _f(r.get("house_consumption_w"))
-    if house is None and net is not None:
-        house = net + (pv or 0.0) - (_f(r.get("battery_power_w")) or 0.0)
-    add("hus", "Hemmet", "🏠", house, True, f"{(house or 0) / 1000:.1f} kW", "oversikt", "hub")
+    if house is None and net is not None and pv is not None and _f(r.get("battery_power_w")) is not None:
+        house = net + pv - _f(r.get("battery_power_w"))
+    add("hus", "Hemmet", "🏠", house, True,
+        "–" if house is None else f"{house / 1000:.1f} kW", "oversikt", "hub")
 
     bat = _f(r.get("battery_power_w"))
     if bat is not None:
@@ -137,8 +140,8 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
 
     spa_t = _f(r.get("spa_temp"))
     if has_spa is not False and (spa_t is not None or r.get("spa_power_w") is not None):
-        spa_w = _f(r.get("spa_power_w")) or 0.0
-        on = bool(r.get("spa_heater_running")) or spa_w > 500
+        spa_w = _f(r.get("spa_power_w"))
+        on = bool(r.get("spa_heater_running")) or (spa_w or 0) > 500
         add("spabad", "Spabad", "🛁", spa_w, on, (f"{spa_t:.1f} °C" if spa_t is not None else "–") + (" · värms" if on else ""), "spabad")
 
     car_list = cars if cars is not None else [("laddbox_1", "Laddbox 1", "ev_power_kw"), ("laddbox_2", "Laddbox 2", "ev_carport_power_kw")]
@@ -149,10 +152,12 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
         soc = _f(r.get(soc_col)) if soc_col else None
         if kw is None and soc is None:
             continue
-        kw = (kw or 0.0) / 1000.0 if (kw or 0) > 100 else (kw or 0.0)       # vissa rader loggade W
-        add(f"ev_{car}", car_name, "🚗", kw * 1000.0, kw > 0.05,
-            (f"Laddar {kw:.1f} kW" if kw > 0.05 else "Laddar inte") + (f" · {soc:.0f} %" if soc is not None else ""), "elbil")
-        if kw > 0.05 and car in (manual_cars or ()):
+        # Saknad laddboxeffekt med känd SOC (#800): okänd effekt, inte "laddar inte".
+        kw = None if kw is None else kw / 1000.0 if kw > 100 else kw       # vissa rader loggade W
+        add(f"ev_{car}", car_name, "🚗", None if kw is None else kw * 1000.0, (kw or 0) > 0.05,
+            ("–" if kw is None else f"Laddar {kw:.1f} kW" if kw > 0.05 else "Laddar inte")
+            + (f" · {soc:.0f} %" if soc is not None else ""), "elbil")
+        if (kw or 0) > 0.05 and car in (manual_cars or ()):
             out[-1]["manual"] = True                    # servern märker bara en bil som faktiskt laddar (appen även när den väntar)
 
     why = {}

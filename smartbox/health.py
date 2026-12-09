@@ -76,7 +76,10 @@ class MeterFreeze:
         self.since = None
 
     def frozen(self, net_w, phase_currents, now_s):
-        sig = (round(float(net_w or 0), 1),) + tuple(round(float(x or 0), 1) for x in phase_currents)
+        if net_w is None:      # saknad läsning är inte ett fryst 0-värde (#800)
+            self.sig, self.since = None, None
+            return False
+        sig = (round(float(net_w), 1),) + tuple(round(float(x or 0), 1) for x in phase_currents)
         if sig != self.sig:
             self.sig, self.since = sig, now_s
             return False
@@ -97,9 +100,10 @@ def load_check(total_w, known_w, net_w, phase_currents, pv_frozen=False, volt=23
     """
     gross = sum(max(0.0, (a or 0.0)) for a in phase_currents) * volt
     grid_lb = max(0.0, gross - known_w)
-    pv_based = max(0.0, total_w - known_w) if net_w > 0 else 0.0
+    # Okänt nät (#800): ingen pv-baserad siffra och ingen notis - fasgränsen står kvar som data.
+    pv_based = max(0.0, total_w - known_w) if (net_w is not None and net_w > 0) else 0.0
     unexplained = grid_lb if pv_frozen else pv_based
     # Under en aktiv varmvattenkörning kan restlasten innehålla omätt värmeeffekt.
-    alert = (unexplained > 2000.0 and net_w > 0 and grid_lb >= 1000.0
+    alert = (unexplained > 2000.0 and net_w is not None and net_w > 0 and grid_lb >= 1000.0
              and not meter_frozen and not hot_water_expected)
     return {"gross_import_w": gross, "grid_lb_w": grid_lb, "pv_based_w": pv_based, "unexplained_w": unexplained, "alert": alert, "meter_frozen": bool(meter_frozen)}

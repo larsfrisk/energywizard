@@ -1,32 +1,62 @@
-"""Små, testbara regler för husets energibalans (sol + nät = hus + batteri)."""
+"""Små, testbara regler för husets energibalans (sol + nät = hus + batteri).
+
+Läsningsinvarianten (#800): saknat/implausibelt är None, aldrig 0. En
+komponent som inte finns i installationen är däremot verkligen 0 - det
+avgör anroparen (main.py känner HAS_SOLAR/HAS_BATTERY) innan den räknar.
+"""
+import reading
 
 
-def plausible_battery_w(power_w, max_power_w=None) -> float:
-    """Batteriets effekt (+ = laddar), eller 0 om givaren är orimlig: mer än 1,5 × batteriets max (minst 10 kW).
-    #139: en givare i kWh eller växelriktarens totala effekt gav 18,2 kW "urladdning"."""
-    if not isinstance(power_w, (int, float)) or power_w != power_w:
-        return 0.0
+def plausible_battery_w(power_w, max_power_w=None):
+    """Batteriets effekt (+ = laddar), eller None om den saknas eller givaren är orimlig:
+    mer än 1,5 × batteriets max (minst 10 kW). #139: en givare i kWh eller växelriktarens
+    totala effekt gav 18,2 kW "urladdning". Förut blev det 0, vilket husförbrukningen och
+    solkorrigeringen sedan läste som ett stillastående batteri (#800)."""
     limit = max(float(max_power_w or 0), 10000.0) * 1.5
-    return 0.0 if abs(power_w) > limit else float(power_w)
+    return reading.power_w(power_w, "batteriets effektgivare", lo=-limit, hi=limit)
 
 
-def pv_floor_from_export(raw_pv_w, grid_net_w, battery_w) -> float:
+def pv_floor_from_export(raw_pv_w, grid_net_w, battery_w):
     """Solproduktionen kan aldrig vara mindre än den export solen står för (fryst solgivare, t.ex. SolarEdge).
     grid_net_w: + = köper, - = säljer. battery_w: + = laddar. Ett batteri som laddar ur och säljer står för en del av
-    exporten, och den delen är inte sol (#175: 7,7 kW "sol" i mörker när batteriet sålde 7,7 kW)."""
-    raw = raw_pv_w or 0.0
-    export_from_sun = max(0.0, -(grid_net_w or 0.0) - max(0.0, -(battery_w or 0.0)))
-    return max(raw, export_from_sun)
+    exporten, och den delen är inte sol (#175: 7,7 kW "sol" i mörker när batteriet sålde 7,7 kW).
+    Saknad solgivare (None) med känd export ger exportgolvet som undre gräns; saknas både
+    solgivare och nätmätare är produktionen okänd (None), inte 0 (#800). Okänt batteri
+    (None) ger ingen korrigering alls: exporten kan vara batteriets, och att gissa sol
+    vore #175 igen. Batteri som inte finns skickas in som 0 av anroparen."""
+    if grid_net_w is None or battery_w is None:
+        return raw_pv_w
+    export_from_sun = max(0.0, -grid_net_w - max(0.0, -battery_w))
+    if raw_pv_w is None:
+        return export_from_sun if export_from_sun > 0 else None
+    return max(raw_pv_w, export_from_sun)
+
+
+def house_consumption_w(solar_w, grid_net_w, battery_w):
+    """Husets förbrukning = sol + nät - batteri (+ = laddar). None om någon del är okänd
+    eller summan är implausibel (kraftigt negativ = fel tecken/enhet hos någon givare,
+    #139) - förut visades/loggades 0 W, som grafer och ekonomi läste som verkligt (#800).
+    Delar som inte finns i installationen skickas in som 0 av anroparen."""
+    if solar_w is None or grid_net_w is None or battery_w is None:
+        return None
+    total = solar_w + grid_net_w - battery_w
+    if total < -300:
+        return reading.plausible(total, name="husets förbrukning (sol + nät - batteri)",
+                                  lo=-300.0, hi=150_000.0, unit="W")
+    return total
 
 
 def pump_el_w(pump_data: dict | None, estimate_w) -> float:
     """Värmepumpens eleffekt (W) för lastnedbrytningen och COP: uppmätt (compressor_power_w, t.ex. NIBE lokal
     register 1048 eller HeishaMon) när drivrutinen ger den, annars uppskattad ur framledningen när kompressorn går.
-    #178: kurvan gav 2192 W när pumpen mätte 437 W (24 Hz), så "Oförklarat" blev för litet."""
+    #178: kurvan gav 2192 W när pumpen mätte 437 W (24 Hz), så "Oförklarat" blev för litet.
+    Implausibel uppmätt effekt loggas och ignoreras (#800) i stället för att tyst falla
+    tillbaka - men kurvan är fortfarande bättre än ingenting när kompressorn går."""
     p = pump_data or {}
-    measured = p.get("compressor_power_w")
-    if isinstance(measured, (int, float)) and measured == measured and 0 <= measured < 30000:
-        return float(measured)
+    measured = reading.power_w(p.get("compressor_power_w"), "värmepumpens effektgivare",
+                               lo=0.0, hi=30_000.0)
+    if measured is not None:
+        return measured
     if p.get("compressor_running") in (1, True):
         return float(estimate_w(p.get("forward_temp")))
     return 0.0

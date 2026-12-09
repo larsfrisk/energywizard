@@ -26,7 +26,7 @@ def test_batteriexport_utan_sol_ar_inget_soloverskott():
 
 def test_ren_solexport_oforandrad():
     assert san(-5000, 0, 7000) == -5000      # batteriet stilla
-    assert san(-5000, None, 7000) == -5000   # okänd batterieffekt: som förut
+    assert san(-5000, None, 7000) is None    # okänd batterieffekt vid export: okänt överskott (#800)
 
 
 def test_import_oforandrad():
@@ -52,9 +52,9 @@ def test_okand_pv_takar_inte():
 
 
 def test_skräpvarden():
-    assert san(None, -3000, 1000) == 0.0
-    assert san(float("nan"), -3000, 1000) == 0.0
-    assert san(-5000, float("nan"), 1000) == -5000   # okänt batteri: som förut
+    assert san(None, -3000, 1000) is None        # saknad nätmätare är inte 0 W (#800)
+    assert san(float("nan"), -3000, 1000) is None
+    assert san(-5000, float("nan"), 1000) is None   # okänt batteri vid export: okänt överskott
     assert san(-5000, -3000, float("nan")) == -2000  # okänd pv: inget tak
 
 

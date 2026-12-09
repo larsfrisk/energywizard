@@ -150,7 +150,9 @@ def decide(s, cfg, supported=frozenset({"auto"})):
                     reason += f" (batteriet saknar läget '{intent}' - kör '{cand}')"
                 return {"intent": cand, "power_w": power if cand == intent else None, "rule": rule, "reason": reason}
 
-    if soc is None or not s.get("meter_fresh", True):
+    # #800: avg_net_w=None är en misslyckad mätarläsning, inte 0 W - samma säkra
+    # läge som stale. Saknad nyckel (äldre anropare/tester) är som förut.
+    if soc is None or not s.get("meter_fresh", True) or ("avg_net_w" in s and s["avg_net_w"] is None):
         return out("auto", "stale", "Säkerhet: batteriet eller elmätaren svarar inte - växelriktaren styr själv.")
     if s.get("fuse_state") in ("trip", "overload") and above_reserve:
         # Bara överskottet (FTW-lärdom): full urladdning trycker ner nätet långt under gränsen

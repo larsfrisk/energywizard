@@ -434,15 +434,22 @@ class GlobalPriorityManager:
         # köpkostnaden (nordpool.full_buy_cost - moms+nätavgift+skatt, källoberoende formel)
         # blir negativ → maxa nätuttag + strypa solen (importera allt → max betalning).
         paid_to_import = price is not None and nordpool.full_buy_cost(price, now) < 0
-        pv_power = state.get('pv_power_w', 0.0)
+        pv_power = state.get('pv_power_w') or 0.0   # okänd solprognos (#800): ingen solboost antas
         # #787: avg_net_w är soltillskrivet (solar_net.py) - batteriexport räknas inte som
         # solöverskott, så alla solgrenar nedan läser det. grid_net_w är verkliga nätnettot,
         # för det som reglerar exporten i sig (PI:n vid minuspris). Saknas det (gamla state)
         # är de samma sak, som förut.
-        avg_net = state.get('avg_net_w', 0.0)
-        grid_net = state.get('grid_net_w', avg_net)
-        if grid_net is None:
-            grid_net = avg_net
+        # #800: avg_net_w=None betyder att elmätaren inte svarade - okänt, inte 0 W.
+        # Solgrenarna nedan läser avg_net < tröskel som överskott; med okänt nät ska
+        # ingen av dem starta, effektlarmet inte slå och PI:n inte reglera. Lokalt
+        # räknas med 0 för aritmetikens skull, men varje beslut som skulle läsa 0
+        # som ett verkligt värde grindas av net_known/grid_known.
+        _avg_net_raw = state.get('avg_net_w', 0.0)
+        net_known = isinstance(_avg_net_raw, (int, float)) and _avg_net_raw == _avg_net_raw
+        avg_net = float(_avg_net_raw) if net_known else 0.0
+        _grid_raw = state.get('grid_net_w', _avg_net_raw)
+        grid_known = isinstance(_grid_raw, (int, float)) and _grid_raw == _grid_raw
+        grid_net = float(_grid_raw) if grid_known else avg_net
         
         dyn_limit = state.get('dynamic_limit', 99.0)
         hysteresis = state.get('hysteresis', 0.10)
@@ -515,16 +522,18 @@ class GlobalPriorityManager:
                         f"i stället för {save_t:.1f} °C. Timpriserna för schemat är desamma.")
             actions["log"].append(f"🔴 Grundläge: Dyr el ({_pt} >= {dyn_limit + hysteresis:.2f} {symbol}). Värmepump styrs ner till sparläge.{note}")
 
-        self.avg_net_history.append(avg_net)
-        if len(self.avg_net_history) > 5:
-            self.avg_net_history.pop(0)
-        rolling_avg_net = sum(self.avg_net_history) / len(self.avg_net_history)
+        if net_known:      # okända minuter hör inte hemma i rullande medelvärdet (#800)
+            self.avg_net_history.append(avg_net)
+            if len(self.avg_net_history) > 5:
+                self.avg_net_history.pop(0)
+        rolling_avg_net = (sum(self.avg_net_history) / len(self.avg_net_history)
+                           if self.avg_net_history else avg_net)
 
         # --- 15-minuterslarm för hög nettoeffekt (bara relevant MED effekttariff) ---
         current_target_limit = state.get('current_target_limit', 10.0)
         power_limit_w = current_target_limit * 1000.0
 
-        if state.get('peak_shaving_enabled', True) and avg_net > power_limit_w:
+        if net_known and state.get('peak_shaving_enabled', True) and avg_net > power_limit_w:
             if self.high_load_start_time is None:
                 self.high_load_start_time = now
                 self.high_load_notified = False
@@ -578,7 +587,7 @@ class GlobalPriorityManager:
         s_order = solar_order.normalize(state.get('solar_order'))
         # Bara en egen ordning styr. Standard (ingen inställning) = det inbyggda beteendet, oförändrat.
         s_custom = bool(state.get('solar_order')) and s_order != solar_order.DEFAULT
-        surplus_w = max(0.0, -avg_net)
+        surplus_w = max(0.0, -avg_net) if net_known else 0.0
         _spa_t = state.get('spa_temp')
         _spa_mx = state.get('spa_max_temp', 40.0)
         _spa_w = state.get('spa_measured_w') if (state.get('spa_measured_w') or 0) > 1000 else 3000.0
@@ -779,7 +788,7 @@ class GlobalPriorityManager:
         # --- Prio 2: SOLCELLSOPTIMERING (PI-Regulator) ---
         current_solar_limit_pct = state.get('current_solar_limit_pct')
         solar_auto = state.get('solar_auto_export', True)     # Solceller -> Automatisk exportstyrning (av = användaren styr)
-        if price < 0 and solar_auto:
+        if price < 0 and solar_auto and grid_known:   # ingen PI-reglering mot okänt nät (#800)
             # --- AI: Auto-Tuning av PI-parametrar ---
             self.kp, self.ki = learning.get_optimal_pi_params()
             
@@ -811,8 +820,15 @@ class GlobalPriorityManager:
 
             actions["solar_limit_pct"] = new_limit
             actions["log"].append(f"☀️ Prio 2 (SOL-PI): Minuspris. Netto: {grid_net:.0f}W. Fel: {error:.0f}. Justering: {-adjustment_pct:.2f}%. Ny gräns: {new_limit}%.")
-        elif solar_auto:
-            # Återställ PI-regulatorn och gränsen när det inte är minuspris
+        elif price < 0 and solar_auto and not grid_known:
+            # Okänt nät (#800): behåll nuvarande gräns. actions default är 100, och
+            # main skriver den - det skulle släppa strypningen mitt i minuspris.
+            if current_solar_limit_pct is not None:
+                actions["solar_limit_pct"] = current_solar_limit_pct
+            actions["log"].append("☀️ Prio 2 (SOL-PI): Minuspris men elmätaren svarar inte - solgränsen lämnas orörd.")
+        elif solar_auto and price >= 0:
+            # Återställ PI-regulatorn och gränsen när det inte är minuspris.
+            # Minuspris med okänt nät (#800) lämnar gränsen orörd i stället för att släppa den.
             self.pi_integral_error = 0.0
             self.last_pi_time = None
             if current_solar_limit_pct is not None and current_solar_limit_pct < 100:
@@ -977,7 +993,7 @@ class GlobalPriorityManager:
         # FIX #34: Använd en liten marginal (>300W) i stället för >0 så att mätbrus/svag baslast
         # inte räknas som "köper el". Undanta dessutom rent solöverskott (Prio 3.5 sol-laddning),
         # analogt med peak shaving-undantaget längre ned – då ska spabadet inte blockeras i onödan.
-        buying_electricity = avg_net > 300
+        buying_electricity = net_known and avg_net > 300
         ev_is_solar_only = getattr(self, 'ev_solar_charge_active', False) and avg_net <= 300
         is_away = state.get('away_mode_active', False)
 

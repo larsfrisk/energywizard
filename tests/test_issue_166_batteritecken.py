@@ -67,6 +67,15 @@ def test_orimlig_batterieffekt_ar_fel_givare_inte_fel_tecken():
 
 
 def test_motorn_raknar_inte_in_orimlig_batterieffekt():
-    from pathlib import Path
+    # #800: orimlig batterieffekt är okänd (None), aldrig 0 W stillastående batteri,
+    # och husförbrukningen blir då också okänd i stället för påhittad.
+    import energy_balance
+    assert energy_balance.plausible_battery_w(18200, None) is None
+    assert energy_balance.plausible_battery_w(-18200, None) is None
+    assert energy_balance.plausible_battery_w(1000, None) == 1000
+    assert energy_balance.house_consumption_w(200, 400, None) is None
+    assert energy_balance.house_consumption_w(200, 400, 1000) is None   # -400: implausibelt, inte 0
+    assert energy_balance.house_consumption_w(200, 1400, 1000) == 600
     src = (Path(__file__).resolve().parent.parent / "smartbox" / "main.py").read_text(encoding="utf-8")
-    assert "_bat_max = max(" in src and "house_consumption_w = solar_prod_w + avg_net - _bat_w" in src
+    assert "energy_balance.plausible_battery_w(" in src
+    assert "house_consumption_w = energy_balance.house_consumption_w(solar_prod_w, avg_net, _bat_w)" in src

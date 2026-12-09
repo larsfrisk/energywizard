@@ -74,7 +74,7 @@ def load(conn, now=None):
         t = ts if ts.tzinfo else ts.replace(tzinfo=SWE)
         t = t.astimezone(SWE)
         external = ha_solar_forecast.hourly_w(t)
-        hourly[t] = external if external is not None else weather.get_smart_solar_w(float(cloud or 0.0), t, profile, use_external=False)
+        hourly[t] = external if external is not None else weather.get_smart_solar_w(float(cloud) if cloud is not None else None, t, profile, use_external=False)
     # External forecasts remain useful during a weather-provider outage.
     for i in range(72):
         t = day0 + timedelta(hours=i)
