@@ -1,0 +1,1 @@
+- **"Sol producerar 113 W" i mörkret är borta.** Golvet som höjer solproduktionen till minst nätexporten (för fryst solgivare) gäller nu bara när solen är uppe. En liten export på natten (mätbrus, eller ett medelvärde som släpar efter när batteriet nyss slutat ladda ur) visades annars som sol i översikten och lastnedbrytningen.

@@ -1952,7 +1952,11 @@ while True:
                 _raw_pv = solar_data.get('pv_power_w') or 0
                 _bat_pre = energy_balance.plausible_battery_w(_battery_early.get("power_w"),
                                                               getattr(battery_driver, "max_power_w", None))
-                _pv_floor = energy_balance.pv_floor_from_export(_raw_pv, avg_net, _bat_pre)
+                try:
+                    _sun_up = weather.estimate_solar_w(0.0, now) > 0       # soluppgång-solnedgång: ingen sol finns i mörkret
+                except Exception:
+                    _sun_up = True
+                _pv_floor = energy_balance.pv_floor_from_export(_raw_pv, avg_net, _bat_pre, _sun_up)
                 if _raw_pv < _pv_floor:
                     solar_data['pv_power_w'] = _pv_floor
             solar_prod_w = (solar_data.get('pv_power_w') or 0) if solar_data else 0  # pv kan vara None → 0

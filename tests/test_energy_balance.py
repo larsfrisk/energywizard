@@ -31,3 +31,10 @@ def test_uppmatt_pumpeffekt_gar_fore_kurvan():
     assert eb.pump_el_w({"compressor_running": 0, "compressor_power_w": 25}, est) == 25     # mätt vila räknas
     assert eb.pump_el_w({"compressor_running": 1, "compressor_power_w": float("nan")}, est) == 2192
     assert eb.pump_el_w(None, est) == 0
+
+
+def test_pv_golvet_galler_inte_i_morkret():
+    """2026-12-09 19:10: export 113 W med 0 W sol och 0 W batteri blev "Sol producerar 113 W" i mörkret."""
+    assert eb.pv_floor_from_export(0, -113, 0, sun_up=False) == 0
+    assert eb.pv_floor_from_export(0, -113, 0, sun_up=True) == 113      # dagtid som förut (fryst givare)
+    assert eb.pv_floor_from_export(5876, -7000, 0, sun_up=False) == 5876   # rå givare orörd
