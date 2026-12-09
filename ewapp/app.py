@@ -20,9 +20,23 @@ except ImportError:                   # äldre smartbox/ på värden: mobil-API:
     device_tokens = qr_svg = widget_summary = None
 from webauth import session_key
 from local_sql import local_sql
+try:
+    from local_sql import installation_timezone
+except ImportError:                   # äldre smartbox/ på värden: svensk tid som förut
+    installation_timezone = None
 import timed_override   # #397: varmvatten "Till" med tid
 
-TZ = ZoneInfo("Europe/Stockholm")
+def tz():
+    """Installationens tidszon (elprisområdets, via installation_timezone ur local_sql-modulen) - läses vid
+    varje anrop, så ett byte i inställningarna slår igenom utan omstart. Svensk tid som reserv."""
+    if installation_timezone is not None:
+        try:
+            return installation_timezone()
+        except Exception:
+            pass
+    return ZoneInfo("Europe/Stockholm")
+
+
 try:
     import ew_settings
 except ImportError:                   # äldre smartbox/ på värden: bara DASHBOARD_PASSWORD, som förut
@@ -487,10 +501,10 @@ async def car_guest(car: str, request: Request):
             hh = dt.datetime.strptime(str(b["until"]), "%H:%M").time()
         except ValueError:
             raise HTTPException(400, "Ogiltig tid")
-        now = dt.datetime.now(TZ)
-        u = dt.datetime.combine(now.date(), hh, tzinfo=TZ)
+        now = dt.datetime.now(tz())
+        u = dt.datetime.combine(now.date(), hh, tzinfo=tz())
         until = (u if u > now else u + dt.timedelta(days=1)).isoformat()
-    set_override(f"guest_{car}", json.dumps({"kwh": kwh, "until": until, "set_at": dt.datetime.now(TZ).isoformat()}))
+    set_override(f"guest_{car}", json.dumps({"kwh": kwh, "until": until, "set_at": dt.datetime.now(tz()).isoformat()}))
     logact(request, f"Gästbil på {CARS[car]['name']}s laddbox: {kwh:.0f} kWh" + (f" klar {b['until']}" if until else " direkt"))
     return {"ok": True, "msg": f"Gästbil: {kwh:.0f} kWh" + (f", klar {b['until']} (billigaste timmarna)" if until else ", laddar direkt")}
 
@@ -509,7 +523,7 @@ def intval(x) -> int:
 
 def plan_segments(car: str, soc, cap_kwh: float) -> list:
     """Planerad laddning ur smartboxens plan (ev_plan_slots): sammanhängande block med start, slut, snittkW och batterinivå före/efter (räknad från nuvarande nivå, 90 % verkningsgrad)."""
-    now = dt.datetime.now(TZ).replace(tzinfo=None)
+    now = dt.datetime.now(tz()).replace(tzinfo=None)
     try:
         with ENGINE.connect() as c:
             rows = c.execute(text("SELECT t_slot, kw FROM ev_plan_slots WHERE car_id = :c AND t_slot >= :n ORDER BY t_slot"), {"c": car, "n": now - dt.timedelta(minutes=15)}).fetchall()
@@ -536,7 +550,7 @@ def plan_segments(car: str, soc, cap_kwh: float) -> list:
 def plan_blocks_ui(car: str, soc, cap_kwh: float) -> dict:
     """ALLA laddblock i planen (sammanhängande kvartsslots) för appens laddplan: dag, start, slut, kWh, snitt-kW och batterinivå före/efter,
     samt vad bilen beräknas ha kl 06:00 (golvet) - {blocks: [...], kwh, floor: {soc, ok, time}}."""
-    now = dt.datetime.now(TZ).replace(tzinfo=None)
+    now = dt.datetime.now(tz()).replace(tzinfo=None)
     morning = now.replace(hour=6, minute=0, second=0, microsecond=0)
     if morning <= now:
         morning += dt.timedelta(days=1)
@@ -661,7 +675,7 @@ def car_state(key: str, st: dict, ov: dict) -> dict:
     eta = None
     if charging and soc is not None and power_kw > 0.5:
         hours = c["cap_kwh"] * (100 - soc) / 100.0 * 1.1 / power_kw
-        eta = (dt.datetime.now(TZ) + dt.timedelta(hours=hours)).strftime("%H:%M")
+        eta = (dt.datetime.now(tz()) + dt.timedelta(hours=hours)).strftime("%H:%M")
     away = None
     if not home and c["arrival"]:
         a = val(st, c["arrival"])
@@ -682,13 +696,13 @@ def car_state(key: str, st: dict, ov: dict) -> dict:
             arr = dt.datetime.fromisoformat(a.replace("Z", "+00:00")) if a else None
             fresh = arr is not None and arr > dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=2) and (age_h(st, c["arrival"]) or 99) < 1.0      # en gammal ankomsttid betyder att bilen redan är framme
             arrived = arr is not None and not fresh
-            away = {"arrival": arr.astimezone(TZ).strftime("%H:%M") if fresh else None, "arrived": arrived, "km": round(num(st, c["dist"]) or 0),
+            away = {"arrival": arr.astimezone(tz()).strftime("%H:%M") if fresh else None, "arrived": arrived, "km": round(num(st, c["dist"]) or 0),
                     "dest_home": None if d_dest is None else d_dest < 1.5, "dest_km_from_home": None if d_dest is None else round(d_dest), "car_km_from_home": None if d_car is None else round(d_car)}
         except Exception:
             away = None
     try:
         import trip_plan
-        _trip = trip_plan.parse(ov.get(f"{key}_trip"), dt.datetime.now(TZ))
+        _trip = trip_plan.parse(ov.get(f"{key}_trip"), dt.datetime.now(tz()))
     except Exception:
         _trip = None
     return {"key": key, "name": c["name"], "charge_now_target": charge_now_target or None,
@@ -712,13 +726,13 @@ PRICE_WINDOW_H = 24      # timmar framåt i pris- och laddplansgrafen (framtida 
 
 def plan_slots(car: str) -> list:
     """Planerade laddkvartar [{t, kw}] (t = epoch-ms) för laddplansgrafen, samma tidsaxel som prices().hours[].ts."""
-    now = dt.datetime.now(TZ).replace(tzinfo=None)
+    now = dt.datetime.now(tz()).replace(tzinfo=None)
     try:
         with ENGINE.connect() as c:
             rows = c.execute(text("SELECT t_slot, kw FROM ev_plan_slots WHERE car_id = :c AND t_slot >= :n AND kw > 0 ORDER BY t_slot"), {"c": car, "n": now - dt.timedelta(minutes=15)}).fetchall()
     except Exception:
         return []
-    return [{"t": int(t.replace(tzinfo=TZ).timestamp() * 1000), "kw": round(float(kw), 1)} for t, kw in rows]
+    return [{"t": int(t.replace(tzinfo=tz()).timestamp() * 1000), "kw": round(float(kw), 1)} for t, kw in rows]
 
 def solar_forecast_w(hours: list) -> dict:
     """Hourly PV power (epoch milliseconds -> W) from HA or the learned model.
@@ -742,7 +756,7 @@ def solar_forecast_w(hours: list) -> dict:
             rows = c.execute(text("SELECT timestamp, cloud_cover FROM weather_forecast WHERE timestamp >= :a AND timestamp <= :b"), {"a": hours[0], "b": hours[-1]}).fetchall()
     except Exception:
         return external
-    cloud = {t.astimezone(TZ).replace(minute=0, second=0, microsecond=0): float(cc) for t, cc in rows if cc is not None}
+    cloud = {t.astimezone(tz()).replace(minute=0, second=0, microsecond=0): float(cc) for t, cc in rows if cc is not None}
     out = {}
     for h in hours:
         cc, roof = cloud.get(h), prof.get((h.month, h.hour))
@@ -752,7 +766,7 @@ def solar_forecast_w(hours: list) -> dict:
     return out
 
 def prices() -> dict:
-    now = dt.datetime.now(TZ)
+    now = dt.datetime.now(tz())
     h0 = now.replace(minute=0, second=0, microsecond=0)
     try:
         with ENGINE.connect() as c:
@@ -761,7 +775,7 @@ def prices() -> dict:
         rows = []
     byh: dict = {}
     for t, p in rows:
-        byh.setdefault(t.astimezone(TZ).replace(minute=0, second=0, microsecond=0), []).append(float(p))
+        byh.setdefault(t.astimezone(tz()).replace(minute=0, second=0, microsecond=0), []).append(float(p))
     hours = [{"t": h.strftime("%H"), "p": round(sum(v) / len(v), 2), "now": h == h0, "ts": int(h.timestamp() * 1000)} for h, v in sorted(byh.items())]
     sun = solar_forecast_w(sorted(byh))
     for h in hours:
@@ -1079,7 +1093,7 @@ def _spa_bath_suggestion():
     """Förslag på badtider ur de bad som loggats (smartbox/spa_bath_learn.py)."""
     try:
         import spa_bath_learn
-        return spa_bath_learn.suggest(ew_settings.get("spa_bath_log") if ew_settings else None, dt.datetime.now(TZ).replace(tzinfo=None))
+        return spa_bath_learn.suggest(ew_settings.get("spa_bath_log") if ew_settings else None, dt.datetime.now(tz()).replace(tzinfo=None))
     except Exception:
         return None
 
@@ -1140,7 +1154,7 @@ def home():
                       "until": intval(ov.get("hotwater_until")) or None if ov.get("hotwater") == "on" else None},
             "spa": {"bath_suggestion": _spa_bath_suggestion(), "bath_windows": _spa_bath_listing(), "bath_mode": (ew_settings.get("spa_bath_mode") if ew_settings else None) or "bath", "temp": spa_temps(st)[0], "target": spa_temps(st)[1], "heater": spa_temps(st)[2],
                     "force_heat": bool(cfg.get("spa_force_heat")), "eco": ov.get("spa_force_eco") == "on",
-                    "ready_at": (cfg["spa_target_datetime"].astimezone(TZ).strftime("%a %H:%M") if cfg.get("spa_schedule_enabled") and cfg.get("spa_target_datetime") else None), "ready_temp": cfg.get("spa_target_temp") if cfg.get("spa_schedule_enabled") else None, "power_w": num(st, "sensor.smartbox_effekt_spa"), "error": val(st, SPA_E["error"]) if SPA_E.get("error") else None},
+                    "ready_at": (cfg["spa_target_datetime"].astimezone(tz()).strftime("%a %H:%M") if cfg.get("spa_schedule_enabled") and cfg.get("spa_target_datetime") else None), "ready_temp": cfg.get("spa_target_temp") if cfg.get("spa_schedule_enabled") else None, "power_w": num(st, "sensor.smartbox_effekt_spa"), "error": val(st, SPA_E["error"]) if SPA_E.get("error") else None},
             "power": {"total_w": num(st, "sensor.smartbox_effekt_total"), "ev_w": num(st, "sensor.smartbox_effekt_elbil"), "limit_kw": cfg.get("power_limit_kw"), "peak": bool(cfg.get("peak_shaving_enabled")),
                       "solar_w": first_num(st, SOLAR["pv"]), "solar_forecast_w": num(st, "sensor.smartbox_solprognos"), "saving_today": num(st, "sensor.smartbox_besparing_idag"),
                       "net_w": net_now(), "solar_limit_pct": num(st, SOLAR["limit"]) if SOLAR["limit"] else None, "price_now": prices().get("now")}}
@@ -1265,7 +1279,7 @@ async def car_trip(key: str, request: Request):
         logact(request, f"Resplan {key}: borttagen")
         return {"ok": True, "msg": "Resplanen är borttagen"}
     try:
-        when = trip_plan.make(dt.datetime.now(TZ), intval(b.get("day")), str(b.get("time") or "07:00"), None)
+        when = trip_plan.make(dt.datetime.now(tz()), intval(b.get("day")), str(b.get("time") or "07:00"), None)
     except (TypeError, ValueError):
         raise HTTPException(400, "Ogiltig tid")
     soc = max(20, min(100, intval(b.get("soc") or 80)))
@@ -1505,7 +1519,7 @@ def journal_download(request: Request, days: float = 2):
     with ENGINE.connect() as c:
         body = ew_journal.export_text(c, days)
     return Response(content=body, media_type="text/plain; charset=utf-8",
-                    headers={"Content-Disposition": f"attachment; filename=energywizard-logg-{dt.datetime.now(TZ).strftime('%Y%m%d-%H%M')}.txt"})
+                    headers={"Content-Disposition": f"attachment; filename=energywizard-logg-{dt.datetime.now(tz()).strftime('%Y%m%d-%H%M')}.txt"})
 
 
 @app.get("/api/notify-prefs")
@@ -1589,7 +1603,7 @@ def history(hours: int = 24):
                                  FROM sensor_log WHERE timestamp >= NOW() - make_interval(hours => :n) GROUP BY 1 ORDER BY 1"""), {"n": hours}).fetchall()
     f = lambda x, d=1: None if x is None else round(float(x), d)
     kw = lambda x: f(float(x or 0) / 1000.0, 2)
-    return {"t": [r[0].astimezone(TZ).strftime("%H") for r in rows], "total_kw": [kw(r[1]) for r in rows], "indoor": [f(r[2]) for r in rows], "outdoor": [f(r[3]) for r in rows],
+    return {"t": [r[0].astimezone(tz()).strftime("%H") for r in rows], "total_kw": [kw(r[1]) for r in rows], "indoor": [f(r[2]) for r in rows], "outdoor": [f(r[3]) for r in rows],
             "price": [f(r[4], 2) for r in rows], "ev_kw": [f(r[5], 2) for r in rows], "solar_kw": [kw(r[6]) for r in rows], "pump_kw": [kw(r[7]) for r in rows], "spa_kw": [kw(r[8]) for r in rows],
             "oven_kw": [kw(r[9]) for r in rows], "computer_kw": [kw(r[10]) for r in rows]}
 
@@ -1697,7 +1711,7 @@ def month_peaks() -> list:
     try:
         with ENGINE.connect() as c:
             rows = c.execute(text("""SELECT h, p FROM (SELECT date_trunc('hour', timestamp) h, avg(avg_w_tot) p FROM sensor_log WHERE timestamp >= date_trunc('month', NOW()) GROUP BY 1) t ORDER BY p DESC LIMIT 3""")).fetchall()
-        return [{"kw": round(float(p) / 1000.0, 1), "t": h.astimezone(TZ).strftime("%d/%m %H:%M")} for h, p in rows]
+        return [{"kw": round(float(p) / 1000.0, 1), "t": h.astimezone(tz()).strftime("%d/%m %H:%M")} for h, p in rows]
     except Exception:
         return []
 
@@ -1854,7 +1868,7 @@ def rooms():
             hum = c.execute(text("SELECT indoor_humidity FROM sensor_log ORDER BY timestamp DESC LIMIT 1")).scalar()
     except Exception:
         hum = None
-    return {"rows": H.room_temps(), "humidity": None if hum is None else round(float(hum)), "ts": dt.datetime.now(TZ).strftime("%H:%M")}
+    return {"rows": H.room_temps(), "humidity": None if hum is None else round(float(hum)), "ts": dt.datetime.now(tz()).strftime("%H:%M")}
 
 
 # -- Hälsning, väder och dagens peppord ----------------------------------------------------------------------------------------
@@ -1921,7 +1935,7 @@ def greeting(request: Request):
         role, user = "family", _family_user()
     elif role == "owner" and request.query_params.get("as") == "guest":
         role, user = "guest", "gäst"
-    now = dt.datetime.now(TZ)
+    now = dt.datetime.now(tz())
     name = _names().get(user or "") or (("guest" if request.query_params.get("lang") == "en" else "gäst") if role == "guest" else ("you" if request.query_params.get("lang") == "en" else "du"))
     en = request.query_params.get("lang") == "en"
     part = ("Good night" if now.hour < 5 else "Good morning" if now.hour < 10 else "Hello" if now.hour < 17 else "Good evening") if en else ("God natt" if now.hour < 5 else "God morgon" if now.hour < 10 else "Hej" if now.hour < 17 else "God kväll")
@@ -1992,7 +2006,7 @@ def get_log():
             rows = c.execute(text("SELECT ts, usr, txt FROM ew_log ORDER BY id DESC LIMIT 40")).fetchall()
     except Exception:
         rows = []
-    return {"rows": [{"t": r[0].astimezone(TZ).strftime("%d/%m %H:%M"), "who": r[1], "txt": r[2]} for r in rows]}
+    return {"rows": [{"t": r[0].astimezone(tz()).strftime("%d/%m %H:%M"), "who": r[1], "txt": r[2]} for r in rows]}
 
 
 # -- Ljus: fönsterlampor och godnatt - bara de lampor man själv valt ---------------------------------------------------------------
@@ -2061,7 +2075,7 @@ def _lights_work(a, who_req_log):
         raise HTTPException(409, "Inga lampor valda för det här")
     ns = _lights_cfg().get("night_skip") or {}
     if a == "windows_on" and ns.get("entity"):          # en lampa som inte ska tändas nattetid (t.ex. ett barnrum)
-        h, f, t = dt.datetime.now(TZ).hour, int(ns.get("from", 18)), int(ns.get("to", 8))
+        h, f, t = dt.datetime.now(tz()).hour, int(ns.get("from", 18)), int(ns.get("to", 8))
         if (h >= f or h < t) if f > t else (f <= h < t):
             ents = [e for e in ents if e != ns["entity"]]
     want = "on" if svc == "turn_on" else "off"
@@ -2110,7 +2124,7 @@ async def trip(request: Request):
     except ValueError:
         raise HTTPException(400, "Ogiltig tid")
     soc = max(20, min(100, intval(b.get("soc") or 80)))
-    when = dt.datetime.now(TZ) + (dt.timedelta(days=1) if b.get("day") == "tomorrow" else dt.timedelta())
+    when = dt.datetime.now(tz()) + (dt.timedelta(days=1) if b.get("day") == "tomorrow" else dt.timedelta())
     wd = when.weekday()
     with ENGINE.begin() as c:
         c.execute(text("""INSERT INTO ev_charging_schedule (car_id, day_of_week, target_time, enabled, target_soc, panic_mode) VALUES (:c, :d, :t, TRUE, :s, FALSE)
@@ -2143,7 +2157,7 @@ async def spa_ready(request: Request):
             c.execute(text("UPDATE system_settings SET spa_schedule_enabled = FALSE WHERE id = 1"))
             msg = "Spabadets tidsstyrning av"
         else:
-            when = dt.datetime.strptime(str(b.get("when")), "%Y-%m-%dT%H:%M").replace(tzinfo=TZ)
+            when = dt.datetime.strptime(str(b.get("when")), "%Y-%m-%dT%H:%M").replace(tzinfo=tz())
             temp = max(20.0, min(40.0, float(b.get("temp") or 38.0)))
             c.execute(text("UPDATE system_settings SET spa_schedule_enabled = TRUE, spa_target_datetime = :w, spa_target_temp = :t WHERE id = 1"), {"w": when, "t": temp})
             msg = f"Spabadet klart {when.strftime('%a %H:%M')} – {temp:.1f}°"
@@ -2330,7 +2344,7 @@ def ew_mode(car: str, ov: dict) -> str:
 
 def plan_blocks(car: str) -> list:
     """Planerad laddning som sammanhängande block [{start, end, kw}] i ISO 8601 med tidszon (kvartsslots ur ev_plan_slots)."""
-    now = dt.datetime.now(TZ).replace(tzinfo=None)
+    now = dt.datetime.now(tz()).replace(tzinfo=None)
     try:
         with ENGINE.connect() as c:
             rows = c.execute(text("SELECT t_slot, kw FROM ev_plan_slots WHERE car_id = :c AND t_slot >= :n ORDER BY t_slot"), {"c": car, "n": now - dt.timedelta(minutes=15)}).fetchall()
@@ -2343,7 +2357,7 @@ def plan_blocks(car: str) -> list:
             b = blocks[-1]; b["_end"] = t + dt.timedelta(minutes=15); b["_kws"].append(kw)
         else:
             blocks.append({"_start": t, "_end": t + dt.timedelta(minutes=15), "_kws": [kw]})
-    return [{"start": b["_start"].replace(tzinfo=TZ).isoformat(timespec="minutes"), "end": b["_end"].replace(tzinfo=TZ).isoformat(timespec="minutes"),
+    return [{"start": b["_start"].replace(tzinfo=tz()).isoformat(timespec="minutes"), "end": b["_end"].replace(tzinfo=tz()).isoformat(timespec="minutes"),
              "kw": round(sum(b["_kws"]) / len(b["_kws"]), 1)} for b in blocks]
 
 
@@ -2362,7 +2376,7 @@ def schedule_rows(car: str) -> list:
 
 def solar_forecast_attr() -> list:
     """Solprognos per timme kommande dygn [{start (ISO), w}] som valfritt attribut på laddplanssensorn (för grafen i Familjetavlan)."""
-    h0 = dt.datetime.now(TZ).replace(minute=0, second=0, microsecond=0)
+    h0 = dt.datetime.now(tz()).replace(minute=0, second=0, microsecond=0)
     hrs = [h0 + dt.timedelta(hours=i) for i in range(PRICE_WINDOW_H)]
     sun = solar_forecast_w(hrs)
     return [{"start": h.isoformat(), "w": sun[int(h.timestamp() * 1000)]} for h in hrs if int(h.timestamp() * 1000) in sun]
@@ -2373,7 +2387,7 @@ def publish_plan(car: str, st: dict, ov: dict) -> tuple:
     blocks = plan_blocks(car)
     pa = plan_blocks_ui(car, soc, c["cap_kwh"])
     by_start = {(b["day"], b["start"]): b for b in pa["blocks"]}
-    now0 = dt.datetime.now(TZ)
+    now0 = dt.datetime.now(tz())
     for b in blocks:      # batterinivå före/efter per block (valfria fält i avtalet), matchade på starttid
         t0 = dt.datetime.fromisoformat(b["start"])
         day = "idag" if t0.date() == now0.date() else ("imorgon" if t0.date() == now0.date() + dt.timedelta(days=1) else t0.strftime("%a"))
@@ -2383,7 +2397,7 @@ def publish_plan(car: str, st: dict, ov: dict) -> tuple:
     mode = ew_mode(car, ov)
     status = (val(st, c["status"]) or "unknown").lower()
     charging = status in ("charging",)
-    now = dt.datetime.now(TZ)
+    now = dt.datetime.now(tz())
     if mode == MODE_OPTS["hold"]:
         state = "Pausad"
     elif charging:
@@ -2530,9 +2544,31 @@ def ping():
 app.mount("/icons", StaticFiles(directory="static/icons"), name="icons")
 
 
+def _manifest() -> dict:
+    """PWA-manifest med genvägar ur installationen (#779): en laddgenväg per bil i house_config.yaml
+    (evs[]), ljusgenvägar bara när lamporna är valda, generisk "Ladda nu" utan bilar. Den statiska
+    filen är bara mall (namn/ikoner/färger) - inga bilnamn eller personliga scener i den."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "manifest.webmanifest"), encoding="utf-8") as f:
+            m = json.load(f)
+    except Exception:
+        m = {"name": "EnergyWizard", "short_name": "EnergyWizard", "start_url": "./?pwa=1", "scope": "./", "display": "standalone"}
+    shortcuts = [{"name": f"Ladda {c.get('name') or cid} nu", "short_name": f"Ladda {c.get('name') or cid}",
+                  "url": f"./?do={cid}_start"} for cid, c in CARS.items()]
+    if not shortcuts:
+        shortcuts.append({"name": "Ladda nu", "short_name": "Ladda nu", "url": "./?pwa=1"})
+    if _up_lights():
+        shortcuts.append({"name": "Godnatt – släck uppe", "short_name": "Godnatt", "url": "./?do=goodnight"})
+    if _windows_group():
+        shortcuts.append({"name": "Tänd fönsterlampor", "short_name": "Tänd lampor", "url": "./?do=windows_on"})
+    m["shortcuts"] = shortcuts
+    return m
+
+
 @app.get("/manifest.webmanifest")
 def manifest():
-    return FileResponse("static/manifest.webmanifest", media_type="application/manifest+json")
+    # Utan inloggning som förut: webbläsaren hämtar manifestet utan cookies. Bara bilnamn syns.
+    return JSONResponse(_manifest(), media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/sw.js")
