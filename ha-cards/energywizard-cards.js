@@ -212,7 +212,10 @@ class EnergyWizardCardEditor extends HTMLElement {
     this._hass = hass;
     const form = this.querySelector && this.querySelector("ha-form");
     if (form) form.hass = hass;
-    else if (this._config) this._render();
+    // HA kan sätta konfigurationen före hass: då ritades etiketterna på standardspråket och
+    // måste ritas om när HA:s språk blir känt.
+    if (this._config && this._lang() !== this._renderedLang) this._render();
+    else if (!form && this._config) this._render();
   }
   _lang() {
     const lang = ((this._config && this._config.language) || (this._hass && (this._hass.language || (this._hass.locale && this._hass.locale.language))) || "sv").slice(0, 2);
@@ -220,21 +223,38 @@ class EnergyWizardCardEditor extends HTMLElement {
   }
   _data() {
     const all = { ...EW_EDITOR_DEFAULTS, language: "", title: "", car: "", ...(this._config || {}) };
+    // Ogiltiga YAML-värden visas som standardvalet i väljaren i stället för tomt, och skrivs
+    // rättade vid nästa ändring. sv-SE räknas som sv.
+    if (!["now", "plan", "cars"].includes(all.tab)) all.tab = "now";
+    if (!["today", "week", "month"].includes(all.period)) all.period = "today";
+    const lang2 = String(all.language || "").slice(0, 2);
+    all.language = lang2 === "sv" || lang2 === "en" ? lang2 : "";
     const data = {};
     for (const f of this._fields || []) data[f] = all[f];
     return data;
   }
   _changed(value) {
+    const before = this._lang();
     const config = ewCleanConfig({ ...(this._config || {}), ...(value || {}) });
     this._config = config;
     this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+    // Språkbytet ska slå igenom på redigerarens egna etiketter direkt, inte först när
+    // dialogen öppnas igen.
+    if (this._lang() !== before) this._render();
   }
   _render() {
     if (!this._fields) return;
     const lang = this._lang(), t = EW_EDITOR_TEXT[lang], data = this._data();
+    this._renderedLang = lang;
     if (customElements.get("ha-form")) {
       const existing = this.querySelector && this.querySelector("ha-form");
-      if (existing) { existing.data = data; existing.schema = ewEditorSchema(this._fields, lang); return; }
+      if (existing) {
+        existing.hass = this._hass;
+        existing.data = data;
+        existing.schema = ewEditorSchema(this._fields, lang);
+        existing.computeLabel = (schema) => t[schema.name] || schema.name;
+        return;
+      }
       this.innerHTML = "";
       const form = document.createElement("ha-form");
       form.hass = this._hass;
@@ -275,6 +295,7 @@ function ewConfigElement(fields) {
 class EnergyWizardHouseCard extends HTMLElement {
   setConfig(config) {
     this._config = { entity: "sensor.energywizard_kort", tab: "now", ...(config || {}) };
+    if (!["now", "plan", "cars"].includes(this._config.tab)) this._config.tab = "now";
     this._tab = this._config.tab;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._render();
