@@ -31,6 +31,7 @@ def test_bilkortets_knappar_anropar_ha_och_visas_bara_med_vaeljare():
     assert "select.energywizard_away_mode" in js and "t.awayWhy" in js and "cmdFailed" in js
     assert "controls !== false" in js and "config.controls === false" in js
     assert "select.energywizard_heat_mode" in js and "t.heatWhy" in js and "cmdFailed" in js
+    assert "select.energywizard_summer_strategy" in js and "t.summerModes" in js and "t.summerHint" in js
     assert "controls !== false" in js            # kan stängas av i kortets inställningar
 
 

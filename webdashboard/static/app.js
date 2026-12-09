@@ -2028,16 +2028,44 @@ async function mountHotWaterControl() {
 }
 
 // #217: read-only status/besparing för inskrivna smarta kontakter. Vyn styr
-// ingenting - den visar motorns senaste rapport (smartbox/smart_plug_status.py).
-function smartPlugStatusHtml(status) {
+// ingenting - den visar motorns senaste rapport (smartbox/smart_plug_status.py)
+// och den sparade sparhistoriken per dygn (smartbox/smart_plug_history.py).
+function smartPlugStatusHtml(status, history) {
   const tr = text => window.I18N ? I18N.tr(text) : text;
+  const num = (v, digits) => Number.isFinite(v)
+    ? v.toLocaleString((window.I18N && I18N.lang) || "sv-SE", {maximumFractionDigits: digits}) : "–";
+  const amount = r => `${esc(num(r && r.avoided_kwh, 2))} kWh · ${esc(num(r && r.avoided_money, 2))} ${esc(moneyUnit())}`;
+  const historyHtml = (() => {
+    if (!history || history.available !== true || !history.first_day)
+      return `<div style="margin-top:10px"><b>${esc(tr("Sparhistorik (uppskattning)"))}</b></div>
+        <div class="note">${esc(tr("Ingen sparhistorik sparad än. Den börjar samlas automatiskt när motorn rapporterar besparing."))}</div>`;
+    const period = (label, r) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0">
+      <span>${esc(tr(label))}</span><b>${amount(r)}</b></div>`;
+    const reasonLabels = {price: "vid högt pris", standby: "i standby",
+      presence: "vid frånvaro", other: "övrigt"};
+    const reasonBits = (history.reasons || []).filter(r => r.avoided_kwh > 0)
+      .map(r => `${esc(tr(reasonLabels[r.reason] || reasonLabels.other))}: ${amount(r)}`).join(" · ");
+    const deviceRows = (history.devices || []).map(d =>
+      `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0">
+        <span style="overflow-wrap:anywhere">${esc(d.entity)}</span><span>${amount(d)}${
+          d.held_off_minutes > 0 ? ` · ${esc(num(d.held_off_minutes / 60, 1))} ${esc(tr("timmar"))} ${esc(tr("hållen avstängd"))}` : ""}</span></div>`).join("");
+    const dayRows = (history.days || []).filter(d => d.avoided_kwh > 0).slice().reverse().map(d =>
+      `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0">
+        <span>${esc(d.day)}</span><span>${amount(d)}</span></div>`).join("");
+    return `<div style="margin-top:10px"><b>${esc(tr("Sparhistorik (uppskattning)"))}</b>
+      <span class="note">· ${esc(tr("Historik sedan"))} ${esc(history.first_day)}</span></div>
+      ${period("Idag", history.today)}${period("Denna vecka", history.week)}
+      ${period("Denna månad", history.month)}${period("Totalt", history.total)}
+      ${reasonBits ? `<div class="note">${esc(tr("Fördelat på orsak"))}: ${reasonBits}</div>` : ""}
+      ${deviceRows}
+      ${dayRows ? `<div class="note" style="margin-top:6px">${esc(tr("Senaste 14 dagarna"))}</div>${dayRows}` : ""}`;
+  })();
   const age = status ? Date.now() / 1000 - status.reported_at : NaN;
   const fresh = status && status.fresh === true && Number.isFinite(age) && age >= 0 && age <= 180
     && Array.isArray(status.devices);
   if (!fresh) return `<div><b>${esc(tr("Okänd eller inaktuell status"))}</b></div>
-    <div class="note">${esc(tr("Motorn rapporterar läget varje minut när smarta kontakter är inskrivna."))}</div>`;
-  const num = (v, digits) => Number.isFinite(v)
-    ? v.toLocaleString((window.I18N && I18N.lang) || "sv-SE", {maximumFractionDigits: digits}) : "–";
+    <div class="note">${esc(tr("Motorn rapporterar läget varje minut när smarta kontakter är inskrivna."))}</div>
+    ${historyHtml}`;
   const reasons = {price: "avstängd av EnergyWizard vid högt pris",
     standby: "avstängd av EnergyWizard i standby",
     presence: "avstängd av EnergyWizard vid frånvaro"};
@@ -2065,7 +2093,8 @@ function smartPlugStatusHtml(status) {
       ${esc(num(t.avoided_kwh, 2))} kWh · ${esc(num(t.avoided_money, 2))} ${esc(moneyUnit())}</div>
     ${status.shadow ? `<div class="note">${esc(tr("Skuggläge: EnergyWizard styr inga kontakter just nu."))}</div>` : ""}
     ${rows}
-    <div class="note" style="margin-top:6px">${esc(tr("Bara läsning. Uppskattningen bygger på senaste effekten medan kontakten var på och nollställs när motorn startar om."))}</div>`;
+    ${historyHtml}
+    <div class="note" style="margin-top:6px">${esc(tr("Bara läsning. Uppskattningen bygger på senaste effekten medan kontakten var på. Siffran sedan motorstart nollställs vid omstart, sparhistoriken sparas per dygn."))}</div>`;
 }
 
 let smartPlugStatusTimer = null;
@@ -2078,7 +2107,7 @@ async function mountSmartPlugStatus() {
   catch (_) { card.hidden = true; return; }
   if (!body.isConnected || document.getElementById("smartplugstatusbody") !== body) return;
   card.hidden = data.enabled !== true;
-  if (!card.hidden) body.innerHTML = smartPlugStatusHtml(data.status);
+  if (!card.hidden) body.innerHTML = smartPlugStatusHtml(data.status, data.history);
   smartPlugStatusTimer = setTimeout(() => {
     if (body.isConnected && document.getElementById("smartplugstatusbody") === body) mountSmartPlugStatus();
   }, 30000);

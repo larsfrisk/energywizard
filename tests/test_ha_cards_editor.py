@@ -62,6 +62,84 @@ def test_alla_sex_korten_har_visuell_redigerare():
     assert r.returncode == 0 and "editor-ok" in r.stdout, r.stdout + r.stderr
 
 
+HA_FORM_TEST = r"""
+const fs = require("fs");
+class El {
+  constructor(tag) { this.tagName = (tag || "").toUpperCase(); this.children = []; this._listeners = {}; this.dataset = {}; }
+  attachShadow() { this.shadowRoot = { innerHTML: "", querySelectorAll: () => [] }; return this.shadowRoot; }
+  dispatchEvent(ev) { this._lastEvent = ev; return true; }
+  addEventListener(t, f) { (this._listeners[t] = this._listeners[t] || []).push(f); }
+  querySelector(sel) { return this.children.find((c) => c.tagName === sel.toUpperCase()) || null; }
+  querySelectorAll() { return []; }
+  appendChild(c) { this.children.push(c); return c; }
+  set innerHTML(v) { this._html = v; if (v === "") this.children = []; }
+  get innerHTML() { return this._html || ""; }
+}
+global.HTMLElement = El;
+const registry = new Map();
+global.customElements = { get: (t) => registry.get(t), define: (t, c) => registry.set(t, c) };
+global.document = { createElement: (tag) => { const C = registry.get(tag); const el = C ? new C() : new El(tag); el.tagName = tag.toUpperCase(); return el; } };
+global.window = globalThis;
+global.CustomEvent = class { constructor(type, opts) { this.type = type; this.detail = opts.detail; } };
+class HaForm extends El { constructor() { super("ha-form"); } }
+registry.set("ha-form", HaForm);   // som i riktig HA: redigeraren ska använda ha-form, inte fallbacken
+eval(fs.readFileSync(process.argv[1], "utf8"));
+
+const tags = ["energywizard-house-card", "energywizard-heat-card", "energywizard-car-card",
+              "energywizard-economy-card", "energywizard-battery-card", "energywizard-bath-card"];
+for (const tag of tags) {
+  const ed = registry.get(tag).getConfigElement();
+  ed.hass = { language: "en", states: {} };
+  ed.setConfig({ type: "custom:" + tag });
+  const form = ed.querySelector("ha-form");
+  if (!form) throw new Error(tag + ": ingen ha-form");
+  if (!Array.isArray(form.schema) || !form.schema.length) throw new Error(tag + ": tomt schema");
+  for (const s of form.schema) {
+    if (!s.name || !s.selector || !Object.keys(s.selector).length) throw new Error(tag + ": trasig schema-post " + JSON.stringify(s));
+    if (!(s.name in form.data)) throw new Error(tag + ": data saknar " + s.name);
+    if (!form.computeLabel(s)) throw new Error(tag + ": etikett saknas för " + s.name);
+  }
+  if (form.data.entity !== "sensor.energywizard_kort") throw new Error(tag + ": standard-sensor visas inte");
+  // Språkbyte i redigeraren ska byta redigerarens egna etiketter direkt.
+  const value = { ...form.data, language: "sv" };
+  form._listeners["value-changed"].forEach((f) => f({ detail: { value } }));
+  if (ed._lastEvent.detail.config.language !== "sv") throw new Error(tag + ": language skrevs inte");
+  const labels = form.schema.map((s) => form.computeLabel(s));
+  if (!labels.includes("Språk")) throw new Error(tag + ": etiketterna bytte inte språk: " + labels);
+  // Dialogens rundtur: HA sätter tillbaka den skrivna konfigurationen.
+  ed.setConfig(ed._lastEvent.detail.config);
+  if (!form.schema.map((s) => form.computeLabel(s)).includes("Språk")) throw new Error(tag + ": etiketter efter rundtur");
+}
+// Konfiguration före hass (HA:s ordning varierar): etiketterna ska ändå följa HA:s språk.
+{
+  const ed = registry.get("energywizard-house-card").getConfigElement();
+  ed.setConfig({ type: "custom:energywizard-house-card" });
+  ed.hass = { language: "en", states: {} };
+  const form = ed.querySelector("ha-form");
+  if (!form.schema.map((s) => form.computeLabel(s)).includes("Language")) throw new Error("setConfig före hass: fel språk");
+}
+// Ogiltiga YAML-värden visas som standardval, inte tomt; sv-SE räknas som sv.
+{
+  const ed = registry.get("energywizard-house-card").getConfigElement();
+  ed.hass = { language: "en", states: {} };
+  ed.setConfig({ type: "custom:energywizard-house-card", tab: "bogus", language: "sv-SE" });
+  const form = ed.querySelector("ha-form");
+  if (form.data.tab !== "now" || form.data.language !== "sv") throw new Error("ogiltiga värden: " + JSON.stringify(form.data));
+  const card = new (registry.get("energywizard-house-card"))();
+  card.setConfig({ tab: "bogus" });
+  if (card._tab !== "now") throw new Error("house: ogiltig tab ska bli now");
+}
+console.log("ha-form-ok");
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node saknas")
+def test_redigeraren_anvander_ha_form_med_schema_och_etiketter():
+    r = subprocess.run(["node", "-e", HA_FORM_TEST, str(ROOT / "ha-cards" / "energywizard-cards.js")],
+                       capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0 and "ha-form-ok" in r.stdout, r.stdout + r.stderr
+
+
 def test_redigeraren_finns_i_dist_och_preview():
     js = (ROOT / "dist" / "energywizard-cards.js").read_text(encoding="utf-8")
     assert "getConfigElement" in js and "config-changed" in js and "ha-form" in js
