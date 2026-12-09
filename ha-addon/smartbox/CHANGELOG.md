@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.242 (2026-12-09)
+- **Smarta kontakter: sparhistorik per dygn (#217).** Statuskortet under Inställningar visar nu uppskattad besparing för idag, denna vecka, denna månad och totalt, fördelat på kontakt och orsak (högt pris, standby, frånvaro), med senaste 14 dagarna. Historiken börjar samlas när den här versionen körs; äldre besparing var aldrig sparad. Vyn är fortfarande bara läsning och styr ingen kontakt.
+- **Sommarstrategi på Värme-kortet (#557).** Med MQTT påslaget och en påslagen värmepump får Home Assistant väljaren `select.energywizard_summer_strategy` (Endast varmvatten, Sänkt värmestopp, Av), och Värme-kortet visar den som knappar. Kommandot sätter samma inställning som motorn läser och journalförs i Historik, även när det avvisas.
+
 ## 1.2.241 (2026-12-09)
 - **Smarta kontakter: sparhistorik per dygn (#217).** Statuskortet under Inställningar visar nu uppskattad besparing för idag, denna vecka, denna månad och totalt, fördelat på kontakt och orsak (högt pris, standby, frånvaro), med senaste 14 dagarna. Historiken börjar samlas när den här versionen körs; äldre besparing var aldrig sparad. Vyn är fortfarande bara läsning och styr ingen kontakt.
 

@@ -1,1 +1,0 @@
-- **Sommarstrategi på Värme-kortet (#557).** Med MQTT påslaget och en påslagen värmepump får Home Assistant väljaren `select.energywizard_summer_strategy` (Endast varmvatten, Sänkt värmestopp, Av), och Värme-kortet visar den som knappar. Kommandot sätter samma inställning som motorn läser och journalförs i Historik, även när det avvisas.
