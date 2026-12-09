@@ -3580,5 +3580,6 @@
  "Ange ett enhetsnamn": "Zadejte název zařízení",
  "Kunde inte kopiera": "Nepodařilo se zkopírovat",
  "Token hittades inte eller är redan återkallad": "Token nebyl nalezen nebo již byl zrušen",
- "Mobil-API:t är inte tillgängligt i den här versionen": "Mobilní API není v této verzi k dispozici"
+ "Mobil-API:t är inte tillgängligt i den här versionen": "Mobilní API není v této verzi k dispozici",
+ "Öppna i Android-appen": "Otevřít v aplikaci Android"
 }
