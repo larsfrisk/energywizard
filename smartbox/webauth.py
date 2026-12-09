@@ -68,7 +68,10 @@ class Auth:
         # inloggningen i den ena över den andra, så man loggades ut hela tiden (2026-11-03).
         self.cookie = cookie
         self.family_write_prefixes = family_write_prefixes
-        self._token_verifier = token_verifier
+        # Valfri Bearer-krok (#785): callable(request) -> (roll, användare) eller None.
+        # Bara appar som uttryckligen kopplar in den accepterar enhetstokens;
+        # den ger aldrig ew2/omverifiering, bara samma roller som kakan.
+        self.token_verifier = token_verifier
         self._fails: dict = {}
 
     @property
@@ -96,7 +99,7 @@ class Auth:
         return (request.headers.get("x-remote-user-name") or "owner").replace(".", "_")[:40]
 
     def session(self, request: Request):
-        """(roll, användare) ur kakan eller enhetstoken, eller (None, None). Via HA Ingress: ägaren."""
+        """(roll, användare) ur kakan, eller (None, None). Via HA Ingress: ägaren (HA har redan loggat in)."""
         iu = self.ingress_user(request)
         if iu:
             return "owner", iu
@@ -107,13 +110,20 @@ class Auth:
                 return role, user
         except Exception:
             pass
-        if self._token_verifier is not None:
+        if self.token_verifier is not None and request.headers.get("authorization"):
+            # Cacha per anrop: databasen frågas en gång även om guard +
+            # endpoint båda kollar sessionen.
+            cached = getattr(request.state, "_ew_bearer_session", None)
+            if cached is not None:
+                return cached
             try:
-                res = self._token_verifier(request)
-                if res and len(res) == 2 and res[0] in ("owner", "family", "guest"):
-                    return res[0], str(res[1] or res[0])
+                res = self.token_verifier(request)
             except Exception:
-                pass
+                res = None
+            if res and res[0] in ("owner", "family", "guest"):
+                request.state._ew_bearer_session = (res[0], res[1])
+                return request.state._ew_bearer_session
+            request.state._ew_bearer_session = (None, None)
         return None, None
 
     def role(self, request: Request):
@@ -185,9 +195,9 @@ class Auth:
         role = self.role(request)
         if role is None:
             return JSONResponse({"detail": "Inte inloggad"}, status_code=401)
-        if role == "guest" and request.method != "GET" and p != "/api/clienterr":
+        if role == "guest" and request.method != "GET" and p not in ("/api/clienterr", "/api/mobile/session"):
             return JSONResponse({"detail": "Gästläge: du kan bara titta, inte ändra något"}, status_code=403)
-        if role == "family" and request.method != "GET" and not p.startswith(self.family_write_prefixes):
+        if role == "family" and request.method != "GET" and p != "/api/mobile/session" and not p.startswith(self.family_write_prefixes):
             return JSONResponse({"detail": "Det här kan bara administratören ändra"}, status_code=403)
         return None
 
