@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.245 (2026-12-09)
+- **Tryckbar parningslänk på telefonen (#785).** Öppnar du webdashboarden på själva Android-telefonen går QR-koden inte att skanna, så parningskortet visar nu knappen "Öppna i Android-appen" på Android-enheter. Den öppnar appen direkt med samma `ewpair://v1`-länk som QR-koden innehåller, med samma engångsvarning. På dator visas som förut bara QR-kod och kopiera-knapp.
+
 ## 1.2.244 (2026-12-09)
 - **Batterislitage och effekttariff i planeringen (#801, #781).** Under Inställningar → Batteriets planering kan du sätta en slitagekostnad i öre per kWh som passerar batteriet (laddning + urladdning), så dygnsplanen undviker cykler som inte lönar sig; tomt behåller standardvärdet per urladdad kWh och 0 stänger av. När effekttariffen är påslagen räknar nu även batteri- och billaddningsplanerna med månadens toppgräns och nattviktningen: batteriet sparar laddning inför förväntade höglasttoppar i stället för att tömma sig på arbitrage före dem, och nattimmar (22–06) får högre tillgänglig effekt i laddplanen när natten räknas lägre.
 
