@@ -192,8 +192,28 @@ def _sign(exp: int, role: str = "owner", user: str = "") -> str:
     return f"{exp}.{role}.{user}.{hmac.new(SECRET, f'{exp}.{role}.{user}'.encode(), hashlib.sha256).hexdigest()}"
 
 
+def _bearer_session(request: Request):
+    """Verifierar `Authorization: Bearer <token>` en gång per request och cachar på request.state."""
+    cached = getattr(request.state, "_ew_bearer_session", None)
+    if cached is not None:
+        return cached
+    import device_tokens
+    raw = device_tokens.extract_bearer(request.headers.get("authorization"))
+    if not raw:
+        request.state._ew_bearer_session = (None, None)
+        return None, None
+    try:
+        with ENGINE.begin() as c:
+            info = device_tokens.verify_token(c, raw, client_ip=client_ip(request))
+    except Exception:
+        info = None
+    res = (info["role"], info["user"]) if info else (None, None)
+    request.state._ew_bearer_session = res
+    return res
+
+
 def _session(request: Request):
-    """(roll, användare) ur kakan, eller (None, None). Roll: owner (full åtkomst) eller guest (bara titta)."""
+    """(roll, användare) ur kakan eller enhetstoken, eller (None, None). Roll: owner, family eller guest."""
     v = request.cookies.get("ew", "")
     try:
         exp, role, user, sig = v.split(".", 3)
@@ -201,7 +221,7 @@ def _session(request: Request):
             return role, user
     except Exception:
         pass
-    return None, None
+    return _bearer_session(request)
 
 
 def _role(request: Request):
@@ -272,7 +292,7 @@ async def logout():
 async def guard(request: Request, call_next):
     _sync_password()
     p = request.url.path
-    if p.startswith("/api/") and p not in ("/api/login", "/api/logout"):
+    if p.startswith("/api/") and p not in ("/api/login", "/api/logout", "/api/mobile/session"):
         role = _role(request)
         if role is None:
             return JSONResponse({"detail": "Inte inloggad"}, status_code=401)
@@ -693,6 +713,109 @@ def api_flow(request: Request):
         return {"ok": False}
     out, _row = res
     return out
+
+
+@app.get("/api/mobile/ping")
+def api_mobile_ping(request: Request):
+    """Lättvikts-hälsokoll för mobilappen vid automatiskt byte mellan lokalt LAN och fjärr-URL (#785, #786)."""
+    role, user = _session(request)
+    return {"ok": True, "role": role, "user": user, "version": os.environ.get("APP_VERSION", "dev")}
+
+
+@app.post("/api/mobile/session")
+def api_mobile_session(request: Request):
+    """Växlar en giltig Bearer-enhetstoken till en kortlivad WebView-sessionskaka (aldrig ew2 för bilupplåsning)."""
+    role, user = _bearer_session(request)
+    if role is None:
+        raise HTTPException(401, "Inte inloggad")
+    ttl = 24 * 3600
+    is_https = request.headers.get("x-forwarded-proto", "").lower() == "https" or request.url.scheme == "https"
+    r = JSONResponse({"ok": True, "role": role, "user": user})
+    r.set_cookie("ew", _sign(int(time.time()) + ttl, role, user), max_age=ttl, httponly=True, secure=is_https, samesite="lax", path="/")
+    return r
+
+
+@app.get("/api/widget/summary")
+def api_widget_summary(request: Request):
+    """Kompakt sammanfattning för Android-widgets och delade vyer (contracts/widget-summary.schema.json, #785)."""
+    import widget_summary
+    role = _role(request) or "guest"
+    cars_extra = None
+    try:
+        st = states()
+        ov = overrides()
+        cars_extra = [car_state(k, st, ov) for k in CARS]
+    except Exception:
+        cars_extra = None
+    with ENGINE.connect() as c:
+        return widget_summary.load_widget_summary(
+            c,
+            house_config_path=HOUSE_CONFIG_PATH,
+            role=role,
+            cars_extra=cars_extra,
+        )
+
+
+def _require_owner(request: Request):
+    role, user = _session(request)
+    if role != "owner":
+        raise HTTPException(403, "Det här kan bara administratören ändra")
+    return user or "owner"
+
+
+@app.get("/api/tokens")
+def api_list_tokens(request: Request, include_revoked: bool = False):
+    """Listar aktiva (eller alla) enhetstokens. Endast administratör (owner). Returnerar aldrig råtoken eller hash."""
+    _require_owner(request)
+    import device_tokens
+    with ENGINE.begin() as c:
+        return {"ok": True, "tokens": device_tokens.list_tokens(c, include_revoked=bool(include_revoked))}
+
+
+@app.post("/api/tokens")
+async def api_create_token(request: Request):
+    """Skapar en ny enhetstoken med roll (owner/family/guest). Råtoken returneras EN gång och loggas aldrig."""
+    actor = _require_owner(request)
+    import device_tokens
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "Ogiltig JSON")
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Ogiltig JSON")
+    try:
+        with ENGINE.begin() as c:
+            raw_token, meta = device_tokens.create_token(
+                c,
+                name=body.get("name", ""),
+                role=body.get("role", "owner"),
+                created_by=actor,
+                user_name=body.get("user") or None,
+                expires_days=body.get("expires_days", 365),
+            )
+            uri = device_tokens.pairing_uri(
+                raw_token,
+                local_url=body.get("local_url", ""),
+                remote_url=body.get("remote_url", ""),
+                name=body.get("app_name") or "EnergyWizard",
+            )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    logact(request, f"Skapade enhetstoken: {meta['name']} ({meta['role']})")
+    return {"ok": True, "token": raw_token, "meta": meta, "pairing_uri": uri}
+
+
+@app.delete("/api/tokens/{token_id}")
+def api_revoke_token(token_id: str, request: Request):
+    """Återkallar en enhetstoken omedelbart. Endast administratör (owner)."""
+    actor = _require_owner(request)
+    import device_tokens
+    with ENGINE.begin() as c:
+        revoked = device_tokens.revoke_token(c, token_id, revoked_by=actor)
+    if not revoked:
+        raise HTTPException(404, "Enhetstoken hittades inte")
+    logact(request, f"Återkallade enhetstoken: {token_id[:24]}")
+    return {"ok": True, "id": token_id}
 
 
 @app.get("/api/state")

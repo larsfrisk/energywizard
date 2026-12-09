@@ -62,12 +62,13 @@ def session_key(password: str, purpose: str) -> bytes:
 
 
 class Auth:
-    def __init__(self, salt: str, family_write_prefixes: tuple = (), cookie: str = "ew"):
+    def __init__(self, salt: str, family_write_prefixes: tuple = (), cookie: str = "ew", token_verifier=None):
         self._salt = salt
         # Kakans namn: webben och mobilappen ligger på samma domän med olika nycklar. Med samma namn ("ew") skrev
         # inloggningen i den ena över den andra, så man loggades ut hela tiden (2026-11-03).
         self.cookie = cookie
         self.family_write_prefixes = family_write_prefixes
+        self._token_verifier = token_verifier
         self._fails: dict = {}
 
     @property
@@ -95,7 +96,7 @@ class Auth:
         return (request.headers.get("x-remote-user-name") or "owner").replace(".", "_")[:40]
 
     def session(self, request: Request):
-        """(roll, användare) ur kakan, eller (None, None). Via HA Ingress: ägaren (HA har redan loggat in)."""
+        """(roll, användare) ur kakan eller enhetstoken, eller (None, None). Via HA Ingress: ägaren."""
         iu = self.ingress_user(request)
         if iu:
             return "owner", iu
@@ -106,6 +107,13 @@ class Auth:
                 return role, user
         except Exception:
             pass
+        if self._token_verifier is not None:
+            try:
+                res = self._token_verifier(request)
+                if res and len(res) == 2 and res[0] in ("owner", "family", "guest"):
+                    return res[0], str(res[1] or res[0])
+            except Exception:
+                pass
         return None, None
 
     def role(self, request: Request):
