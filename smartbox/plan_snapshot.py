@@ -34,6 +34,7 @@ PARAMS = {
     'reversal_cost_sek', 'ev_mode', 'allowed',
     'balance_target_kwh', 'balance_hold_slots', 'balance_deadline_slots', 'balance_standby',
     'charge_efficiency', 'discharge_efficiency', 'standby_kw', 'grid_limit_kw',
+    'wear_ore_per_kwh', 'peak_penalty_sek_per_kwh',
 }
 SLOT_NUMBERS = ('buy', 'sell', 'load_kw', 'solar_kw', 'ev_kw')
 _queue = Queue(maxsize=1)
@@ -104,6 +105,8 @@ def normalize_inputs(slots, params):
         for key in ('hot_water_kw', 'background_load_kw'):
             if key in slot:
                 out[-1][key] = number(slot[key])
+        if 'peak_limit_kw' in slot:      # effekttariff-gräns per kvart (#781), bara när tariffen är på
+            out[-1]['peak_limit_kw'] = number(slot['peak_limit_kw'])
         # Optional evidence only; the optimizer uses full buy/sell tariffs.
         # Preserve old snapshots exactly when the recorded spot is absent.
         if 'spot' in slot:
@@ -135,6 +138,10 @@ def normalize_inputs(slots, params):
         bound.arguments.pop('balance_standby', None)
     if bound.arguments.get('grid_limit_kw') is None:
         bound.arguments.pop('grid_limit_kw', None)    # ingen säkringsgräns känd: som före alternativet fanns, så äldre fångster behåller sin identitet
+    if not bound.arguments.get('wear_ore_per_kwh'):
+        bound.arguments.pop('wear_ore_per_kwh', None)    # slitage av (#801): äldre fångster behåller sin identitet
+    if not any('peak_limit_kw' in slot for slot in out):
+        bound.arguments.pop('peak_penalty_sek_per_kwh', None)    # ingen effekttariff (#781): straffet styr ingenting
     from battery_efficiency import resolve
     resolve(bound.arguments['eff'], bound.arguments['charge_efficiency'], bound.arguments['discharge_efficiency'])
     clean = {k: (sorted(v) if k == 'allowed' else v) for k, v in bound.arguments.items() if k != 'slots'}

@@ -2625,6 +2625,16 @@ async function mountBatteryPlanSettings() {
       support.disabled = !cb.checked;
     }
   };
+  const wear = document.getElementById("batwearore");
+  wear.value = d.wear_ore_per_kwh ?? "";
+  wear.placeholder = d.wear_default_ore_per_kwh ?? "";
+  wear.onchange = async () => {
+    try {
+      const value = String(wear.value).trim();
+      const result = await postJSON("api/battery-plan-settings", { wear_ore_per_kwh: value === "" ? null : Number(value) });
+      d.wear_ore_per_kwh = result.battery_wear_ore_per_kwh !== undefined ? result.battery_wear_ore_per_kwh : (value === "" ? null : Number(value)); wear.value = d.wear_ore_per_kwh ?? ""; toast("Sparat - gäller från nästa plan (inom 15 min)");
+    } catch (e) { wear.value = d.wear_ore_per_kwh ?? ""; toast(e.message); }
+  };
   for (const [id, key] of [["batnormalmax", "normal_max_soc"], ["batreservebuffer", "discharge_buffer_soc"]]) {
     const input = document.getElementById(id);
     input.value = d[key];
@@ -3310,6 +3320,9 @@ async function renderInstallningar() {
       <label style="display:block;margin-top:12px">Marginal över reservnivån (%)
         <input id="batreservebuffer" type="number" min="0" max="20" step="1"></label>
       <div class="note">Styrd urladdning stoppas vid reservnivån plus denna marginal.</div>
+      <label style="display:block;margin-top:12px">Slitagekostnad (öre/kWh genom batteriet)
+        <input id="batwearore" type="number" min="0" max="500" step="1"></label>
+      <div class="note">Tomt: standardvärdet per urladdad kWh gäller. Ett värde räknas i stället per kWh som passerar batteriet, både vid laddning och urladdning, så planen undviker cykler som inte lönar sig. 0 stänger av slitagekostnaden i planen.</div>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" id="batexport">
         <span>Tillåt batteriet att sälja till nätet när planen räknar med en lönsam försäljning.<br><span class="note">Av: batteriet täcker bara husets egen förbrukning. Solelen kan fortfarande säljas.</span></span></label>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px"><input type="checkbox" role="switch" id="batsupportarbitrage">

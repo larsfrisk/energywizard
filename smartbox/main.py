@@ -921,6 +921,53 @@ def _plan_grid_limit_kw():
     return amps * 230.0 * phases / 1000.0 if amps > 0 and phases in (1, 2, 3) else None
 
 
+def _capacity_tariff_plan(now):
+    """Månadens effekttariff för planering (#781): None när tariffen är av, annars
+    {limit_now_kw, info, weighted_today_kw, weighted_future_kw, night_weight}.
+    weighted_* är den viktade gränsen (capacity_tariff.plan_weighted_limits) som
+    EV- och batteriplanen delar med nattvikten per timme. Månadens timmar cachas
+    10 min i _cap_cache, samma som effektvakten använde förut."""
+    _ct = _ew_settings.get("capacity_tariff") or {}
+    if not _ct.get("enabled"):
+        return None
+    if _cap_cache["at"] is None or (now - _cap_cache["at"]) > timedelta(minutes=10):
+        with logger.get_db() as _c, _c.cursor() as _cur:
+            _cur.execute(local_sql("""SELECT (h AT TIME ZONE __EW_TIMEZONE__)::date, EXTRACT(hour FROM h AT TIME ZONE __EW_TIMEZONE__)::int, kw FROM (
+                                      SELECT date_trunc('hour', timestamp) h, avg(GREATEST(net_power, 0)) / 1000.0 kw
+                                      FROM sensor_log WHERE timestamp >= date_trunc('month', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__
+                                        AND timestamp < date_trunc('hour', now()) GROUP BY 1) x"""))
+            _cap_cache["hours"] = [(d, int(h), float(k or 0)) for d, h, k in _cur.fetchall()]
+        _cap_cache["at"] = now
+    # Vikt per timme: natt (22-06) räknas som night_weight (standard 1 = ingen viktning), lokal tid
+    from local_sql import installation_timezone as _itz
+    _loc = datetime.now(_itz())
+    _nw = _ct.get("night_weight", 1.0)
+    _cap_cache["peaks"] = capacity_tariff.weigh(_cap_cache["hours"], _nw)
+    _args = (int(_ct.get("top_n") or 3), _ct.get("distinct_days", True) is not False,
+             _ct.get("steps"), _ct.get("target_kw"))
+    _lim, _ci = capacity_tariff.limit_kw(_cap_cache["peaks"], _loc.date(), *_args,
+                                         weight_now=capacity_tariff.hour_weight(_loc.hour, _nw))
+    _weighted_today, _weighted_future = capacity_tariff.plan_weighted_limits(
+        _cap_cache["peaks"], _loc.date(), *_args)
+    _cap_cache["info"] = _ci
+    return {"limit_now_kw": _lim, "info": _ci, "weighted_today_kw": _weighted_today,
+            "weighted_future_kw": _weighted_future, "night_weight": _nw}
+
+
+def _capacity_peak_settings(now):
+    """Settings-nycklarna batteriplanen läser för effekttariffen (#781); tom dict när av/fel."""
+    try:
+        plan = _capacity_tariff_plan(now)
+    except Exception as e:
+        print(f"⚠️ Effektavgiften (batteriplan): {e}")
+        return {}
+    if not plan:
+        return {}
+    return {"capacity_peak_limit_today_weighted_kw": plan["weighted_today_kw"],
+            "capacity_peak_limit_weighted_kw": plan["weighted_future_kw"],
+            "capacity_peak_night_weight": plan["night_weight"]}
+
+
 def _battery_fuse_cap_w(battery_w):
     """#399: husbatteriets högsta nätladdning mot säkringen (nät- och ev. lastsidan), elbilens nya ökning avräknad.
     None = ingen färsk mätdata (batteriet styrs då som förut)."""
@@ -2027,7 +2074,16 @@ while True:
                     "car_ids": list(car_ids), "car_specs": CAR_SPECS,     # bilarna ur installationen (laddplanen har inga bilnamn)
                     "heating_model": _ev_heating_model(now), "has_solar": HAS_SOLAR,
                 })
-                ev_charge_plan = decisions.calculate_ev_charge_plan(now, ev_schedule, car_data_for_plan, cfg)
+                _ev_cfg = cfg
+                try:    # effekttariffens gräns + nattvikt till EV-planen (#781); av = cfg som förut
+                    _cap_plan = _capacity_tariff_plan(now)
+                except Exception as _cte:
+                    print(f"⚠️ Effektavgiften (EV-plan): {_cte}")
+                    _cap_plan = None
+                if _cap_plan:
+                    _ev_cfg = dict(cfg, capacity_tariff_limit_kw=_cap_plan["weighted_today_kw"],
+                                   capacity_tariff_night_weight=_cap_plan["night_weight"])
+                ev_charge_plan = decisions.calculate_ev_charge_plan(now, ev_schedule, car_data_for_plan, _ev_cfg)
                 try:
                     _persist_ev_plan(ev_charge_plan)
                 except Exception as _e:
@@ -2386,27 +2442,9 @@ while True:
             # Effektavgift efter månadens högsta timmar (#141): gränsen för timmen = så högt som möjligt utan att snittet
             # av de N högsta timmarna går upp ett trappsteg (capacity_tariff.py). Ersätter den fasta gränsen när påslagen.
             try:
-                _ct = _ew_settings.get("capacity_tariff") or {}
-                if _ct.get("enabled"):
-                    if _cap_cache["at"] is None or (now - _cap_cache["at"]) > timedelta(minutes=10):
-                        with logger.get_db() as _c, _c.cursor() as _cur:
-                            _cur.execute(local_sql("""SELECT (h AT TIME ZONE __EW_TIMEZONE__)::date, EXTRACT(hour FROM h AT TIME ZONE __EW_TIMEZONE__)::int, kw FROM (
-                                              SELECT date_trunc('hour', timestamp) h, avg(GREATEST(net_power, 0)) / 1000.0 kw
-                                              FROM sensor_log WHERE timestamp >= date_trunc('month', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__
-                                                AND timestamp < date_trunc('hour', now()) GROUP BY 1) x"""))
-                            _cap_cache["hours"] = [(d, int(h), float(k or 0)) for d, h, k in _cur.fetchall()]
-                        _cap_cache["at"] = now
-                    # Vikt per timme: natt (22-06) räknas som night_weight (standard 1 = ingen viktning), lokal tid
-                    from local_sql import installation_timezone as _itz
-                    _loc = datetime.now(_itz())
-                    _nw = _ct.get("night_weight", 1.0)
-                    _cap_cache["peaks"] = capacity_tariff.weigh(_cap_cache["hours"], _nw)
-                    _lim, _ci = capacity_tariff.limit_kw(_cap_cache["peaks"], _loc.date(), int(_ct.get("top_n") or 3),
-                                                         _ct.get("distinct_days", True) is not False, _ct.get("steps"), _ct.get("target_kw"),
-                                                         weight_now=capacity_tariff.hour_weight(_loc.hour, _nw))
-                    if _lim and _lim != float("inf"):
-                        current_target_limit = float(_lim)
-                    _cap_cache["info"] = _ci
+                _cap_plan = _capacity_tariff_plan(now)
+                if _cap_plan and _cap_plan["limit_now_kw"] and _cap_plan["limit_now_kw"] != float("inf"):
+                    current_target_limit = float(_cap_plan["limit_now_kw"])
             except Exception as _cte:
                 print(f"⚠️ Effektavgiften (högsta timmar): {_cte}")
 
@@ -2710,7 +2748,8 @@ while True:
                 if _battery.get('limits_key') != _limits_key:
                     _battery.update(plan=None, plan_at=None, limits_key=_limits_key)
                 _support_key = (_battery_settings.get("battery_support_arbitrage") is True
-                                and _battery_settings.get("battery_allow_export", battery_cfg.get("allow_export", True)) is not False)
+                                and _battery_settings.get("battery_allow_export", battery_cfg.get("allow_export", True)) is not False,
+                                _battery_settings.get("battery_wear_ore_per_kwh"))   # #801: nytt slitage -> ny plan direkt
                 if _battery.get("support_key") != _support_key:
                     _battery.update(plan=None, plan_at=None, support_key=_support_key)
                 if hasattr(battery_driver, 'configure_limits'):
@@ -2761,7 +2800,8 @@ while True:
                                 from database_engine import engine as _peng
                                 _battery["plan"] = battery_plan.plan_from_db(_peng, now, battery_state.get("soc_pct"),
                                                                              dict(battery_learning.apply(battery_cfg, _battery["model"], _ew_settings.get(battery_power_test.SETTING_RESULT)), balance_request=_balance,
-                                                                                 grid_limit_kw=_plan_grid_limit_kw()),
+                                                                                 grid_limit_kw=_plan_grid_limit_kw(),
+                                                                                 **_capacity_peak_settings(now)),
                                                                              dynamic_base_load_profile, battery_driver.supported_intents(),
                                                                              soc_evidence=battery_state,
                                                                              hot_water=_water_reservation, support_fuse_a=_fuse_cfg.get("fuse_a"))
