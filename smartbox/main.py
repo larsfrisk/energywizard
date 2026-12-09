@@ -702,6 +702,7 @@ def _log_charger_status_if_changed(car_id, charger_data):
 
 import ev_hold as _ev_hold_mod
 import ev_missed as _ev_missed_mod
+import ev_stop as _ev_stop_mod   # #802: senaste laddstoppets skäl / varför bilen väntar
 _goal_risk_alerted = {}   # #390: bil -> mål (klar-tid) som det redan aviserats om
 import ev_in_meter
 _EV_METER = {"in": None, "at": 0.0}
@@ -721,6 +722,18 @@ _journal: list = []
 _ev_hold = _ev_hold_mod.HoldWatch()
 _ev_hold_now: dict = {}
 _ev_hold_state = {"stored": None}
+_ev_stop = _ev_stop_mod.StopWatch()
+
+
+def _charger_data_age_min(car_id, now_dt):
+    """Ålder på laddboxens statusdata i HA (pilotdata, #802): minuter sedan entiteten senast
+    rapporterade, None när det inte går att veta. Gammal data markeras, visas inte som aktuell."""
+    try:
+        ent = (((_EV_BY_ID.get(car_id) or {}).get("charger") or {}).get("entities") or {}).get("status")
+        raw = homeassistant._states_cache.get(ent) or {}
+        return _ev_stop_mod.age_min(raw.get("last_reported") or raw.get("last_updated"), now_dt)
+    except Exception:
+        return None
 _EV_NAMES = {ev.get("id"): ev.get("name") or str(ev.get("id")).capitalize() for ev in (house_cfg.get("evs") or []) if ev.get("id")}
 
 
@@ -3037,9 +3050,24 @@ while True:
                                         charger_data, time.time())
                     if _ht:
                         _ev_hold_now[_EV_NAMES.get(car_id, car_id.capitalize())] = _ht
+                    # #802: senaste laddstoppets skäl (laddaren/bilen/EW:s beslut, annars ärligt okänt)
+                    # sparas för bilkortet; samma text förklarar journalens avvikelse i stället för "Laddade inte".
+                    _car_state = (car_data.get(car_id) or {}).get("charging_state")
+                    _stop = _ev_stop.step(car_id, connected=connected, reading=charger_data,
+                                          ordered_a=ev_amps[car_id], car_charging_state=_car_state,
+                                          ew_reason=ev_reason_stop.get(car_id),
+                                          phase_switch=ev_phase_switch_active[car_id],
+                                          data_age_min=_charger_data_age_min(car_id, now), now=now)
+                    if _stop:
+                        logger.set_override(f"{car_id}_stop_note", json.dumps(_stop, ensure_ascii=False))
+                        all_overrides[f"{car_id}_stop_note"] = json.dumps(_stop, ensure_ascii=False)
+                        print(f"🚗ℹ️ {_EV_NAMES.get(car_id, car_id.capitalize())}: {_stop['text']}")
                     if connected and not ev_phase_switch_active[car_id]:
+                        _note = _ht
+                        if not _note and ev_amps[car_id] > 0 and _ev_stop_mod.drawing(charger_data) is False:
+                            _note = _ev_stop_mod.reason_text(ev_amps[car_id], charger_data, _car_state)[0]
                         _journal.append(control_journal.check_ev(_EV_NAMES.get(car_id, car_id.capitalize()), ev_amps[car_id],
-                                                                 charger_data, _ht,
+                                                                 charger_data, _note,
                                                                  requested_a=homeassistant._get_numeric_state(
                                                                      ((_EV_BY_ID.get(car_id) or {}).get("entities") or {}).get("charging_amps") or "")))
                 except Exception as _he:
