@@ -24,7 +24,7 @@ import requests
 # Image updates must not import shared helpers from an older host checkout.
 sys.path.insert(0, "/opt/energywizard/smartbox" if os.path.isdir("/opt/energywizard/smartbox") else "/smartbox")
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, text
 
@@ -34,6 +34,10 @@ try:
     import qr_svg
 except ImportError:                   # äldre smartbox/ på värden: QR-parning (#785) är av, resten som förut
     device_tokens = qr_svg = None
+try:
+    import mobile_proxy
+except ImportError:                   # äldre smartbox/ på värden: /mobile/ är av, resten som förut
+    mobile_proxy = None
 import discovery
 import electric_heat
 import house_config
@@ -264,6 +268,74 @@ async def login(request: Request):
 @app.post("/api/logout")
 async def logout():
     return AUTH.logout()
+
+
+# ---------- Mobilappen under /mobile/ (#784) ----------
+# HA stöder bara en Ingress-port per tillägg (dashboardens 8503), så ewapp
+# proxas hit under en sökväg i stället för att kräva egen portöppning - då
+# nås mobilappen via HA:s sidomeny och Nabu Casa. Port 8502 finns kvar.
+# Kräver dashboard-session (Ingress-användaren eller egen kaka); till ewapp
+# mintas en kortlivad kaka med samma roll (smartbox/mobile_proxy.py).
+@app.get("/mobile")
+async def mobile_redirect():
+    return RedirectResponse("mobile/", status_code=307)   # relativ: rätt även under Ingress-prefixet
+
+
+@app.api_route("/mobile/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"])
+async def mobile_app(path: str, request: Request):
+    if mobile_proxy is None:
+        return JSONResponse({"detail": "Mobilappen är inte tillgänglig i den här versionen"}, status_code=503)
+    role, user = AUTH.session(request)
+    if role is None:
+        if not path:      # webbläsarnavigering: till dashboardens inloggning (relativt, Ingress-säkert)
+            return RedirectResponse("../", status_code=307)
+        return JSONResponse({"detail": "Inte inloggad"}, status_code=401)
+    if _is_fleet_admin(role, user):
+        return JSONResponse({"detail": "Flottkonto: du ser bara Installationer, inte det här huset"}, status_code=403)
+    clean = mobile_proxy.clean_path(path)
+    if clean is None:
+        return JSONResponse({"detail": "Finns inte"}, status_code=404)
+    body = await request.body()
+    secret = webauth.session_key(webauth.owner_password(), "ewapp")
+    # Ägaren mintas som "owner" (som vid direkt ewapp-inloggning), inte HA-namnet:
+    # ewapps /api/secure slår upp lösenordet på användarnamnet och hade annars
+    # nekat bil-lås via Ingress för alla vars HA-namn inte är "owner".
+    headers = mobile_proxy.upstream_headers(
+        request.headers, role, "owner" if role == "owner" else user, secret,
+        ew2=request.cookies.get("ew2", ""), client_ip=AUTH.client_ip(request),
+        proto="https" if mobile_proxy.is_https(request.headers, request.url.scheme) else "http")
+    url = f"{EWAPP_URL}/{clean}"
+    if request.url.query:
+        url += f"?{request.url.query}"
+
+    def _open():
+        # stream=True + iter_content nedan: SSE (/mobile/api/stream) och
+        # nedladdningar strömmas igenom i stället för att buffras. Läs-
+        # timeouten är längre än ewapps egna HA-anrop (25 s) men kort nog
+        # att en död ewapp märks; SSE pingar var 20:e sekund.
+        return requests.request(request.method, url, headers=headers, data=body or None,
+                                stream=True, allow_redirects=False, timeout=(5, 65))
+    try:
+        upstream = await asyncio.to_thread(_open)
+    except requests.RequestException:
+        return JSONResponse({"detail": "Nådde inte mobilappen (ewapp)"}, status_code=502)
+    prefix = mobile_proxy.browser_prefix(request.headers.get("x-ingress-path"))
+    secure = mobile_proxy.is_https(request.headers, request.url.scheme)
+    raw_headers = upstream.raw.headers.items() if upstream.raw is not None else upstream.headers.items()
+
+    def _body():
+        try:
+            yield from upstream.iter_content(chunk_size=16384)
+        except requests.RequestException:
+            return          # ewapp dog mitt i strömmen: avsluta rent, klienten ansluter om
+        finally:
+            upstream.close()
+    pairs = mobile_proxy.response_headers(raw_headers, prefix, secure)
+    resp = StreamingResponse(_body(), status_code=upstream.status_code,
+                             headers={k: v for k, v in pairs if k.lower() != "set-cookie"})
+    # Flera Set-Cookie (ew + ew2 vid utloggning) ryms inte i en dict.
+    resp.raw_headers.extend((b"set-cookie", v.encode("latin-1")) for k, v in pairs if k.lower() == "set-cookie")
+    return resp
 
 
 # ---------- Enhetstokens och QR-parning för Android-appen (#785) ----------
@@ -2868,7 +2940,7 @@ async def secure(request: Request):
         return JSONResponse({"detail": "För många försök – vänta en stund"}, status_code=429)
     body = await request.json()
     role, user = AUTH.session(request)
-    expected = AUTH.user_password(user or "")
+    expected = AUTH.user_password(user or "", role)   # Ingress: HA-namn, men rollen är owner
     if not expected or not _ct_eq(str(body.get("password", "")), expected):
         _secure_fails[ip] = (_secure_fails.get(ip, (0, 0))[0] + 1, time.time())
         return JSONResponse({"detail": "Fel lösenord"}, status_code=401)

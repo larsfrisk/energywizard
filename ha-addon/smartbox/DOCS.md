@@ -10,13 +10,19 @@ Tillägget kör allt i en och samma container:
 - **Huvudmotorn** (`smartbox`) - besluten som styr elbil, värmepump,
   solcellsexport, spabad och huvudsäkring.
 - **Webdashboard** på port **8503** - dator-/surfplattevyn med
-  entitetsväljaren. Knappen **Öppna webbgränssnitt** på tilläggets sida går hit.
+  entitetsväljaren. Knappen **Öppna webbgränssnitt** på tilläggets sida går hit,
+  liksom panelen **EnergyWizard** i Home Assistants sidomeny (Ingress).
 - **Mobilappen** (`ewapp`) på port **8502** - öppna
-  `http://<din-HA-adress>:8502` i mobilen och lägg den på hemskärmen.
+  `http://<din-HA-adress>:8502` i mobilen och lägg den på hemskärmen. Den nås
+  också via Home Assistant: öppna EnergyWizard-panelen och tryck
+  **📱 Mobilappen**, så fungerar den även via Nabu Casa utan extra
+  portöppning (Home Assistant stöder en Ingress-port per tillägg, så
+  mobilappen serveras under dashboardens Ingress).
 
-Gränssnitten nås direkt på värdens portar, precis som i docker-compose-driften
-(inte via Home Assistants sidomeny/ingress). Motorns engångs-notis om tom
-konfiguration pekar därför nu rätt, mot `http://<din-HA-adress>:8503`.
+Båda portarna finns kvar för direkt åtkomst, precis som i
+docker-compose-driften. Via Ingress gäller Home Assistants inloggning.
+Motorns engångs-notis om tom konfiguration pekar mot
+`http://<din-HA-adress>:8503`.
 
 ## Kom igång
 

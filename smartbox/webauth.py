@@ -132,9 +132,10 @@ class Auth:
     def ok(self, request: Request) -> bool:
         return self.role(request) is not None
 
-    def user_password(self, user: str):
-        """Lösenordet för den inloggade användaren (t.ex. för omverifiering vid känsliga åtgärder)."""
-        if user == "owner":
+    def user_password(self, user: str, role: str | None = None):
+        """Lösenordet för den inloggade användaren (t.ex. för omverifiering vid känsliga åtgärder).
+        Via Ingress är användarnamnet HA-namnet men rollen owner - då gäller ägarlösenordet."""
+        if role == "owner" or user == "owner":
             return owner_password()
         return EXTRA_USERS.get(user.lower())
 

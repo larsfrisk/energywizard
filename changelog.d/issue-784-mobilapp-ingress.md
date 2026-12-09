@@ -1,0 +1,1 @@
+- **Mobilappen via Home Assistant (#784).** Öppna EnergyWizard-panelen i HA:s sidomeny och tryck 📱 Mobilappen, så nås mobilappen även via Nabu Casa utan extra portöppning. Portarna 8502/8503 finns kvar för direkt åtkomst.
