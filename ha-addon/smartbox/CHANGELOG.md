@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.250 (2026-12-09)
+- **Gemensam effektbudget för elbil, spabad och varmvatten (#782).** Spabadets och varmvattenboostens planerade kvartar publiceras nu i en gemensam 15-minuters prognos som elbilsplanen, batteriplanen, tidslinjen och Predbat-sensorn läser. Varmvatten och spabad prioriteras före elbilen: deras kvartar reserveras i effektbudgeten och elbilen sprids över de billiga kvartar som blir kvar i stället för att alla laster krockar i samma billigaste timme. Värmepumpens förvärmning ingår inte i det här steget.
+
 ## 1.2.249 (2026-12-09)
 - **Mobilappen via Home Assistant (#784).** Öppna EnergyWizard-panelen i HA:s sidomeny och tryck 📱 Mobilappen, så nås mobilappen även via Nabu Casa utan extra portöppning. Portarna 8502/8503 finns kvar för direkt åtkomst.
 
