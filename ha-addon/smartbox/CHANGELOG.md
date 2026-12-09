@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.247 (2026-12-09)
+- **Rekommenderat värmeskydd med ett klick (#780).** Har du rumsgivare men rumsåterkopplingen av visas nu en rekommendation i givarkortet och på Värmepump-sidan: starta i skuggläge först (loggen visar så här hade det styrt), aktivera sedan med ett klick. Ramp (1 °C per 15 min) och tillsatsvakt (-600 gradminuter) fylls i som standard när pumpen rapporterar gradminuter eller framledning, och en statusrad visar vilka skydd som är aktiva. Redan sparade inställningar ändras aldrig.
+
 ## 1.2.246 (2026-12-09)
 - **FTW-drivrutiner städade (#560).** `control: false` för HeishaMon är mergad uppströms i srcfl/device-drivers, så den lokala ändringsnotisen tas bort. De lokala `easee.lua`/`zaptec.lua` tas bort – uppströms har tagit bort dem som påhittade registerkartor; Easee/Zaptec via molndrivrutinerna och Home Assistant påverkas inte.
 
