@@ -1,1 +1,0 @@
-- **FTW-drivrutiner städade (#560).** `control: false` för HeishaMon är mergad uppströms i srcfl/device-drivers, så den lokala ändringsnotisen tas bort. De lokala `easee.lua`/`zaptec.lua` tas bort – uppströms har tagit bort dem som påhittade registerkartor; Easee/Zaptec via molndrivrutinerna och Home Assistant påverkas inte.

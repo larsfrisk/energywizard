@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.246 (2026-12-09)
+- **FTW-drivrutiner städade (#560).** `control: false` för HeishaMon är mergad uppströms i srcfl/device-drivers, så den lokala ändringsnotisen tas bort. De lokala `easee.lua`/`zaptec.lua` tas bort – uppströms har tagit bort dem som påhittade registerkartor; Easee/Zaptec via molndrivrutinerna och Home Assistant påverkas inte.
+
 ## 1.2.245 (2026-12-09)
 - **Tryckbar parningslänk på telefonen (#785).** Öppnar du webdashboarden på själva Android-telefonen går QR-koden inte att skanna, så parningskortet visar nu knappen "Öppna i Android-appen" på Android-enheter. Den öppnar appen direkt med samma `ewpair://v1`-länk som QR-koden innehåller, med samma engångsvarning. På dator visas som förut bara QR-kod och kopiera-knapp.
 
