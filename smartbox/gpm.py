@@ -1164,7 +1164,9 @@ class GlobalPriorityManager:
                     actions["pump_mode"] = "CHEAP"
                     actions["pump_target_temp"] = target_t
                     if "Prediktiv överladdning" not in actions["log"][-1]:
-                        extra = f" Sol väntas ({sun_day.get('kwh', 0):.0f} kWh), lagrar 0,5 °C mindre." if sunny_ahead else ""
+                        # Solsken, inte solel (#734): även hus utan solceller värms genom fönstren.
+                        # Ingen kWh-siffra - den lästes som väntad elproduktion från paneler som inte finns.
+                        extra = " Soligt väder väntas och solen värmer huset genom fönstren, så lagrar 0,5 °C mindre." if sunny_ahead else ""
                         actions["log"].append(f"🏠 Prio 5 (HUS): Pris och villkor godkända -> Håller huset på {target_t}°C.{extra}")
 
         else:

@@ -1,0 +1,1 @@
+- Hus utan solceller får åter ingen påhittad solprognos i batteri-, elbil- och spaplanen (#734 återställd efter oavsiktlig revert).

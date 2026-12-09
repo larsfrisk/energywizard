@@ -262,6 +262,7 @@ heat_pump_driver = _build_or_null("Värmepumpen", house_config.build_heat_pump_d
 hot_water_driver = _build_or_null("Varmvattnet", lambda cfg: house_config.build_hot_water_driver(cfg, heat_pump_driver),
                                 house_config.NullHeatPumpDriver)
 solar_driver = _build_or_null("Solcellerna", house_config.build_solar_driver, house_config.NullSolarDriver)
+HAS_SOLAR = not isinstance(solar_driver, house_config.NullSolarDriver)   # utan solceller: ingen solprognos (#734)
 spa_driver = _build_or_null("Spabadet", house_config.build_spa_driver, house_config.NullSpaDriver)
 HAS_SPA = not isinstance(spa_driver, house_config.NullSpaDriver)   # inget spa i installationen: ingen spa-bevakning eller -styrning
 _spa_filter = spa_filter.Policy(((house_cfg.get("spa") or {}).get("filter")))
@@ -1668,7 +1669,7 @@ while True:
                     last_pump_offline_notify_time = None
 
             cloud_cover, wind_speed, wind_dir, forecast_temp = weather.get_current_weather()
-            solar_now, solar_next = weather.get_solar_forecast_now_and_next()
+            solar_now, solar_next = weather.get_solar_forecast_now_and_next(has_solar=HAS_SOLAR)
             # Solutsikt för husvärmen (Prio 5): sol de närmaste timmarna och nästa dagsljus värmer huset genom
             # fönstren, så motorn lagrar mindre värme då. Räknas om var 15:e minut (väderprognosen ändras inte oftare).
             if time.time() - _sun_cache["t"] > 900:
@@ -1947,7 +1948,7 @@ while True:
                     car_data_for_plan[f"{_c}_open_until"] = ev_rules.open_until(now, _rule["max_wait_h"]) if _rule["open_soc"] else None
                 car_data_for_plan.update({
                     "car_ids": list(car_ids), "car_specs": CAR_SPECS,     # bilarna ur installationen (laddplanen har inga bilnamn)
-                    "heating_model": _ev_heating_model(now),
+                    "heating_model": _ev_heating_model(now), "has_solar": HAS_SOLAR,
                 })
                 ev_charge_plan = decisions.calculate_ev_charge_plan(now, ev_schedule, car_data_for_plan, cfg)
                 try:
@@ -2360,7 +2361,8 @@ while True:
                         now, target_dt, gecko_data.get("current_temp", 38.0) if gecko_data else 38.0, 
                         _spa_sched_temp, h_intercept, h_slope_out, h_slope_spa, cooling_k, 
                         cfg.get("spa_max_temp", 40.0),
-                        outdoor_temp or 0.0, cfg.get("spa_low_temp", 15.0)
+                        outdoor_temp or 0.0, cfg.get("spa_low_temp", 15.0),
+                        has_solar=HAS_SOLAR
                     )
                     last_spa_schedule_eval_time = now
             else:

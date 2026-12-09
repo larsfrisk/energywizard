@@ -315,7 +315,11 @@ def sun_outlook(start, hours):
     return {"kwh": round(kwh, 1), "clear_kwh": round(clear, 1), "sunny": sunny_verdict(kwh, clear)}
 
 
-def get_solar_forecast_now_and_next():
+def get_solar_forecast_now_and_next(has_solar=True):
+    """Solprognos i W nu och nästa timme. Utan solceller är den 0 (#734) - modellen nedan antar
+    annars en anläggning som inte finns. Solsken som värmer huset är sun_outlooks sak, inte den här."""
+    if not has_solar:
+        return 0.0, 0.0
     now       = datetime.now(_local_tz())
     next_hour = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
 
