@@ -3515,5 +3515,20 @@
  "pausade": "pozastavené",
  "Undviken energi sedan motorstart (uppskattning)": "Ušetřená energie od startu motoru (odhad)",
  "Skuggläge: EnergyWizard styr inga kontakter just nu.": "Stínový režim: EnergyWizard právě žádné zásuvky neřídí.",
- "Bara läsning. Uppskattningen bygger på senaste effekten medan kontakten var på och nollställs när motorn startar om.": "Pouze pro čtení. Odhad vychází z posledního výkonu, když byla zásuvka zapnutá, a při restartu motoru se vynuluje."
+ "Bara läsning. Uppskattningen bygger på senaste effekten medan kontakten var på och nollställs när motorn startar om.": "Pouze pro čtení. Odhad vychází z posledního výkonu, když byla zásuvka zapnutá, a při restartu motoru se vynuluje.",
+ "Bara ägaren kan starta batteriprovet": "Pouze vlastník může spustit test baterie",
+ "Bara ägaren kan ändra batteriprovet": "Pouze vlastník může změnit test baterie",
+ "Bekräfta att provet får ladda och ladda ur batteriet": "Potvrďte, že test smí baterii nabíjet a vybíjet",
+ "Ett prov pågår redan": "Test již probíhá",
+ "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "Test nabíjí a vybíjí baterii plným výkonem asi 10 minut a pozastaví nabíjení auta. Vybíjení prodává do sítě. Spustit?",
+ "Provet startar inom några sekunder": "Test se spustí během několika sekund",
+ "Provet startar inom några sekunder.": "Test se spustí během několika sekund.",
+ "ej uppmätt": "neměřeno",
+ "Batteriets effekt": "Výkon baterie",
+ "Starta batteriprov nu": "Spustit test baterie nyní",
+ "Prova automatiskt kl": "Spouštět automaticky v",
+ "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "Test nařídí nejvyšší povolený výkon na pět minut v každém směru, pozastaví nabíjení auta a drží se v rámci hlavní pojistky. Vybíjení jde do sítě. Plán počítá s # % naměřené hodnoty po dobu sedmi dnů. Automatický noční test je ve výchozím stavu vypnutý.",
+ "Det automatiska provet hoppas över när den uppmätta effekten redan når taket (max_power_w i house_config.yaml).": "Automatický test se přeskočí, když naměřený výkon již dosahuje stropu (max_power_w v house_config.yaml).",
+ "Slå på styrning av batteriet först (battery: control: styr). Provet skickar riktiga kommandon.": "Nejprve zapněte řízení baterie (battery: control: styr). Test posílá skutečné příkazy.",
+ "Urladdning": "Vybíjení"
 }

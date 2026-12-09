@@ -3515,5 +3515,20 @@
  "pausade": "paused",
  "Undviken energi sedan motorstart (uppskattning)": "Avoided energy since engine start (estimate)",
  "Skuggläge: EnergyWizard styr inga kontakter just nu.": "Shadow mode: EnergyWizard is not controlling any plugs right now.",
- "Bara läsning. Uppskattningen bygger på senaste effekten medan kontakten var på och nollställs när motorn startar om.": "Read-only. The estimate is based on the last power reading while the plug was on and resets when the engine restarts."
+ "Bara läsning. Uppskattningen bygger på senaste effekten medan kontakten var på och nollställs när motorn startar om.": "Read-only. The estimate is based on the last power reading while the plug was on and resets when the engine restarts.",
+ "Bara ägaren kan starta batteriprovet": "Only the owner can start the battery test",
+ "Bara ägaren kan ändra batteriprovet": "Only the owner can change the battery test",
+ "Bekräfta att provet får ladda och ladda ur batteriet": "Confirm that the test may charge and discharge the battery",
+ "Ett prov pågår redan": "A test is already running",
+ "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "The test charges and discharges the battery at full power for about 10 minutes and pauses car charging. The discharge sells to the grid. Start?",
+ "Provet startar inom några sekunder": "The test starts within a few seconds",
+ "Provet startar inom några sekunder.": "The test starts within a few seconds.",
+ "ej uppmätt": "not measured",
+ "Batteriets effekt": "Battery power",
+ "Starta batteriprov nu": "Start battery test now",
+ "Prova automatiskt kl": "Run automatically at",
+ "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "The test orders the highest allowed power for five minutes in each direction, pauses car charging and stays within the main fuse. The discharge goes to the grid. The plan counts on # % of the measured value for seven days. The automatic nightly test is off by default.",
+ "Det automatiska provet hoppas över när den uppmätta effekten redan når taket (max_power_w i house_config.yaml).": "The automatic test is skipped when the measured power already reaches the cap (max_power_w in house_config.yaml).",
+ "Slå på styrning av batteriet först (battery: control: styr). Provet skickar riktiga kommandon.": "Turn on battery control first (battery: control: styr). The test sends real commands.",
+ "Urladdning": "Discharging"
 }
