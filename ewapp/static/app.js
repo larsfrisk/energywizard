@@ -46,11 +46,49 @@ const moneyUnit = () => (S && S.currency_symbol) || "kr";
 const f1 = (x, d = 1) => (x == null ? "–" : Number(x).toFixed(d).replace(".", window.I18N && I18N.lang === "en" ? "." : ","));
 function toast(t, ms = 2600) { const e = $("#toast"); e.textContent = window.I18N ? I18N.tr(t) : t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), ms); }
 ["gesturestart", "gesturechange", "gestureend"].forEach((n) => document.addEventListener(n, (e) => e.preventDefault()));   // iOS: ingen pinch-zoom
+// Android-appens WebView markerar sig i user-agent (" EnergyWizardAndroid/<version>"): då är appen redan
+// installerad och installationsprompt/-rader ska aldrig visas. Vanlig webbläsare påverkas inte.
+const isNativeApp = () => (navigator.userAgent || "").includes("EnergyWizardAndroid/");
+const isStandalone = () => isNativeApp() || window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const needInstall = () => !isStandalone() && LS.get("ew_installed", "") !== "1";
+// Offline/serverfel är inte utloggning: 401 (och 403 vid första hämtningen i load) = login, 5xx/nätverksfel =
+// ärligt offline-läge. Senast kända data cachas så appen kan visa den (markerad som gammal) i stället för login.
+let OFFLINE = false, lastOkAt = 0;
+const isOfflineErr = (e) => !!(e && (e.offline || e.status >= 500));
+function cacheState() {
+  if (!S) return;
+  lastOkAt = Date.now();
+  try { LS.set("ew_last_state", JSON.stringify({ t: lastOkAt, S, EN, GR, ROLE, ME })); } catch {}
+}
+function restoreCachedState() {
+  if (S) return true;
+  try {
+    const c = JSON.parse(LS.get("ew_last_state", "") || "null");
+    if (!c || !c.S || !Array.isArray(c.S.cars)) return false;
+    S = c.S; EN = EN || c.EN || null; GR = GR || c.GR || null;
+    ROLE = c.ROLE || ROLE; ME = c.ME || ME; lastOkAt = c.t || 0;
+    document.body.classList.toggle("guest", ROLE === "guest");
+    return true;
+  } catch { return false; }
+}
+function showOffline() {
+  // Ingen cachad data att visa: tydlig offline-vy med försök-igen, aldrig inloggningsformulär.
+  // Pollingen i start() fortsätter, så vyn byts automatiskt när servern svarar igen.
+  if (document.getElementById("offline")) return;
+  const tb = $("#tabs"); if (tb) tb.remove();
+  app.innerHTML = `<div class="login card" id="offline"><div class="brand" style="justify-content:center"><span class="dot off"></span>EnergyWizard</div><h2 style="margin:0">Ingen kontakt med servern</h2><div class="note" style="line-height:1.5">Servern svarar inte just nu. Det är inte ett inloggningsfel – kontrollera att EnergyWizard kör och att du är på rätt nätverk, och försök igen.</div><button class="big" id="offretry" type="button">Försök igen</button></div>`;
+  $("#offretry").onclick = () => load();
+}
 async function api(path, body) {
-  const r = await fetch("api/" + path, body !== undefined ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-  if (r.status === 401 && path !== "login" && path !== "secure") { showLogin(); throw new Error("Inte inloggad"); }
+  let r;
+  try {
+    r = await fetch("api/" + path, body !== undefined ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  } catch {
+    const e = new Error("Ingen kontakt med servern"); e.offline = true; e.status = 0; throw e;
+  }
+  if (r.status === 401 && path !== "login" && path !== "secure") { showLogin(); const e = new Error("Inte inloggad"); e.status = 401; e.auth = true; throw e; }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || "Fel " + r.status);
+  if (!r.ok) { const e = new Error(j.detail || "Fel " + r.status); e.status = r.status; e.offline = r.status >= 500; throw e; }
   return j;
 }
 const ICON = {
@@ -68,8 +106,9 @@ const ICON = {
 };
 function showLogin(msg) {
   clearInterval(timer);
-  app.innerHTML = `<form class="login card" id="lf"><div class="brand" style="justify-content:center"><span class="dot"></span>EnergyWizard</div><div class="note">Logga in för att styra hemmet.</div><input id="un" placeholder="Användarnamn (admin = ägare)" autocomplete="username" autocapitalize="none"><input type="password" id="pw" placeholder="Lösenord" autocomplete="current-password" required><button class="big" type="submit">Logga in</button><div class="note" style="color:var(--bad)">${esc(msg || "")}</div></form>`;
-  $("#lf").onsubmit = async (e) => { e.preventDefault(); try { await api("login", { user: $("#un").value, password: $("#pw").value }); start(); } catch (er) { showLogin(er.message); } };
+  try { localStorage.removeItem("ew_last_state"); } catch {}   // utloggad/utgången session: visa aldrig cachad data efteråt
+  app.innerHTML = `<form class="login card" id="lf"><div class="brand" style="justify-content:center"><span class="dot"></span>EnergyWizard</div><div class="note">Logga in för att styra hemmet.</div><input id="un" placeholder="Användarnamn" autocomplete="username" autocapitalize="none"><div class="note">Tomt eller admin = ägare</div><input type="password" id="pw" placeholder="Lösenord" autocomplete="current-password" required><button class="big" type="submit">Logga in</button><div class="note" style="color:var(--bad)">${esc(msg || "")}</div></form>`;
+  $("#lf").onsubmit = async (e) => { e.preventDefault(); try { await api("login", { user: $("#un").value, password: $("#pw").value }); start(); } catch (er) { if (isOfflineErr(er)) showOffline(); else showLogin(er.message); } };
 }
 const ER = () => (ROLE === "owner" && VIEWAS) ? VIEWAS : ROLE;                    // effektiv roll: ägaren kan förhandsgranska Elins vy och gästläget
 const CAN = { family: ["battery", "theme", "ser", "refreshsoc", "installapp", "tab", "swap", "power", "start", "stop", "auto", "heat_on", "heat_off", "access", "cardata", "lights", "trip", "sch", "schcar", "schtime", "schclock", "clim", "climclock", "climall", "rooms", "greet", "log", "health", "settings", "hp", "hr", "bigchart", "bigrange", "planall", "planview", "histview", "solarsheet", "insights", "peaks", "closesheet", "nowsheet"],
@@ -689,7 +728,8 @@ function render() {
   // Scrollar sidan (stor text, tscroll) ska omritningen var 5:e sekund inte kasta en tillbaka till toppen
   const _oldPg = document.querySelector(".page"), _keepScroll = _oldPg && _oldPg.dataset.p === page ? _oldPg.scrollTop : 0;
   const _oldDay = document.querySelector(".dayscroll"), _keepDay = _oldDay ? _oldDay.scrollLeft : null;
-  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button></div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${body}`;
+  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button></div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${OFFLINE ? `<div class="offlinebar" role="alert"><span><b>Ingen kontakt med servern</b> – visar senast kända data.${lastOkAt ? ` Senast uppdaterad ${new Date(lastOkAt).toTimeString().slice(0, 5)}.` : ""} Data kan vara gammal.</span><button class="mini" id="offretry" type="button">Försök igen</button></div>` : ""}${body}`;
+  const _off = $("#offretry"); if (_off) _off.onclick = () => load();
   let tb = $("#tabs"); if (!tb) { tb = document.createElement("nav"); tb.id = "tabs"; tb.className = "tabs"; document.body.insertBefore(tb, $("#toast")); }
   tb.style.setProperty("--ntabs", tabs.length);
   tb.innerHTML = tabs.map(([k, l]) => `<button class="tab ${page === k ? "on" : ""}" data-a="tab" data-v="${k}">${ICON[k]}<span>${l}</span></button>`).join("");
@@ -809,6 +849,7 @@ async function loadGreeting() {
     const greeting = await api("greeting?lang=" + I18N.lang + (ROLE === "owner" && VIEWAS ? "&as=" + VIEWAS : ""));
     grAt = greeting.weather ? Date.now() : 0;
     GR = {...greeting, weather: greeting.weather || GR?.weather || ""};
+    if (S && !OFFLINE) cacheState();   // hälsningen med i offline-cachen
     if (!sheetOpen()) render();
   } catch {} finally {
     greetingPending = false;
@@ -851,10 +892,21 @@ async function load() {
       else if (!HIST) HIST = await api("history?hours=24");
       if (!EN) EN = await api("energy").catch(() => null);
     }
+    OFFLINE = false; cacheState();
     if (!(sheetOpen())) render();
     checkVersion(); openStream();
     if (!doneShortcut) { doneShortcut = true; runShortcut(); }
-  } catch (e) { if (!S && !H) showLogin(); }
+  } catch (e) {
+    if (e && e.auth) return;                                   // 401: api() har redan visat login
+    if (isOfflineErr(e)) {
+      OFFLINE = true;
+      if (S || restoreCachedState()) { if (!sheetOpen()) render(); }
+      else showOffline();
+      return;
+    }
+    if ((e && e.status === 403) && !S && !H) { showLogin(); return; }   // 403 vid första hämtningen = inte inloggad/behörig; 403 på en åtgärd (gäst/ägare/secure) hanteras av anroparen som förut
+    if (!S && !H) showLogin();
+  }
 }
 const sheetOpen = () => !$("#sheet").hidden;
 function sheet(html) { const s = $("#sheet"); const wasOpen = !s.hidden; s.innerHTML = `<div class="panel">${html}</div>`; s.hidden = false; if (wasOpen) return; try { history.pushState({ s: 1, page }, ""); } catch (e) {} /* omritning av ett öppet blad behåller dess klickhanterare (annars dör knapparna efter första trycket) */ s.onclick = (e) => { if (e.target === s) closeSheet(); }; }
@@ -973,7 +1025,7 @@ async function settingsSheet() {
   if (setSec === "logg" && LG === null && ER() === "owner") { LG = undefined; api("journal?hours=6&lvl=" + LGL).then((d) => { LG = d.rows || []; settingsSheet(); }).catch(() => { LG = []; settingsSheet(); }); }
   if (setSec === "logg" && LOGREQ === null && ER() === "owner") { LOGREQ = undefined; api("support-approval").then((d) => { LOGREQ = d; settingsSheet(); }).catch(() => { LOGREQ = { approval_required: false, pending: null }; settingsSheet(); }); }
   const v = SET.values, R = SET.rules, off = (k) => k === "power_limit_kw" && !v.peak_shaving_enabled, row = (k, label, unit) => { const r = R[k]; return `<div class="setrow${off(k) ? " dim" : ""}"${off(k) ? ' title="Gäller bara när effektvakten är på"' : ""}><span>${label}${off(k) ? ' <span class="note">(effektvakt av)</span>' : ""}</span>${r[0] === "bool" ? `<button class="sw ${v[k] ? "on" : ""}" data-set="${k}" data-bool="1"></button>` : `<div class="step"><button data-set="${k}" data-d="-${r[3]}" ${off(k) ? "disabled" : ""}>−</button><span>${f1(v[k], r[3] < 1 ? 1 : 0)}${unit}</span><button data-set="${k}" data-d="${r[3]}" ${off(k) ? "disabled" : ""}>+</button></div>`}</div>`; };
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const standalone = isStandalone();
   const owner = ER() === "owner", secs = [...(owner ? [["effekt", "Effekt"], ["notiser", "Notiser"], ["logg", "Logg"]] : []), ["appen", "Appen"], ["konto", "Konto"]];
   if (!secs.some(([s]) => s === setSec)) setSec = secs[0][0];
   const tabs = `<div class="seg segtabs">${secs.map(([s, l]) => `<button data-s="sec:${s}" class="${setSec === s ? "on" : ""}">${l}</button>`).join("")}</div>`;
@@ -1130,11 +1182,10 @@ document.addEventListener("click", async (e) => {
   if (["stop", "auto", "heat_on", "heat_off"].includes(a)) return act(c, a);
 });
 document.addEventListener("change", (e) => { const t = e.target.closest('[data-a="schtime"]'); if (t && !can("schtime")) { toast("Gästläge – du kan bara titta"); render(); return; } if (t) { const d = +t.dataset.d; SCH[schCar][d].time = t.value || "07:00"; schedSave(schCar, d); } });
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; if (typeof render === "function" && S) render(); });
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); if (isNativeApp()) return; installEvt = e; if (typeof render === "function" && S) render(); });
 window.addEventListener("appinstalled", () => { LS.set("ew_installed", "1"); installEvt = null; toast("Appen är installerad"); if (S) render(); });
-const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const needInstall = () => !isStandalone() && LS.get("ew_installed", "") !== "1";
 function installApp() {
+  if (isNativeApp()) return;
   if (installEvt) { installEvt.prompt(); installEvt.userChoice.then((r) => { if (r.outcome === "accepted") { LS.set("ew_installed", "1"); } render(); }).catch(() => {}); return; }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   sheet(`<h3>Installera som app</h3><div class="note" style="line-height:1.5">${ios ? "Tryck på Dela-knappen i Safari och välj Lägg till på hemskärmen." : "Öppna Chrome-menyn (tre prickar) och välj Installera app eller Lägg till på startskärmen."}<br>Då startar den som en riktig app, utan adressfält, med genvägar på ikonen.</div><button class="big" data-v="ok">Klart</button>`);
@@ -1198,10 +1249,10 @@ function drawInstallPrompt() {
   };
 }
 function maybeInstallPrompt() {
-  if (_instShown || isStandalone() || LS.get("ew_installed", "") === "1") return;
+  if (_instShown || !needInstall()) return;
   _instShown = true;
-  // Not on top of the login form: wait until signed in.
-  const later = () => { if (isStandalone() || LS.get("ew_installed", "") === "1") return; if (document.getElementById("lf")) { setTimeout(later, 3000); return; } drawInstallPrompt(); };
+  // Not on top of the login form (or the offline view): wait until signed in.
+  const later = () => { if (!needInstall()) return; if (document.getElementById("lf") || document.getElementById("offline")) { setTimeout(later, 3000); return; } drawInstallPrompt(); };
   setTimeout(later, 1500);
 }
 window.addEventListener("beforeinstallprompt", () => { if (document.getElementById("instp")) setTimeout(drawInstallPrompt, 0); });

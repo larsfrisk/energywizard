@@ -3633,5 +3633,10 @@
  "Kunde inte kopiera": "Nepodařilo se zkopírovat",
  "Token hittades inte eller är redan återkallad": "Token nebyl nalezen nebo již byl zrušen",
  "Mobil-API:t är inte tillgängligt i den här versionen": "Mobilní API není v této verzi k dispozici",
- "Öppna i Android-appen": "Otevřít v aplikaci Android"
+ "Öppna i Android-appen": "Otevřít v aplikaci Android",
+  "Ingen kontakt med servern": "Žádné spojení se serverem",
+  "Servern svarar inte just nu. Det är inte ett inloggningsfel – kontrollera att EnergyWizard kör och att du är på rätt nätverk, och försök igen.": "Server právě neodpovídá. Nejde o problém s přihlášením – zkontrolujte, zda EnergyWizard běží a zda jste na správné síti, a zkuste to znovu.",
+  "visar senast kända data": "zobrazují se poslední známá data",
+  "Data kan vara gammal.": "Data mohou být zastaralá.",
+  "Tomt eller admin = ägare": "Prázdné nebo admin = vlastník"
 }

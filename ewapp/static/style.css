@@ -138,6 +138,7 @@ html[data-ambient][data-tod=night] body { background: radial-gradient(900px 520p
 .tile.ins { justify-content:flex-start; gap:6px; } .insl { display:grid; gap:6px; min-height:0; overflow:hidden; } .insr { display:grid; grid-template-columns:20px 1fr; gap:6px; font-size:.84rem; line-height:1.28; color:var(--txt); } .insr span:last-child { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .page.t2 .tile.ins .insr:nth-child(n+4), .page.t3 .tile.ins .insr:nth-child(n+3), .page.t4 .tile.ins .insr:nth-child(n+2) { display:none; }
 .installbar { flex:none; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:44px; padding:6px 14px; border-radius:14px; border:1px solid rgba(34,211,160,.45); background:linear-gradient(135deg, rgba(34,211,160,.20), rgba(56,189,248,.16)); color:var(--txt); font-size:.9rem; } .installbar span { color:var(--acc); font-weight:600; font-size:.82rem; } :root[data-theme=light] .installbar span { color:#047857; }
+.offlinebar { flex:none; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:44px; padding:8px 14px; border-radius:14px; border:1px solid rgba(251,191,36,.55); background:rgba(251,191,36,.12); color:var(--txt); font-size:.88rem; line-height:1.35; } .offlinebar .mini { flex:none; }
 
 /* aldrig scroll i rutor: flikar och sidor; kompakt vid låga skärmar */
 .segtabs button { font-size:.8rem; } .panel .seg button[disabled] { opacity:.45; }
