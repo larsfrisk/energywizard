@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.258 (2026-12-10)
+- **Siffror visas på samma sätt (#774).** Priset är alltid kronor per kWh med två decimaler, inte öre på ett ställe och kronor på ett annat. Effekt under 1 kW visas i watt, så en bil som laddar 80 W inte står som 0,0 kW. Svenska använder komma, engelska punkt, och procent skrivs 50 % på svenska.
+
 ## 1.2.257 (2026-12-10)
 - **Mindre risk för huvudloopsstopp vid DB-last (#812, #814, #815).** Månadens effekttoppar uppdateras i bakgrunden när cache finns, inställningspoolen har en 10 s standard-timeout med fallback till senast lästa värden vid pool-timeout, och schemaläsningen undviker `pandas.read_sql`.
 
