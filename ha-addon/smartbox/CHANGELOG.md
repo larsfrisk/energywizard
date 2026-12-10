@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.265 (2026-12-10)
+- Mobilappen (`ewapp`): tillåt zoom i webbläsaren/appen och visa bekräftelse innan huset sätts i Borta-läge eller innan måndagens förvärmningsschema skriver över hela veckan (#774).
+
 ## 1.2.264 (2026-12-10)
 - **Menyn är grupperad och adressen visar sidan (#774).** Översikt, Ekonomi och Elförbrukning ligger under Hus. Utrustning, Tid och System är egna grupper. Temperaturerna ligger på Värmepumpen när den finns, och aviseringarna ligger under Inställningar. Händelserna som stod längst ner på Historik ligger i Logg. Adressen blir till exempel #/ekonomi, och flikens namn följer sidan.
 
