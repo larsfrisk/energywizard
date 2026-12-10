@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.257 (2026-12-10)
+- **Mindre risk för huvudloopsstopp vid DB-last (#812, #814, #815).** Månadens effekttoppar uppdateras i bakgrunden när cache finns, inställningspoolen har en 10 s standard-timeout med fallback till senast lästa värden vid pool-timeout, och schemaläsningen undviker `pandas.read_sql`.
+
 ## 1.2.256 (2026-12-10)
 - **Översikt börjar med beslutet, flödet och planen (#774).** Elpris, inne, ute, nät, sol, varmvatten och elbil som redan syns där uppe ligger infällda under Detaljer, och ett kort utan mätvärde visas inte. Varningar för skugga, enheter som inte lyder och en ny version har en egen plats, så sidan inte hoppar och beslutsrubriken inte begravs.
 
