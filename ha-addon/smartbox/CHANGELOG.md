@@ -2,6 +2,12 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.261 (2026-12-10)
+- **Batteriplanen börjar ladda tidigare och har marginal.** Planen räknar nu med 80 % av batteriets laddeffekt (säkringen, bilen och batteriets avtrappning gör att full effekt sällan håller), så den behöver fler timmar och blir klar i god tid. När priserna är nästan lika väljer den dessutom de tidigare timmarna, så laddningen startar så snart priset gått ner i stället för att vänta på de allra billigaste kvartarna. Ett stort prisfall väntar den fortfarande in. Beställningen till batteriet är oförändrad, full effekt. Justera med `battery_plan_charge_margin` (0,5–1,0, standard 0,8) och `battery_plan_early_bias` (kr per kWh och timme, 0–0,2, standard 0,005; 0 stänger av).
+- **Lugnare HA-omstarter vid Supervisor 400 (#119).** HTTP 400 från Supervisor-proxyn medan Home Assistant Core startar om räknas nu som omstartsvarning de första fem minuterna och inkluderar HA:s svarskropp om felet kvarstår.
+- **Flödesnoderna följer språket (#774).** Sol, nät, hemmet, batteri, värmepump, varmvatten och spabad visas på engelska eller tjeckiska i Just nu och på Hemmet-kortet. Bilens eget namn lämnas. Svenska är som förut.
+- **Korten talar tjeckiska (#774).** När Home Assistant är på tjeckiska, eller språket är satt till cs, visas kortens texter och redigerarens etiketter på tjeckiska. Svenska och engelska är som förut.
+
 ## 1.2.260 (2026-12-10)
 - **Knapparna på korten har rubrik och frågar innan Borta (#774).** Varje rad med knappar har en rubrik, knapparna är minst 40 pixlar höga, och Borta frågar först. Knappen visar Väntar och sedan Skickat, och fastnar inte grå om svaret uteblir.
 
