@@ -1,23 +1,19 @@
 {
- "updated": "2026-12-09",
- "installations": 93,
+ "updated": "2026-12-10",
+ "installations": 86,
  "equipment": {
   "heatpump": [
    {
     "name": "NIBE",
-    "n": 19
+    "n": 18
    },
    {
     "name": "Thermia",
-    "n": 8
+    "n": 7
    },
    {
     "name": "Mitsubishi Electric",
     "n": 3
-   },
-   {
-    "name": "Daikin",
-    "n": 1
    },
    {
     "name": "IVT",
@@ -48,10 +44,6 @@
     "n": 4
    },
    {
-    "name": "Huawei",
-    "n": 4
-   },
-   {
     "name": "GoodWe",
     "n": 3
    },
@@ -64,11 +56,19 @@
     "n": 2
    },
    {
+    "name": "Huawei",
+    "n": 2
+   },
+   {
     "name": "SAJ",
     "n": 2
    },
    {
     "name": "SolarEdge",
+    "n": 2
+   },
+   {
+    "name": "Solis",
     "n": 2
    },
    {
@@ -81,10 +81,6 @@
    },
    {
     "name": "Hypontech",
-    "n": 1
-   },
-   {
-    "name": "Solis",
     "n": 1
    },
    {
@@ -102,7 +98,7 @@
     "n": 4
    },
    {
-    "name": "Huawei",
+    "name": "Growatt",
     "n": 3
    },
    {
@@ -110,16 +106,12 @@
     "n": 3
    },
    {
-    "name": "Growatt",
+    "name": "Huawei",
     "n": 2
    },
    {
     "name": "SolaX",
     "n": 2
-   },
-   {
-    "name": "AlphaESS",
-    "n": 1
    },
    {
     "name": "Ferroamp",
@@ -152,19 +144,19 @@
     "n": 16
    },
    {
-    "name": "Zaptec",
-    "n": 5
-   },
-   {
     "name": "Charge Amps",
-    "n": 2
+    "n": 4
    },
    {
-    "name": "Garo",
-    "n": 2
+    "name": "Zaptec",
+    "n": 4
    },
    {
     "name": "Wallbox",
+    "n": 3
+   },
+   {
+    "name": "Garo",
     "n": 2
    },
    {
@@ -183,15 +175,15 @@
   "car": [
    {
     "name": "Tesla",
-    "n": 13
-   },
-   {
-    "name": "Volkswagen",
-    "n": 8
+    "n": 12
    },
    {
     "name": "Volvo",
     "n": 7
+   },
+   {
+    "name": "Volkswagen",
+    "n": 6
    },
    {
     "name": "Kia",
@@ -241,7 +233,7 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 28
+    "n": 26
    },
    {
     "name": "HomeWizard",
@@ -258,10 +250,6 @@
    {
     "name": "Solis",
     "n": 2
-   },
-   {
-    "name": "AlphaESS",
-    "n": 1
    },
    {
     "name": "Emporia",
@@ -281,10 +269,6 @@
    },
    {
     "name": "Perific",
-    "n": 1
-   },
-   {
-    "name": "Remne",
     "n": 1
    },
    {
