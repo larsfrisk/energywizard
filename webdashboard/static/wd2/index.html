@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="sv" data-glass data-ambient>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EnergyWizard · wd2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../static/wd2/wd2.css">
+</head>
+<body>
+  <div id="login">
+    <form class="loginbox" id="loginform">
+      <h1>⚡ EnergyWizard <span class="beta-pill">wd2</span></h1>
+      <div class="note">Samma inloggning som vanliga webbdashboarden.</div>
+      <input type="text" id="user" placeholder="Användarnamn (admin = ägare)" autocomplete="username">
+      <input type="password" id="pw" placeholder="Lösenord" autocomplete="current-password" required>
+      <div class="err" id="loginerr"></div>
+      <button type="submit">Logga in</button>
+    </form>
+  </div>
+
+  <div id="shell" hidden>
+    <header class="topbar">
+      <div class="brand-wrap">
+        <span class="dot"></span>
+        <span class="brand-name">EnergyWizard</span>
+        <span class="beta-pill">wd2</span>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="Huvudmeny">
+        <button class="tab-btn" role="tab" aria-selected="true" data-tab="oversikt">📊 Översikt</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="flode">⚡ Flöde &amp; Säkring</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="besparing">💰 Besparing</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="app">📱 App</button>
+      </nav>
+      <div class="top-actions">
+        <a class="icobtn" href="../" title="Öppna klassiska webbdashboarden">← Klassisk vy</a>
+        <button class="icobtn" id="themebtn" title="Växla ljust/mörkt tema">🌓</button>
+        <button class="icobtn" id="logoutbtn">Logga ut</button>
+      </div>
+    </header>
+
+    <main id="main" class="container"></main>
+  </div>
+  <div id="toast"></div>
+
+  <script src="../ew_common.js"></script>
+  <script src="../planclock.js"></script>
+  <script src="../planskyline.js"></script>
+  <script src="../static/wd2/wd2.js"></script>
+</body>
+</html>

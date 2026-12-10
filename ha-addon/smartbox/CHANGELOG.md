@@ -2,6 +2,20 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.269 (2026-12-10)
+- **FTW-batterier: läser batterinivån ur `SoC_nom_fract`.** Synkar `energywizard-drivers` `v0.2.8` så Lua-drivrutiner som skickar `battery.SoC_nom_fract` (bl.a. SAJ, SolaX, Deye, Sigenergy, AlphaESS, Varta och Victron MQTT) rapporterar korrekt batterinivå i procent.
+
+## 1.2.268 (2026-12-10)
+- **Spabad döljs i Årets förbrukning när huset inte har något.** Raden Spabad och kolumnen Spabad visades med 0 kWh även utan spabad. Nu döljs de när installationen saknar spa, precis som på resten av Elförbrukning-sidan. Finns det ändå spabadsdata (inskriven eller uppmätt) visas de som förut.
+
+## 1.2.267 (2026-12-10)
+- Webb och mobilapp: kräv bekräftelse innan måndagens laddschema skriver över hela veckan, och höj minsta träffyta till 44 px på mobilappens knappar (#774).
+
+## 1.2.266 (2026-12-10)
+- **Måltemperaturen sparas som långtidsstatistik i Home Assistant.** `sensor.smartbox_maltemperatur` har nu `state_class: measurement`, precis som inomhustemperatur och luftfuktighet.
+- **"Sol producerar 113 W" i mörkret är borta.** Golvet som höjer solproduktionen till minst nätexporten (för fryst solgivare) gäller nu bara när solen är uppe. En liten export på natten (mätbrus, eller ett medelvärde som släpar efter när batteriet nyss slutat ladda ur) visades annars som sol i översikten och lastnedbrytningen.
+- **Solgolvet från exporten kan stängas av** med inställningen `pv_floor_from_export: false` i `energywizard.json`. För den som har en pålitlig solgivare och en annan källa bakom samma mätare, till exempel ett batteri med stödtjänster som exporterar, där exporten annars tolkas som sol även på dagen.
+
 ## 1.2.265 (2026-12-10)
 - Mobilappen (`ewapp`): tillåt zoom i webbläsaren/appen och visa bekräftelse innan huset sätts i Borta-läge eller innan måndagens förvärmningsschema skriver över hela veckan (#774).
 
