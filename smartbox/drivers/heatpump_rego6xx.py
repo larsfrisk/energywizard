@@ -38,6 +38,8 @@ Hot water and heating:
 cfg keys: offset_normal (required), curve_infl_min (1), offset_min (-10), offset_max (10), dhw_min (35), dhw_max (54), compressor_w (required)
 """
 
+import math
+
 from drivers.host import homeassistant
 from drivers.heatpump import HeatPumpDriver
 
@@ -71,8 +73,13 @@ class Rego6xxHeatPumpDriver(HeatPumpDriver):
         self._cfg = cfg or {}
         self._warned = set()
 
+        raw_offset = self._cfg.get("offset_normal")
         try:
-            self._offset_normal = float(self._cfg["offset_normal"])
+            if isinstance(raw_offset, bool) or raw_offset is None:
+                raise ValueError
+            self._offset_normal = float(raw_offset)
+            if not math.isfinite(self._offset_normal):
+                raise ValueError
         except (KeyError, TypeError, ValueError):
             raise ValueError("Rego6xxHeatPumpDriver: offset_normal is mandatory and must be a number. Check the current value for 'fine adjust' (TBC) in the heat pump integration ") from None
 
@@ -138,7 +145,14 @@ class Rego6xxHeatPumpDriver(HeatPumpDriver):
         Returns None if compressor_w is not configured, or if a state is unknown.
         Note: Does not take into account that maximum power may be reduced in service menu 5.2
         """
-        if "compressor_w" not in self._cfg:
+        raw_cw = self._cfg.get("compressor_w")
+        if raw_cw is None or isinstance(raw_cw, bool):
+            return None
+        try:
+            comp_w = float(raw_cw)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(comp_w) or comp_w < 0:
             return None
         comp = self._state("compressor")
         h3 = self._state("additional_heat_3kw") if "additional_heat_3kw" in self._e else False
@@ -147,7 +161,7 @@ class Rego6xxHeatPumpDriver(HeatPumpDriver):
             return None
         total = 0.0
         if comp:
-            total += self._cfg_num("compressor_w", 0.0)
+            total += comp_w
         heater_w = (_ADD_HEAT_3KW_W if h3 else 0.0) + (_ADD_HEAT_6KW_W if h6 else 0.0)
         if heater_w:
             pct = self._num("add_heat_power_percent")
@@ -178,14 +192,15 @@ class Rego6xxHeatPumpDriver(HeatPumpDriver):
         return self._write("room_target", v, "Heatpump (Rego)")
 
     def _write_curve_offset(self, offset: float) -> bool:
-        """Writes the heat curve offset (curve_offset = heat_curve_fine_adj), limited to offset_min..offset_max."""
+        """Writes the heat curve offset (offset_normal + relative offset), limited to offset_min..offset_max."""
         try:
             steps = float(offset)
         except (TypeError, ValueError):
             return False
-        if steps != steps:
+        if not math.isfinite(steps):
             return False
-        off = round(min(max(steps, self._cfg_num("offset_min", -10.0)), self._cfg_num("offset_max", 10.0)),1)
+        target = self._offset_normal + steps
+        off = round(min(max(target, self._cfg_num("offset_min", -10.0)), self._cfg_num("offset_max", 10.0)), 1)
         return self._write("curve_offset", off, "Heatpump (Rego, curve)")
 
     def set_water_stop_temp(self, stop_c: float) -> bool:
