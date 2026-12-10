@@ -173,7 +173,8 @@ function checkScreenshotCards(lang,tr) {
     assert(rendered.includes(line),`${lang}: ${rendered}`);
   }
   const shadow=web.match(/🕶️ <b>Skuggläge:<\/b>[\s\S]*?<\/div>/)[0];
-  const support=web.slice(web.indexOf('id="supportcard"'),web.indexOf('id="sensorcard"'));
+  const supportStart=web.indexOf('id="supportcard"');
+  const support=web.slice(supportStart,supportStart+2000);
   const description=support.match(/<div class="note"[^>]*>([\s\S]*?)<\/div>/)[1];
   for(const html of [shadow,description]){
     const rendered=text(html,tr);
