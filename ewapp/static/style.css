@@ -29,7 +29,7 @@ body { display:flex; flex-direction:column; height:calc(100 * var(--u)); padding
 .stat { font-weight:600; font-size:.98rem; }
 .big { width:100%; min-height:clamp(48px, calc(8 * var(--u)), 62px); border-radius:18px; border:0; font-size:1.1rem; font-weight:700; color:#04130e; background:linear-gradient(135deg, var(--acc), var(--acc2)); box-shadow:0 8px 24px rgba(34,211,160,.22); }
 .big:active { transform:scale(.985); } .big.stop { background:linear-gradient(135deg, #fb7185, #f59e0b); color:#1a0b05; box-shadow:0 8px 24px rgba(251,113,133,.22); } .big[disabled] { opacity:.45; box-shadow:none; }
-.mini { min-height:42px; padding:0 14px; border-radius:13px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-weight:600; font-size:.88rem; }
+.mini { min-height:44px; padding:0 14px; border-radius:13px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-weight:600; font-size:.88rem; }
 .mini.on { border-color:var(--acc); color:var(--acc); } .mini[disabled] { opacity:.45; }
 .link { background:none; border:0; color:var(--acc2); font-size:.9rem; padding:6px 2px; }
 .note { color:var(--mut); font-size:.88rem; }
@@ -46,7 +46,7 @@ body { display:flex; flex-direction:column; height:calc(100 * var(--u)); padding
 .tab { display:grid; justify-items:center; gap:2px; padding:6px 0; border:0; background:none; color:var(--mut); font-size:.7rem; border-radius:12px; } .tab.on { color:var(--acc); } .tab svg { width:22px; height:22px; }
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; flex:1; min-height:0; grid-auto-rows:1fr; }
 .tile { display:flex; flex-direction:column; gap:6px; justify-content:space-between; padding:12px; } .tile h4 { margin:0; font-size:.9rem; color:var(--mut); font-weight:600; } .tile .v { font-size:1.7rem; font-weight:700; line-height:1.05; } .tile .v small { font-size:.75rem; color:var(--mut); font-weight:500; }
-.seg { display:grid; grid-auto-flow:column; gap:6px; } .seg button { min-height:40px; border-radius:11px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:.88rem; font-weight:600; padding:0 4px; } .seg button.on { border-color:var(--acc); color:var(--acc); }
+.seg { display:grid; grid-auto-flow:column; gap:6px; } .seg button { min-height:44px; border-radius:11px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:.88rem; font-weight:600; padding:0 4px; } .seg button.on { border-color:var(--acc); color:var(--acc); }
 .wide { grid-column:1 / -1; }
 .meter { height:9px; border-radius:99px; background:var(--line); overflow:hidden; } .meter i { display:block; height:100%; background:linear-gradient(90deg, var(--acc), var(--warn)); } .meter i.hi { background:linear-gradient(90deg, var(--warn), var(--bad)); }
 .sched { display:grid; gap:6px; flex:1; min-height:0; grid-auto-rows:1fr; } .srow { display:grid; grid-template-columns:44px 52px 1fr auto; gap:10px; align-items:center; padding:2px 12px; } .srow b { font-size:1.05rem; }

@@ -3656,5 +3656,6 @@
   "Sätt i Borta-läge": "Přepnout do režimu Pryč",
   "Kopiera måndagens schema?": "Zkopírovat pondělní plán?",
   "Måndagens värmetider kommer att skriva över alla dagar i veckan.": "Pondělní časy vytápění přepíší všechny dny v týdnu.",
-  "Kopiera till alla dagar": "Zkopírovat na všechny dny"
+  "Kopiera till alla dagar": "Zkopírovat na všechny dny",
+  "Måndagens laddschema kommer att skriva över alla dagar i veckan. Fortsätta?": "Pondělní plán nabíjení přepíše všechny dny v týdnu. Pokračovat?"
 }

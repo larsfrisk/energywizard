@@ -3656,5 +3656,6 @@
  "Sätt i Borta-läge": "Set Away mode",
  "Kopiera måndagens schema?": "Copy Monday's schedule?",
  "Måndagens värmetider kommer att skriva över alla dagar i veckan.": "Monday's heating times will overwrite all days of the week.",
- "Kopiera till alla dagar": "Copy to all days"
+ "Kopiera till alla dagar": "Copy to all days",
+ "Måndagens laddschema kommer att skriva över alla dagar i veckan. Fortsätta?": "Monday's charging schedule will overwrite all days of the week. Continue?"
 }
