@@ -12,17 +12,13 @@ De ser ut som appen och fungerar likadant för **HA-tillägget** och för **Dock
 
 ## Installera
 
-**Marknadsplatsen (Home Assistant 2026.11 eller senare) – fungerar inte än (#736)**
-Lägg **inte** till `https://github.com/murre87/energywizard` i Marknadsplatsen. Samma arkiv är också
-tilläggsarkivet för EnergyWizard-appen (`repository.yaml` + `ha-addon/`), och Marknadsplatsen vägrar
-arkiv som innehåller appar: den svarar att arkivet "innehåller appar" och att den inte installerar appar.
-Ett arkiv kan bara vara en sak i taget, så korten behöver ett eget arkiv utan appen innan de kan
-installeras den vägen. Tills dess: installera manuellt nedan (fungerar på alla versioner), eller via
-HACS på HA 2026.10 och äldre.
+**Marknadsplatsen (Home Assistant 2026.11 eller senare)**
+1. Lägg till `https://github.com/murre87/energywizard-cards` i Marknadsplatsen (inte `murre87/energywizard`, som innehåller EnergyWizard-appen).
+2. Installera *EnergyWizard cards* och ladda om webbläsaren.
 
 **HACS (HA 2026.10 och äldre)**
-1. HACS → ⋮ → Anpassade arkiv → lägg till `https://github.com/murre87/energywizard`, kategori **Dashboard**.
-2. Sök efter *EnergyWizard cards* och installera. Det är samma arkiv som EnergyWizard själv; HACS hämtar bara `dist/energywizard-cards.js`.
+1. HACS → ⋮ → Anpassade arkiv → lägg till `https://github.com/murre87/energywizard-cards`, kategori **Dashboard**.
+2. Sök efter *EnergyWizard cards* och installera.
 3. Ladda om webbläsaren (Ctrl+F5).
 
 **Manuellt**
