@@ -31,19 +31,25 @@ def _no_prepare(conn):
     conn.prepare_threshold = None
 
 
+_SETTINGS_POOL_TIMEOUT_S = 10
+
+
 def get_db_pool():
     global _pool
     if _pool is None:
         # #457: en anslutning som Postgres redan stängt (omstart, avbruten session) slängs innan frågan.
+        # #815: begränsad pool-timeout så huvudloopen inte fastnar i 30 s per anrop om poolen är mättad.
         _pool = ConnectionPool(
             f"host={DB_HOST} user={DB_USER} password={DB_PASS} dbname={DB_NAME} " + CONNECT_OPTS,
-            min_size=1, max_size=20, open=True, check=ConnectionPool.check_connection, configure=_no_prepare)
+            min_size=1, max_size=20, timeout=_SETTINGS_POOL_TIMEOUT_S, open=True,
+            check=ConnectionPool.check_connection, configure=_no_prepare)
     return _pool
 
 @contextmanager
 def get_db(timeout=None):
     p = get_db_pool()
-    with p.connection(timeout=timeout) as conn:
+    eff_timeout = _SETTINGS_POOL_TIMEOUT_S if timeout is None else timeout
+    with p.connection(timeout=eff_timeout) as conn:
         yield conn
 
 
@@ -273,6 +279,9 @@ def get_settings(_retry=True):
         if not _retry and _last_settings is not None:
             print(f"⚠️ Fel vid läsning av inställningar, behåller senast lästa: {e}")
             return dict(_last_settings)
+        if _last_settings is not None and isinstance(e, PoolTimeout):
+            print(f"❌ Pool-timeout vid läsning av inställningar, behåller senast lästa: {e}")
+            return dict(_last_settings)
         print(f"❌ Fel vid läsning av inställningar: {e}")
 
     return defaults
@@ -352,18 +361,22 @@ def get_climate_schedule(car_ids=None):
             with conn.cursor() as cur:
                 token = _ensure_schema_once("climate_schedule", cur, _ensure_climate_schedule)
             conn.commit()
-            df = pd.read_sql("SELECT * FROM climate_schedule", conn)
-            for _, row in df.iterrows():
-                car = row['car_id']
+            with conn.cursor() as cur:
+                cur.execute("SELECT * FROM climate_schedule")
+                rows = cur.fetchall()
+                colnames = [desc[0] for desc in cur.description] if cur.description else []
+            for row in rows:
+                r = dict(zip(colnames, row))
+                car = r['car_id']
                 if car in schedule or car_ids is None:
                     schedule[car] = {
-                        'enabled': row['enabled'],
-                        'target_time': row['target_time'].strftime('%H:%M'),
-                        'target_temp': float(row['target_temp']),
-                        'hold_min': int(row['hold_min']) if 'hold_min' in row and row['hold_min'] == row['hold_min'] and row['hold_min'] is not None else 0
+                        'enabled': r['enabled'],
+                        'target_time': r['target_time'].strftime('%H:%M'),
+                        'target_temp': float(r['target_temp']),
+                        'hold_min': int(r['hold_min']) if 'hold_min' in r and r['hold_min'] == r['hold_min'] and r['hold_min'] is not None else 0
                     }
                     # Äldre installationer har bara en tid per bil: den gäller först alla dagar som första tiden
-                    schedule[car]['week'] = _cc.default_week(bool(row['enabled']), schedule[car]['target_time'])
+                    schedule[car]['week'] = _cc.default_week(bool(r['enabled']), schedule[car]['target_time'])
             with conn.cursor() as cur:
                 cur.execute("SELECT car_id, day, slot, enabled, target_time FROM climate_schedule_week")
                 for car, day, slot, en, tm in cur.fetchall():
@@ -397,7 +410,6 @@ def _ensure_climate_week_table(cur):
 def _empty_week():
     return {i: {'enabled': False, 'target_time': '07:00', 'target_soc': 100, 'panic_mode': False} for i in range(7)}
 
-
 def get_ev_schedule(car_ids=None):
     """Hämtar laddningsschemat från databasen - en vecka per bil i installationen (car_ids). Förut fasta nycklarna
     nissan/tesla: andra bilars scheman ignorerades och "Nissan" syntes i hus utan Nissan."""
@@ -409,18 +421,22 @@ def get_ev_schedule(car_ids=None):
                 token = _ensure_schema_once("ev_charging_schedule", cur, _ensure_ev_charging_schedule)
             conn.commit()
 
-            df = pd.read_sql("SELECT * FROM ev_charging_schedule", conn)
-            for _, row in df.iterrows():
-                car = row['car_id']
-                day = row['day_of_week']
+            with conn.cursor() as cur:
+                cur.execute("SELECT * FROM ev_charging_schedule")
+                rows = cur.fetchall()
+                colnames = [desc[0] for desc in cur.description] if cur.description else []
+            for row in rows:
+                r = dict(zip(colnames, row))
+                car = r['car_id']
+                day = r['day_of_week']
                 if car_ids is None and car not in schedule:
                     schedule[car] = _empty_week()
                 if car in schedule and 0 <= day <= 6:
                     schedule[car][day] = {
-                        'enabled': row['enabled'],
-                        'target_time': row['target_time'].strftime('%H:%M'),
-                        'target_soc': int(row['target_soc']),
-                        'panic_mode': bool(row.get('panic_mode', False))
+                        'enabled': r['enabled'],
+                        'target_time': r['target_time'].strftime('%H:%M'),
+                        'target_soc': int(r['target_soc']),
+                        'panic_mode': bool(r.get('panic_mode', False))
                     }
     except psycopg.errors.UndefinedTable:
         # Tabellen finns inte, returnera default. Den skapas av app.py eller nästa körning.

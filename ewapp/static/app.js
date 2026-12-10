@@ -25,8 +25,8 @@ if (typeof window !== "undefined" && window.EWCommon && window.EWCommon.bindHhmm
   }, true);
 }
 
-// EnergyWizard Mobil – fem flikar (Hem, Bil, Hus, Plan, Historik). Bil och Hus får plats utan scroll (fit() gömmer detaljer stegvis);
-// Hem, Plan och Historik får scrolla. Poll medan sidan syns.
+// EnergyWizard Mobil – fem flikar (Hem, Bil, Hus, Plan, Historik). Hem, Bil och Hus scrollar
+// när innehållet inte får plats (#774): kontroller göms inte. Plan och Historik krymper fortfarande. Poll medan sidan syns.
 const $ = (s) => document.querySelector(s), app = $("#app");
 const LS = {
   get: (k, d) => (typeof window !== "undefined" && window.EWCommon && window.EWCommon.storageGet ? window.EWCommon.storageGet(k, d) : (() => { try { return localStorage.getItem(k) ?? d; } catch { return d; } })()),
@@ -44,6 +44,9 @@ const buzz = (n = 15) => { try { navigator.vibrate && navigator.vibrate(n); } ca
 document.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && e.target.closest("button, [data-a], [data-v], .tab, .sw")) buzz(8); }, { passive: true });
 const moneyUnit = () => (S && S.currency_symbol) || "kr";
 const f1 = (x, d = 1) => (x == null ? "–" : Number(x).toFixed(d).replace(".", window.I18N && I18N.lang === "en" ? "." : ","));
+// #774: under 1 kW i watt. 80 W blir "80 W", aldrig "0,0 kW". Komma på svenska, punkt på engelska.
+function effekt(w) { if (w == null || Number.isNaN(+w)) return "–"; const lang = (window.I18N && I18N.lang) || "sv", sign = +w < 0 ? "-" : "", a = Math.abs(+w); if (a < 1000) { let n = Math.round(a); if (n === 0 && a > 0) n = 1; return `${sign}${n} W`; } const s = (a / 1000).toFixed(1); return `${sign}${lang === "en" ? s : s.replace(".", ",")} kW`; }
+function effektHtml(w) { return effekt(w).replace(/ (W|kW)$/, "<small> $1</small>"); }
 function toast(t, ms = 2600) { const e = $("#toast"); e.textContent = window.I18N ? I18N.tr(t) : t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), ms); }
 ["gesturestart", "gesturechange", "gestureend"].forEach((n) => document.addEventListener(n, (e) => e.preventDefault()));   // iOS: ingen pinch-zoom
 // Android-appens WebView markerar sig i user-agent (" EnergyWizardAndroid/<version>"): då är appen redan
@@ -260,14 +263,14 @@ function pageBil() {
   const p = primary(), main = S.cars.find((c) => c.key === p) || S.cars[0], other = S.cars.find((c) => c !== main), simple = LS.get("ew_simple", "") === "1";
   const carseg = `<div class="seg carseg">${S.cars.map((c) => `<button data-a="swap" data-c="${c.key}" class="${c.key === main.key ? "on" : ""}">${esc(c.name.split(" ")[0])} · ${c.soc ?? "–"} %</button>`).join("")}</div>`;
   const ec = EC && window.EWJournal ? EWJournal.evCostHtml(EC, { compact: true, unit: moneyUnit() }) : "";     // laddat och vad det kostade (ev_cost.py)
-  return `<div class="page">${carseg}${hero(main)}${simple ? "" : compact(other)}${planChart(S.price, S.cars)}${ec && !simple ? `<section class="card">${ec}</section>` : ""}</div>`;
+  return `<div class="page">${carseg}${hero(main)}${!simple && other ? compact(other) : ""}${planChart(S.price, S.cars)}${ec && !simple ? `<section class="card">${ec}</section>` : ""}</div>`;
 }
 // ---- Hus -------------------------------------------------------------------------------------------------------------------------
 const MODE = { auto: "Auto", on: "Till", off: "Från" };
 function seg(kind, cur, opts) { return `<div class="seg">${opts.map(([v, l]) => `<button data-a="home" data-k="${kind}" data-v="${v}" class="${cur === v ? "on" : ""}">${l}</button>`).join("")}</div>`; }
 function gridChip(pw) {
   if (pw.net_w == null) return "";
-  return pw.net_w < -50 ? `<span class="chip ok">Säljer ${f1(-pw.net_w / 1000)} kW</span>` : `<span class="chip">Köper ${f1(Math.max(0, pw.net_w) / 1000)} kW</span>`;
+  return pw.net_w < -50 ? `<span class="chip ok">Säljer ${effekt(-pw.net_w)}</span>` : `<span class="chip">Köper ${effekt(Math.max(0, pw.net_w))}</span>`;
 }
 function limitChip(pw) {
   if (pw.solar_limit_pct == null) return "";
@@ -297,8 +300,8 @@ function pageHus() {
   <section class="card tile"><h4>Varmvatten</h4><div class="v">${f1(w.temp, 0)}<small> °C</small></div><div class="note">COP ${f1(h.cop)}${w.until ? ` · Auto om ${hwLeft(w.until)}` : ""}</div>${seg("hotwater", w.mode, [["auto", "Auto"], ["on", "Till"], ["off", "Från"]])}</section>
   <section class="card tile wide"><h4>Spabad</h4><div class="v">${f1(sp.temp)}<small> °C</small></div><div class="note">Mål ${f1(sp.target)}° · ${esc(sp.heater || "")}${sp.error && sp.error !== "None" ? ` · ${esc(sp.error)}` : ""}</div>
     <div class="tilelink"><button class="link" data-a="spaready" style="padding:0;font-size:.82rem">${sp.ready_at ? `Klart ${esc(sp.ready_at)} (${f1(sp.ready_temp)}°) – ändra` : "Ställ in: klart kl…"}</button>${ROLE !== "guest" ? ` · <button class="link" data-a="spabath" style="padding:0;font-size:.82rem">Badtider${(sp.bath_windows || []).some((w) => w.on) ? ` (${(sp.bath_windows || []).filter((w) => w.on).length})` : ""}</button>` : ""}</div><div class="seg"><button data-a="spa" data-k="spa_auto" data-v="1" class="${!sp.force_heat && !sp.eco ? "on" : ""}" title="Följer sitt eget schema, som Home Assistant styr">Auto</button><button data-a="spa" data-k="spa_heat" data-v="${sp.force_heat ? 0 : 1}" class="${sp.force_heat ? "on" : ""}">Värm nu</button><button data-a="spa" data-k="spa_eco" data-v="${sp.eco ? 0 : 1}" class="${sp.eco ? "on" : ""}">Eco</button></div></section>
-  <section class="card tile wide"><div style="display:flex;justify-content:space-between;align-items:baseline"><h4>Effekt nu</h4><span class="note">${pw.peak ? `Effektvakt på · gräns ${f1(pw.limit_kw)} kW` : "Effektvakt av"}</span></div><div class="v">${pw.total_w != null ? f1(pw.total_w / 1000) : "–"}<small> kW</small></div>
-    <div class="meter" ${pw.peak ? "" : 'style="opacity:.35"'}><i class="${pct > 85 ? "hi" : ""}" style="width:${pw.peak ? pct : 0}%"></i></div><div class="chips" style="justify-content:flex-start">${gridChip(pw)}${limitChip(pw)}<span class="chip">Elbil ${pw.ev_w != null ? f1(pw.ev_w / 1000) : "–"} kW</span><span class="chip ${pw.solar_w > 100 ? "ok" : ""}">Sol ${pw.solar_w != null ? f1(pw.solar_w / 1000) : "–"} kW</span><span class="chip ok">Sparat idag ${f1(pw.saving_today, 1)} ${moneyUnit()}</span></div></section>
+  <section class="card tile wide"><div style="display:flex;justify-content:space-between;align-items:baseline"><h4>Effekt nu</h4><span class="note">${pw.peak ? `Effektvakt på · gräns ${f1(pw.limit_kw)} kW` : "Effektvakt av"}</span></div><div class="v">${pw.total_w != null ? effektHtml(pw.total_w) : "–"}</div>
+    <div class="meter" ${pw.peak ? "" : 'style="opacity:.35"'}><i class="${pct > 85 ? "hi" : ""}" style="width:${pw.peak ? pct : 0}%"></i></div><div class="chips" style="justify-content:flex-start">${gridChip(pw)}${limitChip(pw)}<span class="chip">Elbil ${pw.ev_w != null ? effekt(pw.ev_w) : "–"}</span><span class="chip ${pw.solar_w > 100 ? "ok" : ""}">Sol ${pw.solar_w != null ? effekt(pw.solar_w) : "–"}</span><span class="chip ok">Sparat idag ${f1(pw.saving_today, 1)} ${moneyUnit()}</span></div></section>
   </div></div>`;
 }
 // ---- levande bilder i energikorten: styrka avgör storlek, glöd och fart ------------------------------------------------------------------
@@ -640,7 +643,7 @@ function bigChartSheet() {
     const sr = HX && HX.series, svg = $("#bigsvg"), tip = $("#bigtip"), cur = $("#bigcur");
     if (!sr || !svg) return;
     const n = sr.t.length, L = 54, pw = 1000 - 54 - 12;
-    const kw = (v) => v == null ? "–" : `${f1(Math.abs(v), Math.abs(v) >= 10 ? 0 : 1)} kW`;
+    const kw = (v) => v == null ? "–" : effekt(Math.abs(v) * 1000);
     const show = (ev) => {
       const r = svg.getBoundingClientRect(), x = ((ev.clientX - r.left) / r.width) * 1000;
       const i = Math.max(0, Math.min(n - 1, Math.round(((x - L) / pw) * (n - 1))));
@@ -798,9 +801,10 @@ function fit() {                                           // krymper innehålle
   const pg = document.querySelector(".page"); if (!pg) return;
   const st = pg.scrollTop;                                 // omräkningen får inte nollställa scrollen
   pg.classList.remove("t1", "t2", "t3", "t4", "t5", "tscroll");   // t5 också: annars satt den kvar och dolde "Just nu"-raderna
-  if (page === "hem") {
-    // Hem scrollar hellre än att krympa: "Just nu"-flödet behåller full bredd/läsbar höjd och
-    // beslutstexten radbryts hel, i stället för att fit() gömmer rader och letterboxar flödet.
+  if (page === "hem" || page === "bil" || page === "hus") {
+    // Hem, Bil och Hus scrollar hellre än att krympa (#774). På Bil försvann Resplan, Auto
+    // och Lås, och priskortet, när t1–t5 tog bort rader eller hero klipptes. På Hus försvann
+    // tillsatsvarningen och lägesknapparna. Kontroller stannar; sidan scrollar.
     if (overflows(pg)) pg.classList.add("tscroll");
   } else {
     for (let l = 1; l <= 5 && overflows(pg); l++) pg.classList.add("t" + l);

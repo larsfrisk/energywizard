@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="site.css">
 </head>
 <body class="site">
-<header class="top2"><div class="top-in"><a class="brand2" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3a0"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#g)"/><path d="M18.5 5 9 18h6l-1.5 9L23 14h-6z" fill="#04201a"/></svg> EnergyWizard</a><nav class="links"><a href="#funktioner">Funktioner</a><a href="#besparing">Siffror</a><a href="#utrustning">Utrustning</a><a href="kunskapsbank/">Kunskapsbank</a><a href="https://github.com/murre87/energywizard">GitHub</a></nav><a class="lang" href="en/">English</a><a class="btn2 small" href="#beta">Bli betatestare</a></div></header>
+<header class="top2"><div class="top-in"><a class="brand2" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3a0"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#g)"/><path d="M18.5 5 9 18h6l-1.5 9L23 14h-6z" fill="#04201a"/></svg> EnergyWizard</a><nav class="links"><a href="#funktioner">Funktioner</a><a href="#besparing">Siffror</a><a href="#utrustning">Utrustning</a><a href="#android">Android-app</a><a href="kunskapsbank/">Kunskapsbank</a><a href="https://github.com/murre87/energywizard">GitHub</a></nav><a class="lang" href="en/">English</a><a class="btn2 small" href="#beta">Bli betatestare</a></div></header>
 <section class="hero2" id="top">
   <div class="hero-in">
     <div class="hero-copy">
@@ -17,7 +17,7 @@
       <p class="lead">EnergyWizard är ett självbyggt, öppet styrsystem för hemmet: minut-för-minut-beslut om
       värme, varmvatten, elbilsladdning och solöverskott, byggt på en prioritetsmotor och validerat mot
       månader av verklig drift - inte en svart låda med påstådda procentsatser.</p>
-      <div class="ctas"><a class="btn2" href="#besparing">Se riktiga siffror</a><a class="btn2 ghost" href="https://github.com/murre87/energywizard">Källkod på GitHub</a><a class="btn2 ghost" href="https://github.com/sponsors/murre87">❤️ Sponsra</a></div>
+      <div class="ctas"><a class="btn2" href="#besparing">Se riktiga siffror</a><a class="btn2 ghost" href="#android">📱 Android-app (APK)</a><a class="btn2 ghost" href="https://github.com/murre87/energywizard">Källkod på GitHub</a><a class="btn2 ghost" href="https://github.com/sponsors/murre87">❤️ Sponsra</a></div>
       <p class="meta2">Öppen källkod (AGPL-3.0) · kör hemma på din egen dator · fungerar med Home Assistant</p>
     </div>
     <div class="hero-pic">
@@ -156,6 +156,22 @@
           svalnar - och används för att förutsäga hur mycket uppvärmning som faktiskt behövs innan elen blir
           dyr. Ingen data delas mellan installationer - det är ditt hus som blir smartare, lokalt.</div>
       </div>
+    </div>
+  </section>
+<section id="android">
+    <div class="beta">
+      <h2>📱 Android-app (senaste APK)</h2>
+      <p>Fristående Android-app (Android 8.0+) som kopplar mot din egen EnergyWizard-server via QR-kod eller manuell adress.</p>
+      <ul>
+        <li>Automatisk växling mellan hemmanätverk (LAN) och fjärråtkomst.</li>
+        <li>Två hemskärmswidgets: elpris &amp; flöde samt elbil &amp; snabbladdning.</li>
+        <li>Inbyggd navigering, ljust/mörkt tema i synk och biometrisk bekräftelse.</li>
+      </ul>
+      <div class="btnrow">
+        <a class="btn primary" href="https://github.com/murre87/energywizard-android/releases/latest/download/energywizard-android.apk" download>⬇️ Ladda ner senaste APK</a>
+        <a class="btn ghost" href="https://github.com/murre87/energywizard-android/releases">Alla versioner på GitHub</a>
+      </div>
+      <p class="note" style="margin-top:12px">Länken pekar alltid på den senaste signerade utgåvan. Vid första installationen behöver Android tillåta installation från okända appar för din webbläsare.</p>
     </div>
   </section>
 <div class="cta-pair"><section id="beta">

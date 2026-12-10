@@ -38,7 +38,7 @@ def test_czech_dynamic_messages(source, expected):
 
 
 def test_plan_prices_use_selected_currency():
-    assert plan_brief._kr(.31) == '31 öre'
+    assert plan_brief._kr(.31) == '0,31 kr'
     assert plan_brief._kr(.31, 'CZK', 'Kč') == '0,31 Kč'
     assert plan_brief._kr(.31, 'AUD', 'A$') == '0,31 A$'
 

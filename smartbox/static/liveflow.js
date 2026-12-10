@@ -32,7 +32,7 @@
   };
   const flowFixed = (n) => !!(n && FLOW_NAME.sv[n.key || n.k]);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
+  const f1 = (v) => { const s = (Math.round(v * 10) / 10).toFixed(1); const lang = (typeof window !== "undefined" && window.I18N && window.I18N.lang) || "sv"; return lang === "en" ? s : s.replace(".", ","); };
 
   function status(n, compact) {
     const w = n.w || 0;
@@ -118,10 +118,12 @@
         <text x="${p - 1}" y="${c ? 33 : 47}" font-size="${G.fs.rbig}" font-weight="700" fill="var(--txt)">${big}</text>
         ${st ? `<text x="${w - p + 3}" y="${c ? 33 : 47}" font-size="${stFs}" fill="var(--mut)" text-anchor="end">${st}</text>` : ""}`) + `</g>`;
     });
-    const hk = house && house.w != null ? f1(house.w / 1000) : "–", s = G.hub * 2;
+    const hubW = house && house.w != null ? house.w : null;
+    const hk = hubW == null ? "–" : Math.abs(hubW) >= 1000 ? `${f1(hubW / 1000)} kW` : `${Math.round(hubW) === 0 && hubW !== 0 ? (hubW < 0 ? -1 : 1) : Math.round(hubW)} W`;
+    const s = G.hub * 2;
     const hubSvg = `<g data-flow-key="hub" ${opts.hubAttrs || ""} style="cursor:pointer" transform="translate(${hub.x - G.hub},${hub.y - G.hub})"><rect width="${s}" height="${s}" rx="${c ? 18 : 26}" fill="var(--card2, var(--card))" stroke="var(--acc)" stroke-width="${c ? 1.6 : 2}"/>
       <path d="M${s * .32} ${s * .47} L${s / 2} ${s * .31} L${s * .68} ${s * .47} V${s * .68} H${s * .32} Z" fill="none" stroke="var(--acc)" stroke-width="${c ? 2 : 2.5}" stroke-linejoin="round"/>
-      <text x="${s / 2}" y="${s * .9}" text-anchor="middle" font-size="${G.fs.hub}" font-weight="800" fill="var(--txt)">${hk} kW</text></g>`;
+      <text x="${s / 2}" y="${s * .9}" text-anchor="middle" font-size="${G.fs.hub}" font-weight="800" fill="var(--txt)">${hk}</text></g>`;
     return `<svg viewBox="0 0 ${G.W} ${H}" style="width:100%;height:auto;display:block${c ? "" : `;max-width:${G.W * 1.1}px;margin:0 auto`}" role="img" aria-label="Elen just nu">${paths}${dots}${hubSvg}${cards}</svg>`;
   }
   // Preserve SVG/SMIL element identity across polls so active dots keep moving.

@@ -53,6 +53,7 @@ import battery_power_test  # nattligt effekttest: hur mycket laddar/laddar batte
 import ev_schedule_auto    # nivå för automatiskt skapade laddscheman (#576)
 import spa_bath_learn      # logg över badtillfällen och förslag på badtider
 import aux_heat_watch    # tillsats (elpatron) i värmepumpen -> notis
+import hgw_watch         # valfri telefonnotis när HGW (hetgasvarmvatten) körs (EW_NOTIFY_HGW=1)
 import heat_capacity         # lärt tak för börvärdet som pumpen klarar utan tillsats (2026-11-27)
 import car_preheat           # tid i förväg för bilvärmen, lärd ur bilens värmepass (#598)
 import car_climate_schedule   # kupévärme: normalisering och hålltid efter sluttiden (#598)
@@ -987,16 +988,27 @@ def _capacity_peak_settings(now):
             "capacity_peak_night_weight": plan["night_weight"]}
 
 
+_bat_order = {"intent": None, "power_w": None, "t": 0.0}     # senast skickade batterikommando (för släpet i batteriets effektmätning)
+BAT_ASSUME_S = 45
+BAT_CHARGE_MARGIN_A = 1.5       # luft mot säkringen för batteriets nätladdning (A per fas, ca 1 kW på tre faser). Utan den laddar batteriet ända upp till säkringsgränsen och varje lastsprång (varmvatten, pump) ger överbelastning
+
+
 def _battery_fuse_cap_w(battery_w):
     """#399: husbatteriets högsta nätladdning mot säkringen (nät- och ev. lastsidan), elbilens nya ökning avräknad.
-    None = ingen färsk mätdata (batteriet styrs då som förut)."""
+    None = ingen färsk mätdata (batteriet styrs då som förut).
+    Batteriets effektmätning släpar 10-20 s efter ett kommando medan fasströmmarna svarar direkt. Utan hänsyn till det räknas
+    en pågående laddning som husets last och taket störtdyker för att sedan hoppa upp igen (svängande tak, falska överbelastningar).
+    Därför räknas ett nyss skickat laddkommando som levererat i BAT_ASSUME_S sekunder."""
+    _o = _bat_order
+    if _o["intent"] == "charge" and _o["power_w"] and time.time() - _o["t"] < BAT_ASSUME_S and float(battery_w or 0.0) < float(_o["power_w"]):
+        battery_w = float(_o["power_w"])
     caps = []
     if fuse_model.is_fresh():
         caps.append(fuse_model.battery_charge_cap_w(_fuse_cfg["fuse_a"], battery_w, battery_cfg["phases"],
-                                                    _fuse_cfg["margin_a"], reserved_a=_ramp.pending_a("battery")))
+                                                    max(_fuse_cfg["margin_a"], BAT_CHARGE_MARGIN_A), reserved_a=_ramp.pending_a("battery")))
     if load_model is not None and load_model.is_fresh():
         caps.append(load_model.battery_charge_cap_w(LOAD_FUSE_A, battery_w, battery_cfg["phases"],
-                                                    _fuse_cfg["margin_a"], reserved_a=_ramp.pending_a("battery")))
+                                                    max(_fuse_cfg["margin_a"], BAT_CHARGE_MARGIN_A), reserved_a=_ramp.pending_a("battery")))
     caps = [c for c in caps if c is not None]
     return min(caps) if caps else None
 last_sent_ev_limit = {}  # {car_id: int|None} - ersätter de tidigare hårdkodade _nissan/_tesla-varianterna
@@ -1955,6 +1967,27 @@ while True:
                                                {"tag": "aux_heat"}, key="varmepump")
             except Exception as _ahe:
                 print(f"⚠️ Tillsatsbevakning: {_ahe}")
+            # HGW (hetgasvarmvatten): valfri telefonnotis (EW_NOTIFY_HGW=1 eller notify_hgw=true)
+            try:
+                if pump_data and pump_data.get("hgw_running") is not None:
+                    _hst = _ew_settings.get(hgw_watch.STATE_KEY)
+                    _hnst, _hnotify = hgw_watch.realtime(pump_data.get("hgw_running"), _hst, now.timestamp())
+                    if _hnst != _hst:
+                        _ew_settings.update(**{hgw_watch.STATE_KEY: _hnst})
+                    if _hnotify and hgw_watch.is_enabled(_ew_settings.get("notify_hgw")):
+                        notifier.send_emil(
+                            "🔥💧 HGW aktivt på värmepumpen",
+                            hgw_watch.message(
+                                pump_data.get("water_temp_top") or pump_data.get("water_temp"),
+                                pump_data.get("hot_gas_temp"),
+                                pump_data.get("forward_temp"),
+                                pump_data.get("return_temp"),
+                            ),
+                            {"tag": "hgw_active"},
+                            key="varmepump",
+                        )
+            except Exception as _hge:
+                print(f"⚠️ HGW-bevakning: {_hge}")
             # Hushållsmaskiner ur installationen (appliances: [{name, entity}]) - "startad"-notis, inget fast märke
             appliance_states = {a["name"]: homeassistant._get_raw_state(a["entity"])
                                 for a in (house_cfg.get("appliances") or []) if isinstance(a, dict) and a.get("name") and a.get("entity")}
@@ -2940,6 +2973,7 @@ while True:
                         "meter_fresh": _meter_ok_at["t"] is not None and time.time() - _meter_ok_at["t"] < 120,
                         "fuse_state": fuse_model.check(_fuse_cfg["fuse_a"], _fuse_cfg["margin_a"])[0] if fuse_model.is_fresh() else "ok",
                         "fuse_excess_a": fuse_model.check(_fuse_cfg["fuse_a"], _fuse_cfg["margin_a"])[1] if fuse_model.is_fresh() else 0,
+                        "fuse_inst_over": fuse_model.instant_over(_fuse_cfg["fuse_a"], _fuse_cfg["margin_a"]),
                         "peak_reached": bool(cfg.get("peak_shaving_enabled", True)) and float(consumed_kwh_this_hour) >= float(allowed_kwh_now),
                         "ev_charging_grid": _ev_on and not _ev_sol, "ev_solar_active": _ev_on and _ev_sol,
                         "solar_yield_to": _solar_yield(gpm_actions, solar_net_w, battery_state.get("power_w")),     # #430
@@ -2989,6 +3023,7 @@ while True:
                     if not _battery_released and not system_test.active() and battery_control.should_apply(    # pausas medan systemtestet pågår
                             _bdec, _battery["last"], _battery["at"], now, battery_cfg["min_change_minutes"]):
                         if battery_commands.apply(_battery_commands, battery_driver, _bdec["intent"], _bdec.get("power_w")):
+                            _bat_order.update(intent=_bdec["intent"], power_w=_bdec.get("power_w"), t=time.time())
                             if _bdec["intent"] == "charge" and (not shadow.active() or getattr(battery_driver, '_live_in_shadow', False) is True):
                                 _ramp.grant("battery", ((_bdec.get("power_w") or battery_cfg["max_power_w"])
                                                         - max(0.0, float(battery_state.get("power_w") or 0.0))) / 230.0 / battery_cfg["phases"])
