@@ -17,6 +17,20 @@ import car_log
 WATER_ON = 2          # decisions.WATER_ON - varmvattenproduktion begärd
 
 
+def _effekt(w):
+    """Under 1 kW i watt, annars kW med en decimal och komma. 80 W blir "80 W", aldrig "0,0 kW"."""
+    if w is None:
+        return "–"
+    sign = "-" if w < 0 else ""
+    a = abs(float(w))
+    if a < 1000:
+        n = round(a)
+        if n == 0 and a > 0:
+            n = 1
+        return f"{sign}{n} W"
+    return f"{sign}{a / 1000:.1f}".replace(".", ",") + " kW"
+
+
 def _f(v):
     try:
         f = float(v) if v is not None else None
@@ -72,20 +86,20 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
     pv = _f(r.get("pv_power_w"))
     # #800: saknad solgivare är okänd produktion (–), inte 0 W.
     add("sol", "Sol", "☀️", pv, (pv or 0) > 50,
-        "–" if pv is None else f"{pv / 1000:.1f} kW", "solceller", "source")
+        "–" if pv is None else _effekt(pv), "solceller", "source")
 
     net = _f(r.get("net_power"))
     if net is None:
         add("nat", "Elnät", "🔌", 0.0, False, "–", "elforbrukning", "grid")
     else:
         add("nat", "Elnät", "🔌", net, abs(net) > 50,
-            (f"Säljer {-net / 1000:.1f} kW" if net < -50 else f"Köper {net / 1000:.1f} kW"), "elforbrukning", "grid")
+            (f"Säljer {_effekt(-net)}" if net < -50 else f"Köper {_effekt(net)}"), "elforbrukning", "grid")
 
     house = _f(r.get("house_consumption_w"))
     if house is None and net is not None and pv is not None and _f(r.get("battery_power_w")) is not None:
         house = net + pv - _f(r.get("battery_power_w"))
     add("hus", "Hemmet", "🏠", house, True,
-        "–" if house is None else f"{house / 1000:.1f} kW", "oversikt", "hub")
+        "–" if house is None else _effekt(house), "oversikt", "hub")
 
     bat = _f(r.get("battery_power_w"))
     if bat is not None:
@@ -155,7 +169,7 @@ def nodes(row, decision_items=None, cars=None, has_spa=None, pump_w=None, manual
         # Saknad laddboxeffekt med känd SOC (#800): okänd effekt, inte "laddar inte".
         kw = None if kw is None else kw / 1000.0 if kw > 100 else kw       # vissa rader loggade W
         add(f"ev_{car}", car_name, "🚗", None if kw is None else kw * 1000.0, (kw or 0) > 0.05,
-            ("–" if kw is None else f"Laddar {kw:.1f} kW" if kw > 0.05 else "Laddar inte")
+            ("–" if kw is None else f"Laddar {_effekt(kw * 1000)}" if kw > 0.05 else "Laddar inte")
             + (f" · {soc:.0f} %" if soc is not None else ""), "elbil")
         if (kw or 0) > 0.05 and car in (manual_cars or ()):
             out[-1]["manual"] = True                    # servern märker bara en bil som faktiskt laddar (appen även när den väntar)

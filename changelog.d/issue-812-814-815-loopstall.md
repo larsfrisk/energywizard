@@ -1,0 +1,1 @@
+- **Mindre risk för huvudloopsstopp vid DB-last (#812, #814, #815).** Månadens effekttoppar uppdateras i bakgrunden när cache finns, inställningspoolen har en 10 s standard-timeout med fallback till senast lästa värden vid pool-timeout, och schemaläsningen undviker `pandas.read_sql`.

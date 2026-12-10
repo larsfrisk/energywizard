@@ -254,3 +254,47 @@ def test_reservnivan_fornyas_bara_nar_hall_redan_ar_skrivet():
     assert keepalive_allowed("plan", {"intent": "charge", "power_w": 3000, "rule": "plan"})
     assert keepalive_allowed("ev_grid", {"intent": "hold", "power_w": None, "rule": "ev_grid"})
     assert keepalive_allowed(None, None)
+
+
+def test_overbelastad_sakring_minskar_laddningen_i_stallet_for_att_ladda_ur_eller_stoppa():
+    # Batteriet laddar 5 kW från nätet och säkringen är 2 A över: minska med överskottet (2 A x 230 x 3 x 1,2 = 1656 W), inte noll
+    r = d(fuse_state="overload", battery_w=5000.0, fuse_excess_a=2.0)
+    assert r["intent"] == "charge" and r["rule"] == "fuse" and r["power_w"] == pytest.approx(5000.0 - 2.0 * 230 * 3 * 1.2)
+    # blir det som är kvar under 500 W, eller är överskottet okänt, eller är det trip: håll (ingen urladdning)
+    for st in (dict(fuse_state="overload", battery_w=1500.0, fuse_excess_a=2.0),
+               dict(fuse_state="overload", battery_w=5000.0, fuse_excess_a=0),
+               dict(fuse_state="overload", battery_w=5000.0),
+               dict(fuse_state="trip", battery_w=5000.0, fuse_excess_a=2.0),
+               dict(fuse_state="trip", battery_w=3000.0)):
+        r = d(**st)
+        assert r["intent"] == "hold" and r["rule"] == "fuse" and "slutar ladda" in r["reason"] and r["power_w"] is None, st
+    # också vid/under reservnivån: laddningen hör till belastningen
+    assert d(fuse_state="overload", battery_w=2000.0, soc=15.0)["intent"] == "hold"
+
+
+def test_overbelastad_sakring_laddar_ur_nar_batteriet_inte_laddar():
+    assert d(fuse_state="overload", battery_w=0.0)["intent"] == "discharge"
+    assert d(fuse_state="overload", battery_w=-1000.0)["intent"] == "discharge"
+    assert d(fuse_state="overload", battery_w=300.0)["intent"] == "discharge"        # under tröskeln räknas inte som laddning
+    assert d(fuse_state="overload", battery_w=None)["intent"] == "discharge"
+
+
+def test_termisk_overbelastning_som_klingar_av_laddar_inte_ur_om_stommen_ar_under_gransen():
+    r = d(fuse_state="overload", battery_w=0.0, fuse_inst_over=False)
+    assert r["intent"] != "discharge"
+    assert d(fuse_state="overload", battery_w=0.0, fuse_inst_over=True)["intent"] == "discharge"
+    assert d(fuse_state="trip", battery_w=0.0, fuse_inst_over=False)["intent"] == "discharge"   # trip går alltid före
+
+
+def test_saekringstaket_foernyas_nar_senast_skrivet_ocksaa_var_en_saekringsregel():
+    # Solis RC går ut efter sin timeout om en begränsad laddning inte förnyas; då laddar växelriktaren ur mot huset
+    last = {"intent": "charge", "rule": "fuse_cap", "power_w": 5000.0}
+    assert keepalive_allowed("fuse_cap", last) is True
+    assert keepalive_allowed("fuse", {"intent": "hold", "rule": "fuse"}) is True
+    assert keepalive_allowed("fuse_cap", {"intent": "hold", "rule": "fuse_cap"}) is True
+    # ett äldre kommando på full effekt (planen) eller en urladdning förlängs inte
+    assert keepalive_allowed("fuse_cap", {"intent": "charge", "rule": "plan", "power_w": 9000.0}) is False
+    assert keepalive_allowed("fuse", {"intent": "discharge", "rule": "fuse", "power_w": 3000.0}) is False
+    assert keepalive_allowed("fuse_cap", None) is False
+    # övriga säkerhetsregler är oförändrade
+    assert keepalive_allowed("peak", {"intent": "discharge", "rule": "peak"}) is False

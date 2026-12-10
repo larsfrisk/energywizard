@@ -135,7 +135,7 @@ def test_flode_bara_det_huset_har():
            "compressor_power_kw": 1.8, "indoor_temp": 21.4, "water_temp": 48, "water_mode": 0}
     n = {x["key"]: x for x in nodes(row)["nodes"]}
     assert set(n) == {"sol", "nat", "hus", "varmepump", "varmvatten"}     # inget spabad, ingen bil, inget batteri
-    assert n["nat"]["detail"] == "Säljer 1.5 kW" and n["nat"]["active"]
+    assert n["nat"]["detail"] == "Säljer 1,5 kW" and n["nat"]["active"]
     assert n["varmepump"]["active"] and n["varmepump"]["w"] == 1800
     assert not n["varmvatten"]["active"]
 
@@ -146,7 +146,7 @@ def test_flode_bilar_spa_batteri_och_varfor():
     d = nodes(row, [{"key": "elbil", "text": "Laddar enligt schema."}, {"key": "spabad", "text": "Minuspris – värmer."}],
               cars=[("nissan", "Nissan", "ev_power_kw"), ("tesla", "Tesla", "ev_carport_power_kw")])    # installationens bilar
     n = {x["key"]: x for x in d["nodes"]}
-    assert n["ev_tesla"]["active"] and n["ev_tesla"]["detail"] == "Laddar 11.0 kW · 54 %"
+    assert n["ev_tesla"]["active"] and n["ev_tesla"]["detail"] == "Laddar 11,0 kW · 54 %"
     assert not n["ev_nissan"]["active"]
     assert n["spabad"]["active"] and n["batteri"]["detail"] == "Laddar ur · 60 %"
     assert d["why"]["spabad"] == "Minuspris – värmer." and d["why"]["ev_tesla"] == "Laddar enligt schema."

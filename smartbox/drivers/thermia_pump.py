@@ -3,7 +3,10 @@ import re
 import threading
 import time
 
+from drivers.hgw_detect import HgwDetector
 from drivers.host import homeassistant, shadow
+
+_hgw_detector = HgwDetector()
 _READ_TRANSPORT_ERRORS = (OSError,)
 try:                                # finns i motorns bild men inte i mobilappens (som bara läser installationen)
     from pymodbus.client import ModbusTcpClient
@@ -190,6 +193,15 @@ def _read_sensors_once():
                 return None
             return raw / 10.0
 
+        water_temp_top = get_temp(6)
+        hot_gas_temp = get_temp(7)
+        hgw_running = _hgw_detector.update(
+            compressor_running=reg[25],
+            hotwater_valve=reg[30],
+            water_temp=water_temp_top,
+            hot_gas_temp=hot_gas_temp,
+        )
+
         return {
             # Temperaturer (Input Registers)
             "return_temp":        get_temp(0),      # 0: Radiator Return
@@ -198,8 +210,8 @@ def _read_sensors_once():
             "brine_out_temp":     get_temp(3),      # 3: Brine out
             "outdoor_temp":       get_temp(4, allow_minus_40=True),      # 4: Outdoor
             "indoor_temp":        get_temp(5),      # 5: Indoor
-            "water_temp_top":     get_temp(6),      # 6: Warm water 1 / Top
-            "hot_gas_temp":       get_temp(7),      # 7: Pressure tube / Hot gas
+            "water_temp_top":     water_temp_top,   # 6: Warm water 1 / Top
+            "hot_gas_temp":       hot_gas_temp,     # 7: Pressure tube / Hot gas
             "cooling_temp":       get_temp(8),      # 8: Cooling
             "degree_minutes":     _to_signed(reg[9]), # 9: Degree min/integral
             "calc_forward_temp":  get_temp(10),     # 10: Heating setpoint
@@ -239,6 +251,7 @@ def _read_sensors_once():
             "add_heat_2":           reg[27],        # 27 (1A03): Add heat step 2 (0/1)
             "add_heat_pct":         reg[31] / 10.0, # 31 (3104): Add heat status, procent
             "hotwater_valve":       reg[30],        # 30: Switch valve 1 (1A07): 0 = husvärme, 1 = varmvatten
+            "hgw_running":          hgw_running,    # HGW (#587): detekterad ur stigande VV under husvärme + hetgas > VV+5 °C
 
             # Larm & Historik
             "alarm_active":         reg[32],        # 32: Alarm
