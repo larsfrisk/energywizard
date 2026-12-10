@@ -1,0 +1,1 @@
+- **Måltemperaturen sparas som långtidsstatistik i Home Assistant.** `sensor.smartbox_maltemperatur` har nu `state_class: measurement`, precis som inomhustemperatur och luftfuktighet.
