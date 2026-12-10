@@ -145,7 +145,7 @@ integrationernas källkod och väntar på en betatestare med riktig hårdvara.
 | ☀️ **Solceller** | ✅ SolarEdge · Huawei SUN2000 · Growatt · Sungrow · Fronius · generisk exportgräns (Solis, Solplanet, Sigenergy m.fl.) |
 | ⚡ **Elmätare** | ✅ Tibber Pulse · HomeWizard P1 · P1/HAN-mätare med effekt i HA |
 | 🚗 **Elbil** | ✅ Tesla · ✅ Nissan · generisk (valfri HA-entitet) |
-| 🔌 **Laddbox** | ✅ Easee · OCPP (t.ex. Charge Amps, cFos, FoxESS) · generisk (`switch`/`number`) |
+| 🔌 **Laddbox** | ✅ Easee · OCPP (t.ex. Charge Amps, cFos, FoxESS) · Sungrow via ha-modbus-manager ([docs](docs/sungrow-wallbox.md), ej provad på hårdvara) · generisk (`switch`/`number`) |
 | 🛁 **Spabad** | ✅ Gecko · Balboa · Shelly-relä |
 
 Hur batteriet fungerar beroende på dina val, med bilder:

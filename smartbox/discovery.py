@@ -729,6 +729,42 @@ def _sungrow_mkaiser(all_ents):
             "note": "Sungrow (mkaiser): provad mot yaml-filen, inte på riktig hårdvara - börja i skuggläge."}
 
 
+SUNGROW = re.compile(r"sungrow", re.I)
+
+
+def _sungrow_wallbox_entities(ents):
+    """Sungrow AC007/AC011E/AC22E via TCzerny/ha-modbus-manager (mallen sungrow_ac011e_wallbox).
+
+    Kräver hela kontraktet: statussensor, strömgräns i A och start-/stoppknappar. En Sungrow-
+    växelriktare har inget av det och blir därför aldrig en laddare. Charger Enable (21210) är
+    laddboxens tillgänglighet, inte start/stopp - se drivers/charger_generic.py.
+    """
+    def pick(domain, suffix, units=None):
+        rx = re.compile(r"(?:^|_)" + re.escape(suffix) + r"$", re.I)
+        return next((e for e in ents if e["e"].startswith(domain + ".")
+                     and (units is None or e.get("u") in units)
+                     and any(rx.search(re.sub(r"[ -]+", "_", value))
+                             for value in (e["e"].split(".", 1)[1], e.get("n") or ""))), None)
+    status = pick("sensor", "charging_status")
+    limit = pick("number", "output_current", {"A"})
+    start = pick("button", "start_charging")
+    stop = pick("button", "stop_charging")
+    if not (status and limit and start and stop):
+        return None
+    out = {"status": status["e"], "current_limit": limit["e"],
+           "start_button": start["e"], "stop_button": stop["e"]}
+    enable = pick("switch", "charger_enable")
+    power = pick("sensor", "charging_power", {"W", "kW"})
+    current = pick("sensor", "phase_a_charging_current", {"A"})
+    if enable:
+        out["switch"] = enable["e"]
+    if power:
+        out["power"] = power["e"]
+    if current:
+        out["current_import"] = current["e"]
+    return out
+
+
 def _cfos_charger_entities(ents):
     """mb-software/homeassistant-powerbrain: session override in A, not rule switches (#226)."""
     def pick(domain, suffix, units=None):
@@ -1073,14 +1109,17 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             and any(e["e"].startswith("number.") and OCPP_NUMBER_SUFFIX.search(e["e"]) for e in ents)
         )
         is_cfos = not is_ocpp and _has(_candidate(head), CFOS_POWERBRAIN)
-        if not (_has(_candidate(head), CHARGER_MAKERS) or is_ocpp or is_cfos):
+        sungrow_entities = _sungrow_wallbox_entities(ents) if not is_ocpp and _has(_candidate(head), SUNGROW) else None
+        if not is_ocpp and _has(_candidate(head), SUNGROW) and not sungrow_entities:
+            continue  # växelriktare, eller laddbox utan hela kontraktet: "Wallbox" i namnet räcker inte för en gissning
+        if not (_has(_candidate(head), CHARGER_MAKERS) or is_ocpp or is_cfos or sungrow_entities):
             continue
-        cfos_entities = _cfos_charger_entities(ents) if is_cfos else None
-        if is_cfos and not cfos_entities:
+        preset_entities = (_cfos_charger_entities(ents) if is_cfos else None) or sungrow_entities
+        if is_cfos and not preset_entities:
             continue  # do not classify a cFos meter/hub or guess incomplete control mappings
         status_e = next((e for e in ents if e["e"].startswith("sensor.") and _has(e.get("n"), re.compile("status", re.I))), None)
-        if cfos_entities:
-            status_e = next(e for e in ents if e["e"] == cfos_entities["status"])
+        if preset_entities:
+            status_e = next(e for e in ents if e["e"] == preset_entities["status"])
         if not status_e:
             # Ingen statussensor = sannolikt integrationens egen konto-/hubb-enhet (t.ex.
             # Easees molnkonto som en egen "enhet" i HA:s register), inte en fysisk laddare -
@@ -1094,8 +1133,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             "status_entity": status_e["e"] if status_e else None,
             "driver": driver, "driver_known": driver in CHARGER_DRIVER_REGISTRY,
         }
-        if cfos_entities:
-            charger["generic_suggestion"] = {"driver": "generic", "entities": cfos_entities}
+        if preset_entities:
+            charger["generic_suggestion"] = {"driver": "generic", "entities": preset_entities}
+            if sungrow_entities:
+                charger["note"] = ("Sungrow (ha-modbus-manager): provad mot mallen och evcc:s drivrutin, "
+                                   "inte på riktig hårdvara - börja i skuggläge.")
             chargers.append(charger)
             continue
         if driver == "easee":

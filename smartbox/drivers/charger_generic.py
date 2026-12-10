@@ -27,6 +27,13 @@ chargeamps.set_max_current). Då anges tjänsten på laddarnivå i husets config
       entities: {switch: ..., status: ...}
 
 Finns både current_limit (number) och current_limit_service används number-entiteten.
+
+Start/stopp via knappar (start_button/stop_button): Sungrows laddbox (AC007/AC011E/AC22E) via
+TCzerny/ha-modbus-manager har knapparna "Start Charging"/"Stop Charging" (register 21211) och en
+switch "Charger Enable" (21210 = laddboxen tillgänglig). Samma ordning som evcc:s Sungrow-drivrutin:
+på = switch på (tillgänglig) + start-knappen; av = stopp-knappen, laddboxen förblir tillgänglig.
+Samma knapp trycks högst en gång per BUTTON_REPEAT_S, så en gräns på 0 A varje varv skriver inte
+registret om och om igen.
 """
 import time
 
@@ -35,6 +42,7 @@ from drivers.charger import ChargerDriver
 
 MIN_CHARGE_A = 6
 MIN_WRITE_INTERVAL_S = 10.0
+BUTTON_REPEAT_S = 300.0
 
 # OCPP 1.6 connector-status (och vanliga generiska ord) -> samma ord som Easee-drivrutinen använder.
 _STATUS = {
@@ -47,6 +55,12 @@ _STATUS = {
     "reserved": "awaiting_start", "unavailable": "offline", "faulted": "offline",
     "disconnected": "disconnected", "connected": "awaiting_start", "ready": "awaiting_start",
     "completed": "completed", "paused": "paused", "offline": "offline", "error": "offline",
+    # Sungrow-laddbox, register 21316 (ha-modbus-manager och Louisbertelsmann-yaml:en).
+    "idle": "disconnected", "standby": "awaiting_start",
+    "chargingsuspended(pile)": "paused", "chargingissuspended(pileside)": "paused",
+    "chargingsuspended(vehicle)": "completed", "chargingissuspended(vehicleside)": "completed",
+    "chargingcompleted": "completed", "chargingiscompleted": "completed",
+    "disabled": "offline", "fault": "offline",
 }
 
 
@@ -136,12 +150,30 @@ class GenericChargerDriver(ChargerDriver):
     def set_phases(self, phases: int) -> None:
         pass
 
+    def _press(self, key: str) -> bool:
+        """Trycker start_button/stop_button. Samma knapp högst en gång per BUTTON_REPEAT_S."""
+        button_e = self._e.get(key)
+        if not button_e:
+            return False
+        now = time.time()
+        last = getattr(self, "_last_press", None)
+        if last and last[0] == key and now - last[1] < BUTTON_REPEAT_S:
+            return True
+        ok = homeassistant.press_button(button_e)
+        if ok:
+            self._last_press = (key, now)
+        return bool(ok)
+
     def turn_on(self) -> None:
         switch_e = self._e.get("switch")
         if switch_e:
             homeassistant.set_switch(switch_e, True)
+        self._press("start_button")
 
     def turn_off(self) -> None:
+        if self._e.get("stop_button"):
+            self._press("stop_button")                    # laddboxen förblir tillgänglig (switch på)
+            return
         switch_e = self._e.get("switch")
         if switch_e:
             homeassistant.set_switch(switch_e, False)
