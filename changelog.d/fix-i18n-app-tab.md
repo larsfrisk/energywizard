@@ -1,0 +1,1 @@
+- Översättningar: lade till saknade engelska och tjeckiska översättningar för App-fliken i webbdashboarden.
