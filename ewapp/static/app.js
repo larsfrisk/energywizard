@@ -259,7 +259,10 @@ function planChart(p, cars) {
 }
 function pageBil() {
   if (!S) return `<div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div>`;
-  if (!S.cars.length) return `<div class="page"><section class="card"><div class="note">${S.ok === false ? esc(S.error || (S.health || []).join(" · ")) : "Inga bilar hittades"}</div></section></div>`;
+  if (!S.cars.length) {
+    if (S.ok === false) return `<div class="page"><section class="card"><div class="note">${esc(S.error || (S.health || []).join(" · ") || "Kunde inte hämta bilar.")}</div><button class="mini" data-a="retry" style="margin-top:10px">Försök igen</button></section></div>`;
+    return `<div class="page"><section class="card"><b>Inga bilar tillagda</b><div class="note" style="margin-top:4px">Lägg till en bil i webbens inställningar (Utrustning → Entitetsväljare) om du vill styra elbilsladdning.</div><button class="mini" data-a="tab" data-v="hem" style="margin-top:10px">Gå till Hem</button></section></div>`;
+  }
   const p = primary(), main = S.cars.find((c) => c.key === p) || S.cars[0], other = S.cars.find((c) => c !== main), simple = LS.get("ew_simple", "") === "1";
   const carseg = `<div class="seg carseg">${S.cars.map((c) => `<button data-a="swap" data-c="${c.key}" class="${c.key === main.key ? "on" : ""}">${esc(c.name.split(" ")[0])} · ${c.soc ?? "–"} %</button>`).join("")}</div>`;
   const ec = EC && window.EWJournal ? EWJournal.evCostHtml(EC, { compact: true, unit: moneyUnit() }) : "";     // laddat och vad det kostade (ev_cost.py)
@@ -1243,6 +1246,7 @@ document.addEventListener("click", async (e) => {
   if (a === "report") return reportSheet();
   if (a === "benefit") return benefitSheet();
   if (a === "closesheet") return closeSheet();
+  if (a === "retry") { load(); return; }
   if (a === "nowsheet") return nowSheet();
   if (a === "newsopen") return newsSheet();
   if (a === "newsx") { NEWS = { ...(NEWS || { status: "none" }), dismissed: true }; render(); api("news/dismiss", {}).catch(() => {}); return; }

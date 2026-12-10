@@ -3671,5 +3671,9 @@
   "⬇️ Ladda ner senaste APK": "⬇️ Stáhnout nejnovější APK",
   "🌐 Komma åt appen utanför hemma-WiFi": "🌐 Přístup k aplikaci mimo domácí Wi-Fi",
   "🌐 Öppna mobilvyn i webbläsaren": "🌐 Otevřít mobilní zobrazení v prohlížeči",
-  "📱 EnergyWizard för Android": "📱 EnergyWizard pro Android"
+  "📱 EnergyWizard för Android": "📱 EnergyWizard pro Android",
+  "Kunde inte hämta bilar.": "Nepodařilo se načíst auta.",
+  "Inga bilar tillagda": "Žádná auta nejsou přidána",
+  "Lägg till en bil i webbens inställningar (Utrustning → Entitetsväljare) om du vill styra elbilsladdning.": "Chcete-li ovládat nabíjení elektromobilu, přidejte auto v nastavení webu (Vybavení → Výběr entit).",
+  "Gå till Hem": "Přejít na Domů"
 }

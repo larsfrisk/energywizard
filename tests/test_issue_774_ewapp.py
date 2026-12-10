@@ -34,3 +34,11 @@ def test_ewapp_clickable_cards_are_keyboard_accessible():
         assert 'role="button"' in tag and 'tabindex="0"' in tag, tag
 
 
+def test_ewapp_empty_car_state_has_next_step():
+    js = (ROOT / "ewapp/static/app.js").read_text(encoding="utf-8")
+    assert "Inga bilar tillagda" in js
+    assert 'data-a="tab" data-v="hem"' in js
+    assert 'if (a === "retry")' in js
+
+
+

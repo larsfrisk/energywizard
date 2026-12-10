@@ -3671,5 +3671,9 @@
   "⬇️ Ladda ner senaste APK": "⬇️ Download latest APK",
   "🌐 Komma åt appen utanför hemma-WiFi": "🌐 Accessing the app outside home Wi-Fi",
   "🌐 Öppna mobilvyn i webbläsaren": "🌐 Open mobile view in browser",
-  "📱 EnergyWizard för Android": "📱 EnergyWizard for Android"
+  "📱 EnergyWizard för Android": "📱 EnergyWizard for Android",
+  "Kunde inte hämta bilar.": "Could not fetch cars.",
+  "Inga bilar tillagda": "No cars added",
+  "Lägg till en bil i webbens inställningar (Utrustning → Entitetsväljare) om du vill styra elbilsladdning.": "Add a car in the web settings (Equipment → Entity picker) if you want to control EV charging.",
+  "Gå till Hem": "Go to Home"
 }
