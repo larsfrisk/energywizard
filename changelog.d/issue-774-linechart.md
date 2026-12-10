@@ -1,1 +1,0 @@
-- Webbdashboard: `lineChart` visar nu enhet på y-axeln och tooltip vid hovring/tryck för elpris och utetemperatur (#774).
