@@ -1,0 +1,1 @@
+- **Flödesnoderna följer språket (#774).** Sol, nät, hemmet, batteri, värmepump, varmvatten och spabad visas på engelska eller tjeckiska i Just nu och på Hemmet-kortet. Bilens eget namn lämnas. Svenska är som förut.

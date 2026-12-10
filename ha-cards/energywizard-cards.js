@@ -94,6 +94,9 @@ const EW_TEXT = {
         summer: "Letní strategie", summerModes: { "Endast varmvatten": "Jen teplá voda", "Sänkt värmestopp": "Snížený stop vytápění", "Av": "Vypnuto" },
         summerHint: "Řídí čerpadlo v létě: jen teplá voda, snížený stop vytápění s ponechaným Auto, nebo vypnuto (na nic nesáhne).",
         cmdFailed: "Příkaz se nepodařilo provést.",
+        rowAway: "Doma nebo pryč", rowHeat: "Vytápění místností", rowCharge: "Nabíjení",
+        confirmAway: "Pryč chrání dům proti mrazu na 15 °C, vypne teplou vodu a nechá vířivku vychladnout. Pokračovat?",
+        confirmYes: "Pokračovat", confirmNo: "Zrušit", waiting: "Čeká se…", sent: "Odesláno", cmdTimeout: "Žádná odpověď. Zkuste to znovu.",
         perKwh: "kWh", price: "Cena teď", cheapest: "Nejlevnější", dearest: "Nejdražší", sun: "Slunce", charging: "Nabíjí", noCars: "V instalaci nejsou žádné elektromobily.",
         why: "Proč", house: "Dům", ago: (m) => `před ${m} min`,
         bathTitle: "Teplá voda a vířivka", spa: "Vířivka", nextBath: "Příští koupání", bathingUntil: "Koupání do",
@@ -115,6 +118,33 @@ const EW_TEXT = {
 // Färg per nod. Följer HA:s tema för text och bakgrund, men energifärgerna är desamma i ljust och mörkt.
 const EW_COLOR = { sol: "#f5b301", nat: "#8e6bd8", hus: "#7b61ff", varmepump: "#ef5350", varmvatten: "#29a3f5", spabad: "#26c6da", ev: "#ff9f1a", batteri: "#2ec4a6" };
 const colorOf = (k) => EW_COLOR[k] || (String(k).startsWith("ev_") ? EW_COLOR.ev : "#9aa0a6");
+// Flödets namn ur nodens nyckel (samma ord som Just nu). Bilens namn (ev_*) lämnas. Statusraden byter de fasta
+// svenska orden; siffror, procent och grader står kvar. Okänt språk faller tillbaka på svenska.
+const FLOW_NAME = {
+  sv: { sol: "Sol", nat: "Elnät", hus: "Hemmet", batteri: "Batteri", varmepump: "Värmepump", varmvatten: "Varmvatten", spabad: "Spabad" },
+  en: { sol: "Solar", nat: "Grid", hus: "Home", batteri: "Battery", varmepump: "Heat pump", varmvatten: "Hot water", spabad: "Spa" },
+  cs: { sol: "Slunce", nat: "Síť", hus: "Dům", batteri: "Baterie", varmepump: "Tepelné čerpadlo", varmvatten: "Teplá voda", spabad: "Vířivka" },
+};
+const FLOW_PHRASE = {
+  en: [["Laddar inte", "not charging"], ["Laddar ur", "discharging"], ["ingen tillsats", "no aux heat"], ["Varmvatten", "hot water"], ["uppskattad", "estimated"], ["Säljer", "selling"], ["Köper", "buying"], ["Laddar", "charging"], ["Vilar", "idle"], ["värms", "being heated"], ["Går", "running"], ["inne ", "indoors "], ["tillsats ", "aux heat "]],
+  cs: [["Laddar inte", "nenabíjí se"], ["Laddar ur", "vybíjení"], ["ingen tillsats", "bez dotopu"], ["Varmvatten", "teplá voda"], ["uppskattad", "odhad"], ["Säljer", "prodej"], ["Köper", "odběr"], ["Laddar", "nabíjení"], ["Vilar", "v klidu"], ["värms", "ohřívá se"], ["Går", "běží"], ["inne ", "uvnitř "], ["tillsats ", "dotop "]],
+};
+function flowLangOf(card) {
+  const raw = (card && card._config && card._config.language) || (card && card._hass && (card._hass.language || (card._hass.locale && card._hass.locale.language))) || "sv";
+  const code = String(raw).toLowerCase().slice(0, 2);
+  return FLOW_NAME[code] ? code : "sv";
+}
+function flowNodeName(n, lang) {
+  if (n && FLOW_NAME.sv[n.k]) return FLOW_NAME[lang][n.k];
+  return String((n && n.l) || "");
+}
+function flowStatus(n, lang) {
+  let status = String((n && n.d) || "").replace(/\d+(\.\d+)?\s?k?W\b\s*·?\s*/gi, "").replace(/^[\s·]+|[\s·]+$/g, "");
+  const phrases = FLOW_PHRASE[lang];
+  if (phrases) for (const [from, to] of phrases) status = status.split(from).join(to);
+  if (status.length > 24) status = status.slice(0, 23) + "…";
+  return status;
+}
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const hhmm = (epoch) => { const d = new Date(epoch * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
@@ -523,12 +553,11 @@ class EnergyWizardHouseCard extends HTMLElement {
     const colH = Math.max(loads.length, 2) * (BOXH + GAP) - GAP, H = colH + 8, hubY = H / 2;
     const left = [sun, grid].filter(Boolean);
     const leftPos = {}; left.forEach((n, i) => { leftPos[n.k] = (H / (left.length + 1)) * (i + 1) - BOXH / 2; });
-    const lang = langOf(this);
+    const lang = flowLangOf(this);
     const boxText = (n) => {
-      // Tre rader: namn, värde, status. Statusen utan watt-siffran (den står redan som värde) och kortad.
-      let status = String(n.d || "").replace(/\d+(?:[.,]\d+)?\s?k?W\b\s*·?\s*/gi, "").replace(/^[\s·]+|[\s·]+$/g, "");
-      if (status.length > 24) status = status.slice(0, 23) + "…";
-      const name = String(n.l || ""), nm = name.length > 18 ? name.slice(0, 17) + "…" : name;
+      // Tre rader: namn, värde, status. Namnet ur nyckeln. Statusen utan watt-siffran (den står redan som värde).
+      const status = flowStatus(n, lang);
+      const name = flowNodeName(n, lang), nm = name.length > 18 ? name.slice(0, 17) + "…" : name;
       const bit = powerParts(n.w, lang);
       return `<text class="b-l" x="10" y="18" fill="${colorOf(n.k)}">${esc(nm)}</text>
         <text class="b-w" x="10" y="42">${bit ? bit.n + '<tspan class="b-u"> ' + bit.u + "</tspan>" : "–"}</text>
