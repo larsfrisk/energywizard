@@ -78,6 +78,7 @@ import zendure_shadow    # Zendure Solarflow: skuggrecept, skriver ingenting (#3
 import battery_limits
 import ew_journal
 import battery_commands
+import battery_recovery
 import battery_follow
 import legionella_text
 import guest_charge
@@ -304,6 +305,7 @@ _battery = {"last": None, "at": None, "plan": None, "plan_at": None, "model": No
 _battery_follow = battery_follow.FollowWatch()
 _battery_balance = battery_balance.Monitor()
 _battery_commands = battery_commands.Tracker()
+_battery_recovery = battery_recovery.RecoveryCoordinator()
 _guest_state, _guest_price = {}, {}
 _cap_cache = {"at": None, "hours": [], "peaks": [], "info": None}   # effektavgift efter högsta timmar (capacity_tariff.py)          # gästbil per bilens laddbox (guest_charge.py)
 
@@ -3045,6 +3047,20 @@ while True:
                                                       battery_cfg.get("reserve_soc"), (_bplan or {}).get("balance_target_soc") or battery_cfg.get("max_soc"))
                         except Exception:
                             pass  # Observability must not change existing follow/control behavior.
+                    if (not _battery_released and not system_test.active() and not shadow.active()
+                            and battery_cfg["control"] == "styr"
+                            and _bdec.get("rule") not in battery_control.SAFETY_RULES):
+                        try:
+                            _rec = _battery_recovery.evaluate(
+                                _battery_commands.last_event,
+                                getattr(battery_driver, "supported_intents", frozenset({"auto"})),
+                                time.time(),
+                            )
+                            if _rec and battery_commands.apply(_battery_commands, battery_driver, _rec["intent"], _rec.get("power_w")):
+                                _battery.update(last={**_bdec, "intent": _rec["intent"], "power_w": _rec.get("power_w")}, at=now)
+                                print(f"🔋 Batteri recovery ({_rec['action']}): {_rec['intent']}")
+                        except Exception:
+                            pass
                     # Följer batteriet det vi säger åt det? (battery_follow.py) - visas i appen/webben, notis vid avvikelse
                     _hub_maintenance = getattr(battery_driver, "hub_maintenance_active", lambda: False)()
                     if _hub_maintenance:

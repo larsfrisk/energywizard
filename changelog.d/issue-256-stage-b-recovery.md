@@ -1,0 +1,1 @@
+- Batteristyrning: Stage B av #256 (`smartbox/battery_recovery.py`) med begränsad, drivrutinspecifik återhämtning och kapabilitetsstyrd fallback (avstängd som standard, aktiveras med `EW_BATTERY_RECOVERY=1` efter hårdvaruvalidering).
