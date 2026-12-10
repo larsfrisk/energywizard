@@ -16,15 +16,23 @@ def plausible_battery_w(power_w, max_power_w=None):
     return reading.power_w(power_w, "batteriets effektgivare", lo=-limit, hi=limit)
 
 
-def pv_floor_from_export(raw_pv_w, grid_net_w, battery_w):
+def pv_floor_enabled(setting) -> bool:
+    """Inställningen pv_floor_from_export (standard på). Av för den som har en pålitlig solgivare och en annan källa
+    som exporterar bakom samma mätare (t.ex. ett batteri med stödtjänster): då tolkas inte den exporten som sol."""
+    return str(setting).strip().lower() not in ("false", "0", "nej", "no", "off")
+
+
+def pv_floor_from_export(raw_pv_w, grid_net_w, battery_w, sun_up=True):
     """Solproduktionen kan aldrig vara mindre än den export solen står för (fryst solgivare, t.ex. SolarEdge).
     grid_net_w: + = köper, - = säljer. battery_w: + = laddar. Ett batteri som laddar ur och säljer står för en del av
     exporten, och den delen är inte sol (#175: 7,7 kW "sol" i mörker när batteriet sålde 7,7 kW).
+    sun_up=False (solen under horisonten): ingen sol kan finnas, så golvet gäller inte. En liten export i mörkret
+    (mätbrus eller ett medelvärde som släpar efter när batteriet nyss slutat ladda ur) blev annars "Sol producerar 113 W".
     Saknad solgivare (None) med känd export ger exportgolvet som undre gräns; saknas både
     solgivare och nätmätare är produktionen okänd (None), inte 0 (#800). Okänt batteri
     (None) ger ingen korrigering alls: exporten kan vara batteriets, och att gissa sol
     vore #175 igen. Batteri som inte finns skickas in som 0 av anroparen."""
-    if grid_net_w is None or battery_w is None:
+    if not sun_up or grid_net_w is None or battery_w is None:
         return raw_pv_w
     export_from_sun = max(0.0, -grid_net_w - max(0.0, -battery_w))
     if raw_pv_w is None:
