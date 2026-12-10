@@ -24,3 +24,13 @@ def test_ewapp_touch_targets_and_web_sch_all_confirm():
     web_js = (ROOT / "webdashboard/static/app.js").read_text(encoding="utf-8")
     assert "Måndagens laddschema kommer att skriva över alla dagar i veckan. Fortsätta?" in web_js
 
+
+def test_ewapp_clickable_cards_are_keyboard_accessible():
+    import re
+    js = (ROOT / "ewapp/static/app.js").read_text(encoding="utf-8")
+    assert 'addEventListener("keydown"' in js
+    for m in re.finditer(r'<(?:div|section|span)\b[^>]*data-a=[^>]*>', js):
+        tag = m.group(0)
+        assert 'role="button"' in tag and 'tabindex="0"' in tag, tag
+
+
