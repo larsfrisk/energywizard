@@ -629,12 +629,24 @@ function barRow(name, pct, valueLabel, color) {
 function lineChart(elId, series, opts) {
   const el = document.getElementById(elId);
   if (!el || !series.length) return;
+  const unit = (opts && opts.unit) || "";
+  const dec = opts && opts.decimals != null ? opts.decimals : 2;
+  const yKey = (opts && opts.yKey) || "p";
   const chart = echarts.init(el, null, { renderer: "svg" });
   chart.setOption({
-    grid: { left: 46, right: 16, top: 16, bottom: 36 },
+    grid: { left: 46, right: 16, top: unit ? 28 : 16, bottom: 36 },
+    tooltip: {
+      trigger: "axis",
+      formatter: (ps) => {
+        const pt = ps && ps[0] ? series[ps[0].dataIndex] : null;
+        if (!pt) return "";
+        const t = pt.t ? `${pt.t.slice(5, 10).replace("-", "/")} ${pt.t.slice(11, 16)}` : "";
+        return `<b>${esc(t)}</b><br>${esc(fmt(pt[yKey], dec, unit ? " " + unit : ""))}`;
+      },
+    },
     xAxis: { type: "category", data: series.map(p => p.t.slice(11, 16)), axisLabel: { interval: Math.ceil(series.length / 8) }, axisLine: { lineStyle: { color: "#93a0b8" } } },
-    yAxis: { type: "value", axisLine: { lineStyle: { color: "#93a0b8" } }, splitLine: { lineStyle: { color: "rgba(255,255,255,.08)" } }, ...(opts && opts.yAxis) || {} },
-    series: [{ type: "line", data: series.map(p => p[opts && opts.yKey || "p"]), step: opts && opts.step, lineStyle: { color: (opts && opts.color) || "#38bdf8", width: 2 }, areaStyle: { color: (opts && opts.areaColor) || "rgba(56,189,248,.15)" }, symbol: "none" }],
+    yAxis: { type: "value", name: unit, nameTextStyle: { color: "#93a0b8" }, axisLine: { lineStyle: { color: "#93a0b8" } }, splitLine: { lineStyle: { color: "rgba(255,255,255,.08)" } }, ...(opts && opts.yAxis) || {} },
+    series: [{ type: "line", data: series.map(p => p[yKey]), step: opts && opts.step, lineStyle: { color: (opts && opts.color) || "#38bdf8", width: 2 }, areaStyle: { color: (opts && opts.areaColor) || "rgba(56,189,248,.15)" }, symbol: "none" }],
   });
   new ResizeObserver(() => chart.resize()).observe(el);
 }
@@ -954,7 +966,7 @@ async function renderSolceller() {
     <div class="card" id="solarorder" style="margin-bottom:16px"><h2>☀️ Ordning för solöverskott</h2><div class="note">Laddar…</div></div>
     <div class="card" id="solarforecastsettings" style="margin-bottom:16px"><h2>📈 Källa för solprognosen</h2><div class="note">Läser inställningarna för solprognosen…</div></div>
     <div class="card"><h2>Elpris</h2><div class="note">Styr när exportbegränsningen slår till (minuspris)</div><div id="solarpricechart" style="height:220px;margin-top:10px"></div></div>`);
-  if (d && d.price_24h) lineChart("solarpricechart", d.price_24h, { step: "end" });
+  if (d && d.price_24h) lineChart("solarpricechart", d.price_24h, { step: "end", unit: moneyUnit() + "/kWh", decimals: 2 });
   if (d) {
     renderSolarPayback();
     renderSolarForecastSettings();
@@ -1340,7 +1352,7 @@ async function renderEkonomi() {
   document.querySelectorAll("[data-econ]").forEach((b) => b.onclick = () => { econPeriod = b.dataset.econ; econHistKey = ""; renderEkonomi(); });
   const histSel = document.getElementById("econhist");
   if (histSel) histSel.onchange = () => { econHistKey = histSel.value; renderEkonomi(); };
-  if (d.price_24h) lineChart("econpricechart", d.price_24h, { step: "end" });
+  if (d.price_24h) lineChart("econpricechart", d.price_24h, { step: "end", unit: moneyUnit() + "/kWh", decimals: 2 });
   const longView = econPeriod === "months" || econPeriod === "years";
   const pickBar = (r) => { if (!r || !r.day) return; econHistKey = r.day; renderEkonomi(); };
   if (longView) {
@@ -1757,8 +1769,8 @@ async function renderPrognos() {
     <div class="card"><h2>🌤️ Väderprognos</h2><div id="forecastweatherchart" style="height:220px;margin-top:10px"></div>
       <div class="note" style="margin-top:8px">Regnrisk/åskrisk anges i procent, molnighet i procent av himlen.</div></div>`);
   if (d) {
-    if (d.prices.length) lineChart("forecastpricechart", d.prices, { step: "end" });
-    if (d.weather.length) lineChart("forecastweatherchart", d.weather, { yKey: "temp", color: "#fbbf24", areaColor: "rgba(251,191,36,.15)" });
+    if (d.prices.length) lineChart("forecastpricechart", d.prices, { step: "end", unit: moneyUnit() + "/kWh", decimals: 2 });
+    if (d.weather.length) lineChart("forecastweatherchart", d.weather, { yKey: "temp", unit: "°C", decimals: 1, color: "#fbbf24", areaColor: "rgba(251,191,36,.15)" });
   }
 }
 
