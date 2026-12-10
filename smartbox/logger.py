@@ -90,6 +90,20 @@ def init_log_db():
                 # Lägger till solar_forecast_w här!
                 cur.execute("""
                     ALTER TABLE sensor_log
+                        ADD COLUMN IF NOT EXISTS forward_temp          NUMERIC,
+                        ADD COLUMN IF NOT EXISTS return_temp           NUMERIC,
+                        ADD COLUMN IF NOT EXISTS calc_forward_temp     NUMERIC,
+                        ADD COLUMN IF NOT EXISTS outdoor_temp          NUMERIC,
+                        ADD COLUMN IF NOT EXISTS avg_w_l1              NUMERIC,
+                        ADD COLUMN IF NOT EXISTS avg_w_l2              NUMERIC,
+                        ADD COLUMN IF NOT EXISTS avg_w_l3              NUMERIC,
+                        ADD COLUMN IF NOT EXISTS avg_w_tot             NUMERIC,
+                        ADD COLUMN IF NOT EXISTS consumed_kwh          NUMERIC,
+                        ADD COLUMN IF NOT EXISTS total_kwh             NUMERIC,
+                        ADD COLUMN IF NOT EXISTS cloud_cover           NUMERIC,
+                        ADD COLUMN IF NOT EXISTS wind_speed            NUMERIC,
+                        ADD COLUMN IF NOT EXISTS net_power             NUMERIC,
+                        ADD COLUMN IF NOT EXISTS wind_dir              NUMERIC,
                         ADD COLUMN IF NOT EXISTS solar_forecast_w      NUMERIC,
                         ADD COLUMN IF NOT EXISTS solar_limit_pct       NUMERIC,
                         ADD COLUMN IF NOT EXISTS water_temp_mid        NUMERIC,
@@ -564,7 +578,6 @@ def log_status(
 
 
 
-
 def downsample_old_data(months_old=6):
     """Rensar upp gammal data (behåller bara 15-minutersintervall) för att spara utrymme."""
     try:
@@ -763,6 +776,7 @@ def get_all_overrides() -> dict:
         print(f"❌ get_all_overrides(): {e}")
         return {}
 
+
 def set_override(device: str, mode: str):
     """Sätter överstyrningsläge ('auto', 'on', 'off') för en enhet."""
     try:
@@ -776,6 +790,7 @@ def set_override(device: str, mode: str):
             conn.commit()
     except Exception as e:
         print(f"❌ set_override({device}, {mode}): {e}")
+
 
 def get_storage_info():
     """
@@ -843,7 +858,8 @@ def get_spa_temp_ago(minutes: int):
                     SELECT spa_temp 
                     FROM sensor_log 
                     WHERE timestamp <= NOW() - INTERVAL '1 minute' * %s
-                      AND timestamp >= NOW() - INTERVAL '1 minute' * (%s + 30)\n                      AND spa_temp IS NOT NULL 
+                      AND timestamp >= NOW() - INTERVAL '1 minute' * (%s + 30)
+                      AND spa_temp IS NOT NULL 
                     ORDER BY timestamp DESC 
                     LIMIT 1
                 """, (minutes, minutes))
@@ -859,8 +875,18 @@ _monthly_peaks_refresh_inflight = False
 _monthly_peaks_lock = threading.Lock()
 
 
+def _peaks_cache_fresh(now: datetime, cached_at: datetime | None, ttl_s: float = 900.0) -> bool:
+    if cached_at is None:
+        return False
+    if cached_at.tzinfo is None and now.tzinfo is not None:
+        cached_at = cached_at.replace(tzinfo=now.tzinfo)
+    elif cached_at.tzinfo is not None and now.tzinfo is None:
+        now = now.replace(tzinfo=cached_at.tzinfo)
+    return (now - cached_at).total_seconds() < ttl_s
+
+
 def _compute_monthly_power_peaks(now: datetime) -> dict:
-    """Beräknar månadens effekttoppar utan att blockera anroparen längre än nödvändigt."""
+    """Beräknar månadens effekttoppar utan att blockera anroparen längre än nödvändigt (#812)."""
     with get_db() as conn:
         df_peaks = pd.read_sql(local_sql("""
             WITH hourly_data AS (
@@ -925,13 +951,13 @@ def get_monthly_power_peaks():
     now = datetime.now(_local_tz())
 
     with _monthly_peaks_lock:
-        if _cached_monthly_peaks and _cached_monthly_peaks_time and (now - _cached_monthly_peaks_time).total_seconds() < 900:
+        if _cached_monthly_peaks and _peaks_cache_fresh(now, _cached_monthly_peaks_time):
             return dict(_cached_monthly_peaks)
-        has_cache = bool(_cached_monthly_peaks)
-        if has_cache and not _monthly_peaks_refresh_inflight:
-            _monthly_peaks_refresh_inflight = True
-            threading.Thread(target=_refresh_monthly_peaks_in_bg, args=(now,), daemon=True,
-                             name="ew-monthly-peaks").start()
+        if _cached_monthly_peaks:
+            if not _monthly_peaks_refresh_inflight:
+                _monthly_peaks_refresh_inflight = True
+                threading.Thread(target=_refresh_monthly_peaks_in_bg, args=(now,), daemon=True,
+                                 name="ew-monthly-peaks").start()
             return dict(_cached_monthly_peaks)
 
     try:
@@ -946,3 +972,5 @@ def get_monthly_power_peaks():
             if _cached_monthly_peaks:
                 return dict(_cached_monthly_peaks)
     return {'bas_p1': 0.0, 'bas_p2': 0.0, 'hog_p1': 0.0, 'hog_p2': 0.0}
+
+

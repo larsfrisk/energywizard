@@ -31,26 +31,31 @@ def _no_prepare(conn):
     conn.prepare_threshold = None
 
 
+_SETTINGS_POOL_TIMEOUT_S = 10
+
+
 def get_db_pool():
     global _pool
     if _pool is None:
         # #457: en anslutning som Postgres redan stängt (omstart, avbruten session) slängs innan frågan.
+        # #815: begränsad pool-timeout så huvudloopen inte fastnar i 30 s per anrop om poolen är mättad.
         _pool = ConnectionPool(
             f"host={DB_HOST} user={DB_USER} password={DB_PASS} dbname={DB_NAME} " + CONNECT_OPTS,
-            min_size=1, max_size=20, open=True, check=ConnectionPool.check_connection, configure=_no_prepare)
+            min_size=1, max_size=20, timeout=_SETTINGS_POOL_TIMEOUT_S, open=True,
+            check=ConnectionPool.check_connection, configure=_no_prepare)
     return _pool
 
 @contextmanager
 def get_db(timeout=None):
     p = get_db_pool()
-    with p.connection(timeout=timeout) as conn:
+    eff_timeout = _SETTINGS_POOL_TIMEOUT_S if timeout is None else timeout
+    with p.connection(timeout=eff_timeout) as conn:
         yield conn
 
 
 # Senast lyckade läsningen. En avbruten anslutning ska inte byta till fabriksvärden mitt i ett varv (#457).
 _last_settings = None
 _SETTINGS_RETRY_S = 2
-_SETTINGS_POOL_TIMEOUT_S = 10
 
 
 def _connection_dropped(exc) -> bool:
@@ -214,8 +219,7 @@ def get_settings(_retry=True):
         "notify_mower_weather_toggle": True,
     }
     try:
-        pool_timeout = _SETTINGS_POOL_TIMEOUT_S if _retry else _SETTINGS_RETRY_S
-        with get_db(timeout=pool_timeout) as conn:
+        with get_db(timeout=None if _retry else _SETTINGS_RETRY_S) as conn:
             with conn.cursor() as cur:
                 cur.execute("""
                     SELECT *
@@ -276,7 +280,7 @@ def get_settings(_retry=True):
             print(f"⚠️ Fel vid läsning av inställningar, behåller senast lästa: {e}")
             return dict(_last_settings)
         if _last_settings is not None and isinstance(e, PoolTimeout):
-            print(f"⚠️ Pool-timeout vid läsning av inställningar, behåller senast lästa: {e}")
+            print(f"❌ Pool-timeout vid läsning av inställningar, behåller senast lästa: {e}")
             return dict(_last_settings)
         print(f"❌ Fel vid läsning av inställningar: {e}")
 
@@ -292,7 +296,7 @@ def set_fuse_size_from_house_config(house_cfg: dict) -> None:
         want = float((house_cfg.get("fuse") or {}).get("main_fuse_a"))
         if not 6 <= want <= 200:
             return
-        with get_db(timeout=_SETTINGS_POOL_TIMEOUT_S) as conn:
+        with get_db() as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT fuse_size_a FROM system_settings LIMIT 1")
                 row = cur.fetchone()
@@ -353,7 +357,7 @@ def get_climate_schedule(car_ids=None):
     schedule = {c: {'enabled': False, 'target_time': '07:00', 'target_temp': 21.0, 'hold_min': 0, 'week': _cc.default_week()} for c in (car_ids or [])}
     token = None
     try:
-        with get_db(timeout=_SETTINGS_POOL_TIMEOUT_S) as conn:
+        with get_db() as conn:
             with conn.cursor() as cur:
                 token = _ensure_schema_once("climate_schedule", cur, _ensure_climate_schedule)
             conn.commit()
@@ -412,7 +416,7 @@ def get_ev_schedule(car_ids=None):
     schedule = {c: _empty_week() for c in (car_ids or [])}
     token = None
     try:
-        with get_db(timeout=_SETTINGS_POOL_TIMEOUT_S) as conn:
+        with get_db() as conn:
             with conn.cursor() as cur:
                 token = _ensure_schema_once("ev_charging_schedule", cur, _ensure_ev_charging_schedule)
             conn.commit()
@@ -468,7 +472,7 @@ def _ensure_ev_charging_schedule(cur):
 def save_ev_schedule_db(car_id, schedule_data):
     """Sparar en hel veckas EV-schema för en specifik bil."""
     try:
-        with get_db(timeout=_SETTINGS_POOL_TIMEOUT_S) as conn:
+        with get_db() as conn:
             with conn.cursor() as cur:
                 _ensure_ev_charging_schedule(cur)
                 for day, data in schedule_data.items():
@@ -488,7 +492,7 @@ def save_ev_schedule_db(car_id, schedule_data):
 def save_ev_schedule_day(car_id, day_of_week, target_time, target_soc, enabled, panic_mode=False):
     """Sparar eller uppdaterar en enskild dag i EV-schemat."""
     try:
-        with get_db(timeout=_SETTINGS_POOL_TIMEOUT_S) as conn:
+        with get_db() as conn:
             with conn.cursor() as cur:
                 _ensure_ev_charging_schedule(cur)
                 cur.execute("""
@@ -507,7 +511,7 @@ def save_ev_schedule_day(car_id, day_of_week, target_time, target_soc, enabled, 
 def save_climate_schedule_db(car_id, enabled, target_time, target_temp, hold_min=0, week=None):
     """Sparar klimatschemat för en elbil."""
     try:
-        with get_db(timeout=_SETTINGS_POOL_TIMEOUT_S) as conn:
+        with get_db() as conn:
             with conn.cursor() as cur:
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS climate_schedule (

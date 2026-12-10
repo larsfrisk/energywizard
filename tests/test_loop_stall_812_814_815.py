@@ -42,6 +42,22 @@ class _DummyConn:
         return False
 
 
+def test_815_get_db_defaults_to_bounded_pool_timeout(monkeypatch):
+    seen = []
+
+    class _FakePool:
+        def connection(self, timeout=None):
+            seen.append(timeout)
+            return _DummyConn()
+
+    monkeypatch.setattr(settings, "get_db_pool", lambda: _FakePool())
+    with settings.get_db():
+        pass
+    with settings.get_db(timeout=2):
+        pass
+    assert seen == [settings._SETTINGS_POOL_TIMEOUT_S, 2]
+
+
 def test_815_get_settings_pool_timeout_fallback(monkeypatch):
     seen_timeouts = []
 
@@ -59,7 +75,7 @@ def test_815_get_settings_pool_timeout_fallback(monkeypatch):
     monkeypatch.setattr(settings, "get_db", lambda timeout=None: _TimeoutCtx(timeout))
 
     res = settings.get_settings()
-    assert seen_timeouts == [settings._SETTINGS_POOL_TIMEOUT_S]
+    assert seen_timeouts == [None]
     assert res["cheap_hours_count"] == 6
     assert res["fuse_size_a"] == 16.0
 
@@ -113,7 +129,7 @@ def test_812_get_monthly_power_peaks_stale_cache_triggers_bg_refresh(monkeypatch
             pass
 
     monkeypatch.setattr(logger, "_cached_monthly_peaks", {"bas_p1": 4.2, "bas_p2": 3.1, "hog_p1": 5.0, "hog_p2": 4.0})
-    monkeypatch.setattr(logger, "_cached_monthly_peaks_time", datetime(2020, 1, 1, 0, 0))
+    monkeypatch.setattr(logger, "_cached_monthly_peaks_time", datetime(2020, 1, 1, 0, 0, tzinfo=logger._local_tz()))
     monkeypatch.setattr(logger, "_monthly_peaks_refresh_inflight", False)
     monkeypatch.setattr(logger.threading, "Thread", _FakeThread)
     monkeypatch.setattr(logger, "_compute_monthly_power_peaks", MagicMock(side_effect=AssertionError("must not block caller")))
