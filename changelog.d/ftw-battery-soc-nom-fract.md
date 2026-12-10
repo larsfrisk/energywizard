@@ -1,1 +1,0 @@
-- **FTW-batterier: läser batterinivån ur `SoC_nom_fract`.** Synkar `energywizard-drivers` `v0.2.8` så Lua-drivrutiner som skickar `battery.SoC_nom_fract` (bl.a. SAJ, SolaX, Deye, Sigenergy, AlphaESS, Varta och Victron MQTT) rapporterar korrekt batterinivå i procent.
