@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.270 (2026-12-10)
+- Översättningar: lade till saknade engelska och tjeckiska översättningar för App-fliken i webbdashboarden.
+- Batteristyrning: Stage B av #256 (`smartbox/battery_recovery.py`) med begränsad, drivrutinspecifik återhämtning och kapabilitetsstyrd fallback (avstängd som standard, aktiveras med `EW_BATTERY_RECOVERY=1` efter hårdvaruvalidering).
+
 ## 1.2.269 (2026-12-10)
 - **FTW-batterier: läser batterinivån ur `SoC_nom_fract`.** Synkar `energywizard-drivers` `v0.2.8` så Lua-drivrutiner som skickar `battery.SoC_nom_fract` (bl.a. SAJ, SolaX, Deye, Sigenergy, AlphaESS, Varta och Victron MQTT) rapporterar korrekt batterinivå i procent.
 
