@@ -3640,5 +3640,9 @@
   "Servern svarar inte just nu. Det är inte ett inloggningsfel – kontrollera att EnergyWizard kör och att du är på rätt nätverk, och försök igen.": "Server právě neodpovídá. Nejde o problém s přihlášením – zkontrolujte, zda EnergyWizard běží a zda jste na správné síti, a zkuste to znovu.",
   "visar senast kända data": "zobrazují se poslední známá data",
   "Data kan vara gammal.": "Data mohou být zastaralá.",
-  "Tomt eller admin = ägare": "Prázdné nebo admin = vlastník"
+  "Tomt eller admin = ägare": "Prázdné nebo admin = vlastník",
+  "Utrustning": "Vybavení",
+  "Tid": "Čas",
+  "Händelser": "Události",
+  "Det som skrivits i husets logg.": "Co bylo zapsáno do protokolu domu."
 }

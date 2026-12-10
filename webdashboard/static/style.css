@@ -51,7 +51,8 @@ html[data-ambient][data-tod=night] body { background: radial-gradient(1100px 620
 .topbar { grid-area:top; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 22px; border-bottom:1px solid var(--line); background:var(--card); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); position:sticky; top:0; z-index:3; }
 #menubtn { display:none; }
 #sidebarbackdrop { display:none; }
-.brand { font-weight:800; font-size:1.02rem; display:flex; gap:9px; align-items:center; letter-spacing:-.01em; }
+.brand { font-weight:800; font-size:1.02rem; display:flex; gap:9px; align-items:center; letter-spacing:-.01em; min-width:0; }
+#pagetitle { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .brand-block { min-width:0; }
 .running-version { display:block; margin-left:18px; color:var(--mut); font-size:.75rem; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .running-version[hidden] { display:none; }
@@ -60,6 +61,8 @@ html[data-ambient][data-tod=night] body { background: radial-gradient(1100px 620
 .dot { width:9px; height:9px; border-radius:50%; background:var(--acc); box-shadow:0 0 0 0 rgba(34,211,160,.55); animation:pulse 2.4s ease-in-out infinite; }
 @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(34,211,160,.45); } 50% { box-shadow:0 0 0 6px rgba(34,211,160,0); } }
 .sidebar { grid-area:side; border-right:1px solid var(--line); background:var(--card); padding:16px 12px; display:flex; flex-direction:column; gap:3px; overflow-y:auto; }
+.navgroup { margin:14px 8px 2px; font-size:.68rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--mut); }
+.navgroup:first-child { margin-top:0; }
 .navitem { display:flex; align-items:center; gap:11px; padding:10px 13px; border-radius:var(--r-sm); color:var(--mut); cursor:pointer; font-size:.91rem; font-weight:500; border:none; background:none; text-align:left; width:100%; font-family:inherit; position:relative; transition:background .15s, color .15s; }
 .navitem:hover { background:var(--line); color:var(--txt); }
 .navitem.on { background:linear-gradient(90deg, rgba(34,211,160,.16), rgba(34,211,160,.04)); color:var(--acc); font-weight:700; }
@@ -145,6 +148,7 @@ details.ov-details > summary { cursor:pointer; font-weight:700; padding:4px 0 8p
      och texten svårläst, särskilt i ljust tema. Tät bakgrund och full textfärg när den är öppen. */
   html .sidebar.open, html[data-glass] .sidebar.open, :root[data-theme][data-glass] .sidebar.open { background:var(--bg); -webkit-backdrop-filter:none; backdrop-filter:none; }
   .sidebar.open .navitem:not(.on):not(.sponsor) { color:var(--txt); }
+  .sidebar.open .navgroup { color:var(--txt); }
 }
 
 /* Språk och sponsring */

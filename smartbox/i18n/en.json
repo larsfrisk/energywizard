@@ -3640,5 +3640,9 @@
  "Servern svarar inte just nu. Det är inte ett inloggningsfel – kontrollera att EnergyWizard kör och att du är på rätt nätverk, och försök igen.": "The server is not responding right now. This is not a login problem – check that EnergyWizard is running and that you are on the right network, then try again.",
  "visar senast kända data": "showing the last known data",
  "Data kan vara gammal.": "The data may be out of date.",
- "Tomt eller admin = ägare": "Empty or admin = owner"
+ "Tomt eller admin = ägare": "Empty or admin = owner",
+ "Utrustning": "Equipment",
+ "Tid": "Time",
+ "Händelser": "Events",
+ "Det som skrivits i husets logg.": "What has been written in the house log."
 }
