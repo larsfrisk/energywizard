@@ -1401,6 +1401,15 @@ async function renderLogg() {
     if (live.checked && !document.hidden) load();
   }, 10000);
   load();
+  api("api/historylog").then((log) => {
+    if (currentPage !== "logg" || !log || !log.ok) return;
+    const main = document.getElementById("main");
+    if (!main || document.getElementById("histlog")) return;
+    const rows = (log.entries || []).map(e => `<div class="logrow"><div class="t">${new Date(e.ts).toLocaleString("sv-SE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div><div>${e.user ? `<b>${esc(e.user)}:</b> ` : ""}${esc(e.text || "")}</div></div>`).join("");
+    main.insertAdjacentHTML("beforeend", `<div class="card" id="histlog" style="margin-top:16px"><h2>📜 Händelser</h2>
+      <div class="note">Det som skrivits i husets logg.</div>
+      <div class="loglist">${rows || `<div class="note">Inget loggat än.</div>`}</div></div>`);
+  }).catch(() => {});
 }
 
 // Effektavgift efter månadens högsta timmar (#141, Norges effektledd m.fl.)
@@ -1683,17 +1692,38 @@ async function renderSpabad() {
   }
 }
 
-async function renderTemperaturer() {
-  await loadPage("api/temperatures", (d) => `
+function temperaturesHtml(d) {
+  const rooms = d.rooms && d.rooms.length
+    ? d.rooms.map(r => barRow(r.name, (r.temp + 10) * 3, r.temp.toFixed(1) + "°C")).join("")
+    : `<div class="note">Inga rumsgivare hittade.</div>`;
+  return `<div id="temps" style="margin-top:16px">
     <div class="grid" style="margin-bottom:16px">
       ${statTile("🏠 Inne", fmt(d.indoor_temp, 1, "°C"), d.indoor_humidity != null ? "💧 " + d.indoor_humidity.toFixed(0) + "%" : "")}
       ${statTile("🌳 Ute", fmt(d.outdoor_temp, 1, "°C"))}
       ${statTile("🌬️ Ventilation in", fmt(d.vent_supply_temp, 1, "°C"))}
       ${statTile("🌬️ Ventilation ut", fmt(d.vent_exhaust_temp, 1, "°C"))}
     </div>
-    <div class="card"><h2>🌡️ Rum</h2>
-      ${d.rooms.length ? d.rooms.map(r => barRow(r.name, (r.temp + 10) * 3, r.temp.toFixed(1) + "°C")).join("") : `<div class="note">Inga rumsgivare hittade.</div>`}
-    </div>`);
+    <div class="card"><h2>🌡️ Rum</h2>${rooms}</div>
+  </div>`;
+}
+
+async function renderTemperaturer() {
+  await loadPage("api/temperatures", temperaturesHtml);
+}
+
+async function mountTemperaturesOnPump() {
+  const folded = PAGES.some((p) => p.id === "temperaturer" && p.fold === "varmepump");
+  const main = document.getElementById("main");
+  if (folded && currentPage === "varmepump" && main && !document.getElementById("temps")) {
+    main.insertAdjacentHTML("beforeend", `<div id="temps"></div>`);
+    let d;
+    try { d = await api("api/temperatures"); } catch (e) { d = null; }
+    const slot = document.getElementById("temps");
+    if (!slot || currentPage !== "varmepump") return;
+    if (d && d.ok) slot.outerHTML = temperaturesHtml(d);
+    else slot.remove();
+  }
+  if (currentPage === "varmepump") scrollPending();
 }
 
 async function renderPrognos() {
@@ -1772,16 +1802,9 @@ function historyChart(sr) {
 async function renderHistorik() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
-  let d, log;
-  try { [d, log] = await Promise.all([api("api/energyhistory?range=" + histRange), api("api/historylog").catch(() => null)]); }
+  let d;
+  try { d = await api("api/energyhistory?range=" + histRange); }
   catch (e) { main.innerHTML = `<div class="placeholder">${esc(e.message)}</div>`; return; }
-  const logHtml = log && log.ok ? `
-    <div class="card">
-      <h2>📜 Logg</h2>
-      <div class="loglist">
-        ${log.entries.length ? log.entries.map(e => `<div class="logrow"><div class="t">${new Date(e.ts).toLocaleString("sv-SE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div><div>${e.user ? `<b>${esc(e.user)}:</b> ` : ""}${esc(e.text || "")}</div></div>`).join("") : `<div class="note">Inget loggat än.</div>`}
-      </div>
-    </div>` : "";
   let jBack = 1, jData = await api("api/control-journal?back=1").catch(() => null);
   const jHtml = () => window.EWJournal && jData && jData.ok ? `<div class="card" id="journalcard">${EWJournal.html(jData, { back: jBack })}
     <details id="sqdet" style="margin-top:10px"><summary>Per kvart (felsökning)</summary><div id="sqbody" class="note">Laddar…</div></details></div>` : "";
@@ -1803,7 +1826,7 @@ async function renderHistorik() {
     const el = document.getElementById("journalcard"); if (el) { el.outerHTML = jHtml(); jWire(); sqWire(); }
   });
   const draw = () => {
-    main.innerHTML = historyHtml(d) + jHtml() + logHtml;
+    main.innerHTML = historyHtml(d) + jHtml();
     jWire(); sqWire();
     historyChart(d.series);
     main.querySelectorAll("#histperiod button").forEach((b) => b.onclick = () => { histPeriod = b.dataset.v; try { localStorage.setItem("ew_hist_period", histPeriod); } catch (e) {} draw(); });
@@ -1813,7 +1836,7 @@ async function renderHistorik() {
       draw();
     });
   };
-  if (!d.ok) { main.innerHTML = `<div class="placeholder">Ingen data än</div>` + logHtml; return; }
+  if (!d.ok) { main.innerHTML = `<div class="placeholder">Ingen data än</div>`; return; }
   draw();
 }
 
@@ -1897,6 +1920,7 @@ function showLogin() {
   mountLangSelect("loginlang", false);
   document.getElementById("login").classList.remove("off");
   document.getElementById("shell").classList.remove("on");
+  setPageTitle("");
 }
 
 function showShell() {
@@ -1904,12 +1928,84 @@ function showShell() {
   document.getElementById("shell").classList.add("on");
 }
 
+// nav-774: grupper, hopslagna sidor och #/sida. Ren logik så testerna kan köra den utan webbläsare.
+function pageIdFromHash(hash) {
+  const m = /^#\/([a-z0-9_-]+)/.exec(String(hash || ""));
+  return m ? m[1] : "";
+}
+function foldTarget(id, pages) {
+  const page = (pages || []).find((p) => p.id === id);
+  const target = page && page.fold;
+  if (!target || !(pages || []).some((p) => p.id === target)) return "";
+  return target;
+}
+function resolveNavId(id, pages) {
+  const list = pages || [];
+  const has = (x) => list.some((p) => p.id === x);
+  const folded = foldTarget(id, list);
+  if (folded) return folded;
+  if (id === "aviseringar" && has("installningar")) return "installningar";
+  if (id === "temperaturer" && has("varmepump")) return "varmepump";
+  if (id && list.length && !has(id)) return has("oversikt") ? "oversikt" : list[0].id;
+  return id;
+}
+function menuPages(pages) {
+  return (pages || []).filter((p) => p.menu !== false && resolveNavId(p.id, pages) === p.id);
+}
+function navGroups(pages) {
+  const groups = [];
+  for (const p of menuPages(pages)) {
+    const name = p.group || "System";
+    let g = groups.find((x) => x.name === name);
+    if (!g) { g = { name, pages: [] }; groups.push(g); }
+    g.pages.push(p);
+  }
+  return groups;
+}
+function pageTitleText(name) {
+  return name ? name + " · EnergyWizard" : "EnergyWizard";
+}
+function sidebarHtml(pages, currentId) {
+  const groups = navGroups(pages);
+  const showHead = groups.length > 1;
+  return groups.map((g) =>
+    (showHead ? `<div class="navgroup">${esc(g.name)}</div>` : "") +
+    g.pages.map((p) => `<button class="navitem${p.id === currentId ? " on" : ""}" data-page="${esc(p.id)}">${p.icon} ${esc(p.name)}</button>`).join("")
+  ).join("");
+}
+
+let pendingAnchor = "";
+let ignoreHash = "";
+
+function scrollPending() {
+  if (!pendingAnchor) return;
+  const el = document.getElementById(pendingAnchor);
+  const alt = pendingAnchor === "notifycard" ? document.getElementById("notifylogcard") : null;
+  const target = el && !el.hidden ? el : alt && !alt.hidden ? alt : null;
+  if (!target) return;
+  target.scrollIntoView({ block: "start" });
+  pendingAnchor = "";
+}
+
+function setPageTitle(name) {
+  const el = document.getElementById("pagetitle");
+  if (el) el.textContent = name || "EnergyWizard";
+  const full = pageTitleText(name);
+  document.title = window.I18N && I18N.tr ? I18N.tr(full) : full;
+}
+
+function writePageHash(id) {
+  if (!id) return;
+  const next = "#/" + id;
+  if (location.hash === next) return;
+  ignoreHash = next;
+  location.hash = next;
+}
+
 function renderSidebar() {
   const nav = document.getElementById("sidebar");
-  nav.innerHTML = PAGES.map(p =>
-    `<button class="navitem${p.id === currentPage ? " on" : ""}" data-page="${p.id}">${p.icon} ${p.name}</button>`
-  ).join("");
-  nav.innerHTML += `<a class="navitem sponsor" href="${SPONSOR_URL}" target="_blank" rel="noopener">❤️ Sponsra EnergyWizard</a>`;
+  nav.innerHTML = sidebarHtml(PAGES, currentPage)
+    + `<a class="navitem sponsor" href="${SPONSOR_URL}" target="_blank" rel="noopener">❤️ Sponsra EnergyWizard</a>`;
   nav.querySelectorAll(".navitem[data-page]").forEach(b => b.onclick = () => openPage(b.dataset.page));
 }
 
@@ -2277,17 +2373,43 @@ async function mountSupportDiag() {
 // Notiser: en strömbrytare per kategori (smartbox/notify_prefs.py). Sparas direkt när man slår om.
 async function mountNotifyPrefs() {
   let d;
-  try { d = await api("api/notify-prefs"); } catch (e) { return; }
+  try { d = await api("api/notify-prefs"); } catch (e) { d = null; }
   const card = document.getElementById("notifycard"), body = document.getElementById("notifybody");
-  if (!card || !d || !d.ok) return;
-  card.hidden = false;
-  body.innerHTML = d.categories.map((c) => `<div class="togglerow" style="align-items:flex-start;gap:12px;padding:6px 0">
+  if (card && body && d && d.ok && currentPage === "installningar") {
+    card.hidden = false;
+    body.innerHTML = d.categories.map((c) => `<div class="togglerow" style="align-items:flex-start;gap:12px;padding:6px 0">
       <span style="flex:1 1 auto;min-width:0"><b>${esc(c.label)}</b><div class="note">${esc(c.desc)}</div></span>
       <label class="switch" style="flex:none"><input type="checkbox" data-notify="${esc(c.key)}" ${c.on ? "checked" : ""}><span class="slider"></span></label></div>`).join("");
-  body.querySelectorAll("[data-notify]").forEach((cb) => cb.onchange = async () => {
-    try { await postJSON("api/notify-prefs", { on: { [cb.dataset.notify]: cb.checked } }); toast(cb.checked ? "Notisen är på" : "Notisen är avstängd"); }
-    catch (e) { cb.checked = !cb.checked; toast(e.message); }
+    body.querySelectorAll("[data-notify]").forEach((cb) => cb.onchange = async () => {
+      try { await postJSON("api/notify-prefs", { on: { [cb.dataset.notify]: cb.checked } }); toast(cb.checked ? "Notisen är på" : "Notisen är avstängd"); }
+      catch (e) { cb.checked = !cb.checked; toast(e.message); }
+    });
+  }
+  await mountLegacyNotify();
+  scrollPending();
+}
+
+async function mountLegacyNotify() {
+  let d;
+  try { d = await api("api/notifications"); } catch (e) { return; }
+  const card = document.getElementById("notifycard"), body = document.getElementById("notifybody");
+  if (!card || !body || currentPage !== "installningar" || !d || !d.items || !d.items.length) return;
+  card.hidden = false;
+  body.insertAdjacentHTML("beforeend", d.items.map(i => `<div class="togglerow"><span>${esc(i.label)}</span><label class="switch"><input type="checkbox" class="notify-toggle" data-key="${esc(i.key)}" ${i.on ? "checked" : ""}><span class="slider"></span></label></div>`).join(""));
+  body.querySelectorAll(".notify-toggle").forEach(cb => {
+    cb.onchange = () => api(`api/notifications/${cb.dataset.key}`, { method: "POST", body: JSON.stringify({ value: cb.checked }) }).catch(() => { cb.checked = !cb.checked; });
   });
+}
+
+async function mountNotifyLog() {
+  const slot = document.getElementById("notifylog");
+  const card = document.getElementById("notifylogcard");
+  if (!slot || !card || currentPage !== "installningar") return;
+  const nl = await api("api/notify-log?days=7").catch(() => null);
+  if (!slot.isConnected || currentPage !== "installningar" || !nl || !nl.ok || !window.EWJournal) return;
+  card.hidden = false;
+  slot.innerHTML = EWJournal.notifyHtml(nl);
+  scrollPending();
 }
 
 // #780: rekommenderat skydd (rumsåterkoppling + ramp + tillsatsvakt). Visas i givarkortet
@@ -2873,6 +2995,7 @@ async function renderVarmepump() {
     await postAction("api/settings-action", { key: "temp_expensive", value: parseFloat(document.getElementById("tempexpensive").value) });
     renderVarmepump();
   };
+  mountTemperaturesOnPump();
 }
 
 // Nyheter, veckobrev och "Testa ditt system" (renderNyheter, newsCard, sysReadsHtml, systemTestCard) ligger i static/news_systest.js.
@@ -3502,6 +3625,9 @@ async function renderInstallningar() {
       <div class="note" style="margin-top:4px">Välj vilka notiser du vill få. Allt går att stänga av.</div>
       <div id="notifybody" style="margin-top:10px"></div>
     </div>
+    <div class="card" style="margin-bottom:16px" id="notifylogcard" hidden>
+      <div id="notifylog"></div>
+    </div>
     <div class="card" style="margin-bottom:16px" id="supportcard">
       <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
         <div style="font-size:1.1rem;font-weight:700">🩺 Felsökningsutdrag vid fel</div>
@@ -3551,6 +3677,7 @@ async function renderInstallningar() {
   mountSignSettings();
   mountPhoneSetting();
   mountNotifyPrefs();
+  mountNotifyLog();
   mountSupportDiag();
   mountShadow();
   mountMqtt();
@@ -3941,10 +4068,16 @@ async function generateConfig(save) {
   URL.revokeObjectURL(url);
 }
 
-function openPage(id) {
-  // #161: en dold flik (utrustning installationen inte har) öppnar Översikt i stället för en tom sida
-  if (PAGES.length && id !== "oversikt" && !PAGES.some((p) => p.id === id)) id = "oversikt";
+function openPage(id, opts) {
+  opts = opts || {};
+  pendingAnchor = id === "temperaturer" ? "temps" : id === "aviseringar" ? "notifycard" : "";
+  // #161: en dold flik (utrustning installationen inte har) öppnar Översikt. #774: temperaturer och aviseringar slås ihop.
+  id = resolveNavId(id, PAGES);
   currentPage = id;
+  const page = PAGES.find((p) => p.id === id);
+  setPageTitle(page ? page.name : "");
+  if (!opts.fromHash) writePageHash(id);
+  else if (pageIdFromHash(location.hash) !== id) writePageHash(id);
   renderSidebar();
   closeMobileMenu();
   if (id === "oversikt") {
@@ -4102,7 +4235,8 @@ async function boot() {
     if (me.role === "owner") showSponsorBanner();
     if (st && me.role === "owner" && !st.devices_chosen) { openPage("installningar"); return; }
     // Flottkonto (#265): default_page=installationer — aldrig ägarens översikt.
-    openPage(me.default_page || (me.mode === "fleet" ? "installationer" : "oversikt"));
+    // #774: #/ekonomi öppnar den sidan, och webbläsarens bakåtknapp följer med.
+    openPage(pageIdFromHash(location.hash) || me.default_page || (me.mode === "fleet" ? "installationer" : "oversikt"));
   } catch (e) { showLogin(); }
 }
 
@@ -4127,6 +4261,15 @@ document.getElementById("menubtn").onclick = () => {
   document.getElementById("sidebarbackdrop").classList.toggle("open");
 };
 document.getElementById("sidebarbackdrop").onclick = closeMobileMenu;
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("hashchange", () => {
+    if (location.hash === ignoreHash) { ignoreHash = ""; return; }
+    const id = pageIdFromHash(location.hash);
+    if (!id || !document.getElementById("shell").classList.contains("on")) return;
+    openPage(id, { fromHash: true });
+  });
+}
 
 boot();
 setInterval(refreshRunningVersion, 60000);

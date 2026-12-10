@@ -3646,6 +3646,9 @@
  "Data kan vara gammal.": "The data may be out of date.",
  "Tomt eller admin = ägare": "Empty or admin = owner",
  "Utrustning": "Equipment",
+ "Tid": "Time",
+ "Händelser": "Events",
+ "Det som skrivits i husets logg.": "What has been written in the house log.",
  "Elpris och batteri": "Electricity price and battery",
  "Status": "Status"
 }
