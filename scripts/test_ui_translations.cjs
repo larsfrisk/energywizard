@@ -277,8 +277,8 @@ function checkScreenshotCards(lang,tr) {
   vm.runInContext(web.split('\n').find(line => line.startsWith('function fmt(')), supportContext);
   vm.runInContext(web.slice(web.indexOf('function electricitySupportHtml('), web.indexOf('async function renderEkonomi(')), supportContext);
   const estimate = supportContext.electricitySupportHtml({available: true, estimate_kr: 225, spot_average: 1.75, imported_kwh: 1000, coverage: 0.8});
-  assert.match(estimate, /225\.00 kr/);
-  assert.match(estimate, /80\.0 %/);
+  assert.match(estimate, /225,00 kr/);
+  assert.match(estimate, /80,0 %/);
   assert.match(estimate, /Luckor i nätimporten/);
   assert.match(supportContext.electricitySupportHtml({available: true, estimate_kr: null}), /kan inte beräknas/);
 

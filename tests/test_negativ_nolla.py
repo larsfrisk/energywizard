@@ -35,7 +35,7 @@ def test_the_web_formatter_never_returns_negative_zero():
     line = next(l for l in js.split("\n") if l.startswith("function fmt("))
     prog = line + "\nconsole.log(JSON.stringify([fmt(-0.3,0,'°'), fmt(-0.04,1,' °C'), fmt(-0.0,0,'x'), fmt(-0.6,0,'°'), fmt(-1.25,1,''), fmt(0.4,0,'°'), fmt(null,1,'x'), fmt(-10,0,'°')]))"
     out = subprocess.run(["node", "-e", prog], capture_output=True, text=True, check=True).stdout
-    assert json.loads(out) == ["0°", "0.0 °C", "0x", "-1°", "-1.3", "0°", "–", "-10°"]
+    assert json.loads(out) == ["0°", "0,0 °C", "0x", "-1°", "-1,3", "0°", "–", "-10°"]
 
 
 def _pump_outdoor(rows):

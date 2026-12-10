@@ -86,8 +86,26 @@ const colorOf = (k) => EW_COLOR[k] || (String(k).startsWith("ev_") ? EW_COLOR.ev
 
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const hhmm = (epoch) => { const d = new Date(epoch * 1000); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
-const kw = (w) => (Math.abs(w) >= 100 ? (w / 1000).toFixed(1) : "0.0") + " kW";
-const fmtPrice = (p, unit) => (p == null ? "–" : p.toFixed(2).replace(".", ",") + " " + unit + "/kWh");
+// #774, samma regler som webben och appen. Svenska och tjeckiska: komma. Engelska: punkt.
+// Pris: två decimaler och valuta/kWh, aldrig öre. Effekt under 1 kW: watt, aldrig 0.0 kW för ett värde över noll.
+function langOf(card) {
+  const raw = (card && card._config && card._config.language) || (card && card._hass && (card._hass.language || (card._hass.locale && card._hass.locale.language))) || "sv";
+  return String(raw).slice(0, 2);
+}
+function numText(v, digits, lang) {
+  if (v == null || v !== v) return "–";
+  let s = Number(v).toFixed(digits);
+  if (/^-0(\.0+)?$/.test(s)) s = s.slice(1);
+  return lang === "en" ? s : s.replace(".", ",");
+}
+function powerParts(w, lang) {
+  if (w == null || w !== w) return null;
+  const sign = w < 0 ? "-" : "", a = Math.abs(Number(w));
+  if (a < 1000) { let n = Math.round(a); if (n === 0 && a > 0) n = 1; return { n: sign + n, u: "W" }; }
+  return { n: sign + numText(a / 1000, 1, lang), u: "kW" };
+}
+function powerW(w, lang) { const p = powerParts(w, lang); return p ? p.n + " " + p.u : "–"; }
+function fmtPrice(p, unit, lang) { return p == null || p !== p ? "–" : numText(p, 2, lang || "sv") + " " + unit + "/kWh"; }
 const selectKey = (hass) => {
   if (!hass || !hass.states) return "";
   return Object.keys(hass.states).filter((k) => k.indexOf("select.energywizard_") === 0).sort().map((k) => {
@@ -352,7 +370,7 @@ class EnergyWizardHouseCard extends HTMLElement {
     return `<div class="head">
         <svg class="bolt" viewBox="0 0 24 24"><path fill="#f5b301" d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
         <span class="title">${esc(this._config.title || "EnergyWizard")}</span><span class="spacer"></span>
-        <span class="chip ${cls}">${esc(fmtPrice(p.now, unit))} · ${esc(label)}</span></div>${stale}
+        <span class="chip ${cls}">${esc(fmtPrice(p.now, unit, langOf(this)))} · ${esc(label)}</span></div>${stale}
       <div class="tabs">${tabs}</div><div class="body">${body}</div>`;
   }
 
@@ -369,13 +387,15 @@ class EnergyWizardHouseCard extends HTMLElement {
     const colH = Math.max(loads.length, 2) * (BOXH + GAP) - GAP, H = colH + 8, hubY = H / 2;
     const left = [sun, grid].filter(Boolean);
     const leftPos = {}; left.forEach((n, i) => { leftPos[n.k] = (H / (left.length + 1)) * (i + 1) - BOXH / 2; });
+    const lang = langOf(this);
     const boxText = (n) => {
       // Tre rader: namn, värde, status. Statusen utan watt-siffran (den står redan som värde) och kortad.
-      let status = String(n.d || "").replace(/\d+(\.\d+)?\s?k?W\b\s*·?\s*/gi, "").replace(/^[\s·]+|[\s·]+$/g, "");
+      let status = String(n.d || "").replace(/\d+(?:[.,]\d+)?\s?k?W\b\s*·?\s*/gi, "").replace(/^[\s·]+|[\s·]+$/g, "");
       if (status.length > 24) status = status.slice(0, 23) + "…";
       const name = String(n.l || ""), nm = name.length > 18 ? name.slice(0, 17) + "…" : name;
+      const bit = powerParts(n.w, lang);
       return `<text class="b-l" x="10" y="18" fill="${colorOf(n.k)}">${esc(nm)}</text>
-        <text class="b-w" x="10" y="42">${n.w == null ? "–" : (Math.abs(n.w) >= 1000 ? (n.w / 1000).toFixed(1) + '<tspan class="b-u"> kW</tspan>' : Math.round(n.w) + '<tspan class="b-u"> W</tspan>')}</text>
+        <text class="b-w" x="10" y="42">${bit ? bit.n + '<tspan class="b-u"> ' + bit.u + "</tspan>" : "–"}</text>
         <text class="b-s m" x="10" y="58">${esc(status)}</text>`;
     };
     const box = (n, x, y) => `<g transform="translate(${x},${y})"><rect width="${BOXW}" height="${BOXH}" rx="12" fill="${colorOf(n.k)}" fill-opacity="${n.on ? ".14" : ".05"}"
@@ -394,7 +414,7 @@ class EnergyWizardHouseCard extends HTMLElement {
       lines += curve(hx + hubBox, hubY, RX, y + BOXH / 2, n.on, colorOf(n.k));
       boxes += box(n, RX, y);
     });
-    const hubKw = hub.w == null ? "" : (Math.abs(hub.w) >= 1000 ? (hub.w / 1000).toFixed(1) + " kW" : Math.round(hub.w) + " W");
+    const hubKw = hub.w == null ? "" : powerW(hub.w, lang);
     boxes += `<g transform="translate(${hx},${hubY - hubBox / 2})"><rect width="${hubBox}" height="${hubBox}" rx="16" fill="${colorOf("hus")}" fill-opacity=".14" stroke="${colorOf("hus")}" stroke-width="2"/>
       <path d="M${hubBox / 2 - 15},${hubBox / 2 + 1} L${hubBox / 2},${hubBox / 2 - 14} L${hubBox / 2 + 15},${hubBox / 2 + 1} M${hubBox / 2 - 10},${hubBox / 2 - 3} V${hubBox / 2 + 13} H${hubBox / 2 + 10} V${hubBox / 2 - 3}" fill="none" stroke="${colorOf("hus")}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g>
       <text class="b-w" x="${hx + hubBox / 2}" y="${hubY + hubBox / 2 + 18}" text-anchor="middle" font-size="13">${esc(hubKw)}</text>`;
@@ -437,12 +457,12 @@ class EnergyWizardHouseCard extends HTMLElement {
     const d0 = new Date(), clock = String(d0.getHours()).padStart(2, "0") + ":" + String(d0.getMinutes()).padStart(2, "0");
     svg += `<text class="m" x="${C}" y="${C - 34}" text-anchor="middle" font-size="11" letter-spacing="2">${esc(t.now.toUpperCase())}</text>
       <text x="${C}" y="${C + 14}" text-anchor="middle" font-size="46" font-weight="300">${clock}</text>
-      <text class="m" x="${C}" y="${C + 38}" text-anchor="middle" font-size="12" letter-spacing="1.2">${esc((a.price && a.price.now != null ? a.price.now.toFixed(2).replace(".", ",") : "–") + " " + unit.toUpperCase() + "/KWH")}</text>
+      <text class="m" x="${C}" y="${C + 38}" text-anchor="middle" font-size="12" letter-spacing="1.2">${esc(a.price && a.price.now != null ? fmtPrice(a.price.now, unit, langOf(this)) : "–")}</text>
       <text x="${C}" y="${C + 58}" text-anchor="middle" font-size="12" font-weight="600" letter-spacing="1.2" fill="${mode === "C" ? "#3fb68b" : mode === "E" ? "#e0675e" : "currentColor"}">${esc(label.toUpperCase())}</text></svg>`;
     const cheap = rows.reduce((m, r) => (r[1] < m[1] ? r : m), rows[0]), dear = rows.reduce((m, r) => (r[1] > m[1] ? r : m), rows[0]);
     const legend = `<div class="legend"><span><i style="background:#3fb68b"></i>${esc(t.cheap)}</span><span><i style="background:#e0675e"></i>${esc(t.dear)}</span>`
       + `${rows.some((r) => r[5] > 0.05) ? `<span><i style="background:#a78bfa"></i>${esc(t.charging)}</span>` : ""}${sunMax > 50 ? `<span><i style="background:#facc15"></i>${esc(t.sun)}</span>` : ""}</div>`;
-    return `${svg}${legend}<div class="why">${esc(t.cheapest)}: <b>${esc(hhmm(cheap[0]))}</b> ${esc(fmtPrice(cheap[1], unit))} · ${esc(t.dearest)}: <b>${esc(hhmm(dear[0]))}</b> ${esc(fmtPrice(dear[1], unit))}</div>`;
+    return `${svg}${legend}<div class="why">${esc(t.cheapest)}: <b>${esc(hhmm(cheap[0]))}</b> ${esc(fmtPrice(cheap[1], unit, langOf(this)))} · ${esc(t.dearest)}: <b>${esc(hhmm(dear[0]))}</b> ${esc(fmtPrice(dear[1], unit, langOf(this)))}</div>`;
   }
 
   _plan(a, t, unit) {
@@ -481,7 +501,7 @@ class EnergyWizardHouseCard extends HTMLElement {
         <line x1="${L}" x2="${L}" y1="${T}" y2="${T + h}" stroke="var(--primary-text-color)" stroke-width="2"/></svg>
       <div class="legend"><span><i style="background:#2ec4a6"></i>${esc(t.cheap)}</span><span><i style="background:#ef5350"></i>${esc(t.dear)}</span>
         <span><i style="background:#f5b301"></i>${esc(t.sun)}</span><span><i style="background:#ff9f1a"></i>${esc(t.charging)}</span></div>
-      <div class="why">${esc(t.cheapest)}: <b>${esc(hhmm(cheap[0]))}</b> ${esc(fmtPrice(cheap[1], unit))} · ${esc(t.dearest)}: <b>${esc(hhmm(dear[0]))}</b> ${esc(fmtPrice(dear[1], unit))}</div>`;
+      <div class="why">${esc(t.cheapest)}: <b>${esc(hhmm(cheap[0]))}</b> ${esc(fmtPrice(cheap[1], unit, langOf(this)))} · ${esc(t.dearest)}: <b>${esc(hhmm(dear[0]))}</b> ${esc(fmtPrice(dear[1], unit, langOf(this)))}</div>`;
   }
 
   _cars(a, t) {
@@ -492,7 +512,7 @@ class EnergyWizardHouseCard extends HTMLElement {
       return `<div class="row"><span class="dot ${c.on ? "on" : ""}"></span><div style="flex:1;min-width:0">
         <div class="n">${esc(c.i || "🚗")} ${esc(c.l)}</div><div class="d">${esc(c.d || "")}</div>${bar}
         ${a.why && a.why[c.k] ? `<div class="d" style="margin-top:2px">${esc(a.why[c.k])}</div>` : ""}</div>
-        <div class="n">${c.w == null ? "" : esc(kw(c.w))}</div></div>`; }).join("");
+        <div class="n">${c.w == null ? "" : esc(powerW(c.w, langOf(this)))}</div></div>`; }).join("");
   }
 }
 
@@ -530,7 +550,7 @@ class EnergyWizardBase extends HTMLElement {
       const stale = age > 10 ? `<div class="msg" style="padding:6px 16px 0;color:#e0443f">${esc(t.stale)}: ${esc(t.ago(age))}</div>` : "";
       inner = `<div class="head"><svg class="bolt" viewBox="0 0 24 24"><path fill="#f5b301" d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
         <span class="title">${esc(this._config.title || this._title(t))}</span><span class="spacer"></span>
-        <span class="chip ${cls}">${esc(fmtPrice(p.now, unit))} · ${esc(label)}</span></div>${stale}<div class="body">${this._body(a, t, unit)}</div>`;
+        <span class="chip ${cls}">${esc(fmtPrice(p.now, unit, langOf(this)))} · ${esc(label)}</span></div>${stale}<div class="body">${this._body(a, t, unit)}</div>`;
     }
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${inner}</ha-card>`;
     // Knappar som styr EnergyWizard går via en väljare (select) i HA; kortet anropar bara HA:s tjänst.
@@ -579,7 +599,7 @@ class EnergyWizardHeatCard extends EnergyWizardBase {
     const xy = (deg, r) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
     const arc = (v0, v1, r) => { const [x0, y0] = xy(ang(v0), r), [x1, y1] = xy(ang(v1), r), big = ang(v1) - ang(v0) > 180 ? 1 : 0;
       return `M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 ${big} 1 ${x1.toFixed(1)},${y1.toFixed(1)}`; };
-    const f1 = (n) => (n == null ? "–" : n.toFixed(1).replace(".", ","));
+    const f1 = (n) => (n == null ? "–" : numText(n, 1, langOf(this)));
     const hasBand = h.floor != null && h.max != null && h.max > h.floor;
     const [kx, ky] = xy(ang(h.indoor), R);
     const col = h.mode === "C" ? "#3fb68b" : h.mode === "E" ? "#ef5350" : "#ff9f1a";
@@ -619,9 +639,9 @@ class EnergyWizardCarCard extends EnergyWizardBase {
     if (this._config.car) cars = cars.filter((c) => c.id === this._config.car);
     if (!cars.length) return `<div class="msg">${esc(t.noCars)}</div>`;
     return cars.map((c) => {
-      const soc = c.soc, status = c.on ? `${esc(t.charging)} ${c.w ? esc(kw(c.w)) : ""}` : esc(t.notCharging);
+      const soc = c.soc, status = c.on ? `${esc(t.charging)} ${c.w ? esc(powerW(c.w, langOf(this))) : ""}` : esc(t.notCharging);
       const bar = soc == null ? "" : `<div class="soc"><div style="width:${soc}%;background:${c.on ? "#2ec4a6" : "#9aa0a6"}"></div></div>`;
-      const wins = (c.win || []).map(([x, y, k]) => `${hhmm(x)}–${hhmm(y)} · ${k.toFixed(1).replace(".", ",")} kW`);
+      const wins = (c.win || []).map(([x, y, k]) => `${hhmm(x)}–${hhmm(y)} · ${powerW(k * 1000, langOf(this))}`);
       const planned = wins.length ? `<div class="why"><b>${esc(t.plannedAt)}:</b> ${esc(wins.slice(0, 3).join("  ·  "))}${wins.length > 3 ? " …" : ""}</div>` : `<div class="why">${esc(t.noPlan)}</div>`;
       const reason = a.why && a.why["ev_" + c.id] ? `<div class="why">${esc(a.why["ev_" + c.id])}</div>` : "";
       const sel = this._hass && this._hass.states ? this._hass.states[`select.energywizard_ev_${c.id}_mode`] : null;
@@ -653,16 +673,17 @@ class EnergyWizardEconomyCard extends EnergyWizardBase {
     if (!eco) return `<div class="msg">${esc(t.noEco)}</div>`;
     const key = this._period === "week" || this._period === "month" ? this._period : "today";
     const p = eco[key] || {};
+    const lang = langOf(this);
     const kr = (v, signed) => {
       if (v == null || Number.isNaN(Number(v))) return "–";
       const n = Number(v);
       const digits = Math.abs(n) >= 100 ? 0 : 2;
-      const body = Math.abs(n).toFixed(digits).replace(".", ",");
+      const body = numText(Math.abs(n), digits, lang);
       const sign = n < 0 ? "−" : signed && n > 0 ? "+" : "";
       return sign + body + " " + unit;
     };
-    const kwh = (v) => (v == null ? "" : Number(v).toFixed(1).replace(".", ",") + " kWh");
-    const avg = (v, label) => (v == null ? "" : esc(label) + " " + Number(v).toFixed(2).replace(".", ",") + " " + esc(unit) + "/kWh");
+    const kwh = (v) => (v == null ? "" : numText(v, 1, lang) + " kWh");
+    const avg = (v, label) => (v == null ? "" : esc(label) + " " + numText(v, 2, lang) + " " + esc(unit) + "/kWh");
     const sub = (bits) => bits.filter(Boolean).join(" · ");
     const chip = (id, label) => `<button class="${id === key ? "on" : ""}" data-period="${id}">${esc(label)}</button>`;
     const row = (name, value, detail, color) => `<div class="row"><div style="flex:1;min-width:0"><div class="n">${esc(name)}</div>${detail ? `<div class="d">${detail}</div>` : ""}</div><div class="n" style="${color || ""}">${value}</div></div>`;
@@ -693,7 +714,8 @@ class EnergyWizardBatteryCard extends EnergyWizardBase {
   _body(a, t) {
     const sun = a.solar, bat = a.batt;
     if (!sun && !bat) return `<div class="msg">${esc(t.noPlant)}</div>`;
-    const f1 = (n) => (n == null ? "–" : Number(n).toFixed(1).replace(".", ","));
+    const lang = langOf(this);
+    const f1 = (n) => (n == null ? "–" : numText(n, 1, lang));
     const planTxt = (b) => {
       if (b.plan && t.batPlan && t.batPlan[b.plan]) return t.batPlan[b.plan];
       if (b.w > 30) return t.batPlan.charge;
@@ -706,17 +728,17 @@ class EnergyWizardBatteryCard extends EnergyWizardBase {
       const on = sun.w > 50;
       html += `<div class="row"><span class="dot ${on ? "on" : ""}"></span><div style="flex:1"><div class="n">☀️ ${esc(t.sunNow)}</div>
         <div class="d">${esc(t.forecastToday)} ${f1(sun.today_kwh)} kWh · ${esc(t.forecastTomorrow)} ${f1(sun.tomorrow_kwh)} kWh</div></div>
-        <div class="n">${sun.w == null ? "–" : esc(kw(sun.w))}</div></div>`;
+        <div class="n">${sun.w == null ? "–" : esc(powerW(sun.w, lang))}</div></div>`;
     }
     if (bat) {
       const soc = bat.soc;
       const bar = soc == null ? "" : `<div class="soc"><div style="width:${Math.max(0, Math.min(100, soc))}%;background:#2ec4a6"></div></div>`;
-      const extra = bat.plan_kw == null || Math.abs(bat.plan_kw) < 0.05 ? "" : ` · ${f1(Math.abs(bat.plan_kw))} kW`;
+      const extra = bat.plan_kw == null || Math.abs(bat.plan_kw) < 0.05 ? "" : ` · ${powerW(Math.abs(bat.plan_kw) * 1000, lang)}`;
       const moving = bat.w != null && Math.abs(bat.w) > 30;
       html += `<div class="row" style="align-items:flex-start"><span class="dot ${moving ? "on" : ""}"></span>
         <div style="flex:1;min-width:0"><div class="n">🔋 ${esc(t.batteryName)}</div><div class="d">${esc(planTxt(bat))}${extra}</div>${bar}</div>
         <div class="n" style="font-size:1.6rem;font-weight:300">${soc == null ? "–" : soc + " %"}</div></div>`;
-      if (bat.w != null) html += `<div class="why">${esc(t.powerNow)} ${esc(kw(bat.w))}</div>`;
+      if (bat.w != null) html += `<div class="why">${esc(t.powerNow)} ${esc(powerW(bat.w, lang))}</div>`;
     }
     return html + `<div class="why">${esc(t.forecastNote)}</div>`;
   }
