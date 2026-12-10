@@ -1,0 +1,1 @@
+- **Översikt börjar med beslutet, flödet och planen (#774).** Elpris, inne, ute, nät, sol, varmvatten och elbil som redan syns där uppe ligger infällda under Detaljer, och ett kort utan mätvärde visas inte. Varningar för skugga, enheter som inte lyder och en ny version har en egen plats, så sidan inte hoppar och beslutsrubriken inte begravs.
