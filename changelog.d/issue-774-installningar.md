@@ -1,1 +1,0 @@
-- **Inställningar är indelade i fyra grupper (#774).** Utrustning, Elpris och batteri, Styrning och Appen ligger under en rad som stannar kvar när man scrollar. Bilarnas rubrik är Dina bilar. Planernas ögonblicksbilder, varmvatten och smarta kontakter ligger under System.

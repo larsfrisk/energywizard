@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.262 (2026-12-10)
+- **Inställningar är indelade i fyra grupper (#774).** Utrustning, Elpris och batteri, Styrning och Appen ligger under en rad som stannar kvar när man scrollar. Bilarnas rubrik är Dina bilar. Planernas ögonblicksbilder, varmvatten och smarta kontakter ligger under System.
+
 ## 1.2.261 (2026-12-10)
 - **Batteriplanen börjar ladda tidigare och har marginal.** Planen räknar nu med 80 % av batteriets laddeffekt (säkringen, bilen och batteriets avtrappning gör att full effekt sällan håller), så den behöver fler timmar och blir klar i god tid. När priserna är nästan lika väljer den dessutom de tidigare timmarna, så laddningen startar så snart priset gått ner i stället för att vänta på de allra billigaste kvartarna. Ett stort prisfall väntar den fortfarande in. Beställningen till batteriet är oförändrad, full effekt. Justera med `battery_plan_charge_margin` (0,5–1,0, standard 0,8) och `battery_plan_early_bias` (kr per kWh och timme, 0–0,2, standard 0,005; 0 stänger av).
 - **Lugnare HA-omstarter vid Supervisor 400 (#119).** HTTP 400 från Supervisor-proxyn medan Home Assistant Core startar om räknas nu som omstartsvarning de första fem minuterna och inkluderar HA:s svarskropp om felet kvarstår.
