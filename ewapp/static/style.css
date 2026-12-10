@@ -275,6 +275,7 @@ html[data-ambient][data-tod=night] body { background: radial-gradient(900px 520p
 .page.t3 .pccard .ewsk svg{max-height:23vh} .page.t3 .pccard .ewsk-leg{display:none}
 .page.t4 .pccard .ewsk svg{max-height:19vh}
 .page.tscroll { overflow-y:auto; overscroll-behavior:contain; } .page.tscroll > * { flex:none; }   /* naturlig höjd: flex:1-delar (planlistan) har annars grundstorlek 0 och blir 18 px */ .page.tscroll .grid2 { flex:none; height:auto; grid-auto-rows:auto; }   /* Hus (#774): rutorna delar inte en fast höjd, så varningar och knappar klipps inte */
+.page.tscroll .chips.crowline { flex-wrap:wrap; } .page.tscroll .chips.crowline .mini { flex:1 1 auto; min-width:4.6rem; overflow:visible; text-overflow:clip; }   /* #774: Resplan, Gästbil och Lås behåller texten när Bil scrollar */
 /* Scrollar sidan ändå finns ingen anledning att krympa planen - då behåller den läsbar storlek (texten i klockans
    mitt får plats i ringen) */
 .page.tscroll .pccard .ewpc, .page.tscroll .pccard .ewpc svg{touch-action:pan-y}   /* lodrätt drag på klockan scrollar sidan i stället för att vrida tiden */
