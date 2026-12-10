@@ -1,0 +1,63 @@
+{
+ "id": "2026-w50",
+ "period": {
+  "sv": "10 december 2026",
+  "en": "10 December 2026",
+  "cs": "10. prosince 2026"
+ },
+ "versions": "Android 0.3.0",
+ "subject": {
+  "sv": "EnergyWizard: nu finns en Android-app (beta)",
+  "en": "EnergyWizard: the Android app is here (beta)",
+  "cs": "EnergyWizard: Android aplikace je tu (beta)"
+ },
+ "preheader": {
+  "sv": "Ladda ner Android-appen och berätta vad som fungerar och inte.",
+  "en": "Download the Android app and tell us what works and what doesn't.",
+  "cs": "Stáhněte si Android aplikaci a napište nám, co funguje a co ne."
+ },
+ "items": {
+  "sv": [
+   [
+    "Android-appen är här (beta)",
+    "Ladda ner den senaste APK:n: https://github.com/murre87/energywizard-android/releases/latest/download/energywizard-android.apk . Du kopplar den mot din egen EnergyWizard med QR-kod eller adress. Första gången måste Android tillåta installation från okända appar för din webbläsare. Appen är en betaversion."
+   ],
+   [
+    "Det här ingår",
+    "Automatisk växling mellan hemmanätverk och fjärråtkomst, två hemskärmswidgets (elpris och flöde, elbil och snabbladdning), egen navigeringsrad, ljust och mörkt tema som följer telefonen och biometrisk bekräftelse vid känsliga åtgärder. Mycket är ännu inte provat på alla telefoner."
+   ],
+   [
+    "Hjälp oss göra den bättre",
+    "Hittar du ett fel, eller har du önskemål om förbättringar? Rapportera ett ärende på https://github.com/murre87/energywizard-android/issues . Skriv gärna telefonmodell, Androidversion och vad du gjorde när det hände. Allt hjälper."
+   ]
+  ],
+  "en": [
+   [
+    "The Android app is here (beta)",
+    "Download the latest APK: https://github.com/murre87/energywizard-android/releases/latest/download/energywizard-android.apk . You pair it with your own EnergyWizard using a QR code or address. The first time, Android will ask you to allow installing unknown apps from your browser. The app is a beta version."
+   ],
+   [
+    "What is included",
+    "Automatic switching between your home network and remote access, two home-screen widgets (price and flow, EV and quick charging), a native navigation bar, light and dark theme following your phone, and biometric confirmation for sensitive actions. Much of it is not yet tested on every phone."
+   ],
+   [
+    "Help us make it better",
+    "Found a bug, or have a wish for improvement? Please open an issue at https://github.com/murre87/energywizard-android/issues . Include your phone model, Android version and what you did when it happened. Every bit helps."
+   ]
+  ],
+  "cs": [
+   [
+    "Android aplikace je tu (beta)",
+    "Stáhněte si nejnovější APK: https://github.com/murre87/energywizard-android/releases/latest/download/energywizard-android.apk . S vlastním EnergyWizard ji spárujete pomocí QR kódu nebo adresy. Při prvním použití Android požádá o povolení instalace z neznámých zdrojů pro váš prohlížeč. Aplikace je beta verze."
+   ],
+   [
+    "Co obsahuje",
+    "Automatické přepínání mezi domácí sítí a vzdáleným přístupem, dva widgety na ploše (cena a tok, elektromobil a rychlé nabíjení), nativní navigační lišta, světlý a tmavý motiv podle telefonu a biometrické potvrzení citlivých akcí. Mnoho věcí ještě nebylo vyzkoušeno na všech telefonech."
+   ],
+   [
+    "Pomozte nám zlepšit ji",
+    "Našli jste chybu nebo máte přání na vylepšení? Založte prosím hlášení na https://github.com/murre87/energywizard-android/issues . Uveďte model telefonu, verzi Androidu a co jste dělali. Pomůže nám každá informace."
+   ]
+  ]
+ }
+}
