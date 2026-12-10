@@ -1,0 +1,1 @@
+- **Menyn är grupperad och adressen visar sidan (#774).** Översikt, Ekonomi och Elförbrukning ligger under Hus. Utrustning, Tid och System är egna grupper. Temperaturerna ligger på Värmepumpen när den finns, och aviseringarna ligger under Inställningar. Händelserna som stod längst ner på Historik ligger i Logg. Adressen blir till exempel #/ekonomi, och flikens namn följer sidan.

@@ -70,7 +70,7 @@ TELEMETRY_ADMIN_USERS = {
     for u in os.environ.get("TELEMETRY_ADMIN_USERS", "").split(",")
     if u.strip()
 }
-INSTALLS_PAGE = {"id": "installationer", "name": "Installationer", "icon": "👥", "built": True}
+INSTALLS_PAGE = {"id": "installationer", "name": "Installationer", "icon": "👥", "built": True, "group": "System"}
 # API-vägar ett flottkonto får nå. Allt annat (ägarens sensorer, styrning, logg) är 403.
 FLEET_ADMIN_API = frozenset({
     "/api/me", "/api/installs", "/api/installs/support", "/api/login", "/api/logout", "/api/setup/status", "/api/ping",
@@ -158,26 +158,28 @@ def _secure_ok(request: Request) -> bool:
         return False
 
 
-# De 13 sidorna enligt inventeringen av smartdashboard (se planfilen) - tomma till Fas B+.
-# "built": False döljs i menyn (se /api/me) tills sidan faktiskt har eget innehåll i
-# app.js - en platshållarflik ("byggs i en senare fas") är precis det en betatestare
-# tolkar som att allt är trasigt, så den ska aldrig synas i en skarp installation.
+# Sidorna enligt inventeringen av smartdashboard. "built": False döljs i menyn (se /api/me)
+# tills sidan faktiskt har eget innehåll i app.js - en platshållarflik ("byggs i en senare
+# fas") är precis det en betatestare tolkar som att allt är trasigt, så den ska aldrig
+# synas i en skarp installation.
+# group ritar rubriken i menyn (#774). fold betyder att sidan slås ihop med en annan när
+# den finns: temperaturerna ligger då på värmepumpen, aviseringarna under Inställningar.
 PAGES = [
-    {"id": "oversikt", "name": "Översikt", "icon": "📊", "built": True},
-    {"id": "ekonomi", "name": "Ekonomi", "icon": "💰", "built": True},
-    {"id": "elforbrukning", "name": "Elförbrukning", "icon": "🔌", "built": True},
-    {"id": "elbil", "name": "Elbil", "icon": "⚡", "built": True},
-    {"id": "varmepump", "name": "Värmepump", "icon": "♨️", "built": True},
-    {"id": "solceller", "name": "Solceller", "icon": "☀️", "built": True},
-    {"id": "spabad", "name": "Spabad", "icon": "🛁", "built": True},
-    {"id": "temperaturer", "name": "Temperaturer", "icon": "🌡️", "built": True},
-    {"id": "prognos", "name": "Prognos", "icon": "📅", "built": True},
-    {"id": "historik", "name": "Historik", "icon": "📈", "built": True},
-    {"id": "installningar", "name": "Inställningar", "icon": "⚙️", "built": True},
-    {"id": "aviseringar", "name": "Aviseringar", "icon": "🔔", "built": True},
-    {"id": "nyheter", "name": "Nyheter", "icon": "📰", "built": True},
-    {"id": "system", "name": "System", "icon": "🛠️", "built": True},
-    {"id": "logg", "name": "Logg", "icon": "📜", "built": True},
+    {"id": "oversikt", "name": "Översikt", "icon": "📊", "built": True, "group": "Hus"},
+    {"id": "ekonomi", "name": "Ekonomi", "icon": "💰", "built": True, "group": "Hus"},
+    {"id": "elforbrukning", "name": "Elförbrukning", "icon": "🔌", "built": True, "group": "Hus"},
+    {"id": "elbil", "name": "Elbil", "icon": "⚡", "built": True, "group": "Utrustning"},
+    {"id": "varmepump", "name": "Värmepump", "icon": "♨️", "built": True, "group": "Utrustning"},
+    {"id": "solceller", "name": "Solceller", "icon": "☀️", "built": True, "group": "Utrustning"},
+    {"id": "spabad", "name": "Spabad", "icon": "🛁", "built": True, "group": "Utrustning"},
+    {"id": "temperaturer", "name": "Temperaturer", "icon": "🌡️", "built": True, "group": "Utrustning", "fold": "varmepump"},
+    {"id": "prognos", "name": "Prognos", "icon": "📅", "built": True, "group": "Tid"},
+    {"id": "historik", "name": "Historik", "icon": "📈", "built": True, "group": "Tid"},
+    {"id": "logg", "name": "Logg", "icon": "📜", "built": True, "group": "Tid"},
+    {"id": "installningar", "name": "Inställningar", "icon": "⚙️", "built": True, "group": "System"},
+    {"id": "aviseringar", "name": "Aviseringar", "icon": "🔔", "built": True, "group": "System", "menu": False, "fold": "installningar"},
+    {"id": "nyheter", "name": "Nyheter", "icon": "📰", "built": True, "group": "System"},
+    {"id": "system", "name": "System", "icon": "🛠️", "built": True, "group": "System"},
 ]
 
 def _ct_eq(a, b) -> bool:
