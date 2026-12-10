@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.255 (2026-12-10)
+- **Bil och Hus scrollar i stället för att gömma knappar (#774).** På en liten skärm syns Resplan, Auto, Lås, priskortet och tillsatsvarningen, med knapptexten hel. Sidan scrollar, som Hem redan gör. En ensam bil lämnar inte Bil-fliken tom. Plan och Historik krymper som förut.
+
 ## 1.2.254 (2026-12-10)
 - **Navigeringen i Android-appen är nu native.** Fem destinationer (Hem, Bil, Hus, Plan, Historik) i en riktig Android-navigeringslist längst ner, Nyheter i menyn uppe till höger och en varnings-badge där när något behöver ses över. Flikvalet synkas åt båda hållen mellan appen och EnergyWizard, och ewapps egen flikrad visas inte längre i appen. I webbläsaren är allt som förut.
 
