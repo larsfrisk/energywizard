@@ -1,0 +1,1 @@
+- **Bil och Hus scrollar i stället för att gömma knappar (#774).** På en liten skärm syns Resplan, Auto, Lås, priskortet och tillsatsvarningen, med knapptexten hel. Sidan scrollar, som Hem redan gör. En ensam bil lämnar inte Bil-fliken tom. Plan och Historik krymper som förut.

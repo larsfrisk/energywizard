@@ -30,7 +30,7 @@ def test_flodet_full_bredd_utan_letterbox():
     assert not re.search(r"\.flowcard svg \{[^}]*max-height", CSS)
     assert ".flowcard svg { width:100%; height:auto; display:block; }" in CSS
     assert ".flowcard svg { min-height:min(210px, 56vw); max-width:min(100%, 560px); margin-inline:auto; }" in CSS
-    assert 'if (page === "hem")' in APP_JS and "growFlow" not in APP_JS
+    assert 'page === "hem" || page === "bil" || page === "hus"' in APP_JS and "growFlow" not in APP_JS
 
 
 def test_beslutstext_klipps_aldrig():

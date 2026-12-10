@@ -52,13 +52,35 @@ assert.equal(vm.runInContext('verBadge()', ctx), '', 'webbläsare: ingen version
 assert.match(vm.runInContext('versionFooter()', ctx), /EnergyWizard v1\.2\.3/, 'versionen står i Inställningar');
 assert.match(vm.runInContext('newsLine()', ctx), /Anmäl/);
 
-// --- fit(): Hem scrollar (tscroll) utan t1-t5; andra flikar krymper som förut ---
+// --- fit(): Hem, Bil och Hus scrollar (tscroll) utan t1-t5; Plan krymper som förut ---
 let r = makeCtx(BROWSER_UA);
 vm.runInContext('page = "hem"; fit();', r.ctx);
 assert.ok(r.classes.has('tscroll'), 'Hem: scrollar vid overflow');
 for (const t of ['t1', 't2', 't3', 't4', 't5']) assert.ok(!r.classes.has(t), `Hem: ingen ${t} (flöde/beslut krymps inte)`);
+for (const name of ['bil', 'hus']) {
+  r = makeCtx(BROWSER_UA);
+  vm.runInContext(`page = "${name}"; fit();`, r.ctx);
+  assert.ok(r.classes.has('tscroll'), `${name}: scrollar vid overflow`);
+  for (const t of ['t1', 't2', 't3', 't4', 't5']) assert.ok(!r.classes.has(t), `${name}: ingen ${t} (#774)`);
+}
 r = makeCtx(BROWSER_UA);
-vm.runInContext('page = "bil"; fit();', r.ctx);
-assert.ok(r.classes.has('t1') && r.classes.has('tscroll'), 'Bil: fit() som förut');
+vm.runInContext('page = "plan"; fit();', r.ctx);
+assert.ok(r.classes.has('t1') && r.classes.has('tscroll'), 'Plan: krymper som förut');
+
+// En ensam bil ska rita Bil-fliken. compact(undefined) kastade och lämnade fliken tom.
+r = makeCtx(BROWSER_UA);
+vm.runInContext(`ROLE = "owner"; VIEWAS = ""; EC = null; LS.set("ew_primary", "bilen");
+  S = { ok: true, health: [], currency_symbol: "kr", price: { now: 1.2, level: "dyrt", hours: [] },
+    cars: [{ key: "bilen", name: "Bil", soc: 42, home: true, plugged: true, charging: false,
+      mode: "manual", amps: 10, phases: 1, default_phases: 1, access: { locked: false },
+      climate_on: false, solar: {}, facts: [] }] };`, r.ctx);
+const one = vm.runInContext('pageBil()', r.ctx);
+assert.match(one, /Resplan/, 'en bil: Resplan finns');
+assert.match(one, /data-a="auto"/, 'en bil: Auto finns');
+assert.match(one, /data-a="access"/, 'en bil: Lås finns');
+vm.runInContext(`S.cars.push({ key: "tva", name: "Andra", soc: 10, home: true, plugged: false, charging: false,
+  mode: "auto", amps: 6, phases: 1, default_phases: 1, climate_on: false, solar: {}, facts: [] });`, r.ctx);
+const two = vm.runInContext('pageBil()', r.ctx);
+assert.match(two, /Andra/, 'två bilar: den andra ritas');
 
 console.log('ewapp batch 1 passed');

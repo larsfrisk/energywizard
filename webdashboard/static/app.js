@@ -517,6 +517,14 @@ async function renderOversikt() {
   const tariffRow = d.high_load_source === "egen" ? `⚡ Aktuell effekttariff: ${d.is_high_load ? "🔴 Höglast" : "🟢 Baslast"}`
     : d.high_load_source === "tidstariff" ? `⚡ Tidstariff just nu: ${d.is_high_load ? "🔴 Höglast" : "🟢 Låglast"}` : "";
   main.innerHTML = `
+    <div id="shadowslot"></div>
+    <div id="alertslot"></div>
+    <div id="updslot"></div>
+    ${(d.ftw_problems || []).map((s) => `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
+      <b>⚠️ Växelriktaren svarar inte (FTW-drivrutinen ${esc(s.driver)}, ${esc(s.host || "")}:${esc(String(s.port || ""))})</b>
+      <div class="note" style="margin-top:6px;line-height:1.5">Därför saknas sol och batteri på Översikt, Solceller och Historik. Fel: ${esc(s.error || "inget svar")}.<br>
+      Kontrollera IP-adress och port i Inställningar → Skanna mitt Home Assistant (FTW-drivrutin), och att växelriktarens lokala gränssnitt är påslaget
+      (Fronius: <i>Solar API</i> för port 80 eller <i>Modbus TCP</i> för port 502 i växelriktarens webbsida). Får du data i Home Assistant redan kan du i stället välja de entiteterna och ingen FTW-drivrutin.</div></div>`).join("")}
     <div class="card" style="margin-bottom:16px">
       <div class="dhead" style="font-size:1.15rem;font-weight:700">${emoji} ${decisionHeadlineHtml(d.decision)}</div>
       <div class="note heat-pump-readings">
@@ -526,46 +534,51 @@ async function renderOversikt() {
         · <span>🌳 <span>Ute</span> ${fmt(d.outdoor_temp, 1, "°C")}</span>
       </div>
     </div>
-    ${(d.ftw_problems || []).map((s) => `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
-      <b>⚠️ Växelriktaren svarar inte (FTW-drivrutinen ${esc(s.driver)}, ${esc(s.host || "")}:${esc(String(s.port || ""))})</b>
-      <div class="note" style="margin-top:6px;line-height:1.5">Därför saknas sol och batteri på Översikt, Solceller och Historik. Fel: ${esc(s.error || "inget svar")}.<br>
-      Kontrollera IP-adress och port i Inställningar → Skanna mitt Home Assistant (FTW-drivrutin), och att växelriktarens lokala gränssnitt är påslaget
-      (Fronius: <i>Solar API</i> för port 80 eller <i>Modbus TCP</i> för port 502 i växelriktarens webbsida). Får du data i Home Assistant redan kan du i stället välja de entiteterna och ingen FTW-drivrutin.</div></div>`).join("")}
     ${rightNowCard()}
     <div id="planslot" style="margin-bottom:16px"></div>
     <div id="savingsslot" style="margin-bottom:16px"></div>
     ${tariffRow ? `<div class="card" style="margin-bottom:16px"><span class="note">${tariffRow}</span></div>` : ""}
-    <div class="grid" style="margin-bottom:16px">
-      ${metricCard("⚡", "Elpris just nu", fmtKrOre(d.price) + "/kWh")}
-      ${metricCard("🌡️", "Inne", fmt(d.indoor_temp, 1, "°C"), `Mål ${fmt(d.indoor_target, 1, "°C")}${d.indoor_humidity != null ? " · 💧 " + d.indoor_humidity.toFixed(0) + "%" : ""}`)}
-      ${metricCard("🌲", "Ute (Pump)", fmt(d.outdoor_temp, 1, "°C"))}
-      ${metricCard(d.net_power_w < 0 ? "☀️" : "🔌", d.net_power_w < 0 ? "Netto (Säljer!)" : "Netto (Köper)", d.net_power_w != null ? (d.net_power_w / 1000).toFixed(2) + " kW" : "–")}
-      ${metricCard("☀️", "PV-effekt", d.pv_power_w != null ? (d.pv_power_w / 1000).toFixed(2) + " kW" : "–")}
-      ${metricCard("🛁", "Varmvatten", fmt(d.water_temp, 1, "°C"))}
-      ${metricCard("🚗", "EV Laddning", d.ev_power_kw != null ? d.ev_power_kw.toFixed(1) + " kW" : "–")}
-      <div class="card"><div class="note">🔋 Värmebatteri</div><div style="margin-top:8px">${heatBatteryHtml(d.heat_battery, true)}</div></div>
-    </div>
+    <details class="ov-details">
+      <summary>Detaljer</summary>
+      <div class="grid" style="margin-bottom:16px">
+      ${d.price != null ? metricCard("⚡", "Elpris just nu", fmtKrOre(d.price) + "/kWh") : ""}
+      ${d.indoor_temp != null ? metricCard("🌡️", "Inne", fmt(d.indoor_temp, 1, "°C"), `Mål ${fmt(d.indoor_target, 1, "°C")}${d.indoor_humidity != null ? " · 💧 " + d.indoor_humidity.toFixed(0) + "%" : ""}`) : ""}
+      ${d.outdoor_temp != null ? metricCard("🌲", "Ute (Pump)", fmt(d.outdoor_temp, 1, "°C")) : ""}
+      ${d.net_power_w != null ? metricCard(d.net_power_w < 0 ? "☀️" : "🔌", d.net_power_w < 0 ? "Netto (Säljer!)" : "Netto (Köper)", (d.net_power_w / 1000).toFixed(2) + " kW") : ""}
+      ${d.pv_power_w != null ? metricCard("☀️", "PV-effekt", (d.pv_power_w / 1000).toFixed(2) + " kW") : ""}
+      ${d.water_temp != null ? metricCard("🛁", "Varmvatten", fmt(d.water_temp, 1, "°C")) : ""}
+      ${d.ev_power_kw != null ? metricCard("🚗", "EV Laddning", d.ev_power_kw.toFixed(1) + " kW") : ""}
+      ${d.heat_battery ? `<div class="card"><div class="note">🔋 Värmebatteri</div><div style="margin-top:8px">${heatBatteryHtml(d.heat_battery, true)}</div></div>` : ""}
+      </div>
+    </details>
     <div id="timelineslot"></div>
     <div class="note" style="margin-top:10px">Senast mätt: ${esc(String(d.sthlm_time || "").slice(0, 16))}</div>`;
   mountFlow("flowslot");
   mountSavings("savingsslot");
   mountPlan("planslot");
-  api("api/control-alerts").then((r) => {                // en enhet som inte gör som den blir tillsagd syns överst
-    if (!r || !r.alerts || !r.alerts.length || document.getElementById("ctrlalerts")) return;
-    main.insertAdjacentHTML("afterbegin", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}">
+  const fillBanner = (id, html) => {                     // platsen finns från början, så sidan inte hoppar och rubriken inte begravs
+    const slot = document.getElementById(id);
+    if (!slot || !slot.isConnected || slot.dataset.filled || !html) return false;
+    slot.dataset.filled = "1";
+    slot.innerHTML = html;
+    return true;
+  };
+  api("api/control-alerts").then((r) => {                // en enhet som inte gör som den blir tillsagd syns i sin plats
+    if (!r || !r.alerts || !r.alerts.length) return;
+    fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}">
       <b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></div>`).join("")}</div>`);
   }).catch(() => {});
-  api("api/update-status").then((u) => {                // en nyare version finns: säg det överst (update_check.py)
+  api("api/update-status").then((u) => {                // en nyare version finns: säg det i sin plats (update_check.py)
     const st = u && u.status;
-    if (!st || !st.outdated || !st.latest || document.getElementById("updbanner")) return;
+    if (!st || !st.outdated || !st.latest) return;
     const how = st.kind === "addon" ? "Home Assistant → Inställningar → Tillägg → EnergyWizard → Uppdatera" : "docker compose pull (eller Watchtower)";
-    main.insertAdjacentHTML("afterbegin", `<div class="card" id="updbanner" style="margin-bottom:16px;border-color:var(--warn)">
+    fillBanner("updslot", `<div class="card" id="updbanner" style="margin-bottom:16px;border-color:var(--warn)">
       ⬆️ <b>Ny version ${esc(st.latest)}</b> (du kör ${esc(st.running || "en äldre")}). Uppdatera: ${how}. <a href="${esc(st.changelog)}" target="_blank" rel="noopener">Vad är nytt</a></div>`);
   }).catch(() => {});
-  api("api/shadow").then((sh) => {                       // skuggläget syns alltid överst, så ingen tror att huset styrs
-    if (!sh || !sh.active || document.getElementById("shadowbanner")) return;
-    main.insertAdjacentHTML("afterbegin", `<div class="card" id="shadowbanner" style="margin-bottom:16px;border-color:var(--warn)">
-      🕶️ <b>Skuggläge:</b> <span>${esc(I18N.tr(shadowScopeText(sh)))}</span> <a href="#" id="shadowgo">Se vad den hade gjort</a></div>`);
+  api("api/shadow").then((sh) => {                       // skuggläget syns i sin plats överst, så ingen tror att huset styrs
+    if (!sh || !sh.active) return;
+    if (!fillBanner("shadowslot", `<div class="card" id="shadowbanner" style="margin-bottom:16px;border-color:var(--warn)">
+      🕶️ <b>Skuggläge:</b> <span>${esc(I18N.tr(shadowScopeText(sh)))}</span> <a href="#" id="shadowgo">Se vad den hade gjort</a></div>`)) return;
     document.getElementById("shadowgo").onclick = (e) => { e.preventDefault(); openPage("installningar"); };
   }).catch(() => {});
   mountTimeline("timelineslot");
