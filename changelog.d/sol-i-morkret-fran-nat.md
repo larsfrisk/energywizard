@@ -1,0 +1,3 @@
+- **"Sol producerar 113 W" i mörkret är borta.** Golvet som höjer solproduktionen till minst nätexporten (för fryst solgivare) gäller nu bara när solen är uppe. En liten export på natten (mätbrus, eller ett medelvärde som släpar efter när batteriet nyss slutat ladda ur) visades annars som sol i översikten och lastnedbrytningen.
+
+- **Solgolvet från exporten kan stängas av** med inställningen `pv_floor_from_export: false` i `energywizard.json`. För den som har en pålitlig solgivare och en annan källa bakom samma mätare, till exempel ett batteri med stödtjänster som exporterar, där exporten annars tolkas som sol även på dagen.

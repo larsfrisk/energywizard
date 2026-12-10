@@ -2118,12 +2118,17 @@ while True:
                                       lo=0.0) if HAS_SOLAR else 0.0
             if solar_data is not None:
                 solar_data['pv_power_w'] = _raw_pv
-                _bat_pre = (energy_balance.plausible_battery_w(_battery_early.get("power_w"),
-                                                               getattr(battery_driver, "max_power_w", None))
-                            if HAS_BATTERY else 0.0)
-                _pv_floor = energy_balance.pv_floor_from_export(_raw_pv, avg_net, _bat_pre)
-                if _pv_floor is not None and (_raw_pv is None or _raw_pv < _pv_floor):
-                    solar_data['pv_power_w'] = _pv_floor
+                if energy_balance.pv_floor_enabled(_ew_settings.get('pv_floor_from_export', True)):
+                    _bat_pre = (energy_balance.plausible_battery_w(_battery_early.get("power_w"),
+                                                                   getattr(battery_driver, "max_power_w", None))
+                                if HAS_BATTERY else 0.0)
+                    try:
+                        _sun_up = weather.estimate_solar_w(0.0, now) > 0       # soluppgång-solnedgång: ingen sol finns i mörkret
+                    except Exception:
+                        _sun_up = True
+                    _pv_floor = energy_balance.pv_floor_from_export(_raw_pv, avg_net, _bat_pre, _sun_up)
+                    if _pv_floor is not None and (_raw_pv is None or _raw_pv < _pv_floor):
+                        solar_data['pv_power_w'] = _pv_floor
             solar_prod_w = (solar_data.get('pv_power_w') if solar_data else None) if HAS_SOLAR else 0.0
             solar_is_shaky = False
             
