@@ -1,53 +1,68 @@
 <!doctype html>
-<html lang="sv" data-glass data-ambient>
+<html lang="sv">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EnergyWizard · wd2</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../static/wd2/wd2.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EnergyWizard · wd2</title>
+<base href="../">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/wd2/wd2.css">
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 </head>
 <body>
-  <div id="login">
-    <form class="loginbox" id="loginform">
-      <h1>⚡ EnergyWizard <span class="beta-pill">wd2</span></h1>
-      <div class="note">Samma inloggning som vanliga webbdashboarden.</div>
-      <input type="text" id="user" placeholder="Användarnamn (admin = ägare)" autocomplete="username">
-      <input type="password" id="pw" placeholder="Lösenord" autocomplete="current-password" required>
-      <div class="err" id="loginerr"></div>
-      <button type="submit">Logga in</button>
-    </form>
+<div id="login">
+  <form class="loginbox" id="loginform">
+    <h1 style="margin:0;font-size:1.3rem">EnergyWizard <span class="beta-pill">wd2</span></h1>
+    <input type="text" id="user" placeholder="Användarnamn (admin = ägare)" autocomplete="username">
+    <input type="password" id="pw" placeholder="Lösenord" autocomplete="current-password" required>
+    <div class="err" id="loginerr"></div>
+    <button type="submit">Logga in</button>
+    <div class="loginfoot"><span id="loginlang"></span><a href="https://github.com/sponsors/murre87" target="_blank" rel="noopener">❤️ Sponsra</a></div>
+  </form>
+  <form class="loginbox" id="setupform" style="display:none">
+    <div class="loginfoot" style="margin:-6px 0 0"><span id="setuplang"></span></div>
+    <h1 style="margin:0;font-size:1.3rem">⚡ Välkommen till EnergyWizard</h1>
+    <div class="note" id="setupstep" style="opacity:.7;font-size:.85rem"></div>
+    <div id="setupbody" style="display:grid;gap:12px"></div>
+    <div class="err" id="setuperr"></div>
+    <div class="note" id="setupok" style="color:var(--acc)"></div>
+    <button type="submit" id="setupbtn">Fortsätt</button>
+  </form>
+</div>
+
+<div id="shell">
+  <div class="topbar">
+    <button class="icobtn" id="menubtn">☰</button>
+    <div class="brand-block">
+      <div class="brand"><span class="dot"></span> <span id="pagetitle">EnergyWizard</span></div>
+      <span id="running-version" class="running-version" role="status" hidden></span>
+    </div>
+    <a class="icobtn" id="classicbtn" href="./" title="Öppna klassiska webbdashboarden">Klassisk vy</a>
+    <button class="icobtn" id="themebtn" title="Växla ljust/mörkt tema" aria-label="Växla tema"></button>
+    <button class="icobtn" id="logoutbtn">Logga ut</button>
   </div>
+  <nav class="sidebar" id="sidebar"></nav>
+  <div id="sidebarbackdrop"></div>
+  <div id="sponsorbanner" hidden></div>
+  <main id="main"></main>
+</div>
+<nav id="bnav" class="bnav" aria-label="Huvudmeny"></nav>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast"></div>
 
-  <div id="shell" hidden>
-    <header class="topbar">
-      <div class="brand-wrap">
-        <span class="dot"></span>
-        <span class="brand-name">EnergyWizard</span>
-        <span class="beta-pill">wd2</span>
-      </div>
-      <nav class="tabs" role="tablist" aria-label="Huvudmeny">
-        <button class="tab-btn" role="tab" aria-selected="true" data-tab="oversikt">📊 Översikt</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="flode">⚡ Flöde &amp; Säkring</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="besparing">💰 Besparing</button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="app">📱 App</button>
-      </nav>
-      <div class="top-actions">
-        <a class="icobtn" href="../" title="Öppna klassiska webbdashboarden">← Klassisk vy</a>
-        <button class="icobtn" id="themebtn" title="Växla ljust/mörkt tema">🌓</button>
-        <button class="icobtn" id="logoutbtn">Logga ut</button>
-      </div>
-    </header>
-
-    <main id="main" class="container"></main>
-  </div>
-  <div id="toast"></div>
-
-  <script src="../ew_common.js"></script>
-  <script src="../planclock.js"></script>
-  <script src="../planskyline.js"></script>
-  <script src="../static/wd2/wd2.js"></script>
+<script src="i18n/i18n.js"></script>
+<script>window.I18N = window.I18N || { lang: "sv", languages: { sv: "Svenska" }, ready: Promise.resolve(), pref: () => "", tr: (s) => s, set() {}, num: (s) => s, missing: () => [], downloadMissing() {}, selectHtml: () => "", TRANSLATE_URL: "https://github.com/murre87/energywizard/blob/main/TRANSLATING.md" };</script>
+<script src="ew_common.js"></script>
+<script src="planclock.js"></script>
+<script src="planskyline.js"></script>
+<script src="liveflow.js"></script>
+<script src="journal.js"></script>
+<script src="static/charts.js"></script>
+<script src="static/news_systest.js"></script>
+<script src="static/app.js"></script>
+<script src="static/wd2/wd2.js"></script>
 </body>
 </html>

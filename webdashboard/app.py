@@ -2691,6 +2691,40 @@ async def api_temperatures():
             "vent_setpoint_c": _n(row.get("vent_setpoint_c"))}
 
 
+@app.get("/api/curves")
+async def api_curves(day: int = 0):
+    """Kurvlabb (wd2): ett dygn timme för timme - elpris, rumstemp, börvärde, utetemp och värmepumpens gång.
+    day: -1 igår, 0 idag, 1 imorgon (installationens lokala dygn). Bara uppmätta värden; saknas de blir de null."""
+    from datetime import datetime, timedelta
+    day = max(-7, min(1, int(day)))
+    tz = installation_timezone()
+    d0 = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=day)
+    d1 = d0 + timedelta(days=1)
+    f = lambda v: round(float(v), 2) if v is not None else None
+    hours = {}
+    with ENGINE.connect() as c:
+        for h, ind, out, tgt, comp, ah, hgw, fwd in c.execute(text(local_sql(
+                "SELECT date_trunc('hour', timestamp AT TIME ZONE __EW_TIMEZONE__), avg(indoor_temp), avg(outdoor_temp), "
+                "avg(target_room_temp), avg(compressor_running), avg(add_heat_pct) FILTER (WHERE add_heat_pct > 0 AND add_heat_pct <= 100), "
+                "avg(hgw_running), avg(forward_temp) FROM sensor_log WHERE timestamp >= :a AND timestamp < :b GROUP BY 1 ORDER BY 1")),
+                {"a": d0, "b": d1}).fetchall():
+            hours[h.strftime("%Y-%m-%dT%H:00")] = {"indoor": f(ind), "outdoor": f(out), "target": f(tgt), "compressor": f(comp),
+                                                   "elpatron_pct": f(ah), "hgw": f(hgw), "forward": f(fwd)}
+        for h, p in c.execute(text(local_sql(
+                "SELECT date_trunc('hour', time_start AT TIME ZONE __EW_TIMEZONE__), avg(sek_per_kwh) FROM elpriser "
+                "WHERE time_start >= :a AND time_start < :b GROUP BY 1 ORDER BY 1")), {"a": d0, "b": d1}).fetchall():
+            hours.setdefault(h.strftime("%Y-%m-%dT%H:00"), {})["price"] = f(p)
+        try:
+            for h, t in c.execute(text(local_sql(
+                    "SELECT date_trunc('hour', timestamp AT TIME ZONE __EW_TIMEZONE__), avg(temp) FROM weather_forecast "
+                    "WHERE timestamp >= :a AND timestamp < :b GROUP BY 1 ORDER BY 1")), {"a": d0, "b": d1}).fetchall():
+                hours.setdefault(h.strftime("%Y-%m-%dT%H:00"), {})["outdoor_forecast"] = f(t)
+        except Exception:
+            pass
+    return {"ok": True, "day": day, "date": d0.strftime("%Y-%m-%d"),
+            "hours": [{"t": k, **v} for k, v in sorted(hours.items())]}
+
+
 @app.get("/api/forecast")
 async def api_forecast():
     """Prognos-sidan: kommande väder (weather_forecast) och kommande elpriser (elpriser) -
@@ -3590,16 +3624,17 @@ _WD2_CACHE = {"key": None, "html": ""}
 
 
 def _wd2_html() -> str:
-    """Parallella gränssnittet wd2 med versionsmärkta wd2.css/wd2.js (?v=hash)."""
+    """wd2: samma sidor som /wd/ (klassiska app.js) med nytt skal ovanpå. <base href="../"> gör att alla relativa
+    api-/static-sökvägar går till samma ställen som i /wd/. Tillgångarna märks med ?v=hash."""
     import hashlib
-    assets = ("wd2/wd2.css", "wd2/wd2.js")
+    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js")
     files = ("static/wd2/index.html", *(f"static/{name}" for name in assets))
     key = tuple(os.path.getmtime(f) for f in files)
     if _WD2_CACHE["key"] != key:
         html = open(files[0], encoding="utf-8").read()
         for name in assets:
             v = hashlib.sha1(open(f"static/{name}", "rb").read()).hexdigest()[:10]
-            html = html.replace(f'"../static/{name}"', f'"../static/{name}?v={v}"')
+            html = html.replace(f'"static/{name}"', f'"static/{name}?v={v}"')
         _WD2_CACHE.update(key=key, html=html)
     return _WD2_CACHE["html"]
 

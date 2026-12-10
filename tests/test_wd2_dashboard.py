@@ -16,15 +16,23 @@ def test_wd2_filer_och_rutter_finns_och_gamla_wd_ar_kvar():
     assert (ROOT / "webdashboard/static/index.html").exists()
     assert (ROOT / "webdashboard/static/app.js").exists()
 
-    # Nya wd2-filer finns och använder relativa ../api- och ../static-sökvägar (Ingress-säkert)
+    # wd2 är klassiska sidor med nytt skal: base ../ så api/static går till samma ställen, app.js laddas före wd2.js
     html = (ROOT / "webdashboard/static/wd2/index.html").read_text(encoding="utf-8")
     js = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
     css = (ROOT / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
-    assert '../static/wd2/wd2.css' in html
-    assert '../static/wd2/wd2.js' in html
-    assert 'href="../"' in html
-    assert 'fetch("../" + path' in js
-    assert "Följer enheterna planen idag?" in js
-    assert "Komfortkvitto" in js
-    assert "Var kom husets el ifrån?" in js
-    assert "flow-beam-in" in css and "prefers-reduced-motion" in css
+    assert '<base href="../">' in html
+    assert html.index('static/app.js') < html.index('static/wd2/wd2.js')
+    assert 'static/wd2/wd2.css' in html and 'id="bnav"' in html and 'href="./"' in html
+    assert "window.renderSidebar" in js and "window.renderOversikt" in js and "window.openPage" in js
+    assert "Visa motorns motivering" in js and "Kurvlabb" in js and "api/curves" in js
+    assert ".bnav" in css and "prefers-reduced-motion" in css
+    # klassiska sidan är orörd av wd2 (ingen wd2-referens i den)
+    assert "wd2" not in (ROOT / "webdashboard/static/index.html").read_text(encoding="utf-8")
+
+
+def test_wd2_har_alla_klassiska_skript():
+    classic = (ROOT / "webdashboard/static/index.html").read_text(encoding="utf-8")
+    wd2 = (ROOT / "webdashboard/static/wd2/index.html").read_text(encoding="utf-8")
+    import re
+    for src in re.findall(r'<script src="([^"]+)"', classic):
+        assert f'<script src="{src}"' in wd2, src

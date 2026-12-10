@@ -1,696 +1,333 @@
-/* EnergyWizard wd2 — parallellt, pedagogiskt & levande gränssnitt mot samma live-API:er som wd. */
+/* wd2 – parallellt skal. Laddas EFTER klassiska app.js: alla sidor, inloggning, inställningar m.m. är samma kod
+   som i /wd/. Här byts bara menyn (linjeikoner + bottenmeny på mobil), Översikt får ett kortare huvud med KPI och hus,
+   och sidan Kurvlabb läggs till. /wd/ påverkas inte alls. */
 (function () {
   "use strict";
+  const $ = (id) => document.getElementById(id);
+  const E = (s) => (typeof esc === "function" ? esc(s) : String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
+  const N = (v, d) => (v == null || isNaN(v) ? "–" : Number(v).toLocaleString("sv-SE", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }));
 
-  const ANDROID_APK_URL = "https://github.com/murre87/energywizard-android/releases/latest/download/energywizard-android.apk";
-  const ANDROID_RELEASES_URL = "https://github.com/murre87/energywizard-android/releases";
+  // ---------- Linjeikoner (ingen emoji i menyn) ----------
+  const P = {
+    home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+    coins: '<circle cx="12" cy="12" r="9"/><path d="M14.8 9.2c-.6-.8-1.6-1.2-2.8-1.2-1.7 0-3 .8-3 2s1.1 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.2 0-2.3-.4-2.9-1.3M12 6v2m0 8v2"/>',
+    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    car: '<path d="M5 17h14M3 17v-4l2-5h14l2 5v4"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/><path d="M5 13h14"/>',
+    heat: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.4 1 2 2 2-1-3-.5-5 1-8z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
+    spa: '<path d="M3 14c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2M3 19c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2M8 8c0-2 2-2 2-4M13 8c0-2 2-2 2-4"/>',
+    therm: '<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/>',
+    cloud: '<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>',
+    chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16l4-5 3 3 5-7"/>',
+    list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+    sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 21a2 2 0 0 0 4 0"/>',
+    news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"/>',
+    cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    build: '<path d="M4 21V4h10v17M14 9h6v12M8 8h2M8 12h2M8 16h2M3 21h18"/>',
+    lab: '<path d="M3 17l5-6 4 4 4-8 5 6"/><path d="M3 21h18"/>',
+    more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    out: '<path d="M10 17l5-5-5-5M15 12H3M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>',
+    back: '<path d="M15 6l-6 6 6 6"/>',
+    moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  };
+  const ico = (k) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.grid}</svg>`;
+  const PAGE_ICON = { oversikt: "home", ekonomi: "coins", elforbrukning: "bolt", elbil: "car", varmepump: "heat", solceller: "sun", spabad: "spa", temperaturer: "therm", prognos: "cloud", historik: "chart", logg: "list", app: "phone", installningar: "sliders", aviseringar: "bell", nyheter: "news", system: "cpu", installationer: "build", kurvlabb: "lab" };
 
-  const GLOSSARY = [
-    { k: "Värmebatteri", t: "Ditt hus lagrar värme i golv, väggar och vatten. EnergyWizard värmer lite extra när elen är billig, så värmepumpen kan vila helt under dyra timmar utan att det känns kallt inne." },
-    { k: "Peak Shaving", t: "Bevakar husets tre faser (L1/L2/L3) i realtid. Om ugn, spis och värmepump kör samtidigt stryper EnergyWizard tillfälligt elbilsladdaren så huvudsäkringen inte löser ut — och höjer direkt igen när lasten sjunker." },
-    { k: "Effekttariff", t: "Många elnätsbolag tar betalt för dina högsta effekttoppar (kW) per månad. EnergyWizard sprider ut laddning och värme för att undvika dyra toppar." },
-    { k: "HGW (Hetgasvärmare)", t: "Vissa värmepumpar (t.ex. Thermia) värmer tappvatten samtidigt som de värmer huset via hetgasen. EnergyWizard känner av när HGW arbetar och visar det här i realtid." },
-    { k: "Skuggläge", t: "Kör hela planeringsmotorn utan att skicka styrkommandon till dina enheter. Perfekt för att se hur EnergyWizard hade styrt innan du slår på skarp drift." },
+  // ---------- Kurvlabb som extra sida (bara i wd2) ----------
+  function allPages() {
+    const list = (typeof PAGES !== "undefined" ? PAGES : []).slice();
+    if (!list.length || list.some((p) => p.id === "kurvlabb")) return list;
+    const at = list.findIndex((p) => ["prognos", "historik", "temperaturer", "ekonomi"].includes(p.id));
+    const ref = at >= 0 ? list[at] : list[list.length - 1];
+    list.splice(at >= 0 ? at : list.length, 0, { id: "kurvlabb", name: "Kurvlabb", group: ref.group, icon: "" });
+    return list;
+  }
+
+  // ---------- Meny ----------
+  function navItem(p, cur) { return `<button class="navitem${p.id === cur ? " on" : ""}" data-page="${E(p.id)}">${ico(PAGE_ICON[p.id])}<span>${E(p.name)}</span></button>`; }
+  window.renderSidebar = function () {
+    const pages = allPages();
+    const groups = navGroups(pages);
+    const head = groups.length > 1;
+    const nav = $("sidebar");
+    nav.innerHTML = groups.map((g) => (head ? `<div class="navgroup">${E(g.name)}</div>` : "") + g.pages.map((p) => navItem(p, currentPage)).join("")).join("")
+      + `<div class="sub"><a href="./">${ico("back")}<span>Klassisk vy (wd)</span></a>`
+      + `<a href="${typeof SPONSOR_URL !== "undefined" ? SPONSOR_URL : "https://github.com/sponsors/murre87"}" target="_blank" rel="noopener"><span>Sponsra EnergyWizard</span></a></div>`;
+    nav.querySelectorAll(".navitem[data-page]").forEach((b) => (b.onclick = () => openPage(b.dataset.page)));
+    renderBnav();
+  };
+
+  const BNAV = [
+    { id: "oversikt", name: "Hem", icon: "home", ids: ["oversikt", "installationer"] },
+    { id: "enheter", name: "Enheter", icon: "grid", ids: ["varmepump", "elbil", "solceller", "spabad", "temperaturer"] },
+    { id: "analys", name: "Analys", icon: "chart", ids: ["kurvlabb", "ekonomi", "elforbrukning", "prognos", "historik"] },
+    { id: "mer", name: "Mer", icon: "more", ids: [] },
   ];
-
-  let activeTab = "oversikt";
-  let cakeRange = "today";
-  let glossaryIdx = 0;
-  let refreshTimer = null;
-  let lastOverview = null;
-
-  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const num = (v, d = 1) => (v == null || Number.isNaN(Number(v)) ? "–" : Number(v).toFixed(d).replace(".", ","));
-  const kw = (w) => (w == null ? "–" : `${(Number(w) / 1000).toFixed(1).replace(".", ",")} kW`);
-
-  function toast(msg) {
-    const t = document.getElementById("toast");
-    t.textContent = msg;
-    t.classList.add("on");
-    clearTimeout(t._tm);
-    t._tm = setTimeout(() => t.classList.remove("on"), 3000);
+  function renderBnav() {
+    const pages = allPages();
+    const has = (id) => pages.some((p) => p.id === id);
+    const items = BNAV.filter((b) => b.id === "mer" || b.ids.some(has));
+    $("bnav").style.gridTemplateColumns = `repeat(${items.length},1fr)`;
+    $("bnav").innerHTML = items.map((b) => `<button data-b="${b.id}" class="${b.ids.includes(currentPage) ? "on" : ""}">${ico(b.icon)}<span>${b.name}</span></button>`).join("");
+    $("bnav").querySelectorAll("button").forEach((btn) => (btn.onclick = () => {
+      const b = BNAV.find((x) => x.id === btn.dataset.b);
+      closeSheet();
+      if (b.id === "oversikt") return openPage(has("oversikt") ? "oversikt" : b.ids.find(has));
+      if (b.id === "mer") { $("sidebar").classList.toggle("open"); $("sidebarbackdrop").classList.toggle("open"); return; }
+      const mine = pages.filter((p) => b.ids.includes(p.id));
+      const sh = $("sheet");
+      sh.innerHTML = `<div class="panel"><h3>${E(b.name)}</h3>${mine.map((p) => navItem(p, currentPage)).join("")}</div>`;
+      sh.hidden = false;
+      sh.onclick = (ev) => { if (ev.target === sh) closeSheet(); };
+      sh.querySelectorAll(".navitem").forEach((n) => (n.onclick = () => { closeSheet(); openPage(n.dataset.page); }));
+    }));
   }
+  function closeSheet() { const s = $("sheet"); if (s) { s.hidden = true; s.innerHTML = ""; } }
 
-  async function api(path, opts = {}) {
-    const r = await fetch("../" + path, {
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
-      ...opts,
-    });
-    if (r.status === 401) { showLogin(); throw new Error("Inte inloggad"); }
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.detail || data.error || `HTTP ${r.status}`);
-    return data;
-  }
+  // ---------- Sidrouter: lägg till Kurvlabb, resten är klassiskt ----------
+  const classicOpen = window.openPage;
+  window.openPage = function (id, opts) {
+    if (id !== "kurvlabb") { classicOpen(id, opts); return; }
+    opts = opts || {};
+    pendingAnchor = "";
+    currentPage = "kurvlabb";
+    setPageTitle("Kurvlabb");
+    if (!opts.fromHash) writePageHash("kurvlabb");
+    renderSidebar();
+    closeMobileMenu();
+    renderKurvlabb();
+  };
 
-  function showLogin() {
-    document.getElementById("login").hidden = false;
-    document.getElementById("shell").hidden = true;
-    clearInterval(refreshTimer);
-  }
-
-  function showShell() {
-    document.getElementById("login").hidden = true;
-    document.getElementById("shell").hidden = false;
-  }
-
+  // ---------- Tema ----------
   function applyTheme(t) {
-    if (t === "light") document.documentElement.setAttribute("data-theme", "light");
-    else document.documentElement.removeAttribute("data-theme");
-    try { localStorage.setItem("ew_wd2_theme", t); } catch (e) {}
+    if (t) document.documentElement.setAttribute("data-theme", t); else document.documentElement.removeAttribute("data-theme");
+    const dark = (t || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) === "dark";
+    $("themebtn").innerHTML = ico(dark ? "sun" : "moon");
+  }
+  let theme = null; try { theme = localStorage.getItem("ew_wd2_theme"); } catch (e) { /* privat läge */ }
+  applyTheme(theme);
+  $("themebtn").onclick = () => {
+    const cur = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    theme = cur === "dark" ? "light" : "dark";
+    try { localStorage.setItem("ew_wd2_theme", theme); } catch (e) { /* */ }
+    applyTheme(theme);
+  };
+  $("logoutbtn").innerHTML = ico("out") + "<span>Logga ut</span>";
+
+  // ---------- Översikt: kort rubrik + KPI + hus, klassiska korten under ----------
+  const classicOversikt = window.renderOversikt;
+  window.renderOversikt = async function () {
+    await classicOversikt();
+    try { await enhanceOversikt(); } catch (e) { /* klassiska vyn räcker */ }
+  };
+
+  const ok = (p) => p.catch(() => null);
+  async function enhanceOversikt() {
+    const main = $("main");
+    const dh = main.querySelector(".dhead");
+    if (!dh || currentPage !== "oversikt") return;
+    const [d, sav, jour, cons] = await Promise.all([ok(api("api/overview")), ok(api("api/savings")), ok(api("api/control-journal?back=0")), ok(api("api/consumption"))]);
+    if (!d || !d.ok || currentPage !== "oversikt") return;
+    const unit = typeof moneyUnit === "function" ? moneyUnit() : "kr";
+    const mode = d.mode === "CHEAP" ? ["cheap", "Billig el nu – huset laddar värme och elbil"] : d.mode === "EXPENSIVE" ? ["exp", "Dyr el nu – huset drar ner och använder lagrad värme"] : ["", "Normal drift"];
+    const items = Array.isArray(d.decision_items) ? d.decision_items : [];
+    const head = `<div class="card w2-status"><span class="w2-dot ${mode[0]}"></span><div style="min-width:0">
+      <h1>${E(mode[1])}</h1>
+      <div class="sub">Spotpris ${N(d.price, 2)} ${unit}/kWh${d.indoor_temp != null ? ` · Inne ${N(d.indoor_temp, 1)} °C (mål ${N(d.indoor_target, 1)})` : ""}${d.outdoor_temp != null ? ` · Ute ${N(d.outdoor_temp, 1)} °C` : ""}</div>
+      ${d.decision || items.length ? `<details class="w2-why"><summary>Visa motorns motivering</summary><div class="body">${d.decision ? (typeof decisionHeadlineHtml === "function" ? decisionHeadlineHtml(d.decision) : E(d.decision)) : ""}${items.length ? `<ul>${items.map((i) => `<li>${E(typeof i === "string" ? i : i.text || i.title || JSON.stringify(i))}</li>`).join("")}</ul>` : ""}</div></details>` : ""}
+    </div></div>`;
+    const card = dh.closest(".card");
+    const wrap = document.createElement("div");
+    wrap.id = "w2top";
+    wrap.innerHTML = head + kpiHtml(d, sav, jour, cons, unit) + `<div class="w2-two"><div class="card"><h2>Huset just nu</h2>${houseSvg(d)}</div><div class="card"><h2>Följer enheterna planen idag?</h2>${deviceHtml(jour)}</div></div>`;
+    if (card) { card.replaceWith(wrap); } else main.prepend(wrap);
+    const slot = $("w2top");
+    slot.querySelectorAll("[data-rcpt]").forEach((b) => (b.onclick = () => {
+      const r = $("rc-" + b.dataset.rcpt); if (r) r.hidden = !r.hidden;
+    }));
+    document.querySelectorAll(".card .dhead").forEach((x) => x.closest(".card") && x.closest(".card").remove());
   }
 
-  function setTab(id) {
-    activeTab = id;
-    document.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === id)));
-    renderTab();
-  }
-
-  async function renderTab() {
-    if (activeTab === "oversikt") return renderOversikt();
-    if (activeTab === "flode") return renderFlode();
-    if (activeTab === "besparing") return renderBesparing();
-    if (activeTab === "app") return renderApp();
-  }
-
-  // ==================== TAB 1: ÖVERSIKT ====================
-  async function renderOversikt() {
-    const main = document.getElementById("main");
-    main.innerHTML = `<div class="card"><div class="note">Laddar live-data från huset…</div></div>`;
-    const [ov, sav, jour, alerts, clock] = await Promise.all([
-      api("api/overview").catch(() => null),
-      api("api/savings").catch(() => null),
-      api("api/control-journal?back=0").catch(() => null),
-      api("api/control-alerts").catch(() => null),
-      api("api/planclock").catch(() => null),
-    ]);
-    lastOverview = ov;
-    if (!ov || !ov.ok) {
-      main.innerHTML = `<div class="card"><h2>👋 Välkommen till EnergyWizard (wd2)</h2>
-        <div class="note">${esc((ov && ov.error) || "Ingen mätdata ännu. Gå till klassiska vyn → Inställningar för att konfigurera huset.")}</div></div>`;
-      return;
+  function kpiHtml(d, sav, jour, cons, unit) {
+    const per = sav && sav.ok && sav.periods ? ((sav.periods.today && sav.periods.today.kwh > 0.2 ? ["idag", sav.periods.today] : null) || (sav.periods.week && sav.periods.week.kwh > 0 ? ["7 dagar", sav.periods.week] : null)) : null;
+    let k1 = `<div class="v">–</div><div class="s">Samlar förbrukning…</div>`;
+    if (per) {
+      const you = per[1].paid_kr / per[1].kwh, mkt = (per[1].paid_kr + per[1].saved_kr) / per[1].kwh;
+      const diff = mkt - you;
+      k1 = `<div class="v ${diff >= 0 ? "good" : "bad"}">${N(you, 2)} <small>${unit}/kWh</small></div><div class="s">Marknadssnitt ${N(mkt, 2)} · ${diff >= 0 ? "du ligger " + N(diff, 2) + " under" : "du ligger " + N(-diff, 2) + " över"} (${per[0]})</div>`;
     }
-
-    // Core purpose scoreboard: avg price paid vs market avg (today, fallback week)
-    const pToday = sav && sav.ok && sav.periods && sav.periods.today && sav.periods.today.kwh > 0.2
-      ? sav.periods.today
-      : (sav && sav.ok && sav.periods && sav.periods.week && sav.periods.week.kwh > 0 ? sav.periods.week : null);
-    const pLabel = pToday === (sav && sav.periods && sav.periods.today) ? "Ditt snittpris idag" : "Ditt snittpris (7 d)";
-    let avgPriceHtml = `<div class="val">${num(ov.total_purchase_price, 2)} <span style="font-size:.75rem;font-weight:500">kr/kWh</span></div>
-      <div class="sub note">Just nu (spot ${num(ov.price, 2)})</div>`;
-    if (pToday && pToday.kwh > 0) {
-      const yours = pToday.paid_kr / pToday.kwh;
-      const mkt = (pToday.paid_kr + pToday.saved_kr) / pToday.kwh;
-      const diffPct = mkt > 0 ? Math.round(((yours - mkt) / mkt) * 100) : 0;
-      const good = diffPct <= 0;
-      avgPriceHtml = `<div class="val">${num(yours, 2)} <span style="font-size:.75rem;font-weight:500">kr/kWh</span></div>
-        <div class="sub" style="color:${good ? "var(--acc)" : "var(--bad)"}">${diffPct <= 0 ? "" : "+"}${diffPct} % mot snitt (${num(mkt, 2)})</div>`;
+    const ind = d.indoor_temp, tgt = d.indoor_target;
+    const dev = ind != null && tgt != null ? ind - tgt : null;
+    const k2 = ind == null ? `<div class="v">–</div>` : `<div class="v ${dev != null && Math.abs(dev) > 1 ? "warn" : "good"}">${N(ind, 1)} <small>°C</small></div><div class="s">Mål ${N(tgt, 1)} °C${dev != null ? ` · ${dev >= 0 ? "+" : "−"}${N(Math.abs(dev), 1)}` : ""}</div>`;
+    let k3 = `<div class="v">${d.net_power_w != null ? N(Math.abs(d.net_power_w) / 1000, 1) : "–"} <small>kW ${d.net_power_w != null && d.net_power_w < 0 ? "säljer" : "köper"}</small></div>`;
+    if (cons && cons.ok && cons.fuse_size_a) {
+      const ph = [cons.avg_w_l1, cons.avg_w_l2, cons.avg_w_l3].filter((x) => x != null);
+      const mx = ph.length ? Math.max(...ph) : null;
+      if (mx != null) k3 += `<div class="s">Högsta fas ${N(mx, 0)} A av ${N(cons.fuse_size_a, 0)} A</div><div class="w2-bar"><i style="width:${Math.min(100, mx / cons.fuse_size_a * 100)}%;${mx / cons.fuse_size_a > 0.85 ? "background:var(--warn)" : ""}"></i></div>`;
     }
-
-    // Comfort receipt
-    const inT = ov.indoor_temp, tgtT = ov.indoor_target;
-    const diffT = inT != null && tgtT != null ? inT - tgtT : null;
-    const comfortOk = diffT == null || diffT >= -0.6;
-    const comfortSub = tgtT != null
-      ? `Mål ${num(tgtT, 1)} °C · ${comfortOk ? "Hålls ✓" : "Värmer upp"}`
-      : (ov.outdoor_temp != null ? `Ute ${num(ov.outdoor_temp, 1)} °C` : "Komfort aktiv");
-
-    // Mode pill + why text
-    const modeInfo = ov.mode === "CHEAP"
-      ? { cls: "ok", txt: "🟢 Billig timme — laddar huset" }
-      : ov.mode === "EXPENSIVE"
-        ? { cls: "bad", txt: "🔴 Dyr pristopp — sparar el" }
-        : { cls: "warn", txt: "⏸️ Mellanläge — balanserar" };
-    const items = Array.isArray(ov.decision_items) ? ov.decision_items : [];
-    const whyLine = items.length
-      ? items.map((x) => typeof x === "string" ? x : [x.device || x.name, x.action || x.reason || x.text].filter(Boolean).join(": ")).filter(Boolean).slice(0, 3).join(" · ")
-      : `Spotpris ${num(ov.price, 2)} kr/kWh (totalt ${num(ov.total_purchase_price, 2)} kr/kWh) · Ute ${num(ov.outdoor_temp, 1)} °C.`;
-
-    // Control receipts ("Följer enheterna planen?")
     const devs = (jour && jour.devices) || [];
-    const alertList = (alerts && alerts.alerts) || [];
-    const allGood = devs.length > 0 && devs.every((d) => d.pct == null || d.pct >= 90) && !alertList.length;
-    const ctrlSummary = alertList.length
-      ? `${alertList.length} aktiv avvikelse ▲`
-      : (devs.length ? (allGood ? `${devs.length} av ${devs.length} följer planen ✓` : "Kontrollera avvikelser nedan") : "Samlar dagens journal…");
-
-    const showPromo = localStorage.getItem("ew_android_promo_dismissed") !== "1";
-
-    main.innerHTML = `
-      ${showPromo ? `<div class="card accent" id="wd2promo">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-          <div>
-            <b>📱 EnergyWizard finns som Android-app</b>
-            <div class="note" style="margin-top:3px">Följ huset i realtid och styr elbil &amp; värme i mobilen. Samma port som webbdashboarden.</div>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="icobtn primary" id="wd2promoopen">Öppna fliken App</button>
-            <button class="icobtn" id="wd2promodismiss">Visa inte igen</button>
-          </div>
-        </div>
-      </div>` : ""}
-
-      ${alertList.map((a) => `<div class="card warn">
-        <b>⚠️ ${esc(a.device)}: ${esc(a.title)}</b>
-        <div class="note" style="margin-top:4px">${esc(a.text)} ${a.hint ? "· " + esc(a.hint) : ""}</div>
-      </div>`).join("")}
-
-      <div class="card">
-        <div class="hero-top">
-          <div class="hero-copy">
-            <span class="pill ${modeInfo.cls}">${modeInfo.txt}</span>
-            <h1 class="hero-title">${esc(ov.decision || "Styr huset efter elpriset")}</h1>
-            <div class="note">${esc(whyLine)}</div>
-          </div>
-          <div class="scoreboard">
-            <div class="score-tile">
-              <div class="lbl">${pLabel}</div>
-              ${avgPriceHtml}
-            </div>
-            <div class="score-tile">
-              <div class="lbl">Komfortkvitto</div>
-              <div class="val">${inT != null ? num(inT, 1) + " °C" : "–"}</div>
-              <div class="sub" style="color:${comfortOk ? "var(--acc)" : "var(--warn)"}">${comfortSub}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="ctrl-strip">
-          <div class="ctrl-head">
-            <span class="note" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em;font-size:.74rem">Följer enheterna planen idag? (klicka för kvitto)</span>
-            <span style="font-size:.82rem;font-weight:700;color:${alertList.length ? "var(--warn)" : "var(--acc)"}">${esc(ctrlSummary)}</span>
-          </div>
-          <div class="ctrl-grid" id="ctrlgrid">
-            ${devs.length ? devs.map((d, i) => {
-              const ok = d.pct == null || d.pct >= 95;
-              const warn = d.pct != null && d.pct < 95 && d.pct >= 80;
-              const col = ok ? "var(--acc)" : warn ? "var(--warn)" : "var(--bad)";
-              const st = ok ? "Följer planen ✓" : warn ? "Mindre avvikelse ▲" : "Avviker !";
-              return `<button class="ctrl-chip" data-di="${i}">
-                <div class="row"><span>${esc(d.device)}</span><span style="color:${col}">${d.pct == null ? "–" : d.pct + " %"}</span></div>
-                <div class="meta" style="color:${col}">${st} · ${d.minutes || 0} min kontrollerat</div>
-              </button>`;
-            }).join("") : `<div class="note">Journalen fylls varje minut när EnergyWizard styr aktivt (inte i skuggläge).</div>`}
-          </div>
-          <div id="ctrlreceipt" class="receipt-box" hidden></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-          <div>
-            <h2>🌇 Planen kommande 24 timmar</h2>
-            <div class="note">Dra längs planen för att se elpris, laddning och värmestyrning timme för timme.</div>
-          </div>
-          <button class="icobtn" id="gotoflode">⚡ Öppna levande flöde →</button>
-        </div>
-        <div id="wd2plan"></div>
-      </div>
-      <div class="note">Senast mätt: ${esc(String(ov.sthlm_time || "").slice(0, 16))}</div>
-    `;
-
-    if (showPromo) {
-      document.getElementById("wd2promoopen").onclick = () => setTab("app");
-      document.getElementById("wd2promodismiss").onclick = () => {
-        localStorage.setItem("ew_android_promo_dismissed", "1");
-        document.getElementById("wd2promo").remove();
-      };
-    }
-    document.getElementById("gotoflode").onclick = () => setTab("flode");
-
-    document.querySelectorAll("#ctrlgrid [data-di]").forEach((btn) => {
-      btn.onclick = () => {
-        const d = devs[Number(btn.dataset.di)];
-        const box = document.getElementById("ctrlreceipt");
-        box.hidden = false;
-        const list = (d.deviations || []).slice(0, 5).map((v) =>
-          `<div style="padding:4px 0;border-top:1px solid var(--line)"><b>${esc(String(v.start || "").slice(11, 16))}–${esc(String(v.end || "").slice(11, 16))}</b>: ${esc(v.note || "Avvikelse")}${v.ordered ? ` <span class="note">(beställt ${esc(v.ordered)}, blev ${esc(v.actual)})</span>` : ""}</div>`
-        ).join("");
-        box.innerHTML = `<div style="font-weight:700;margin-bottom:4px">Kvitto: ${esc(d.device)} (${d.pct == null ? "–" : d.pct + " %"} följsamhet idag)</div>
-          <div class="note">${d.minutes || 0} kontrollerade minuter${d.deviation_minutes ? `, ${d.deviation_minutes} min avvikelse` : " — inga avvikelser idag ✓"}</div>${list}`;
-      };
-    });
-
-    if (clock && clock.ok && window.EWPlanView) {
-      window.EWPlanView.mount(document.getElementById("wd2plan"), clock, { lang: "sv" });
-    } else if (clock && clock.ok && window.EWPlanClock) {
-      window.EWPlanClock.mount(document.getElementById("wd2plan"), clock, { lang: "sv" });
-    }
+    const withPct = devs.filter((x) => x.pct != null);
+    const avg = withPct.length ? Math.round(withPct.reduce((a, x) => a + x.pct, 0) / withPct.length) : null;
+    const bad = devs.filter((x) => x.pct != null && x.pct < 95).length;
+    const k4 = avg == null ? `<div class="v">–</div><div class="s">Samlar dagens journal…</div>` : `<div class="v ${bad ? "warn" : "good"}">${avg} <small>%</small></div><div class="s">${bad ? bad + " enhet" + (bad > 1 ? "er" : "") + " avviker" : "Alla enheter följer planen"}</div>`;
+    const t = (l, b) => `<div class="w2-kpi"><div class="l">${l}</div>${b}</div>`;
+    return `<div class="w2-kpis">${t("Ditt snittpris", k1)}${t("Komfort inne", k2)}${t("Effekt nu", k3)}${t("Följsamhet idag", k4)}</div>`;
   }
 
-  // ==================== TAB 2: FLÖDE & SÄKRING ====================
-  async function renderFlode() {
-    const main = document.getElementById("main");
-    main.innerHTML = `<div class="card"><div class="note">Laddar energiflöde, värmebatteri och huvudsäkring…</div></div>`;
-    const [flow, ov, cons] = await Promise.all([
-      api("api/flow").catch(() => null),
-      api("api/overview").catch(() => null),
-      api("api/consumption").catch(() => null),
-    ]);
-    lastOverview = ov || lastOverview;
-
-    const nodes = (flow && flow.nodes) || [];
-    const houseW = flow && flow.house_w != null ? flow.house_w : (ov && ov.net_power_w);
-    const hb = ov && ov.heat_battery;
-    const pump = (ov && ov.pump) || {};
-    const hgwOn = pump.hgw_running === 1 || pump.hgw_running === true;
-
-    const fuseLimit = (cons && cons.fuse_size_a) || 20;
-    const phases = cons && cons.ok ? [cons.avg_w_l1, cons.avg_w_l2, cons.avg_w_l3] : [null, null, null];
-    const peakActive = Boolean(cons && cons.peak_shaving_active);
-
-    main.innerHTML = `
-      <div class="grid-flow">
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <div>
-              <h2>⚡ Levande energiflöde</h2>
-              <div class="note">Glödande ström + partikelfart efter effekt · helt stilla under 50 W · klicka på en nod för förklaring.</div>
-            </div>
-            <span class="pill ok">Huset ${kw(houseW)}</span>
-          </div>
-          <div style="margin-top:10px;overflow-x:auto">
-            <svg id="wd2flowsvg" viewBox="0 0 560 330" style="width:100%;max-width:560px;display:block;margin:0 auto" role="img" aria-label="Levande energiflöde"></svg>
-          </div>
-          <div id="wd2nodedetail" class="receipt-box" style="margin-top:10px">
-            <b>👆 Klicka på valfri nod</b> <span class="note">för att se aktuella mätvärden och hur EnergyWizard styr den.</span>
-          </div>
-        </div>
-
-        <div style="display:grid;gap:16px;align-content:start">
-          <div class="card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <h2>🔥 Värmebatteri &amp; Värmepump</h2>
-              <span class="pill ${hgwOn ? "ok" : ""}">${hgwOn ? "HGW aktiv" : (pump.compressor_running ? "Kompressor på" : "Vilar")}</span>
-            </div>
-            <div class="hb-wrap">
-              <div class="hb-tank">
-                <div class="hb-fill ${ov && ov.mode === "EXPENSIVE" ? "drain" : ""}" style="height:${hb && hb.pct != null ? Math.max(8, Math.min(100, hb.pct)) : 50}%"></div>
-                ${ov && ov.mode === "CHEAP" ? `<div class="hb-wave heat-wave" style="bottom:${hb && hb.pct != null ? Math.min(82, hb.pct) : 45}%">〰️</div>` : ""}
-              </div>
-              <div style="display:grid;gap:4px">
-                <div style="font-size:1.25rem;font-weight:800">${hb && hb.pct != null ? Math.round(hb.pct) + " % laddat" : (ov && ov.indoor_temp != null ? num(ov.indoor_temp, 1) + " °C inne" : "–")}</div>
-                <div style="font-size:.86rem;font-weight:600">${esc((hb && hb.label) || (ov && ov.mode === "CHEAP" ? "Laddar huset vid billig el" : ov && ov.mode === "EXPENSIVE" ? "Flyter på lagrad värme" : "Stabil drift"))}</div>
-                <div class="note">
-                  ${pump.forward_temp != null ? `Framledning ${num(pump.forward_temp, 1)} °C` : ""}
-                  ${pump.return_temp != null ? ` · Retur ${num(pump.return_temp, 1)} °C` : ""}
-                  ${ov && ov.water_temp != null ? ` · VV ${num(ov.water_temp, 1)} °C` : ""}
-                  ${pump.cop_1h != null || pump.cop_est != null ? ` · COP ${num(pump.cop_1h ?? pump.cop_est, 1)}` : ""}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="card ${peakActive ? "warn" : ""}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <h2>🛡️ Huvudsäkring (${num(fuseLimit, 0)} A)</h2>
-              <span class="pill ${peakActive ? "warn" : "ok"}">${peakActive ? "Peak Shaving aktiv ▲" : "Lugnt ✓"}</span>
-            </div>
-            ${phases.map((a, idx) => {
-              const pct = a != null ? Math.min(100, Math.round((Math.abs(a) / fuseLimit) * 100)) : 0;
-              const col = pct >= 92 ? "var(--bad)" : pct >= 80 ? "var(--warn)" : "var(--acc)";
-              return `<div class="fuse-row">
-                <div class="fuse-head"><span>Fas L${idx + 1}</span><b>${a != null ? num(a, 1) + " A" : "–"} / ${num(fuseLimit, 0)} A (${pct} %)</b></div>
-                <div class="fuse-track"><div class="fuse-bar" style="width:${pct}%;background:${col}"></div></div>
-              </div>`;
-            }).join("")}
-            <div class="note" style="margin-top:10px">
-              ${peakActive
-                ? "Peak Shaving stryper just nu elbilsladdningen automatiskt så huvudsäkringen inte löser ut."
-                : "Gott om marginal på alla tre faser — Peak Shaving bevakar i bakgrunden."}
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-
-    drawLiveFlowSvg(document.getElementById("wd2flowsvg"), nodes, houseW);
+  function deviceHtml(jour) {
+    const devs = (jour && jour.devices) || [];
+    if (!devs.length) return `<div class="note">Dagens journal fylls på när motorn har styrt något.</div>`;
+    return `<div class="w2-dev">${devs.map((x, i) => {
+      const cls = x.pct == null ? "na" : x.pct >= 95 ? "ok" : x.pct >= 80 ? "warn" : "bad";
+      const label = x.pct == null ? "Ingen styrning" : x.pct >= 95 ? "Följer" : "Avviker";
+      const devi = (x.deviations || []).slice(0, 5).map((v) => `<div>${E(String(v.start || "").slice(11, 16))}–${E(String(v.end || "").slice(11, 16))}: ${E(v.note || "Avvikelse")}${v.ordered ? ` (beställt ${E(v.ordered)}, blev ${E(v.actual)})` : ""}</div>`).join("");
+      return `<div class="row"><div><div class="nm">${E(x.device)}</div><div class="st">${x.minutes || 0} kontrollerade min${x.deviation_minutes ? ` · ${x.deviation_minutes} min avvikelse` : ""}</div></div>
+        <div><span class="pill ${cls}">${label}${x.pct != null ? " " + x.pct + " %" : ""}</span>${x.deviation_minutes ? ` <button class="w2-link" data-rcpt="${i}">Visa avvikelse</button>` : ""}</div>
+        <div class="rcpt" id="rc-${i}" hidden>${devi || "Inga detaljer sparade."}</div></div>`;
+    }).join("")}</div>`;
   }
 
-  function drawLiveFlowSvg(svg, nodes, houseW) {
-    if (!svg) return;
-    const cx = 280, cy = 165;
-    const list = nodes.length ? nodes : [
-      { key: "grid", name: "Elnät", icon: "🔌", w: lastOverview ? lastOverview.net_power_w || 0 : 0 },
-      { key: "solar", name: "Sol", icon: "☀️", w: lastOverview ? lastOverview.pv_power_w || 0 : 0 },
-    ];
-    // Place nodes evenly around house
-    const r = 132;
-    const placed = list.map((n, i) => {
-      const ang = (-Math.PI * 0.78) + (i * (2 * Math.PI) / list.length);
-      return { ...n, x: cx + Math.cos(ang) * r * 1.25, y: cy + Math.sin(ang) * r * 0.85 };
-    });
-
-    const colorFor = (n) => {
-      const k = String(n.key || "").toLowerCase();
-      if (k.includes("solar") || k.includes("pv")) return "var(--warn)";
-      if (k.includes("heat") || k.includes("pump") || k.includes("spa")) return "var(--heat)";
-      if (k.includes("ev") || k.includes("car") || k.includes("bat")) return "var(--acc)";
-      return (n.w || 0) < 0 ? "var(--acc)" : "var(--acc2)";
-    };
-    const inwardFor = (n) => {
-      const k = String(n.key || "").toLowerCase();
-      const w = Number(n.w || 0);
-      if (k.includes("solar") || k.includes("pv")) return true;
-      if (k.includes("grid") || k.includes("net")) return w > 0;
-      if (k.includes("bat")) return w < 0; // discharge goes into house
-      return false; // loads flow out from house
-    };
-
-    let defs = `<defs><filter id="wd2glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter></defs>`;
-    let edges = "", particles = "", circles = "";
-
-    placed.forEach((n, idx) => {
-      const wVal = Math.abs(Number(n.w || 0));
-      const active = wVal >= 50; // < 50 W = completely still
-      const col = colorFor(n);
-      const inward = inwardFor(n);
-      const eid = `wd2e${idx}`;
-      const mx = (cx + n.x) / 2, my = (cy + n.y) / 2 - 12;
-      const d = `M ${n.x.toFixed(1)} ${n.y.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${cx} ${cy}`;
-
-      edges += `<path id="${eid}" d="${d}" fill="none" stroke="var(--line)" stroke-width="3" stroke-linecap="round"/>`;
-      if (active) {
-        const kwVal = wVal / 1000;
-        const dur = Math.max(0.55, 2.2 - Math.min(1.5, kwVal * 0.22)).toFixed(2);
-        edges += `<path d="${d}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linecap="round" filter="url(#wd2glow)" class="${inward ? "flow-beam-in" : "flow-beam-out"}" style="--dur:${dur}s;opacity:.85"/>`;
-        const cnt = Math.min(4, Math.max(1, Math.ceil(kwVal / 2.2)));
-        for (let j = 0; j < cnt; j++) {
-          const pDur = (parseFloat(dur) * 1.45).toFixed(2);
-          const begin = (-j * parseFloat(pDur) / cnt).toFixed(2);
-          particles += `<circle r="${(3.1 + Math.min(1.5, kwVal / 4)).toFixed(1)}" fill="${col}" filter="url(#wd2glow)">
-            <animateMotion dur="${pDur}s" begin="${begin}s" repeatCount="indefinite" keyPoints="${inward ? "0;1" : "1;0"}" keyTimes="0;1" calcMode="linear">
-              <mpath href="#${eid}"/>
-            </animateMotion>
-          </circle>`;
-        }
-      }
-
-      circles += `<g class="node-hit" data-ni="${idx}" transform="translate(${n.x.toFixed(1)},${n.y.toFixed(1)})">
-        ${active ? `<circle r="34" fill="none" stroke="${col}" stroke-width="2" class="node-pulse"/>` : ""}
-        <circle r="34" fill="var(--bg)" stroke="${active ? col : "var(--line)"}" stroke-width="2"/>
-        <text y="-7" text-anchor="middle" font-size="16">${esc(n.icon || "⚡")}</text>
-        <text y="10" text-anchor="middle" font-size="12" font-weight="700" fill="var(--txt)">${kw(n.w)}</text>
-        <text y="24" text-anchor="middle" font-size="11" fill="var(--mut)">${esc(String(n.name || n.key || "").slice(0, 12))}</text>
-      </g>`;
-    });
-
-    const center = `<g class="node-hit" data-ni="house" transform="translate(${cx},${cy})">
-      <circle r="44" fill="var(--bg)" stroke="var(--acc)" stroke-width="2.5"/>
-      <text y="-10" text-anchor="middle" font-size="20">🏠</text>
-      <text y="10" text-anchor="middle" font-size="13" font-weight="800" fill="var(--txt)">${kw(houseW)}</text>
-      <text y="26" text-anchor="middle" font-size="12" fill="var(--mut)">Huset</text>
-    </g>`;
-
-    svg.innerHTML = defs + edges + particles + circles + center;
-    svg.querySelectorAll("[data-ni]").forEach((g) => {
-      g.onclick = () => {
-        const box = document.getElementById("wd2nodedetail");
-        if (g.dataset.ni === "house") {
-          box.innerHTML = `<b>🏠 Huset:</b> Total effekt ${kw(houseW)}. ${lastOverview ? esc(lastOverview.decision || "") : ""}`;
-          return;
-        }
-        const n = placed[Number(g.dataset.ni)];
-        const active = Math.abs(Number(n.w || 0)) >= 50;
-        box.innerHTML = `<b>${esc(n.icon || "⚡")} ${esc(n.name || n.key)}:</b> ${kw(n.w)} ${n.sub ? "· " + esc(n.sub) : ""} · <span class="note">${active ? "Aktiv just nu." : "Vilar (< 50 W) — väntar på nästa planerade pass."}</span>`;
-      };
-    });
+  function houseSvg(d) {
+    const hb = d.heat_battery, pump = d.pump || {};
+    const pv = d.pv_power_w, net = d.net_power_w, ev = d.ev_power_kw;
+    const kw = (w) => (w == null ? "–" : N(Math.abs(w) / 1000, 1) + " kW");
+    const pct = hb && hb.charge_pct != null ? Math.max(4, Math.min(100, hb.charge_pct)) : 0;
+    const fillH = 70 * pct / 100;
+    return `<svg class="w2-house" viewBox="0 0 440 250" role="img" aria-label="Husets energiflöde">
+      <path class="ln" d="M110 100 L220 30 L330 100"/><rect class="ln" x="125" y="100" width="190" height="110" rx="3"/>
+      <line class="ln" x1="220" y1="100" x2="220" y2="210"/><line class="ln" x1="125" y1="165" x2="315" y2="165"/>
+      <!-- värmebatteri -->
+      <rect class="ln" x="150" y="112" width="30" height="70" rx="4"/>
+      <rect class="hb" x="151.5" y="${112 + 70 - fillH}" width="27" height="${fillH}" rx="3"/>
+      <text x="196" y="130">Värmebatteri</text><text class="m" x="196" y="145">${hb && hb.charge_pct != null ? Math.round(hb.charge_pct) + " % · " + E(hb.status || "") : "–"}</text>
+      <!-- värmepump -->
+      <text x="136" y="196">Värmepump</text><text class="m" x="136" y="208" style="font-size:9px">${pump.compressor_running ? "Kompressor går" : "Vilar"}${pump.hgw_running ? " · HGW" : ""}</text>
+      <!-- varmvatten -->
+      <text x="232" y="130">Varmvatten</text><text class="m" x="232" y="145">${d.water_temp != null ? N(d.water_temp, 0) + " °C" : "–"}</text>
+      <text x="232" y="196">Inne</text><text class="m" x="232" y="208">${d.indoor_temp != null ? N(d.indoor_temp, 1) + " °C" : "–"}</text>
+      <!-- sol -->
+      <circle class="pv" cx="365" cy="48" r="${pv != null && pv > 50 ? 15 : 11}" opacity="${pv != null && pv > 50 ? 1 : .35}"/>
+      <text x="345" y="80">Sol ${kw(pv)}</text>
+      ${pv != null && pv > 50 ? '<path class="flow" d="M350 60 L300 95"/>' : ""}
+      <!-- nät -->
+      <line class="ln" x1="38" y1="70" x2="38" y2="215"/><line class="ln" x1="22" y1="90" x2="54" y2="90"/><line class="ln" x1="26" y1="110" x2="50" y2="110"/>
+      <text x="10" y="236">Elnät ${net != null ? (net < 0 ? "säljer " : "köper ") + kw(net) : ""}</text>
+      ${net != null && Math.abs(net) > 50 ? `<path class="flow ${net < 0 ? "out" : ""}" d="${net < 0 ? "M125 150 L40 150" : "M40 150 L125 150"}"/>` : ""}
+      <!-- bil -->
+      <rect class="ln" x="335" y="150" width="75" height="36" rx="9"/><circle class="ln" cx="352" cy="190" r="6"/><circle class="ln" cx="394" cy="190" r="6"/>
+      <text x="338" y="212">Elbil ${ev != null && ev > 0.05 ? N(ev, 1) + " kW" : "–"}</text>
+      ${ev != null && ev > 0.05 ? '<path class="flow" d="M315 168 L335 168"/>' : ""}
+    </svg>`;
   }
 
-  // ==================== TAB 3: BESPARING & FÖRSTÅELSE ====================
-  async function renderBesparing() {
-    const main = document.getElementById("main");
-    main.innerHTML = `<div class="card"><div class="note">Laddar energikaka och besparing…</div></div>`;
-    const [eh, sav] = await Promise.all([
-      api("api/energyhistory?range=24h").catch(() => null),
-      api("api/savings").catch(() => null),
-    ]);
+  // ---------- Kurvlabb ----------
+  let klDay = 0;
+  const KL = { price: ["Elpris", "#fbbf24"], indoor: ["Rumstemp", "#22d3a0"], target: ["Börvärde", "#a78bfa"], outdoor: ["Utetemp", "#38bdf8"] };
+  let klOn = { price: true, indoor: true, target: true, outdoor: true };
+  let klChart = null;
 
-    const days = (sav && sav.ok && Array.isArray(sav.days) ? sav.days : []).slice(-7);
-    const pWeek = sav && sav.ok && sav.periods ? (sav.periods.week || sav.periods.today) : null;
-
-    main.innerHTML = `
-      <div class="grid-2">
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <h2>🥧 Var kom husets el ifrån?</h2>
-            <div class="seg" id="cakeseg">
-              <button data-r="today" class="${cakeRange === "today" ? "on" : ""}">Idag</button>
-              <button data-r="7d" class="${cakeRange === "7d" ? "on" : ""}">7 dagar</button>
-              <button data-r="30d" class="${cakeRange === "30d" ? "on" : ""}">30 dagar</button>
-            </div>
-          </div>
-          <div id="cakebody"></div>
-        </div>
-
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-            <div>
-              <h2>💰 Besparing mot jämnt uttag</h2>
-              <div class="note">Jämfört med elområdets snittpris utan styrning.</div>
-            </div>
-            ${pWeek && pWeek.saved_kr != null ? `<div style="text-align:right">
-              <div style="font-size:1.45rem;font-weight:800;color:${pWeek.saved_kr >= 0 ? "var(--acc)" : "var(--bad)"}">${pWeek.saved_kr >= 0 ? "+" : "−"}${Math.abs(pWeek.saved_kr).toFixed(0)} kr</div>
-              <div class="note">Senaste 7 dagarna${pWeek.pct != null ? ` (${pWeek.pct > 0 ? "+" : ""}${pWeek.pct.toFixed(0)} %)` : ""}</div>
-            </div>` : ""}
-          </div>
-          <div class="spark-grid" id="wd2spark"></div>
-          <div class="note" id="wd2sparktip" style="margin-top:8px">Klicka på en dagstapel för att se exakt snittpris.</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>🎓 Begripliga ?-förklaringar</h2>
-        <div class="note">Klicka på ett begrepp för att se hur EnergyWizard använder det i ditt hus.</div>
-        <div class="chip-row" id="wd2glosschips"></div>
-        <div class="receipt-box" id="wd2glossbox"></div>
-      </div>
-    `;
-
-    const drawCake = () => {
-      const t = eh && eh.totals ? eh.totals[cakeRange] : null;
-      const body = document.getElementById("cakebody");
-      if (!t || !t.used_kwh) {
-        body.innerHTML = `<div class="note" style="margin-top:12px">Ingen energidata för den valda perioden ännu.</div>`;
-        return;
-      }
-      const bought = Math.max(0, t.bought_kwh || 0);
-      const used = Math.max(0.01, t.used_kwh || 0);
-      const own = Math.max(0, used - bought);
-      const pct = Math.min(100, Math.round((own / used) * 100));
-      const circ = 2 * Math.PI * 58;
-      body.innerHTML = `<div class="cake-wrap">
-        <svg viewBox="0 0 160 160" style="width:142px;height:142px;flex-shrink:0" role="img" aria-label="Energikaka">
-          <circle cx="80" cy="80" r="58" fill="none" stroke="var(--line)" stroke-width="22"/>
-          <circle cx="80" cy="80" r="58" fill="none" stroke="var(--acc)" stroke-width="22"
-            stroke-dasharray="${((pct / 100) * circ).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 80 80)"/>
-          <text x="80" y="76" text-anchor="middle" font-size="22" font-weight="800" fill="var(--txt)">${pct} %</text>
-          <text x="80" y="94" text-anchor="middle" font-size="12" fill="var(--mut)">egen el</text>
-        </svg>
-        <div class="cake-list">
-          <div class="cake-row"><span>☀️ Egen sol &amp; batteri</span><b>${num(own, 1)} kWh</b></div>
-          <div class="cake-row"><span>🔌 Köpt från elnätet</span><b>${num(bought, 1)} kWh</b></div>
-          <div class="cake-row"><span>🏠 Total förbrukning</span><b>${num(used, 1)} kWh</b></div>
-          <div class="cake-row"><span>⚡ Sålt överskott</span><b style="color:var(--acc)">+${num(t.sold_kwh || 0, 1)} kWh</b></div>
-        </div>
-      </div>`;
-    };
-    drawCake();
-    document.querySelectorAll("#cakeseg button").forEach((b) => {
-      b.onclick = () => {
-        cakeRange = b.dataset.r;
-        document.querySelectorAll("#cakeseg button").forEach((x) => x.classList.toggle("on", x.dataset.r === cakeRange));
-        drawCake();
-      };
-    });
-
-    // Sparkline
-    const sp = document.getElementById("wd2spark");
-    if (days.length) {
-      const maxAbs = Math.max(1, ...days.map((d) => Math.abs(d.saved_kr || 0)));
-      sp.innerHTML = days.map((d, i) => {
-        const s = Number(d.saved_kr || 0);
-        const h = Math.max(10, Math.round((Math.abs(s) / maxAbs) * 76));
-        const col = s >= 0 ? "var(--acc)" : "var(--bad)";
-        return `<button class="spark-col" data-si="${i}">
-          <span style="font-size:.74rem;font-weight:700;color:${col}">${s >= 0 ? "+" : "−"}${Math.abs(s).toFixed(0)}</span>
-          <div class="spark-bar" style="height:${h}px;background:${col}"></div>
-          <span class="note" style="font-size:.72rem">${esc(String(d.day || "").slice(5))}</span>
-        </button>`;
-      }).join("");
-      sp.querySelectorAll("[data-si]").forEach((b) => {
-        b.onclick = () => {
-          const d = days[Number(b.dataset.si)];
-          const yours = d.kwh > 0 ? d.paid_kr / d.kwh : null;
-          const mkt = d.kwh > 0 ? (d.paid_kr + d.saved_kr) / d.kwh : null;
-          document.getElementById("wd2sparktip").innerHTML = `<b>${esc(d.day)}:</b> ${d.saved_kr >= 0 ? "+" : "−"}${Math.abs(d.saved_kr || 0).toFixed(0)} kr (${num(d.kwh, 1)} kWh${yours != null ? ` · ditt snitt ${num(yours, 2)} mot marknad ${num(mkt, 2)} kr/kWh` : ""}).`;
-        };
-      });
-    } else {
-      sp.innerHTML = `<div class="note" style="grid-column:1/-1">Ingen daglig besparingshistorik ännu.</div>`;
-    }
-
-    // Glossary
-    const drawGloss = () => {
-      const wrap = document.getElementById("wd2glosschips");
-      wrap.innerHTML = GLOSSARY.map((g, i) =>
-        `<button class="icobtn ${i === glossaryIdx ? "primary" : ""}" data-gi="${i}">? ${esc(g.k)}</button>`
-      ).join("");
-      wrap.querySelectorAll("[data-gi]").forEach((b) => {
-        b.onclick = () => { glossaryIdx = Number(b.dataset.gi); drawGloss(); };
-      });
-      document.getElementById("wd2glossbox").innerHTML = `<b>${esc(GLOSSARY[glossaryIdx].k)}:</b> ${esc(GLOSSARY[glossaryIdx].t)}`;
-    };
-    drawGloss();
-  }
-
-  // ==================== TAB 4: APP ====================
-  async function renderApp() {
-    const main = document.getElementById("main");
-    const mobileUrl = new URL("../mobile", window.location.href).href.replace(/\/$/, "");
-    const activePort = window.location.port || (window.location.protocol === "https:" ? "443" : "8503");
-    main.innerHTML = `
-      <div class="card">
-        <h2>📱 EnergyWizard för Android</h2>
-        <div class="note" style="margin-top:4px">Följ husets elflöde i realtid, styr elbil, värmepump och spabad med automatisk växling mellan hemma-WiFi och 4G/5G.</div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
-          <a class="icobtn primary" href="${ANDROID_APK_URL}" target="_blank" rel="noopener">⬇️ Ladda ner senaste APK</a>
-          <a class="icobtn" href="${ANDROID_RELEASES_URL}" target="_blank" rel="noopener">Alla versioner på GitHub</a>
-          <a class="icobtn" href="../mobile/">🌐 Öppna mobilvyn i webbläsaren</a>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>🌐 Komma åt appen utanför hemma-WiFi</h2>
-        <div class="note" style="margin-top:6px">
-          På hemma-WiFi fungerar appen direkt. För att appen ska fungera även när du är borta (4G/5G) behöver du <b>öppna samma port som för webbdashboarden</b>:
-          <ul style="margin:8px 0 0 18px;padding:0">
-            <li><b>Port 8503</b> (webbdashboarden), eller <b>port 443 (HTTPS)</b> om du kör en reverse proxy framför port 8503.</li>
-            <li><b>Ingen separat port 8502 behövs</b> — appen går in på samma port under <code>/mobile</code> (just nu: <code>${esc(mobileUrl)}</code>, port <code>${esc(activePort)}</code>).</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="card" id="wd2paircard" hidden>
-        <h2>🔗 Para Android-app</h2>
-        <div class="note">Skapa en QR-kod och skanna med EnergyWizard-appen på telefonen.</div>
-        <div class="field-grid">
-          <label>Enhetsnamn<input id="wd2pname" type="text" maxlength="80" placeholder="Min Android"></label>
-          <label>Roll
-            <select id="wd2prole">
-              <option value="owner">Ägare</option>
-              <option value="family">Familj</option>
-              <option value="guest">Gäst</option>
-            </select>
-          </label>
-          <label>Extern adress (HTTPS)<input id="wd2premote" type="url" placeholder="https://din-adress.se/mobile"></label>
-          <label>Lokal adress (valfri)<input id="wd2plocal" type="url" placeholder="http://energywizard.local:8503/mobile"></label>
-          <div><button class="icobtn primary" id="wd2pbtn">Skapa QR-kod</button></div>
-        </div>
-        <div id="wd2presult" style="margin-top:14px"></div>
-        <div id="wd2plist" style="margin-top:14px"></div>
-      </div>
-    `;
-
+  async function renderKurvlabb() {
+    const main = $("main");
+    main.innerHTML = `<div class="placeholder">Laddar…</div>`;
+    let c, cons, cap, jour;
     try {
-      const tokens = (await api("api/tokens")).tokens || [];
-      const card = document.getElementById("wd2paircard");
-      card.hidden = false;
-      if (window.location.protocol === "https:") document.getElementById("wd2premote").value = mobileUrl;
-      else document.getElementById("wd2plocal").value = mobileUrl;
+      [c, cons, cap, jour] = await Promise.all([api("api/curves?day=" + klDay), ok(api("api/consumption")), ok(api("api/capacity-tariff")), ok(api("api/control-journal?back=0"))]);
+    } catch (e) { main.innerHTML = `<div class="placeholder">${E(e.message)}</div>`; return; }
+    if (currentPage !== "kurvlabb") return;
+    const hrs = c.hours || [];
+    const dayName = klDay === 0 ? "Idag" : klDay === -1 ? "Igår" : klDay === 1 ? "Imorgon" : c.date;
+    main.innerHTML = `
+      <div class="kl-head"><div><div style="font-size:1.25rem;font-weight:750">Kurvlabb</div><div class="note">Elpris, inomhustemperatur och styrningens börvärde i samma bild – så syns varför huset gör som det gör.</div></div>
+        <div class="kl-days">${[["‹", Math.max(-7, klDay - 1)], ["Igår", -1], ["Idag", 0], ["Imorgon", 1], ["›", Math.min(1, klDay + 1)]].map(([l, v]) => `<button data-d="${v}" class="${l.length > 1 && v === klDay ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      <div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">${Object.entries(KL).map(([k, [n, col]]) => `<button class="kl-tog ${klOn[k] ? "on" : ""}" data-k="${k}"><i style="background:${col}"></i>${n}</button>`).join("")}</div>
+        <div class="note" style="margin-bottom:4px">${E(dayName)} · ${E(c.date)}</div>
+        ${hrs.length ? `<div id="klchart" class="kl-chart"></div>` : `<div class="placeholder">Ingen data för den dagen.</div>`}</div>
+      <div class="kl-grid" id="klgrid"></div>`;
+    main.querySelectorAll(".kl-days button").forEach((b) => (b.onclick = () => { klDay = Number(b.dataset.d); renderKurvlabb(); }));
+    main.querySelectorAll(".kl-tog").forEach((b) => (b.onclick = () => { klOn[b.dataset.k] = !klOn[b.dataset.k]; renderKurvlabb(); }));
+    if (hrs.length && window.echarts) drawCurves(hrs);
+    $("klgrid").innerHTML = insightCard(hrs) + loadCard(cons) + strategyCard(cons, cap) + deviceTable(jour);
+  }
 
-      const renderList = (list) => {
-        const box = document.getElementById("wd2plist");
-        if (!list.length) { box.innerHTML = `<div class="note">Inga parade enheter än.</div>`; return; }
-        box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Parade enheter</div>` + list.map((t) =>
-          `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line)">
-            <div><b>${esc(t.name)}</b> <span class="note">${esc(t.role)} · ${esc(t.prefix)}…</span></div>
-            <button class="icobtn" data-rev="${esc(t.id)}">Återkalla</button>
-          </div>`
-        ).join("");
-        box.querySelectorAll("[data-rev]").forEach((b) => {
-          b.onclick = async () => {
-            try {
-              await api(`api/tokens/${encodeURIComponent(b.dataset.rev)}`, { method: "DELETE" });
-              toast("Enhetstoken återkallad");
-              renderList((await api("api/tokens")).tokens || []);
-            } catch (e) { toast("⚠️ " + e.message); }
-          };
-        });
-      };
-      renderList(tokens);
-
-      document.getElementById("wd2pbtn").onclick = async () => {
-        const name = document.getElementById("wd2pname").value.trim();
-        if (!name) { toast("⚠️ Ange ett enhetsnamn"); return; }
-        try {
-          const res = await api("api/tokens", { method: "POST", body: JSON.stringify({
-            name,
-            role: document.getElementById("wd2prole").value,
-            remote_url: document.getElementById("wd2premote").value.trim(),
-            local_url: document.getElementById("wd2plocal").value.trim(),
-          }) });
-          const box = document.getElementById("wd2presult");
-          box.innerHTML = `<div id="wd2pqr" style="display:inline-block;padding:12px;background:#fff;border-radius:12px"></div>
-            <div class="note" style="margin-top:8px"><b>Visas bara en gång</b> – skanna nu med Android-appen.</div>
-            <button class="icobtn" id="wd2pcopy" style="margin-top:8px">Kopiera parningslänk</button>`;
-          const svgDoc = new DOMParser().parseFromString(res.qr_svg, "image/svg+xml");
-          document.getElementById("wd2pqr").appendChild(document.importNode(svgDoc.documentElement, true));
-          document.getElementById("wd2pcopy").onclick = async () => {
-            try { await navigator.clipboard.writeText(res.pairing_uri); toast("Parningslänken kopierad"); }
-            catch (e) { toast("⚠️ Kunde inte kopiera"); }
-          };
-          renderList((await api("api/tokens")).tokens || []);
-        } catch (e) { toast("⚠️ " + e.message); }
-      };
-    } catch (e) {
-      // Icke-ägare: parningskortet förblir dolt
+  function drawCurves(hrs) {
+    const el = $("klchart");
+    const cs = getComputedStyle(document.documentElement);
+    const mut = cs.getPropertyValue("--mut").trim() || "#8e9bb5", line = "rgba(148,163,184,.16)";
+    const xs = hrs.map((h) => h.t.slice(11, 13) + ":00");
+    const ser = [];
+    if (klOn.price) ser.push({ name: "Elpris", type: "line", step: "end", yAxisIndex: 1, data: hrs.map((h) => h.price), symbol: "none", lineStyle: { color: KL.price[1], width: 2 }, areaStyle: { color: "rgba(251,191,36,.10)" } });
+    if (klOn.indoor) ser.push({ name: "Rumstemp", type: "line", smooth: true, data: hrs.map((h) => h.indoor), symbol: "none", lineStyle: { color: KL.indoor[1], width: 2.5 } });
+    if (klOn.target) ser.push({ name: "Börvärde", type: "line", step: "end", data: hrs.map((h) => h.target), symbol: "none", lineStyle: { color: KL.target[1], width: 2, type: "dashed" } });
+    if (klOn.outdoor) {
+      ser.push({ name: "Utetemp", type: "line", smooth: true, data: hrs.map((h) => h.outdoor), symbol: "none", lineStyle: { color: KL.outdoor[1], width: 2 } });
+      if (hrs.some((h) => h.outdoor_forecast != null && h.outdoor == null)) ser.push({ name: "Utetemp (prognos)", type: "line", smooth: true, data: hrs.map((h) => (h.outdoor == null ? h.outdoor_forecast : null)), symbol: "none", lineStyle: { color: KL.outdoor[1], width: 2, type: "dotted" } });
     }
+    if (klChart) klChart.dispose();
+    klChart = echarts.init(el, null, { renderer: "svg" });
+    klChart.setOption({
+      grid: { left: 40, right: 48, top: 14, bottom: 28 }, tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: xs, axisLabel: { color: mut, interval: 2 }, axisLine: { lineStyle: { color: line } } },
+      yAxis: [{ type: "value", name: "°C", scale: true, nameTextStyle: { color: mut }, axisLabel: { color: mut }, splitLine: { lineStyle: { color: line } } },
+              { type: "value", name: "kr/kWh", nameTextStyle: { color: mut }, axisLabel: { color: mut }, splitLine: { show: false } }],
+      series: ser,
+    });
+    new ResizeObserver(() => klChart && klChart.resize()).observe(el);
   }
 
-  // ==================== BOOT ====================
-  async function boot() {
-    applyTheme(localStorage.getItem("ew_wd2_theme") || "dark");
-    document.getElementById("themebtn").onclick = () => {
-      const next = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
-      applyTheme(next);
-    };
-    document.querySelectorAll(".tab-btn").forEach((b) => { b.onclick = () => setTab(b.dataset.tab); });
-    document.getElementById("logoutbtn").onclick = async () => {
-      await fetch("../api/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
-      showLogin();
-    };
-    document.getElementById("loginform").onsubmit = async (e) => {
-      e.preventDefault();
-      document.getElementById("loginerr").textContent = "";
-      try {
-        await api("api/login", { method: "POST", body: JSON.stringify({
-          user: document.getElementById("user").value.trim(),
-          password: document.getElementById("pw").value,
-        }) });
-        await startApp();
-      } catch (err) {
-        document.getElementById("loginerr").textContent = err.message || "Inloggning misslyckades";
-      }
-    };
-    await startApp();
-  }
-
-  async function startApp() {
-    try {
-      await api("api/me");
-      showShell();
-      await renderTab();
-      clearInterval(refreshTimer);
-      refreshTimer = setInterval(() => {
-        if (!document.hidden && (activeTab === "oversikt" || activeTab === "flode")) renderTab();
-      }, 30000);
-    } catch (e) {
-      showLogin();
+  function insightCard(hrs) {
+    const out = [];
+    const pr = hrs.filter((h) => h.price != null);
+    if (pr.length) {
+      const cheap = pr.reduce((a, b) => (b.price < a.price ? b : a)), dear = pr.reduce((a, b) => (b.price > a.price ? b : a));
+      out.push(`<div class="kl-ins">Billigaste timmen ${E(cheap.t.slice(11, 16))} (${N(cheap.price, 2)} kr/kWh), dyraste ${E(dear.t.slice(11, 16))} (${N(dear.price, 2)} kr/kWh).</div>`);
     }
+    const ep = hrs.filter((h) => h.elpatron_pct != null && h.elpatron_pct > 0).length;
+    const hasPump = hrs.some((h) => h.compressor != null);
+    if (hasPump) out.push(`<div class="kl-ins ${ep ? "warn" : "good"}">${ep ? "Elpatron/tillsatsvärme var på under " + ep + " timmar." : "Ingen tillsatsvärme (elpatron) användes."}</div>`);
+    const ind = hrs.filter((h) => h.indoor != null), tg = hrs.filter((h) => h.indoor != null && h.target != null);
+    if (tg.length) {
+      const dev = Math.max(...tg.map((h) => Math.abs(h.indoor - h.target)));
+      out.push(`<div class="kl-ins ${dev > 1.5 ? "warn" : "good"}">Störst avvikelse från börvärdet: ${N(dev, 1)} °C.${dev <= 1.5 ? " Komforten hölls." : ""}</div>`);
+    } else if (ind.length) out.push(`<div class="kl-ins">Rumstemp ${N(Math.min(...ind.map((h) => h.indoor)), 1)}–${N(Math.max(...ind.map((h) => h.indoor)), 1)} °C.</div>`);
+    const run = hrs.filter((h) => h.compressor != null);
+    if (run.length) out.push(`<div class="kl-ins">Kompressorn gick ungefär ${N(run.reduce((a, h) => a + h.compressor, 0), 0)} av ${run.length} timmar.</div>`);
+    return `<div class="card"><h2>Insikter</h2>${out.join("") || '<div class="note">Inget att visa för dagen än.</div>'}</div>`;
   }
 
-  boot();
+  function loadCard(cons) {
+    const b = cons && cons.ok && cons.breakdown;
+    if (!b) return `<div class="card"><h2>Vad drar effekt just nu?</h2><div class="note">Ingen uppdelning tillgänglig.</div></div>`;
+    const rows = [["Värmepump", b.pump_w], ["Elbil", b.ev_w], ["Spabad", b.spa_w], ["Övrigt i huset", b.unexplained_w]].filter((r) => r[1] != null);
+    const tot = Math.max(1, b.total_w || rows.reduce((a, r) => a + Math.max(0, r[1]), 0));
+    return `<div class="card"><h2>Vad drar effekt just nu?</h2>${rows.map((r) => `<div class="kl-row"><span>${r[0]}</span><b>${N(Math.max(0, r[1]) / 1000, 1)} kW <span class="note">(${N(Math.max(0, r[1]) / tot * 100, 0)} %)</span></b></div>`).join("")}<div class="kl-row"><span>Totalt</span><b>${N(tot / 1000, 1)} kW</b></div></div>`;
+  }
+
+  function strategyCard(cons, cap) {
+    const fuse = cons && cons.ok ? cons.fuse_size_a : null;
+    const ph = cons && cons.ok ? [["L1", cons.avg_w_l1], ["L2", cons.avg_w_l2], ["L3", cons.avg_w_l3]] : [];
+    const phases = fuse ? ph.filter((p) => p[1] != null).map((p) => `<div class="kl-phase"><div class="t"><span>${p[0]}</span><span>${N(p[1], 0)} A / ${N(fuse, 0)} A</span></div><div class="w2-bar"><i style="width:${Math.min(100, p[1] / fuse * 100)}%;${p[1] / fuse > 0.85 ? "background:var(--warn)" : ""}"></i></div></div>`).join("") : "";
+    const guard = cons && cons.ok ? `<div class="kl-row"><span>Effektvakt</span><b>${cons.peak_shaving_active ? "Stryper just nu" : "Inte aktiv"}</b></div>` : "";
+    let tariff = "";
+    if (cap && cap.ok) {
+      const top = (cap.status && cap.status.top_days) || [];
+      tariff = `<div class="kl-row"><span>Effektavgift</span><b>${cap.enabled ? "På" : "Av"}</b></div>` +
+        (cap.target_kw != null ? `<div class="kl-row"><span>Mål för effekttopp</span><b>${N(cap.target_kw, 1)} kW</b></div>` : "") +
+        (top.length ? `<div class="kl-row"><span>Månadens högsta timmar</span><b>${top.map((t) => N(t[1], 1)).join(" · ")} kW</b></div>` : "");
+    }
+    return `<div class="card"><h2>Strategi och effekttak</h2>${guard}${tariff}${phases}<div class="note" style="margin-top:10px">Ordning vid effektbrist: spabad, elbilar och batteri stryps först; värmepumpen skyddas. Inställningar finns under Inställningar.</div></div>`;
+  }
+
+  function deviceTable(jour) {
+    const devs = (jour && jour.devices) || [];
+    return `<div class="card"><h2>Enheter idag</h2>${devs.length ? devs.map((x) => {
+      const cls = x.pct == null ? "na" : x.pct >= 95 ? "ok" : x.pct >= 80 ? "warn" : "bad";
+      return `<div class="kl-row"><span>${E(x.device)}</span><span class="pill ${cls}">${x.pct == null ? "Ingen styrning" : (x.pct >= 95 ? "Följer " : "Avviker ") + x.pct + " %"}</span></div>`;
+    }).join("") : '<div class="note">Ingen styrning loggad ännu idag.</div>'}</div>`;
+  }
+
+  // klick utanför stänger sheet; hashchange fungerar via classic handler -> openPage
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 })();
