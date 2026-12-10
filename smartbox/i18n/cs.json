@@ -685,9 +685,10 @@
   "Inga bilar hittades": "Nebyla nalezena žádná auta",
   "Inga bilar hittades.": "Nebyla nalezena žádná auta.",
   "Bilar i house_config.yaml": "Auta v souboru house_config.yaml",
+  "Dina bilar": "Vaše auta",
   "Bilar hittade i Home Assistant": "Auta nalezená v Home Assistantu",
   "Visa bilarna från den sparade skanningen": "Zobrazit auta z uloženého skenování",
-  "Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Bilar i house_config.yaml överst.": "Toto Home Assistant ukázal při skenování. Co platí nyní, je uvedeno nahoře v části Auta v house_config.yaml.",
+  "Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Dina bilar.": "Toto Home Assistant ukázal při skenování. Co platí nyní, je uvedeno v části Vaše auta.",
   "Bilar i senaste skanningen": "Auta v posledním skenování",
   "Sparat skanningsresultat": "Uložené výsledky vyhledávání",
   "Ny skanning": "Nové vyhledávání",
@@ -3643,5 +3644,8 @@
   "Servern svarar inte just nu. Det är inte ett inloggningsfel – kontrollera att EnergyWizard kör och att du är på rätt nätverk, och försök igen.": "Server právě neodpovídá. Nejde o problém s přihlášením – zkontrolujte, zda EnergyWizard běží a zda jste na správné síti, a zkuste to znovu.",
   "visar senast kända data": "zobrazují se poslední známá data",
   "Data kan vara gammal.": "Data mohou být zastaralá.",
-  "Tomt eller admin = ägare": "Prázdné nebo admin = vlastník"
+  "Tomt eller admin = ägare": "Prázdné nebo admin = vlastník",
+  "Utrustning": "Vybavení",
+  "Elpris och batteri": "Cena elektřiny a baterie",
+  "Status": "Stav"
 }

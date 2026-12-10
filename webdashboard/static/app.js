@@ -2880,7 +2880,18 @@ async function renderVarmepump() {
 async function renderSystem() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
-  await loadUpdates(false);
+  try { await loadUpdates(false); }
+  catch (e) {
+    if (currentPage === "system" && main.isConnected) {
+      main.innerHTML = `<div class="placeholder">${esc(e.message || "")}</div>`;
+    }
+  }
+  // #774: planer, varmvatten och smarta kontakter är status, inte inställningar.
+  if (currentPage !== "system") return;
+  const root = document.getElementById("main");
+  if (!root || document.getElementById("snapshotstatuscard")) return;
+  root.insertAdjacentHTML("beforeend", houseStatusCardsHtml());
+  mountHouseStatus();
 }
 
 // Installationer: siffrorna överst, sedan ett kort per användare (anonymt, ditt hus först), totalen hopfälld längst ner.
@@ -3275,79 +3286,28 @@ async function mountPairAndroid() {
   };
 }
 
-async function renderInstallningar() {
-  const main = document.getElementById("main");
-  main.innerHTML = `
-    <div class="card" style="margin-bottom:16px">
-      <h2>🚗 <span>Bilar i house_config.yaml</span></h2>
-      <div id="configuredCars" class="note" aria-live="polite">Laddar…</div>
-    </div>
-    <div class="card" style="margin-bottom:16px">
-      <div style="font-size:1.1rem;font-weight:700">⚙️ Entitetsväljare</div>
-      <div class="note" style="margin-top:4px">Skannar ditt Home Assistant efter värmepump, bilar, solceller, batteri, spa och laddare. Kryssa i det som stämmer och tryck <b>Spara och starta</b>.</div>
-      <button class="icobtn" id="scanbtn" style="margin-top:10px">Skanna mitt Home Assistant</button>
-    </div>
+// #774 punkt 8: Inställningar är fyra grupper. Statuskorten ritas på System.
+const SETTINGS_GROUPS = [
+  { id: "utrustning", name: "Utrustning" },
+  { id: "elpris", name: "Elpris och batteri" },
+  { id: "styrning", name: "Styrning" },
+  { id: "appen", name: "Appen" },
+];
 
-    <div class="card" style="margin-bottom:16px" id="paircard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">📱 Para Android-app</div>
-      <div class="note" style="margin-top:4px">Skapa en QR-kod och skanna den med EnergyWizard-appen på Android-telefonen. Telefonen får en egen enhetstoken som du kan återkalla här när som helst.</div>
-      <div style="display:grid;gap:10px;margin-top:12px;max-width:520px">
-        <label>Enhetsnamn
-          <input id="pairname" type="text" maxlength="80" placeholder="Min Android"></label>
-        <label>Roll
-          <select id="pairrole">
-            <option value="owner">Ägare</option>
-            <option value="family">Familj</option>
-            <option value="guest">Gäst</option>
-          </select></label>
-        <label>Extern adress (HTTPS)
-          <input id="pairremote" type="url"></label>
-        <label>Lokal adress (valfri)
-          <input id="pairlocal" type="url" placeholder="http://energywizard.local:8502"></label>
-        <div><button class="icobtn" id="pairbtn">Skapa QR-kod</button></div>
-      </div>
-      <div id="pairresult" style="margin-top:14px"></div>
-      <div id="pairlist" style="margin-top:14px"></div>
-    </div>
-    <div class="card" style="margin-bottom:16px" id="mqttcard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">📡 Home Assistant via MQTT</div>
-      <div class="note" style="margin-top:4px;line-height:1.5"><span>Med MQTT blir EnergyWizard en riktig enhet i Home Assistant: sensorerna behåller sina namn, går att redigera och finns kvar när HA startar om, och du kan slå på/av skuggläget och den automatiska exportstyrningen från HA.</span>
-        <span>Använd samma broker som Home Assistant (oftast Mosquitto-tillägget).</span> <span>Tomt = av, sensorerna skickas då som förut.</span></div>
-      <div id="mqttbody" style="margin-top:10px"></div>
-    </div>
-    <div class="card" style="margin-bottom:16px" id="shadowcard">
-      <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
-        <div style="font-size:1.1rem;font-weight:700">🕶️ Skuggläge</div>
-        <div class="note" style="margin-top:4px;line-height:1.5">${esc(I18N.tr("Skuggläge låter dig prova planeringen utan enhetskommandon. Separat godkända lokala styrundantag visas nedan."))}</div></div>
-        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="shadowtoggle"><span class="slider"></span></label></div>
-      <div id="shadowlist" style="margin-top:10px"></div>
-    </div>
-    <div class="card" style="margin-bottom:16px" id="signcard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">± Effektgivarnas tecken</div>
-      <div class="note" style="margin-top:4px">EnergyWizard räknar nätet som <b>+ när du köper</b> och <b>− när du säljer</b>, och batteriet som <b>+ när det laddar</b>. Visar Översikt tvärtom (t.ex. "Köper" när du säljer): vänd tecknet här. Gäller direkt.</div>
-      <div id="signbody" style="margin-top:8px"></div>
-    </div>
-    <div class="card" style="margin-bottom:16px" id="phonecard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">📱 Aviseringar till</div>
-      <div class="note" style="margin-top:4px">Vilken telefon, notify-tjänst eller vilket skript i Home Assistant som får EnergyWizards aviseringar.</div>
-      <div id="phonebody" style="margin-top:10px"></div>
-    </div>
-    <div class="card" style="margin-bottom:16px" id="notifycard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">🔔 Notiser</div>
-      <div class="note" style="margin-top:4px">Välj vilka notiser du vill få. Allt går att stänga av.</div>
-      <div id="notifybody" style="margin-top:10px"></div>
-    </div>
-    <div class="card" style="margin-bottom:16px" id="supportcard">
-      <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
-        <div style="font-size:1.1rem;font-weight:700">🩺 Felsökningsutdrag vid fel</div>
-        <div class="note" style="margin-top:4px;line-height:1.5"><span>När något går fel skickas ett</span> <b>sanerat</b> <span>utdrag (senaste felloggrader utan entiteter/IP) till utvecklaren tillsammans med felrapporten, så att auto-ärenden på GitHub blir begripliga. På som standard. Stäng av om du inte vill skicka mer än felklass + var i koden.</span></div></div>
-        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supporttoggle"><span class="slider"></span></label></div>
-      <div class="togglerow" style="align-items:flex-start;gap:14px;margin-top:14px"><div>
-        <div style="font-size:1.1rem;font-weight:700">Kräv mitt godkännande</div>
-        <div class="note" style="margin-top:4px;line-height:1.5">När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.</div></div>
-        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supportapproval"><span class="slider"></span></label></div>
-      <div id="supportreq"></div>
-    </div>
+function settingsNavHtml(groups) {
+  return `<nav class="setnav" aria-label="Inställningar">` + (groups || []).map((g) =>
+    `<button type="button" class="setnavbtn" data-set="${esc(g.id)}">${esc(g.name)}</button>`
+  ).join("") + `</nav>`;
+}
+
+function settingsGroupHtml(id, inner) {
+  const g = SETTINGS_GROUPS.find((x) => x.id === id);
+  if (!g) throw new Error(id);
+  return `<section class="setgroup" id="set-${g.id}"><h2 class="sethead">${esc(g.name)}</h2>${inner}</section>`;
+}
+
+function houseStatusCardsHtml() {
+  return `<section class="setgroup" id="set-status"><h2 class="sethead">Status</h2>
     <div class="card" style="margin-bottom:16px" id="snapshotstatuscard">
       <h2>Planernas ögonblicksbilder</h2>
       <div id="snapshotstatusbody" class="note">Laddar…</div>
@@ -3368,11 +3328,97 @@ async function renderInstallningar() {
       <div id="smartplugstatusbody" class="note">Laddar…</div>
       <button class="icobtn" id="smartplugstatusrefresh" style="margin-top:8px">Uppdatera status</button>
     </div>
+  </section>`;
+}
+
+function mountHouseStatus() {
+  mountSnapshotStatus();
+  const snap = document.getElementById("snapshotstatusrefresh");
+  if (snap) snap.onclick = mountSnapshotStatus;
+  mountHotWaterStatus();
+  const hw = document.getElementById("hotwaterstatusrefresh");
+  if (hw) hw.onclick = mountHotWaterStatus;
+  mountHotWaterControl();
+  const hwc = document.getElementById("hotwatercontrolrefresh");
+  if (hwc) hwc.onclick = mountHotWaterControl;
+  mountSmartPlugStatus();
+  const plugs = document.getElementById("smartplugstatusrefresh");
+  if (plugs) plugs.onclick = mountSmartPlugStatus;
+}
+
+function wireSettingsNav() {
+  const main = document.getElementById("main");
+  const nav = main && main.querySelector(".setnav");
+  if (!main || !nav) return;
+  const buttons = [...nav.querySelectorAll("[data-set]")];
+  const groups = buttons.map((b) => document.getElementById("set-" + b.dataset.set)).filter(Boolean);
+  const mark = () => {
+    if (!nav.isConnected) {
+      main.removeEventListener("scroll", mark);
+      if (main._setnav === mark) main._setnav = null;
+      return;
+    }
+    const line = main.getBoundingClientRect().top + 72;
+    let current = buttons[0] ? buttons[0].dataset.set : "";
+    for (const g of groups) {
+      if (g.getBoundingClientRect().top <= line) current = g.id.slice(4);
+    }
+    buttons.forEach((b) => {
+      const on = b.dataset.set === current;
+      b.classList.toggle("on", on);
+      if (on) b.setAttribute("aria-current", "true");
+      else b.removeAttribute("aria-current");
+    });
+  };
+  buttons.forEach((b) => {
+    b.onclick = () => {
+      const el = document.getElementById("set-" + b.dataset.set);
+      if (el) el.scrollIntoView({ block: "start" });
+      mark();
+    };
+  });
+  if (main._setnav) main.removeEventListener("scroll", main._setnav);
+  main._setnav = mark;
+  main.addEventListener("scroll", mark, { passive: true });
+  mark();
+}
+
+async function renderInstallningar() {
+  const main = document.getElementById("main");
+  main.innerHTML = settingsNavHtml(SETTINGS_GROUPS) + settingsGroupHtml("utrustning", `
+    <div class="card" style="margin-bottom:16px">
+      <h2>🚗 <span>Dina bilar</span></h2>
+      <div id="configuredCars" class="note" aria-live="polite">Laddar…</div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:1.1rem;font-weight:700">⚙️ Entitetsväljare</div>
+      <div class="note" style="margin-top:4px">Skannar ditt Home Assistant efter värmepump, bilar, solceller, batteri, spa och laddare. Kryssa i det som stämmer och tryck <b>Spara och starta</b>.</div>
+      <button class="icobtn" id="scanbtn" style="margin-top:10px">Skanna mitt Home Assistant</button>
+    </div>
+
+    <div id="discoverResults"></div>
+    <div class="card" style="margin-bottom:16px" id="signcard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">± Effektgivarnas tecken</div>
+      <div class="note" style="margin-top:4px">EnergyWizard räknar nätet som <b>+ när du köper</b> och <b>− när du säljer</b>, och batteriet som <b>+ när det laddar</b>. Visar Översikt tvärtom (t.ex. "Köper" när du säljer): vänd tecknet här. Gäller direkt.</div>
+      <div id="signbody" style="margin-top:8px"></div>
+    </div>
     <div class="card" style="margin-bottom:16px" id="sensorcard" hidden>
       <div style="font-size:1.1rem;font-weight:700">🏠 Givare inne och ute</div>
       <div class="note" style="margin-top:4px">Välj vilka temperaturgivare som visar husets innetemperatur (medianen används när du har tre eller fler) och vilken som sitter ute. Förslagen är markerade ⭐.</div>
       <div id="sensorbody" style="margin-top:10px"></div>
     </div>
+    <div class="card" style="margin-bottom:16px" id="hacard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">🏠 Home Assistant</div>
+      <div class="note" style="margin-top:4px" id="hainfo"></div>
+      <button class="icobtn" id="habtn" style="margin-top:10px">Ändra anslutning</button>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:1.1rem;font-weight:700">📡 Sök Modbus-värmepump på nätverket</div>
+      <div class="note" style="margin-top:4px">Om din värmepump inte syns i Home Assistant alls (pratar direkt Modbus) kan den här knappen leta upp den på ditt lokala nätverk istället. Kan ta upp till en minut - söker bara, ändrar inget.</div>
+      <button class="icobtn" id="scanmodbusbtn" style="margin-top:10px">Sök Modbus-värmepump på nätverket</button>
+    </div>
+    <div id="modbusScanResults"></div>
+  `) + settingsGroupHtml("elpris", `
     <div class="card" style="margin-bottom:16px" id="pricecard" hidden>
       <div style="font-size:1.1rem;font-weight:700">💶 Elpris och avgifter</div>
       <div class="note" style="margin-top:4px">Gör spotpriset till din verkliga kostnad. Nätavgift, energiskatt och påslag står på elräkningen.</div>
@@ -3410,6 +3456,63 @@ async function renderInstallningar() {
         <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" role="switch" id="batpowernight"> Prova automatiskt kl <input type="text" id="batpowertime" size="5" style="width:4.5em"></label></div>
       <div class="note" style="margin-top:8px" id="batpowernote"></div>
     </div>
+  `) + settingsGroupHtml("styrning", `
+    <div class="card" style="margin-bottom:16px" id="shadowcard">
+      <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
+        <div style="font-size:1.1rem;font-weight:700">🕶️ Skuggläge</div>
+        <div class="note" style="margin-top:4px;line-height:1.5">${esc(I18N.tr("Skuggläge låter dig prova planeringen utan enhetskommandon. Separat godkända lokala styrundantag visas nedan."))}</div></div>
+        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="shadowtoggle"><span class="slider"></span></label></div>
+      <div id="shadowlist" style="margin-top:10px"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px" id="mqttcard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">📡 Home Assistant via MQTT</div>
+      <div class="note" style="margin-top:4px;line-height:1.5"><span>Med MQTT blir EnergyWizard en riktig enhet i Home Assistant: sensorerna behåller sina namn, går att redigera och finns kvar när HA startar om, och du kan slå på/av skuggläget och den automatiska exportstyrningen från HA.</span>
+        <span>Använd samma broker som Home Assistant (oftast Mosquitto-tillägget).</span> <span>Tomt = av, sensorerna skickas då som förut.</span></div>
+      <div id="mqttbody" style="margin-top:10px"></div>
+    </div>
+  `) + settingsGroupHtml("appen", `
+    <div class="card" style="margin-bottom:16px" id="paircard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">📱 Para Android-app</div>
+      <div class="note" style="margin-top:4px">Skapa en QR-kod och skanna den med EnergyWizard-appen på Android-telefonen. Telefonen får en egen enhetstoken som du kan återkalla här när som helst.</div>
+      <div style="display:grid;gap:10px;margin-top:12px;max-width:520px">
+        <label>Enhetsnamn
+          <input id="pairname" type="text" maxlength="80" placeholder="Min Android"></label>
+        <label>Roll
+          <select id="pairrole">
+            <option value="owner">Ägare</option>
+            <option value="family">Familj</option>
+            <option value="guest">Gäst</option>
+          </select></label>
+        <label>Extern adress (HTTPS)
+          <input id="pairremote" type="url"></label>
+        <label>Lokal adress (valfri)
+          <input id="pairlocal" type="url" placeholder="http://energywizard.local:8502"></label>
+        <div><button class="icobtn" id="pairbtn">Skapa QR-kod</button></div>
+      </div>
+      <div id="pairresult" style="margin-top:14px"></div>
+      <div id="pairlist" style="margin-top:14px"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px" id="phonecard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">📱 Aviseringar till</div>
+      <div class="note" style="margin-top:4px">Vilken telefon, notify-tjänst eller vilket skript i Home Assistant som får EnergyWizards aviseringar.</div>
+      <div id="phonebody" style="margin-top:10px"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px" id="notifycard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">🔔 Notiser</div>
+      <div class="note" style="margin-top:4px">Välj vilka notiser du vill få. Allt går att stänga av.</div>
+      <div id="notifybody" style="margin-top:10px"></div>
+    </div>
+    <div class="card" style="margin-bottom:16px" id="supportcard">
+      <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
+        <div style="font-size:1.1rem;font-weight:700">🩺 Felsökningsutdrag vid fel</div>
+        <div class="note" style="margin-top:4px;line-height:1.5"><span>När något går fel skickas ett</span> <b>sanerat</b> <span>utdrag (senaste felloggrader utan entiteter/IP) till utvecklaren tillsammans med felrapporten, så att auto-ärenden på GitHub blir begripliga. På som standard. Stäng av om du inte vill skicka mer än felklass + var i koden.</span></div></div>
+        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supporttoggle"><span class="slider"></span></label></div>
+      <div class="togglerow" style="align-items:flex-start;gap:14px;margin-top:14px"><div>
+        <div style="font-size:1.1rem;font-weight:700">Kräv mitt godkännande</div>
+        <div class="note" style="margin-top:4px;line-height:1.5">När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.</div></div>
+        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supportapproval"><span class="slider"></span></label></div>
+      <div id="supportreq"></div>
+    </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
       <div class="note" style="margin-top:4px">Gäller hela installationen och alla enheter som inte valt eget språk.</div>
@@ -3425,18 +3528,8 @@ async function renderInstallningar() {
         <a class="icobtn" href="${SPONSOR_URL}" target="_blank" rel="noopener">Sponsra på GitHub</a>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sponsornotice"> Påminn mig en gång i månaden</label></div>
     </div>
-    <div class="card" style="margin-bottom:16px" id="hacard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">🏠 Home Assistant</div>
-      <div class="note" style="margin-top:4px" id="hainfo"></div>
-      <button class="icobtn" id="habtn" style="margin-top:10px">Ändra anslutning</button>
-    </div>
-    <div class="card" style="margin-bottom:16px">
-      <div style="font-size:1.1rem;font-weight:700">📡 Sök Modbus-värmepump på nätverket</div>
-      <div class="note" style="margin-top:4px">Om din värmepump inte syns i Home Assistant alls (pratar direkt Modbus) kan den här knappen leta upp den på ditt lokala nätverk istället. Kan ta upp till en minut - söker bara, ändrar inget.</div>
-      <button class="icobtn" id="scanmodbusbtn" style="margin-top:10px">Sök Modbus-värmepump på nätverket</button>
-    </div>
-    <div id="modbusScanResults"></div>
-    <div id="discoverResults"></div>`;
+  `);
+  wireSettingsNav();
   mountConfiguredCars();
   mountPairAndroid();
   document.getElementById("scanbtn").onclick = runDiscovery;
@@ -3461,14 +3554,6 @@ async function renderInstallningar() {
   mountSupportDiag();
   mountShadow();
   mountMqtt();
-  mountSnapshotStatus();
-  document.getElementById("snapshotstatusrefresh").onclick = mountSnapshotStatus;
-  mountHotWaterStatus();
-  document.getElementById("hotwaterstatusrefresh").onclick = mountHotWaterStatus;
-  mountHotWaterControl();
-  document.getElementById("hotwatercontrolrefresh").onclick = mountHotWaterControl;
-  mountSmartPlugStatus();
-  document.getElementById("smartplugstatusrefresh").onclick = mountSmartPlugStatus;
   if (window.I18N && I18N.lang !== "sv") {
     const mb = document.getElementById("missingbtn");
     mb.hidden = false; mb.onclick = () => I18N.downloadMissing();
@@ -3611,9 +3696,9 @@ async function runDiscovery(ev, cached) {
     <div class="note"><span>${cached ? "Sparat skanningsresultat" : "Ny skanning"}</span>${scannedAt ? ` · ${esc(scannedAt)}` : ""}. <span>EnergyWizard använder bilarnas givare från house_config.yaml.</span></div>
     <button type="button" class="icobtn" id="rescanbtn" style="margin-top:8px">Skanna mitt Home Assistant</button>`;
   // #604: ett sparat skanningsresultat kan vara gammalt (givare från första skanningen) och såg ut som bilarnas aktuella
-  // inställning. Bilarna som gäller står i rutan "Bilar i house_config.yaml" överst; den sparade skanningen fälls ihop.
+  // inställning. Bilarna som gäller står under Dina bilar; den sparade skanningen fälls ihop.
   if (cached && d.cars.length) html += `<details style="margin-top:10px"><summary>Visa bilarna från den sparade skanningen</summary>
-    <div class="note">Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Bilar i house_config.yaml överst.</div>`;
+    <div class="note">Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Dina bilar.</div>`;
   d.cars.forEach((c, i) => {
     html += `<div class="note" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
       <label><input type="checkbox" class="car-pick" data-i="${i}" checked> <b data-noi18n>${esc(c.device_name)}</b></label> ${driverTag(c)}<br>
