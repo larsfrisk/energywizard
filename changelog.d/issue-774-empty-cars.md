@@ -1,0 +1,1 @@
+- Mobilappen (`ewapp`): tomt tillstånd på Bil-fliken visar nu tydligt nästa steg (*Gå till Hem* eller *Försök igen* vid fel) i stället för en återvändsgränd (#774).
