@@ -846,6 +846,13 @@ function hotwaterSheet() {
   $("#sheet").onclick = async (e) => { const b = e.target.closest("[data-x]"); if (!b) { if (e.target.id === "sheet") closeSheet(); return; } closeSheet(); if (b.dataset.x === "no") return;
     buzz(); try { const r = await api("home/hotwater", { value: "on", minutes: +b.dataset.x || null }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } };
 }
+function awaySheet() {
+  sheet(`<h3>Sätt huset i Borta-läge?</h3><div class="note">Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Du kan alltid byta tillbaka till Hemma.</div>
+    <button class="mini" data-x="yes" style="width:100%;margin-top:10px">Sätt i Borta-läge</button>
+    <button class="mini" data-x="no" style="width:100%;margin-top:8px">Avbryt</button>`);
+  $("#sheet").onclick = async (e) => { const b = e.target.closest("[data-x]"); if (!b) { if (e.target.id === "sheet") closeSheet(); return; } closeSheet(); if (b.dataset.x === "no") return;
+    buzz(); try { const r = await api("home/away", { value: "away" }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } };
+}
 function tripSheet(key) {                              // Resplan: engångsmål idag/imorgon (trip_plan.py)
   const c = S.cars.find((x) => x.key === key); if (!c) return;
   const t = c.trip, at = t ? new Date(t.at) : null;
@@ -1176,6 +1183,7 @@ document.addEventListener("click", async (e) => {
   if (a === "cardata") return carDataSheet(c);
   if (a === "battery") return batterySheet();
   if (a === "home" && b.dataset.k === "hotwater" && v === "on") return hotwaterSheet();     // #397: välj hur länge
+  if (a === "home" && b.dataset.k === "away" && v === "away" && !(H && H.away)) return awaySheet();
   if (a === "home") { buzz(); try { const r = await api("home/" + b.dataset.k, { value: v }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } return; }
   if (a === "spabath") { spaBathSheet(); return; }
   if (a === "sendlog") {                    // #559: den sanerade loggen till utvecklarna, och en referens att skriva i ärendet
@@ -1215,7 +1223,13 @@ document.addEventListener("click", async (e) => {
   if (a === "ser") { const [ck, ix] = v.split(":"); const h = hiddenSer(ck), n = +ix; LS.set("ew_hide_" + ck, (h.includes(n) ? h.filter((x) => x !== n) : [...h, n]).join(",")); render(); return; }
   if (a === "schclock") { schClockSheet(+b.dataset.d); return; }
   if (a === "climclock") { climClockSheet(+b.dataset.d, +b.dataset.k); return; }
-  if (a === "climall") { const x = CLIM && CLIM[schCar]; if (!x) return; buzz(8); x.week = x.week.map(() => JSON.parse(JSON.stringify(x.week[0]))); render(); return climSave(); }
+  if (a === "climall") { const x = CLIM && CLIM[schCar]; if (!x) return;
+    sheet(`<h3>Kopiera måndagens schema?</h3><div class="note">Måndagens värmetider kommer att skriva över alla dagar i veckan.</div>
+      <button class="mini" data-x="yes" style="width:100%;margin-top:10px">Kopiera till alla dagar</button>
+      <button class="mini" data-x="no" style="width:100%;margin-top:8px">Avbryt</button>`);
+    $("#sheet").onclick = (e) => { const bt = e.target.closest("[data-x]"); if (!bt) { if (e.target.id === "sheet") closeSheet(); return; } closeSheet(); if (bt.dataset.x === "no") return;
+      buzz(8); x.week = x.week.map(() => JSON.parse(JSON.stringify(x.week[0]))); render(); climSave(); };
+    return; }
   if (a === "clim") { const x = CLIM && CLIM[schCar]; if (!x) return; const f = b.dataset.f; buzz(8); if (f === "en") { const sl = x.week[+b.dataset.d][+b.dataset.k]; sl.enabled = !sl.enabled; } else if (f === "t+") x.temp = Math.min(28, Math.round((Number(x.temp) + 1) * 10) / 10); else if (f === "t-") x.temp = Math.max(15, Math.round((Number(x.temp) - 1) * 10) / 10); else if (f === "h+") x.hold_min = Math.min(360, (Number(x.hold_min) || 0) + 15); else if (f === "h-") x.hold_min = Math.max(0, (Number(x.hold_min) || 0) - 15); render(); return climSave(); }
   if (a === "lights") { buzz(25); try { const r = await api("lights", { action: v }); toast(r.msg); LJ = await api("lights"); render(); } catch (er) { toast(er.message); } return; }
   if (a === "viewas") { VIEWAS = v; LS.set("ew_viewas", v); grAt = 0; closeSheet(); loadGreeting(); return; }

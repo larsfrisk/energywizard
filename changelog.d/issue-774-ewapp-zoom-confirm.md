@@ -1,0 +1,1 @@
+- Mobilappen (`ewapp`): tillåt zoom i webbläsaren/appen och visa bekräftelse innan huset sätts i Borta-läge eller innan måndagens förvärmningsschema skriver över hela veckan (#774).

@@ -3647,5 +3647,11 @@
   "Tomt eller admin = ägare": "Prázdné nebo admin = vlastník",
   "Utrustning": "Vybavení",
   "Elpris och batteri": "Cena elektřiny a baterie",
-  "Status": "Stav"
+  "Status": "Stav",
+  "Sätt huset i Borta-läge?": "Přepnout dům do režimu Pryč?",
+  "Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Du kan alltid byta tillbaka till Hemma.": "Režim Pryč chrání dům před mrazem na 15 °C, vypne teplou vodu a nechá vířivku vychladnout. Kdykoli se můžete vrátit do režimu Doma.",
+  "Sätt i Borta-läge": "Přepnout do režimu Pryč",
+  "Kopiera måndagens schema?": "Zkopírovat pondělní plán?",
+  "Måndagens värmetider kommer att skriva över alla dagar i veckan.": "Pondělní časy vytápění přepíší všechny dny v týdnu.",
+  "Kopiera till alla dagar": "Zkopírovat na všechny dny"
 }
