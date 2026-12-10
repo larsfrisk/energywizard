@@ -3675,5 +3675,9 @@
   "Kunde inte hämta bilar.": "Nepodařilo se načíst auta.",
   "Inga bilar tillagda": "Žádná auta nejsou přidána",
   "Lägg till en bil i webbens inställningar (Utrustning → Entitetsväljare) om du vill styra elbilsladdning.": "Chcete-li ovládat nabíjení elektromobilu, přidejte auto v nastavení webu (Vybavení → Výběr entit).",
-  "Gå till Hem": "Přejít na Domů"
+  "Gå till Hem": "Přejít na Domů",
+  "Sparat på tajmning": "Ušetřeno časováním",
+  "Elpatron merkostnad": "Příplatek za patronu",
+  "Nettobesparing": "Čistá úspora",
+  "Elpatron merkostnad är extra el jämfört med kompressorns COP och dras av i nettobesparingen.": "Příplatek za patronu je elektřina navíc oproti COP kompresoru a odečítá se od čisté úspory."
 }

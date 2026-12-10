@@ -75,3 +75,33 @@ def test_perioderna_idag_raknas_inte_och_30_dagar_innan():
 def test_tom_historik_ger_streck():
     s = summarize({}, "2026-12-08")
     assert s["week"]["paid_avg"] is None and s["week"]["in_band_pct"] is None and s["week"]["days"] == 0
+    assert s["week"]["timing_kr"] is None and s["week"]["aux_extra_kr"] is None and s["week"]["net_saved_kr"] is None
+
+
+def test_elpatron_merkostnad_dras_av_i_nettobesparing():
+    # 1 timme elpatron steg 2 (6 kWh) vid pris 2.0 kr/kWh och COP 3.0 -> extra el = 6 * (1 - 1/3) = 4 kWh -> 8 kr (10 kr med moms)
+    rows = []
+    for h, p in enumerate(FLAT):
+        k = 2.0 if h < 12 else 0.0   # köp 24 kWh i billiga timmar (1.0 kr) -> timing_kr positiv
+        aux_kwh = 6.0 if h == 14 else 0.0
+        rows.append((date(2026, 12, 1), h, p, k, k * p, 60, 60, 0, 0, 60, 0, 10, aux_kwh, 5, 3.0))
+    s = summarize(build_days(rows, vat=1.25), "2026-12-02")["week"]
+    assert s["aux_extra_kwh"] == 4.0
+    assert s["aux_extra_kr"] == 10.0
+    assert s["timing_kr"] > 0
+    assert s["net_saved_kr"] == round(s["timing_kr"] - s["aux_extra_kr"])
+
+
+def test_elpatron_timraknare_skiljer_steg1_och_steg2_utan_minutdata():
+    # Utan add_heat_1/2 (aux_kwh=None): steg 1 (+1 h = 3 kWh) kl 02 (1.0 kr), steg 2 (+1 h = 6 kWh) kl 14 (2.0 kr), default COP 3.0
+    # Extra el: kl 02 = 2 kWh * 1.0 = 2 kr; kl 14 = 4 kWh * 2.0 = 8 kr -> 10 kr totalt
+    rows = []
+    for h, p in enumerate(FLAT):
+        aux_tot = 0 if h < 2 else (1 if h < 14 else 2)
+        aux2 = 0 if h < 14 else 1
+        rows.append((date(2026, 12, 1), h, p, 1.0, p, 60, 60, 0, 0, 60, 0, aux_tot, None, aux2, None))
+    s = summarize(build_days(rows, vat=1.0), "2026-12-02")["week"]
+    assert s["aux_extra_kwh"] == 6.0
+    assert s["aux_extra_kr"] == 10.0
+    assert s["aux_expensive_h"] == 1
+
