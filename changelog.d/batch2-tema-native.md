@@ -1,1 +1,0 @@
-- **Temat följer Android-appen.** I appen väljs system/ljust/mörkt native (Appinställningar → Utseende, eller temaposten i topplistens meny) och ewapp visar alltid samma tema; ewapps egen tema-knapp på Hem visas inte längre i appen. I webbläsaren är tema-knappen kvar som förut.
