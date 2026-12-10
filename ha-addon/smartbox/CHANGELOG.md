@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.267 (2026-12-10)
+- Webb och mobilapp: kräv bekräftelse innan måndagens laddschema skriver över hela veckan, och höj minsta träffyta till 44 px på mobilappens knappar (#774).
+
 ## 1.2.266 (2026-12-10)
 - **Måltemperaturen sparas som långtidsstatistik i Home Assistant.** `sensor.smartbox_maltemperatur` har nu `state_class: measurement`, precis som inomhustemperatur och luftfuktighet.
 - **"Sol producerar 113 W" i mörkret är borta.** Golvet som höjer solproduktionen till minst nätexporten (för fryst solgivare) gäller nu bara när solen är uppe. En liten export på natten (mätbrus, eller ett medelvärde som släpar efter när batteriet nyss slutat ladda ur) visades annars som sol i översikten och lastnedbrytningen.
