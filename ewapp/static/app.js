@@ -997,7 +997,32 @@ function askPassword(what) {
   sheet(`<h3>Bekräfta med lösenord</h3><div class="note">För din säkerhet krävs lösenordet för att låsa upp bilen eller öppna luckor.</div><input id="pw2" type="password" autocomplete="current-password" placeholder="Lösenord" style="font-size:16px;padding:15px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--txt);text-align:center"><button class="big" data-x="ok">Bekräfta</button>`);
   $("#sheet").onclick = async (e) => { const b = e.target.closest("[data-x]"); if (!b) { if (e.target.id === "sheet") closeSheet(); return; } try { await api("secure", { password: $("#pw2").value }); closeSheet(); await access(what); } catch (er) { toast(er.message); } };
 }
-function themeMode() { try { const t = localStorage.getItem("ew_theme"); return t === "light" || t === "dark" ? t : "auto"; } catch { return "auto"; } }
+// Batch 2 (skalet blir Android): i Android-appen äger native temat
+// (system/ljust/mörkt väljs där, se Appinställningar → Utseende). Native
+// skickar det upplösta temat hit via ?ew_theme=light|dark i start-URL:en
+// och live via window.__ewSetTheme(...) vid byte/systemändring, så native
+// och ewapp aldrig visar olika teman. ewapps egen tema-knapp döljs i
+// native-läge (style.css) och localStorage-temat ignoreras där; i
+// webbläsare/PWA är allt oförändrat.
+let nativeTheme = null;
+function applyThemeAttr(n) {
+  document.documentElement.setAttribute("data-theme", n);
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = n === "dark" ? "#0b1220" : "#f2f5fa";
+}
+window.__ewSetTheme = (n) => {
+  if (!isNativeApp() || (n !== "light" && n !== "dark") || n === nativeTheme) return;
+  nativeTheme = n;
+  applyThemeAttr(n);
+  if (S) { try { render(); } catch {} }   // canvas-/ikonfärger följer med, CSS-variablerna räcker annars
+};
+if (isNativeApp()) {
+  document.documentElement.dataset.native = "1";
+  try {
+    const q = new URLSearchParams(location.search).get("ew_theme");
+    if (q === "light" || q === "dark") { nativeTheme = q; applyThemeAttr(q); }
+  } catch {}
+}
+function themeMode() { if (nativeTheme) return nativeTheme; try { const t = localStorage.getItem("ew_theme"); return t === "light" || t === "dark" ? t : "auto"; } catch { return "auto"; } }
 function themeIcon() {
   const m = themeMode(), S = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
   return m === "light" ? S + '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
@@ -1005,6 +1030,7 @@ function themeIcon() {
     : S + '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>';
 }
 function cycleTheme() {
+  if (isNativeApp()) return;   // temat väljs native i Android-appen (knappen är dold där)
   const n = { auto: "light", light: "dark", dark: "auto" }[themeMode()];
   try { n === "auto" ? localStorage.removeItem("ew_theme") : localStorage.setItem("ew_theme", n); } catch {}
   if (n === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", n);
