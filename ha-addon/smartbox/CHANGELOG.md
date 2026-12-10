@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.254 (2026-12-10)
+- **Navigeringen i Android-appen är nu native.** Fem destinationer (Hem, Bil, Hus, Plan, Historik) i en riktig Android-navigeringslist längst ner, Nyheter i menyn uppe till höger och en varnings-badge där när något behöver ses över. Flikvalet synkas åt båda hållen mellan appen och EnergyWizard, och ewapps egen flikrad visas inte längre i appen. I webbläsaren är allt som förut.
+
 ## 1.2.253 (2026-12-10)
 - **Hem scrollar i stället för att krympa.** "Just nu"-flödet visas i full bredd med läsbar höjd och beslutstexten radbryts hel i stället för att klippas. Versionstexten är borta från Hem (versionen står längst ner i Inställningar) och i Android-appen visas ingen nyhetsbrevsbanner på Hem, ewapps kugghjul döljs (menyn i appens topplist är enda ingången till hus- och appinställningar) och safe-area-insets läggs bara av appen, inte dubbelt.
 
