@@ -1,1 +1,0 @@
-- **Spabad döljs i Årets förbrukning när huset inte har något.** Raden Spabad och kolumnen Spabad visades med 0 kWh även utan spabad. Nu döljs de när installationen saknar spa, precis som på resten av Elförbrukning-sidan. Finns det ändå spabadsdata (inskriven eller uppmätt) visas de som förut.

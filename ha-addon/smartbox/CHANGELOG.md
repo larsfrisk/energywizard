@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.268 (2026-12-10)
+- **Spabad döljs i Årets förbrukning när huset inte har något.** Raden Spabad och kolumnen Spabad visades med 0 kWh även utan spabad. Nu döljs de när installationen saknar spa, precis som på resten av Elförbrukning-sidan. Finns det ändå spabadsdata (inskriven eller uppmätt) visas de som förut.
+
 ## 1.2.267 (2026-12-10)
 - Webb och mobilapp: kräv bekräftelse innan måndagens laddschema skriver över hela veckan, och höj minsta träffyta till 44 px på mobilappens knappar (#774).
 
