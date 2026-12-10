@@ -4169,12 +4169,14 @@ document.getElementById("menubtn").onclick = () => {
 };
 document.getElementById("sidebarbackdrop").onclick = closeMobileMenu;
 
-window.addEventListener("hashchange", () => {
-  if (location.hash === ignoreHash) { ignoreHash = ""; return; }
-  const id = pageIdFromHash(location.hash);
-  if (!id || !document.getElementById("shell").classList.contains("on")) return;
-  openPage(id, { fromHash: true });
-});
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("hashchange", () => {
+    if (location.hash === ignoreHash) { ignoreHash = ""; return; }
+    const id = pageIdFromHash(location.hash);
+    if (!id || !document.getElementById("shell").classList.contains("on")) return;
+    openPage(id, { fromHash: true });
+  });
+}
 
 boot();
 setInterval(refreshRunningVersion, 60000);
