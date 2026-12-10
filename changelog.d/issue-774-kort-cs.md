@@ -1,1 +1,0 @@
-- **Korten talar tjeckiska (#774).** När Home Assistant är på tjeckiska, eller språket är satt till cs, visas kortens texter och redigerarens etiketter på tjeckiska. Svenska och engelska är som förut.
