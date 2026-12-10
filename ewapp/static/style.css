@@ -2,6 +2,10 @@
 @media (prefers-color-scheme: light) { :root:not([data-theme]) { --bg:#f2f5fa; --card:rgba(255,255,255,.88); --line:rgba(15,23,42,.10); --txt:#0f172a; --mut:#5b6b85; --acc:#0ea57f; --acc2:#0284c7; color-scheme: light; } }
 :root[data-theme=light] { --bg:#f2f5fa; --card:rgba(255,255,255,.88); --line:rgba(15,23,42,.10); --txt:#0f172a; --mut:#5b6b85; --acc:#0ea57f; --acc2:#0284c7; color-scheme: light; }
 :root[data-theme=dark] { --bg:#0b1220; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.10); --txt:#f3f6fb; --mut:#93a0b8; --acc:#22d3a0; --acc2:#38bdf8; color-scheme: dark; }
+/* Batch 2: i Android-appen väljs temat native (Appinställningar → Utseende)
+   och skickas hit via ?ew_theme=/__ewSetTheme; ewapps tema-knapp på Hem
+   försvinner därför i native-läge. Webbläsare/PWA påverkas inte. */
+html[data-native] [data-a="theme"] { display:none; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html, body { height:100%; margin:0; overflow:hidden; background:var(--bg); color:var(--txt); font:15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, Roboto, sans-serif; overscroll-behavior:none; }
 body { display:flex; flex-direction:column; height:calc(100 * var(--u)); padding-top:env(safe-area-inset-top); background:radial-gradient(1200px 600px at 50% -10%, rgba(34,211,160,.12), transparent 60%), var(--bg); }
