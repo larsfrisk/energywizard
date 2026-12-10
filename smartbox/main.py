@@ -53,6 +53,7 @@ import battery_power_test  # nattligt effekttest: hur mycket laddar/laddar batte
 import ev_schedule_auto    # nivå för automatiskt skapade laddscheman (#576)
 import spa_bath_learn      # logg över badtillfällen och förslag på badtider
 import aux_heat_watch    # tillsats (elpatron) i värmepumpen -> notis
+import hgw_watch         # valfri telefonnotis när HGW (hetgasvarmvatten) körs (EW_NOTIFY_HGW=1)
 import heat_capacity         # lärt tak för börvärdet som pumpen klarar utan tillsats (2026-11-27)
 import car_preheat           # tid i förväg för bilvärmen, lärd ur bilens värmepass (#598)
 import car_climate_schedule   # kupévärme: normalisering och hålltid efter sluttiden (#598)
@@ -1955,6 +1956,27 @@ while True:
                                                {"tag": "aux_heat"}, key="varmepump")
             except Exception as _ahe:
                 print(f"⚠️ Tillsatsbevakning: {_ahe}")
+            # HGW (hetgasvarmvatten): valfri telefonnotis (EW_NOTIFY_HGW=1 eller notify_hgw=true)
+            try:
+                if pump_data and pump_data.get("hgw_running") is not None:
+                    _hst = _ew_settings.get(hgw_watch.STATE_KEY)
+                    _hnst, _hnotify = hgw_watch.realtime(pump_data.get("hgw_running"), _hst, now.timestamp())
+                    if _hnst != _hst:
+                        _ew_settings.update(**{hgw_watch.STATE_KEY: _hnst})
+                    if _hnotify and hgw_watch.is_enabled(_ew_settings.get("notify_hgw")):
+                        notifier.send_emil(
+                            "🔥💧 HGW aktivt på värmepumpen",
+                            hgw_watch.message(
+                                pump_data.get("water_temp_top") or pump_data.get("water_temp"),
+                                pump_data.get("hot_gas_temp"),
+                                pump_data.get("forward_temp"),
+                                pump_data.get("return_temp"),
+                            ),
+                            {"tag": "hgw_active"},
+                            key="varmepump",
+                        )
+            except Exception as _hge:
+                print(f"⚠️ HGW-bevakning: {_hge}")
             # Hushållsmaskiner ur installationen (appliances: [{name, entity}]) - "startad"-notis, inget fast märke
             appliance_states = {a["name"]: homeassistant._get_raw_state(a["entity"])
                                 for a in (house_cfg.get("appliances") or []) if isinstance(a, dict) and a.get("name") and a.get("entity")}
