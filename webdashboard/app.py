@@ -1738,6 +1738,7 @@ def _pump_block(row, duty_today=None):
             "heat_produced_kwh_1h": produced, "electric_used_kwh_1h": used,
             "cop_1h": round(produced / used, 1) if produced is not None and used is not None and used >= 0.05 else None,
             "cop_est": _n(row.get("cop")),
+            "hgw_running": row.get("hgw_running"),
             "duty": row.get("pump_duty") if row.get("pump_duty") in ("heat", "hot_water", "other") else None,
             "today": duty_today}
 
@@ -3583,6 +3584,35 @@ def _index_html() -> str:
             html = html.replace(f'"static/{name}"', f'"static/{name}?v={v}"')
         _INDEX_CACHE.update(key=key, html=html)
     return _INDEX_CACHE["html"]
+
+
+_WD2_CACHE = {"key": None, "html": ""}
+
+
+def _wd2_html() -> str:
+    """Parallella gränssnittet wd2 med versionsmärkta wd2.css/wd2.js (?v=hash)."""
+    import hashlib
+    assets = ("wd2/wd2.css", "wd2/wd2.js")
+    files = ("static/wd2/index.html", *(f"static/{name}" for name in assets))
+    key = tuple(os.path.getmtime(f) for f in files)
+    if _WD2_CACHE["key"] != key:
+        html = open(files[0], encoding="utf-8").read()
+        for name in assets:
+            v = hashlib.sha1(open(f"static/{name}", "rb").read()).hexdigest()[:10]
+            html = html.replace(f'"../static/{name}"', f'"../static/{name}?v={v}"')
+        _WD2_CACHE.update(key=key, html=html)
+    return _WD2_CACHE["html"]
+
+
+@app.get("/wd2")
+async def wd2_redirect():
+    return RedirectResponse("wd2/", status_code=307)
+
+
+@app.get("/wd2/")
+@app.get("/wd2/{sub:path}")
+async def wd2_spa(sub: str = ""):
+    return HTMLResponse(_wd2_html(), headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/{full_path:path}")
