@@ -120,6 +120,33 @@ const CAN = { family: ["battery", "theme", "ser", "refreshsoc", "installapp", "t
 const can = (a) => ER() === "owner" || (ROLE === "owner" && a === "viewas") || (CAN[ER()] || []).includes(a);   // ägaren kan alltid byta tillbaka från förhandsvisningen
 const TABS = { owner: ["hem", "bil", "hus", "plan", "historik", "nyheter"], family: ["hem", "bil", "plan", "nyheter"], guest: ["hem", "bil", "hus", "plan", "historik", "nyheter"] };
 const TABNAME = { hem: "Hem", bil: "Bil", hus: "Hus", plan: "Plan", historik: "Historik", nyheter: "Nyheter" };
+// Batch 3 (2A): native NavigationBar i Android-appen (Hem, Bil, Hus, Plan,
+// Historik; Nyheter i overflow-menyn). Synk båda vägarna via JS-bryggan:
+// - native -> ewapp: window.__ewSetTab('<flik>') byter flik här.
+// - ewapp -> native: EnergyWizardNative.onNativeTab(flik, varningar,
+//   "hem,bil,...") speglar aktuell flik, varningsantal (S.health, badge
+//   native) och rollens flikar (familj saknar Hus/Historik native också).
+// Bara när appen faktiskt har bryggan (ny appversion): äldre appversioner
+// saknar onNativeTab och behåller ewapps egen flikrad; webbläsare/PWA
+// påverkas inte alls.
+const nativeNav = () => isNativeApp() && !!(window.EnergyWizardNative && window.EnergyWizardNative.onNativeTab);
+let _nativeReported = "";
+function reportNativeTab() {
+  if (!nativeNav()) return;
+  document.documentElement.dataset.nativeNav = "1";
+  const warnings = (S && S.health && S.health.length) || 0;
+  const key = page + "|" + warnings + "|" + TABS[ER()].join(",");
+  if (key === _nativeReported) return;   // render() körs var 5:e sekund: rapportera bara ändringar
+  _nativeReported = key;
+  try { window.EnergyWizardNative.onNativeTab(page, warnings, TABS[ER()].join(",")); } catch {}
+}
+function switchTab(v) {
+  if (!TABS[ER()].includes(v)) { _nativeReported = ""; reportNativeTab(); return; }   // rollen saknar fliken: native markering snäpper tillbaka
+  if (!$("#sheet").hidden) $("#sheet").hidden = true;
+  if (v !== page) { try { history.pushState({ page: v }, ""); } catch (e) {} }
+  page = v; LS.set("ew_page", v); render(); return load();
+}
+window.__ewSetTab = (v) => { if (isNativeApp()) switchTab(v); };
 const primary = () => LS.get("ew_primary", "");
 function chooseCar() {
   app.innerHTML = `<div class="card" style="text-align:center;display:grid;gap:14px;margin-top:10dvh"><h2 style="margin:0">Vilken bil kör du mest?</h2><div class="note">Den visas stor överst. Du kan byta senare.</div>${((S && S.cars) || []).map((c, i) => `<button class="big" data-p="${esc(c.key)}">${esc(c.name)}</button>`).join("")}</div>`;
@@ -742,9 +769,14 @@ function render() {
   const _oldDay = document.querySelector(".dayscroll"), _keepDay = _oldDay ? _oldDay.scrollLeft : null;
   app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}${isNativeApp() ? "" : `<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button>`}</div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${OFFLINE ? `<div class="offlinebar" role="alert"><span><b>Ingen kontakt med servern</b> – visar senast kända data.${lastOkAt ? ` Senast uppdaterad ${new Date(lastOkAt).toTimeString().slice(0, 5)}.` : ""} Data kan vara gammal.</span><button class="mini" id="offretry" type="button">Försök igen</button></div>` : ""}${body}`;
   const _off = $("#offretry"); if (_off) _off.onclick = () => load();
-  let tb = $("#tabs"); if (!tb) { tb = document.createElement("nav"); tb.id = "tabs"; tb.className = "tabs"; document.body.insertBefore(tb, $("#toast")); }
-  tb.style.setProperty("--ntabs", tabs.length);
-  tb.innerHTML = tabs.map(([k, l]) => `<button class="tab ${page === k ? "on" : ""}" data-a="tab" data-v="${k}">${ICON[k]}<span>${l}</span></button>`).join("");
+  if (nativeNav()) {
+    const tb = $("#tabs"); if (tb) tb.remove();   // native NavigationBar äger navigeringen (batch 3)
+  } else {
+    let tb = $("#tabs"); if (!tb) { tb = document.createElement("nav"); tb.id = "tabs"; tb.className = "tabs"; document.body.insertBefore(tb, $("#toast")); }
+    tb.style.setProperty("--ntabs", tabs.length);
+    tb.innerHTML = tabs.map(([k, l]) => `<button class="tab ${page === k ? "on" : ""}" data-a="tab" data-v="${k}">${ICON[k]}<span>${l}</span></button>`).join("");
+  }
+  reportNativeTab();
   const pcs = $("#pcslot");
   if (pcs && PC && window.EWPlanView) {
     if (!PCEL) PCEL = document.createElement("div");
@@ -1129,7 +1161,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-a]"); if (!b || b.disabled) return;
   const a = b.dataset.a, c = b.dataset.c, v = b.dataset.v;
   if (!can(a)) { toast(ER() === "guest" ? "Gästläge – du kan bara titta" : "Det här kan bara administratören ändra"); return; }
-  if (a === "tab") { if (!$("#sheet").hidden) $("#sheet").hidden = true; if (v !== page) { try { history.pushState({ page: v }, ""); } catch (e) {} } page = v; LS.set("ew_page", v); render(); return load(); }
+  if (a === "tab") return switchTab(v);
   if (a === "planlist") return planSheet(c);
   if (a === "power") return powerSheet(c);
   if (a === "swap") { LS.set("ew_primary", c); return render(); }

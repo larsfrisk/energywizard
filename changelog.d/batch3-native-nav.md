@@ -1,0 +1,1 @@
+- **Navigeringen i Android-appen är nu native.** Fem destinationer (Hem, Bil, Hus, Plan, Historik) i en riktig Android-navigeringslist längst ner, Nyheter i menyn uppe till höger och en varnings-badge där när något behöver ses över. Flikvalet synkas åt båda hållen mellan appen och EnergyWizard, och ewapps egen flikrad visas inte längre i appen. I webbläsaren är allt som förut.
