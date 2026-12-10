@@ -40,8 +40,12 @@ drop evidence. Pending events may be lost at process exit. Session IDs distingui
 restarts; persisted commands are never restored as authority or retried. Read with
 `python scripts/report_battery_commands.py --limit 100`.
 
-Stage B remains pending: choose hardware-validated drivers and define bounded,
-idempotent retries, cancellation, supported fallback and restart behavior. No
-universal HOLD command or automatic recovery is enabled by this PR.
+Stage B (`smartbox/battery_recovery.py`) adds bounded, capability-aware recovery
+policies per `driver_kind` (`ferroamp_modbus`, `ferroamp_mqtt`, `generic_ha`).
+It is disabled by default (`EW_BATTERY_RECOVERY=0`) and must only be enabled
+(`EW_BATTERY_RECOVERY=1`) after validating the target hardware path. It never
+retries while telemetry is settling, stale or unconfirmed, cancels immediately
+when a newer decision supersedes the command or on process restart, and never
+assumes a universal HOLD operation.
 
 New events include a code-owned driver_kind: generic_ha, ferroamp_modbus, ftw, none or unknown. This identifies the transport implementation, not a qualified hardware model. Generic HA and FTW labels do not infer an inverter brand. Configured hosts, entity IDs and credentials are excluded. Older events may lack the field; manual callers and unrecognized driver implementations remain unknown. Driver provenance never enables retries or recovery.

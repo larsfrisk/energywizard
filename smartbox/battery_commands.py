@@ -67,7 +67,7 @@ class Tracker:
     def __init__(self,sink=enqueue,settle_s=120,fresh_s=90,tolerance_w=150,fraction=.2):
         self.sink=sink;self.settle_s=settle_s;self.fresh_s=fresh_s
         self.tolerance_w=tolerance_w;self.fraction=fraction
-        self.current=None;self.last=None
+        self.current=None;self.last=None;self.last_event=None
         # Each process starts without command authority. Persisted history is never resumed.
         self.session_id=str(uuid.uuid4())
 
@@ -75,6 +75,7 @@ class Tracker:
         if self.current is None or (state,reason)==self.last:return
         self.last=(state,reason)
         event={**self.current,'session_id':self.session_id,'state':state,'reason':reason,'at':now,**evidence}
+        self.last_event=event
         try:self.sink(event)
         except Exception:pass
 
