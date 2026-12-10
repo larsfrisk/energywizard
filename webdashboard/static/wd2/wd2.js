@@ -184,8 +184,8 @@
       const cls = x.pct == null ? "na" : x.pct >= 95 ? "ok" : x.pct >= 80 ? "warn" : "bad";
       const label = x.pct == null ? "Ingen styrning" : x.pct >= 95 ? "Följer" : "Avviker";
       const devi = (x.deviations || []).slice(0, 5).map((v) => `<div>${E(String(v.start || "").slice(11, 16))}–${E(String(v.end || "").slice(11, 16))}: ${E(v.note || "Avvikelse")}${v.ordered ? ` (beställt ${E(v.ordered)}, blev ${E(v.actual)})` : ""}</div>`).join("");
-      return `<div class="row"><div><div class="nm">${E(x.device)}</div><div class="st">${x.minutes || 0} kontrollerade min${x.deviation_minutes ? ` · ${x.deviation_minutes} min avvikelse` : ""}</div></div>
-        <div><span class="pill ${cls}">${label}${x.pct != null ? " " + x.pct + " %" : ""}</span>${x.deviation_minutes ? ` <button class="w2-link" data-rcpt="${i}">Visa avvikelse</button>` : ""}</div>
+      return `<div class="row"><div><div class="nm">${E(x.device)}</div><div class="st">${x.minutes || 0} min styrt${x.deviation_minutes ? ` · ${x.deviation_minutes} min avvikelse · <button class="w2-link" data-rcpt="${i}">Visa</button>` : ""}</div></div>
+        <span class="pill ${cls}">${label}${x.pct != null ? " " + x.pct + " %" : ""}</span>
         <div class="rcpt" id="rc-${i}" hidden>${devi || "Inga detaljer sparade."}</div></div>`;
     }).join("")}</div>`;
   }
@@ -197,29 +197,24 @@
     const pct = hb && hb.charge_pct != null ? Math.max(4, Math.min(100, hb.charge_pct)) : 0;
     const fillH = 70 * pct / 100;
     return `<svg class="w2-house" viewBox="0 0 440 250" role="img" aria-label="Husets energiflöde">
-      <path class="ln" d="M110 100 L220 30 L330 100"/><rect class="ln" x="125" y="100" width="190" height="110" rx="3"/>
-      <line class="ln" x1="220" y1="100" x2="220" y2="210"/><line class="ln" x1="125" y1="165" x2="315" y2="165"/>
-      <!-- värmebatteri -->
-      <rect class="ln" x="150" y="112" width="30" height="70" rx="4"/>
-      <rect class="hb" x="151.5" y="${112 + 70 - fillH}" width="27" height="${fillH}" rx="3"/>
-      <text x="196" y="130">Värmebatteri</text><text class="m" x="196" y="145">${hb && hb.charge_pct != null ? Math.round(hb.charge_pct) + " % · " + E(hb.status || "") : "–"}</text>
-      <!-- värmepump -->
-      <text x="136" y="196">Värmepump</text><text class="m" x="136" y="208" style="font-size:9px">${pump.compressor_running ? "Kompressor går" : "Vilar"}${pump.hgw_running ? " · HGW" : ""}</text>
-      <!-- varmvatten -->
-      <text x="232" y="130">Varmvatten</text><text class="m" x="232" y="145">${d.water_temp != null ? N(d.water_temp, 0) + " °C" : "–"}</text>
-      <text x="232" y="196">Inne</text><text class="m" x="232" y="208">${d.indoor_temp != null ? N(d.indoor_temp, 1) + " °C" : "–"}</text>
-      <!-- sol -->
-      <circle class="pv" cx="365" cy="48" r="${pv != null && pv > 50 ? 15 : 11}" opacity="${pv != null && pv > 50 ? 1 : .35}"/>
-      <text x="345" y="80">Sol ${kw(pv)}</text>
-      ${pv != null && pv > 50 ? '<path class="flow" d="M350 60 L300 95"/>' : ""}
-      <!-- nät -->
-      <line class="ln" x1="38" y1="70" x2="38" y2="215"/><line class="ln" x1="22" y1="90" x2="54" y2="90"/><line class="ln" x1="26" y1="110" x2="50" y2="110"/>
-      <text x="10" y="236">Elnät ${net != null ? (net < 0 ? "säljer " : "köper ") + kw(net) : ""}</text>
-      ${net != null && Math.abs(net) > 50 ? `<path class="flow ${net < 0 ? "out" : ""}" d="${net < 0 ? "M125 150 L40 150" : "M40 150 L125 150"}"/>` : ""}
-      <!-- bil -->
-      <rect class="ln" x="335" y="150" width="75" height="36" rx="9"/><circle class="ln" cx="352" cy="190" r="6"/><circle class="ln" cx="394" cy="190" r="6"/>
-      <text x="338" y="212">Elbil ${ev != null && ev > 0.05 ? N(ev, 1) + " kW" : "–"}</text>
-      ${ev != null && ev > 0.05 ? '<path class="flow" d="M315 168 L335 168"/>' : ""}
+      <path class="ln" d="M90 100 L220 28 L350 100"/><rect class="ln" x="100" y="100" width="240" height="112" rx="3"/>
+      <line class="ln" x1="220" y1="100" x2="220" y2="212"/><line class="ln" x1="100" y1="166" x2="340" y2="166"/>
+      <rect class="ln" x="110" y="110" width="22" height="48" rx="4"/>
+      <rect class="hb" x="111.5" y="${110 + 48 - fillH * 48 / 70}" width="19" height="${fillH * 48 / 70}" rx="3"/>
+      <text x="140" y="128">Värmebatteri</text><text class="m" x="140" y="143">${hb && hb.charge_pct != null ? Math.round(hb.charge_pct) + " %" : "–"}</text>
+      <text class="m" x="140" y="156">${hb && hb.status ? E(hb.status) : ""}</text>
+      <text x="112" y="186">Värmepump</text><text class="m" x="112" y="201">${pump.compressor_running ? "Kompressor går" : "Vilar"}${pump.hgw_running ? " · HGW" : ""}</text>
+      <text x="232" y="128">Varmvatten</text><text class="m" x="232" y="143">${d.water_temp != null ? N(d.water_temp, 0) + " °C" : "–"}</text>
+      <text x="232" y="186">Inne</text><text class="m" x="232" y="201">${d.indoor_temp != null ? N(d.indoor_temp, 1) + " °C" : "–"}${d.indoor_target != null ? " (mål " + N(d.indoor_target, 1) + ")" : ""}</text>
+      <circle class="pv" cx="395" cy="40" r="${pv != null && pv > 50 ? 14 : 10}" opacity="${pv != null && pv > 50 ? 1 : .35}"/>
+      <text x="368" y="72">Sol ${kw(pv)}</text>
+      ${pv != null && pv > 50 ? '<path class="flow" d="M383 52 L335 92"/>' : ""}
+      <line class="ln" x1="34" y1="70" x2="34" y2="212"/><line class="ln" x1="18" y1="90" x2="50" y2="90"/><line class="ln" x1="22" y1="110" x2="46" y2="110"/>
+      <text x="6" y="232">Elnät</text><text class="m" x="6" y="246">${net != null ? (net < 0 ? "säljer " : "köper ") + kw(net) : "–"}</text>
+      ${net != null && Math.abs(net) > 50 ? `<path class="flow ${net < 0 ? "out" : ""}" d="${net < 0 ? "M100 150 L36 150" : "M36 150 L100 150"}"/>` : ""}
+      <rect class="ln" x="360" y="160" width="66" height="30" rx="8"/><circle class="ln" cx="375" cy="194" r="5"/><circle class="ln" cx="411" cy="194" r="5"/>
+      <text x="360" y="222">Elbil</text><text class="m" x="360" y="236">${ev != null && ev > 0.05 ? N(ev, 1) + " kW" : "laddar inte"}</text>
+      ${ev != null && ev > 0.05 ? '<path class="flow" d="M340 175 L360 175"/>' : ""}
     </svg>`;
   }
 

@@ -5,6 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EnergyWizard · wd2</title>
 <base href="../">
+<script>
+/* wd2 mobil: smal skärm -> html.w2m. Visar Chrome "datorversion" på en telefon (innerWidth ~980 fast skärmen är smal)
+   zoomar vi in så att mobilvyn ändå får rätt storlek. */
+(function () {
+  var d = document.documentElement, sw = Math.min(screen.width || 9999, screen.height || 9999);
+  var desk = sw <= 700 && window.innerWidth > sw * 1.25;
+  if (desk) d.style.zoom = (window.innerWidth / sw).toFixed(3);
+  function mq() { d.classList.toggle("w2m", desk || window.matchMedia("(max-width: 860px)").matches); }
+  mq(); window.addEventListener("resize", mq);
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
