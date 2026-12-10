@@ -176,6 +176,7 @@ PAGES = [
     {"id": "prognos", "name": "Prognos", "icon": "📅", "built": True, "group": "Tid"},
     {"id": "historik", "name": "Historik", "icon": "📈", "built": True, "group": "Tid"},
     {"id": "logg", "name": "Logg", "icon": "📜", "built": True, "group": "Tid"},
+    {"id": "app", "name": "App", "icon": "📱", "built": True, "group": "System"},
     {"id": "installningar", "name": "Inställningar", "icon": "⚙️", "built": True, "group": "System"},
     {"id": "aviseringar", "name": "Aviseringar", "icon": "🔔", "built": True, "group": "System", "menu": False, "fold": "installningar"},
     {"id": "nyheter", "name": "Nyheter", "icon": "📰", "built": True, "group": "System"},
@@ -287,7 +288,25 @@ async def mobile_redirect():
 async def mobile_app(path: str, request: Request):
     if mobile_proxy is None:
         return JSONResponse({"detail": "Mobilappen är inte tillgänglig i den här versionen"}, status_code=503)
+    secret = webauth.session_key(webauth.owner_password(), "ewapp")
     role, user = AUTH.session(request)
+    forward_auth = ""
+    # Android-appen kan använda samma port som webdashboard (8503 / reverse proxy)
+    # under /mobile/: antingen med Bearer ewt_...-enhetstoken (ping/session/widget)
+    # eller med den ew-kaka som POST /mobile/api/mobile/session utfärdade till WebViewn.
+    if role is None and device_tokens is not None and request.headers.get("authorization"):
+        raw = device_tokens.extract_bearer(request.headers.get("authorization"))
+        if raw:
+            try:
+                with ENGINE.begin() as conn:
+                    info = device_tokens.verify_token(conn, raw, client_ip=AUTH.client_ip(request))
+            except Exception:
+                info = None
+            if info:
+                role, user = info["role"], info["user"]
+                forward_auth = request.headers.get("authorization", "")
+    if role is None and request.cookies.get("ew"):
+        role, user = mobile_proxy.verify_ewapp_cookie(request.cookies.get("ew", ""), secret)
     if role is None:
         if not path:      # webbläsarnavigering: till dashboardens inloggning (relativt, Ingress-säkert)
             return RedirectResponse("../", status_code=307)
@@ -298,14 +317,14 @@ async def mobile_app(path: str, request: Request):
     if clean is None:
         return JSONResponse({"detail": "Finns inte"}, status_code=404)
     body = await request.body()
-    secret = webauth.session_key(webauth.owner_password(), "ewapp")
     # Ägaren mintas som "owner" (som vid direkt ewapp-inloggning), inte HA-namnet:
     # ewapps /api/secure slår upp lösenordet på användarnamnet och hade annars
     # nekat bil-lås via Ingress för alla vars HA-namn inte är "owner".
     headers = mobile_proxy.upstream_headers(
         request.headers, role, "owner" if role == "owner" else user, secret,
         ew2=request.cookies.get("ew2", ""), client_ip=AUTH.client_ip(request),
-        proto="https" if mobile_proxy.is_https(request.headers, request.url.scheme) else "http")
+        proto="https" if mobile_proxy.is_https(request.headers, request.url.scheme) else "http",
+        forward_authorization=forward_auth)
     url = f"{EWAPP_URL}/{clean}"
     if request.url.query:
         url += f"?{request.url.query}"
@@ -1543,7 +1562,7 @@ def _hidden_pages(cfg: dict) -> set:
     extra = (cfg.get("ui") or {}).get("hidden_tabs") or []
     if isinstance(extra, list):
         hidden |= {str(x) for x in extra}
-    return hidden - {"oversikt", "installningar", "system"}
+    return hidden - {"oversikt", "app", "installningar", "system"}
 
 
 @app.get("/api/me")

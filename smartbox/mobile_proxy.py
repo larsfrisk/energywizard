@@ -90,8 +90,25 @@ def ewapp_cookie(role: str, user: str, secret: bytes, ttl: int = 120) -> str:
     return f"{payload}.{hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()}"
 
 
+def verify_ewapp_cookie(cookie_val: str, secret: bytes):
+    """Verifierar en ew-kaka (exp.role.user.sig) signerad med samma hemlighet som ewapp."""
+    if not cookie_val:
+        return None, None
+    try:
+        exp, role, user, sig = cookie_val.split(".", 3)
+        if int(exp) <= time.time() or role not in ("owner", "family", "guest"):
+            return None, None
+        expected = hmac.new(secret, f"{exp}.{role}.{user}".encode(), hashlib.sha256).hexdigest()
+        if hmac.compare_digest(sig.encode("utf-8"), expected.encode("utf-8")):
+            return role, user
+    except Exception:
+        return None, None
+    return None, None
+
+
 def upstream_headers(headers, role: str, user: str, secret: bytes,
-                     ew2: str = "", client_ip: str = "", proto: str = "http") -> dict:
+                     ew2: str = "", client_ip: str = "", proto: str = "http",
+                     forward_authorization: str = "") -> dict:
     out = {k: headers[k] for k in _FORWARD_REQUEST if headers.get(k)}
     out["accept-encoding"] = "identity"      # okomprimerat: strömning + längder blir rätt
     cookies = [f"ew={ewapp_cookie(role, user, secret)}"]
@@ -99,6 +116,10 @@ def upstream_headers(headers, role: str, user: str, secret: bytes,
     if ew2 and ";" not in ew2 and not any(c.isspace() for c in ew2):
         cookies.append(f"ew2={ew2}")
     out["cookie"] = "; ".join(cookies)
+    if forward_authorization:
+        # Bara när webdashboard redan verifierat en giltig enhetstoken (Bearer ewt_...):
+        # ewapp behöver headern för /api/mobile/session som växlar token mot ew-kaka.
+        out["authorization"] = forward_authorization
     if client_ip:
         # Egen beräkning (webauth.client_ip), aldrig webbläsarens XFF rakt av:
         # ewapp litar på XFF från privata avsändare för inloggningsspärren.

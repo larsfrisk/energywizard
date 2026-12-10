@@ -31,7 +31,7 @@ def test_installningar_har_fyra_grupper_och_status_ligger_pa_system():
         "sensorcard", "hacard", "scanmodbusbtn", "modbusScanResults",
         'settingsGroupHtml("elpris"', "pricecard", "batplancard", "batpowercard",
         'settingsGroupHtml("styrning"', "shadowcard", "mqttcard",
-        'settingsGroupHtml("appen"', "paircard", "phonecard", "notifycard",
+        'settingsGroupHtml("appen"', "phonecard", "notifycard",
         "supportcard", "setlang", "sponsornotice", "wireSettingsNav()",
     ]
     pos = -1

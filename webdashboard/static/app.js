@@ -528,6 +528,7 @@ async function renderOversikt() {
     <div id="shadowslot"></div>
     <div id="alertslot"></div>
     <div id="updslot"></div>
+    <div id="androidpromoslot"></div>
     ${(d.ftw_problems || []).map((s) => `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
       <b>⚠️ Växelriktaren svarar inte (FTW-drivrutinen ${esc(s.driver)}, ${esc(s.host || "")}:${esc(String(s.port || ""))})</b>
       <div class="note" style="margin-top:6px;line-height:1.5">Därför saknas sol och batteri på Översikt, Solceller och Historik. Fel: ${esc(s.error || "inget svar")}.<br>
@@ -589,6 +590,27 @@ async function renderOversikt() {
       🕶️ <b>Skuggläge:</b> <span>${esc(I18N.tr(shadowScopeText(sh)))}</span> <a href="#" id="shadowgo">Se vad den hade gjort</a></div>`)) return;
     document.getElementById("shadowgo").onclick = (e) => { e.preventDefault(); openPage("installningar"); };
   }).catch(() => {});
+  if (localStorage.getItem("ew_android_promo_dismissed") !== "1") {
+    if (fillBanner("androidpromoslot", `<div class="card" id="androidpromobanner" style="margin-bottom:16px;border-color:var(--acc,#22d3a0)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <b>📱 EnergyWizard finns som Android-app</b>
+          <div class="note" style="margin-top:4px">Följ huset i realtid, styr elbil och värme direkt från mobilen och koppla enkelt ihop med QR-kod under fliken <b>App</b>.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="icobtn" id="androidpromoopen">Öppna fliken App</button>
+          <button class="icobtn" id="androidpromodismiss" style="opacity:.8">Visa inte igen</button>
+        </div>
+      </div>
+    </div>`)) {
+      document.getElementById("androidpromoopen").onclick = () => openPage("app");
+      document.getElementById("androidpromodismiss").onclick = () => {
+        localStorage.setItem("ew_android_promo_dismissed", "1");
+        const slot = document.getElementById("androidpromoslot");
+        if (slot) slot.innerHTML = "";
+      };
+    }
+  }
   mountTimeline("timelineslot");
 }
 
@@ -3351,15 +3373,27 @@ async function mountConfiguredCars() {
 }
 
 // Para Android-app (#785): QR-koden genereras lokalt på servern (smartbox/qr_svg.py),
-// råtoken visas en gång och sparas aldrig i webbläsaren. Bara ägaren: kortet
-// visas först när GET api/tokens lyckas (403 för familj/gäst/flottkonto).
+// råtoken visas en gång och sparas aldrig i webbläsaren. Bara ägaren kan skapa
+// och återkalla tokens (403 för familj/gäst/flottkonto).
+const ANDROID_APK_URL = "https://github.com/murre87/energywizard-android/releases/latest/download/energywizard-android.apk";
+const ANDROID_RELEASES_URL = "https://github.com/murre87/energywizard-android/releases";
+
 async function mountPairAndroid() {
   const card = document.getElementById("paircard");
   if (!card) return;
   let tokens;
-  try { tokens = (await api("api/tokens")).tokens || []; } catch (e) { return; }
+  try { tokens = (await api("api/tokens")).tokens || []; } catch (e) {
+    const notice = document.getElementById("pairowneronly");
+    if (notice) notice.hidden = false;
+    return;
+  }
   card.hidden = false;
-  document.getElementById("pairremote").value = `${window.location.origin}/m`;
+  const mobileUrl = new URL("mobile", window.location.href).href.replace(/\/$/, "");
+  if (window.location.protocol === "https:") {
+    document.getElementById("pairremote").value = mobileUrl;
+  } else {
+    document.getElementById("pairlocal").value = mobileUrl;
+  }
   const roleName = { owner: "Ägare", family: "Familj", guest: "Gäst" };
   const renderList = (list) => {
     const box = document.getElementById("pairlist");
@@ -3410,6 +3444,65 @@ async function mountPairAndroid() {
       renderList((await api("api/tokens")).tokens || []);
     } catch (e) { toast("⚠️ " + e.message); }
   };
+}
+
+async function renderApp() {
+  const main = document.getElementById("main");
+  const mobileUrl = new URL("mobile", window.location.href).href.replace(/\/$/, "");
+  const activePort = window.location.port || (window.location.protocol === "https:" ? "443" : "8503");
+  main.innerHTML = `
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:1.2rem;font-weight:700">📱 EnergyWizard för Android</div>
+      <div class="note" style="margin-top:6px;line-height:1.5">
+        Följ husets elflöde i realtid, styr elbilsladdning, värmepump och spabad, se elpriser och få snabb åtkomst med hemskärmswidget och automatisk växling mellan hemma-WiFi och mobilnät.
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <a class="icobtn" href="${ANDROID_APK_URL}" target="_blank" rel="noopener" style="text-decoration:none;font-weight:700">⬇️ Ladda ner senaste APK</a>
+        <a class="icobtn" href="${ANDROID_RELEASES_URL}" target="_blank" rel="noopener" style="text-decoration:none">Alla versioner på GitHub</a>
+        <a class="icobtn" href="mobile/" style="text-decoration:none">🌐 Öppna mobilvyn i webbläsaren</a>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:1.1rem;font-weight:700">🌐 Komma åt appen utanför hemma-WiFi</div>
+      <div class="note" style="margin-top:6px;line-height:1.6">
+        På hemma-WiFi fungerar appen direkt utan någon routerinställning.<br>
+        För att appen ska fungera även när du är borta (4G/5G) behöver du <b>öppna samma port som för webbdashboarden</b> i din router:
+        <ul style="margin:8px 0 6px 18px;padding:0">
+          <li><b>Port 8503</b> (EnergyWizards webbdashboard), eller <b>port 443 (HTTPS)</b> om du kör en reverse proxy med eget certifikat framför port 8503.</li>
+          <li><b>Ingen separat app-port (8502) behövs</b> – Android-appen använder samma port och samma adress som webbdashboarden under <code>/mobile</code> (just nu: <code>${esc(mobileUrl)}</code>, port <code>${esc(activePort)}</code>).</li>
+          <li>Extern adress i appen kräver <b>HTTPS</b>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px" id="pairowneronly" hidden>
+      <div style="font-size:1.1rem;font-weight:700">🔗 Para Android-app</div>
+      <div class="note" style="margin-top:4px">Be husets ägare logga in och skapa en QR-kod här för att para din telefon.</div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px" id="paircard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">🔗 Para Android-app</div>
+      <div class="note" style="margin-top:4px">Skapa en QR-kod och skanna den med EnergyWizard-appen på Android-telefonen. Telefonen får en egen enhetstoken som du kan återkalla här när som helst.</div>
+      <div style="display:grid;gap:10px;margin-top:12px;max-width:520px">
+        <label>Enhetsnamn
+          <input id="pairname" type="text" maxlength="80" placeholder="Min Android"></label>
+        <label>Roll
+          <select id="pairrole">
+            <option value="owner">Ägare</option>
+            <option value="family">Familj</option>
+            <option value="guest">Gäst</option>
+          </select></label>
+        <label>Extern adress (HTTPS – samma port som webbdashboarden)
+          <input id="pairremote" type="url" placeholder="https://din-adress.se/mobile"></label>
+        <label>Lokal adress (valfri – samma port 8503 som webbdashboarden)
+          <input id="pairlocal" type="url" placeholder="http://energywizard.local:8503/mobile"></label>
+        <div><button class="icobtn" id="pairbtn">Skapa QR-kod</button></div>
+      </div>
+      <div id="pairresult" style="margin-top:14px"></div>
+      <div id="pairlist" style="margin-top:14px"></div>
+    </div>`;
+  mountPairAndroid();
 }
 
 // #774 punkt 8: Inställningar är fyra grupper. Statuskorten ritas på System.
@@ -3597,27 +3690,6 @@ async function renderInstallningar() {
       <div id="mqttbody" style="margin-top:10px"></div>
     </div>
   `) + settingsGroupHtml("appen", `
-    <div class="card" style="margin-bottom:16px" id="paircard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">📱 Para Android-app</div>
-      <div class="note" style="margin-top:4px">Skapa en QR-kod och skanna den med EnergyWizard-appen på Android-telefonen. Telefonen får en egen enhetstoken som du kan återkalla här när som helst.</div>
-      <div style="display:grid;gap:10px;margin-top:12px;max-width:520px">
-        <label>Enhetsnamn
-          <input id="pairname" type="text" maxlength="80" placeholder="Min Android"></label>
-        <label>Roll
-          <select id="pairrole">
-            <option value="owner">Ägare</option>
-            <option value="family">Familj</option>
-            <option value="guest">Gäst</option>
-          </select></label>
-        <label>Extern adress (HTTPS)
-          <input id="pairremote" type="url"></label>
-        <label>Lokal adress (valfri)
-          <input id="pairlocal" type="url" placeholder="http://energywizard.local:8502"></label>
-        <div><button class="icobtn" id="pairbtn">Skapa QR-kod</button></div>
-      </div>
-      <div id="pairresult" style="margin-top:14px"></div>
-      <div id="pairlist" style="margin-top:14px"></div>
-    </div>
     <div class="card" style="margin-bottom:16px" id="phonecard" hidden>
       <div style="font-size:1.1rem;font-weight:700">📱 Aviseringar till</div>
       <div class="note" style="margin-top:4px">Vilken telefon, notify-tjänst eller vilket skript i Home Assistant som får EnergyWizards aviseringar.</div>
@@ -3660,7 +3732,6 @@ async function renderInstallningar() {
   `);
   wireSettingsNav();
   mountConfiguredCars();
-  mountPairAndroid();
   document.getElementById("scanbtn").onclick = runDiscovery;
   // #168: senaste skanningen ligger sparad på servern och visas alltid när man kommer tillbaka (även efter att man
   // sparat, och även när Home Assistant-appen startat en ny session)
@@ -4093,6 +4164,8 @@ function openPage(id, opts) {
     renderSystem();
   } else if (id === "installationer") {
     renderInstalls();
+  } else if (id === "app") {
+    renderApp();
   } else if (id === "installningar") {
     renderInstallningar();
   } else if (id === "elbil") {
