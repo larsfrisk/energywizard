@@ -34,6 +34,7 @@ Ren funktion; testas i tests/test_battery_control.py.
 from datetime import timedelta
 import math
 
+FUSE_STOP_CHARGE_W = 500       # över så här mycket laddning räknas batteriet som en del av överbelastningen: sluta ladda i stället för att ladda ur
 FUSE_CAP_STEP_W = 100         # #399: minsta minskning som skrivs när säkringstaket sänker laddningen
 POWER_DEADBAND_W = 200        # #194: mindre effektändringar inom samma läge skrivs inte
 MIN_CHANGE_INTERVAL = timedelta(minutes=5)     # lägesbyten sparsamt (flashminne), säkerhetsregler undantagna
@@ -154,10 +155,23 @@ def decide(s, cfg, supported=frozenset({"auto"})):
     # läge som stale. Saknad nyckel (äldre anropare/tester) är som förut.
     if soc is None or not s.get("meter_fresh", True) or ("avg_net_w" in s and s["avg_net_w"] is None):
         return out("auto", "stale", "Säkerhet: batteriet eller elmätaren svarar inte - växelriktaren styr själv.")
-    if s.get("fuse_state") in ("trip", "overload") and above_reserve:
+    if s.get("fuse_state") in ("trip", "overload") and (s.get("battery_w") or 0) > FUSE_STOP_CHARGE_W:
+        # Batteriet laddar och är själv en del av belastningen. Överbelastning: minska laddningen med överskottet (A på värsta
+        # fasen omräknat till effekt för en trefasig växelriktare, 20 % marginal) i stället för att stoppa den - då fladdrar inte
+        # laddningen mellan full effekt och noll. Stopp (håll) bara vid trip (över 1,2 x), okänt överskott eller när det som
+        # blir kvar är under FUSE_MIN_W. Ingen urladdning: det slösar verkningsgrad och köper dyrare el efteråt.
+        excess_a = s.get("fuse_excess_a") or 0
+        if s.get("fuse_state") == "overload" and excess_a > 0:
+            reduced = float(s["battery_w"]) - excess_a * 230.0 * 3 * 1.2
+            if reduced >= FUSE_MIN_W:
+                return out("charge", "fuse", f"Säkringen är överbelastad - batteriet minskar laddningen från {s['battery_w'] / 1000:.1f} till {reduced / 1000:.1f} kW.", reduced)
+        return out("hold", "fuse", f"Säkringen är överbelastad - batteriet slutar ladda ({s['battery_w'] / 1000:.1f} kW) i stället för att ladda ur.")
+    if (s.get("fuse_state") in ("trip", "overload") and above_reserve
+            and (s.get("fuse_state") == "trip" or s.get("fuse_inst_over", True))):
         # Bara överskottet (FTW-lärdom): full urladdning trycker ner nätet långt under gränsen
         # och slösar batteri. Överskottet i A på värsta fasen räknas om till effekt för en
         # trefasig växelriktare, med 20 % marginal. Okänt överskott -> full effekt.
+        # fuse_inst_over: den termiska överbelastningen klingar av långsamt - ladda inte ur om strömmen redan är under gränsen.
         excess_a = s.get("fuse_excess_a") or 0
         p = pmax
         if excess_a > 0:
@@ -268,4 +282,11 @@ def keepalive_allowed(rule, last) -> bool:
     if rule == "reserve":
         last = last or {}
         return last.get("intent") == "hold"
+    if rule in ("fuse_cap", "fuse"):
+        # Säkringstaket begränsar bara en laddning (eller håller): det som redan är skrivet är då laddning/håll på en effekt som
+        # redan tagit hänsyn till säkringen, och det får förnyas. Utan förnyelse går Solis RC ut efter sin timeout och
+        # växelriktaren faller tillbaka till eget läge, vilket laddar ur batteriet mot husets last (laddar/laddar ur-pendling).
+        # Senast skrivet måste vara en säkringsregel: ett äldre kommando på full effekt får inte förlängas.
+        last = last or {}
+        return last.get("rule") in ("fuse_cap", "fuse") and last.get("intent") in ("charge", "hold")
     return rule not in KEEPALIVE_SKIP_RULES

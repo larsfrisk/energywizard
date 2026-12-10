@@ -29,25 +29,33 @@ MODES = ("local", "shadow", "remote")
 SERVICE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "planner_service.py")
 
 
-def _http_post(port, path, wire, timeout):
-    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=json.dumps(wire, allow_nan=False).encode("utf-8"),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+def _http_post(base_url, path, wire, timeout, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    url = f"http://127.0.0.1:{base_url}{path}" if isinstance(base_url, int) else f"{str(base_url).rstrip('/')}{path}"
+    req = urllib.request.Request(url, data=json.dumps(wire, allow_nan=False).encode("utf-8"),
+                                 headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
 class Bridge:
     def __init__(self, mode=None, port=None, spawn=True, timeout=3.0, warmup=8, report_every_s=900.0, clock=time.monotonic, popen=subprocess.Popen, post=None,
-                 echo=print):
+                 echo=print, url=None, token=None):
         mode = (mode if mode is not None else os.environ.get("EW_PLANNER_MODE", "local")).strip().lower()
         if mode not in MODES:
             echo(f"⚠️ Planerare: okänt läge '{mode}' (EW_PLANNER_MODE), kör local.")
             mode = "local"
         self.mode = mode
         self.port = int(port if port is not None else os.environ.get("EW_PLANNER_PORT", "8610"))
-        self.spawn, self.timeout, self.warmup_n, self.report_every_s = spawn, timeout, warmup, report_every_s
+        remote_url = (url if url is not None else os.environ.get("EW_PLANNER_URL", "")).strip()
+        self.token = (token if token is not None else os.environ.get("EW_PLANNER_TOKEN", "")).strip()
+        self.url = remote_url.rstrip("/") if remote_url else f"http://127.0.0.1:{self.port}"
+        self.spawn = False if remote_url else spawn
+        self.timeout, self.warmup_n, self.report_every_s = timeout, warmup, report_every_s
         self._clock, self._popen, self._echo = clock, popen, echo
-        self._post = post or (lambda path, wire: _http_post(self.port, path, wire, self.timeout))
+        self._post = post or (lambda path, wire: _http_post(self.url, path, wire, self.timeout, token=self.token or None))
         self._proc, self._starts, self._last_start, self._starting_until = None, [], None, 0.0
         self._warm = warmup
         self._pending = None
@@ -56,7 +64,7 @@ class Bridge:
         self._last_print, self._last_report = {}, clock()
         self.stats = {"mode": mode, "submitted": 0, "identical": 0, "diffs": 0, "warmup_diffs": 0, "errors": 0, "skipped": 0, "restarts": 0,
                       "last_diff": None, "last_error": None, "remote": 0, "fallback": 0, "invalid": 0}
-        if mode != "local" and spawn:
+        if mode != "local" and self.spawn:
             atexit.register(self.close)                  # tjänsten som bryggan startat ska följa med när Core stannar
 
     # ---- huvudloopen ----
