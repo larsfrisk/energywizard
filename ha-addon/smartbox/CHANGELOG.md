@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.253 (2026-12-10)
+- **Hem scrollar i stället för att krympa.** "Just nu"-flödet visas i full bredd med läsbar höjd och beslutstexten radbryts hel i stället för att klippas. Versionstexten är borta från Hem (versionen står längst ner i Inställningar) och i Android-appen visas ingen nyhetsbrevsbanner på Hem, ewapps kugghjul döljs (menyn i appens topplist är enda ingången till hus- och appinställningar) och safe-area-insets läggs bara av appen, inte dubbelt.
+
 ## 1.2.252 (2026-12-10)
 - **Temat följer Android-appen.** I appen väljs system/ljust/mörkt native (Appinställningar → Utseende, eller temaposten i topplistens meny) och ewapp visar alltid samma tema; ewapps egen tema-knapp på Hem visas inte längre i appen. I webbläsaren är tema-knappen kvar som förut.
 
