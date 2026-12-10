@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.273 (2026-12-10)
+- Mobilappen (`ewapp`): klickbara kort och ytor har nu `role="button"`, `tabindex="0"` och tangentbordsstöd (Enter/Space) för skärmläsare och tangentbordsnavigering (#774).
+
 ## 1.2.272 (2026-12-10)
 - Webbdashboard: `lineChart` visar nu enhet på y-axeln och tooltip vid hovring/tryck för elpris och utetemperatur (#774).
 
