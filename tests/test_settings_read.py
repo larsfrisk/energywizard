@@ -123,5 +123,6 @@ def test_pool_timeout_provar_inte_om(monkeypatch, capsys):
     monkeypatch.setattr(settings, "get_db", get_db)
     got = settings.get_settings()
     assert calls == [None]
-    assert got["fuse_size_a"] == 25.0
+    # #815: behåller senast lästa värden (16 A) i stället för fabriksvärdet 25 A, men loggar ❌ (DatabaseUnavailable)
+    assert got["fuse_size_a"] == 16.0
     assert "❌" in capsys.readouterr().out
