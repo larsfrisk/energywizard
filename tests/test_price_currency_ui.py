@@ -26,10 +26,15 @@ function context() {
 }
 const desktop = context();
 vm.runInContext(fs.readFileSync('webdashboard/static/app.js', 'utf8').replace(/\nboot\(\);\s*$/, ''), desktop);
-assert.equal(vm.runInContext('fmtKrOre(0.31)', desktop), '31 öre');
-vm.runInContext('moneyCurrency="AUD"; moneySymbol="A$";', desktop);
+assert.equal(vm.runInContext('fmtKrOre(0.31)', desktop), '0,31 kr');
+assert.equal(vm.runInContext('effekt(80)', desktop), '80 W');
+assert.equal(vm.runInContext('effekt(30)', desktop), '30 W');
+assert.equal(vm.runInContext('effekt(1230)', desktop), '1,2 kW');
+vm.runInContext('moneyCurrency="AUD"; moneySymbol="A$"; globalThis.I18N=window.I18N={lang:"en",ready:Promise.resolve(),selectHtml(){return "<select></select>";},set(){}};', desktop);
 assert.equal(vm.runInContext('fmtKrOre(0.31)', desktop), '0.31 A$');
 assert.equal(vm.runInContext('fmtKrOre(-0.10)', desktop), '-0.10 A$');
+assert.equal(vm.runInContext('effekt(80)', desktop), '80 W');
+assert.equal(vm.runInContext('effekt(1230)', desktop), '1.2 kW');
 assert.match(vm.runInContext('savingsCardHtml({periods:{week:{saved_kr:5,paid_kr:10,kwh:50,days:1}}})', desktop), /5 A\$/);
 const mobile = context();
 vm.runInContext(fs.readFileSync('ewapp/static/app.js', 'utf8').replace(/\nstart\(\);\s*$/, ''), mobile);

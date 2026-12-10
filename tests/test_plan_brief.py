@@ -45,7 +45,7 @@ def test_elbilens_slottar_slas_ihop_till_ett_pass_med_snittpris():
     it = items[0]
     assert it["title"] == "🚗 Tesla laddar" and it["when"] == "02:00–05:00"
     assert "11,0 kW" in it["detail"] and "33,0 kWh" in it["detail"]
-    assert "snittpris 30 öre/kWh" in it["detail"]
+    assert "snittpris 0,30 kr/kWh" in it["detail"]
     assert not it["active"]
 
 
