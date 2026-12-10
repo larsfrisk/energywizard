@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.256 (2026-12-10)
+- **Översikt börjar med beslutet, flödet och planen (#774).** Elpris, inne, ute, nät, sol, varmvatten och elbil som redan syns där uppe ligger infällda under Detaljer, och ett kort utan mätvärde visas inte. Varningar för skugga, enheter som inte lyder och en ny version har en egen plats, så sidan inte hoppar och beslutsrubriken inte begravs.
+
 ## 1.2.255 (2026-12-10)
 - **Bil och Hus scrollar i stället för att gömma knappar (#774).** På en liten skärm syns Resplan, Auto, Lås, priskortet och tillsatsvarningen, med knapptexten hel. Sidan scrollar, som Hem redan gör. En ensam bil lämnar inte Bil-fliken tom. Plan och Historik krymper som förut.
 
