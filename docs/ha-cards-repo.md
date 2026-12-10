@@ -1,7 +1,7 @@
-# Separat kortarkiv `energywizard-cards` (#736) – förberett, beslut väntar
+# Separat kortarkiv `energywizard-cards` (#736) – skapat och synkat
 
-Status: förberett lokalt 2026-12-08, **inget arkiv skapat än**. Den här sidan är
-underlaget för beslutet och körschemat om svaret blir ja.
+Status: `murre87/energywizard-cards` skapat och synkat 2026-12-10. Den här sidan
+är körschemat för fortsatt underhåll och releaseflöde.
 
 ## Problemet
 
