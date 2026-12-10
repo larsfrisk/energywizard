@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.260 (2026-12-10)
+- **Knapparna på korten har rubrik och frågar innan Borta (#774).** Varje rad med knappar har en rubrik, knapparna är minst 40 pixlar höga, och Borta frågar först. Knappen visar Väntar och sedan Skickat, och fastnar inte grå om svaret uteblir.
+
 ## 1.2.259 (2026-12-10)
 - **Överbelastad säkring: batteriet minskar laddningen i stället för att ladda ur.** Laddade batteriet från nätet när huvudsäkringen blev överbelastad (bil, värmepump och batteri tillsammans) började motorn ladda ur batteriet, flera gånger per natt. Nu minskas laddningen med överskottet (A på värsta fasen omräknat till effekt, 20 % marginal), så den inte fladdrar mellan full effekt och noll. Laddningen stoppas bara vid trip (över 1,2 x), okänt överskott eller när det som blir kvar är under 0,5 kW. Urladdning för att avlasta sker först när batteriet inte laddar och strömmen ändå är över gränsen.
 - **Batteriets nätladdning lämnar 1,5 A luft mot säkringen.** Taket för batteriladdningen räknade med noll marginal (`fuse_safety_margin_a` finns inte som inställning), så batteriet laddade ända upp till säkringsgränsen och varje lastsprång gav överbelastning och flackande laddning. Taket håller nu minst 1,5 A (ca 1 kW på tre faser) i reserv.
