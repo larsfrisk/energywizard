@@ -34,3 +34,20 @@ def test_natverksfel_ar_fortfarande_drift(capsys):
 def test_ovriga_fel_ar_fortfarande_fel(capsys):
     homeassistant._fail("Oväntat", ValueError("x"))
     assert capsys.readouterr().out.startswith("❌")
+
+
+def test_ha_gecko_anvander_entitetens_doman(monkeypatch):
+    from drivers import ha_gecko
+
+    calls = []
+    monkeypatch.setattr(homeassistant, "post_service", lambda svc, payload, timeout=5: calls.append((svc, payload)))
+    assert ha_gecko.toggle_plug(True, "switch.spa_plug") is True
+    assert ha_gecko.toggle_plug(False, "input_boolean.spa_power") is True
+    assert ha_gecko.toggle_plug(True, "light.spa_relay") is True
+    assert ha_gecko.set_economy(True, "input_boolean.spa_eco") is True
+    assert calls == [
+        ("switch/turn_on", {"entity_id": "switch.spa_plug"}),
+        ("input_boolean/turn_off", {"entity_id": "input_boolean.spa_power"}),
+        ("light/turn_on", {"entity_id": "light.spa_relay"}),
+        ("input_boolean/turn_on", {"entity_id": "input_boolean.spa_eco"}),
+    ]
