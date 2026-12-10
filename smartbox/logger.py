@@ -90,20 +90,6 @@ def init_log_db():
                 # Lägger till solar_forecast_w här!
                 cur.execute("""
                     ALTER TABLE sensor_log
-                        ADD COLUMN IF NOT EXISTS forward_temp          NUMERIC,
-                        ADD COLUMN IF NOT EXISTS return_temp           NUMERIC,
-                        ADD COLUMN IF NOT EXISTS calc_forward_temp     NUMERIC,
-                        ADD COLUMN IF NOT EXISTS outdoor_temp          NUMERIC,
-                        ADD COLUMN IF NOT EXISTS avg_w_l1              NUMERIC,
-                        ADD COLUMN IF NOT EXISTS avg_w_l2              NUMERIC,
-                        ADD COLUMN IF NOT EXISTS avg_w_l3              NUMERIC,
-                        ADD COLUMN IF NOT EXISTS avg_w_tot             NUMERIC,
-                        ADD COLUMN IF NOT EXISTS consumed_kwh          NUMERIC,
-                        ADD COLUMN IF NOT EXISTS total_kwh             NUMERIC,
-                        ADD COLUMN IF NOT EXISTS cloud_cover           NUMERIC,
-                        ADD COLUMN IF NOT EXISTS wind_speed            NUMERIC,
-                        ADD COLUMN IF NOT EXISTS net_power             NUMERIC,
-                        ADD COLUMN IF NOT EXISTS wind_dir              NUMERIC,
                         ADD COLUMN IF NOT EXISTS solar_forecast_w      NUMERIC,
                         ADD COLUMN IF NOT EXISTS solar_limit_pct       NUMERIC,
                         ADD COLUMN IF NOT EXISTS water_temp_mid        NUMERIC,
@@ -578,6 +564,7 @@ def log_status(
 
 
 
+
 def downsample_old_data(months_old=6):
     """Rensar upp gammal data (behåller bara 15-minutersintervall) för att spara utrymme."""
     try:
@@ -776,7 +763,6 @@ def get_all_overrides() -> dict:
         print(f"❌ get_all_overrides(): {e}")
         return {}
 
-
 def set_override(device: str, mode: str):
     """Sätter överstyrningsläge ('auto', 'on', 'off') för en enhet."""
     try:
@@ -790,7 +776,6 @@ def set_override(device: str, mode: str):
             conn.commit()
     except Exception as e:
         print(f"❌ set_override({device}, {mode}): {e}")
-
 
 def get_storage_info():
     """
@@ -858,8 +843,7 @@ def get_spa_temp_ago(minutes: int):
                     SELECT spa_temp 
                     FROM sensor_log 
                     WHERE timestamp <= NOW() - INTERVAL '1 minute' * %s
-                      AND timestamp >= NOW() - INTERVAL '1 minute' * (%s + 30)
-                      AND spa_temp IS NOT NULL 
+                      AND timestamp >= NOW() - INTERVAL '1 minute' * (%s + 30)\n                      AND spa_temp IS NOT NULL 
                     ORDER BY timestamp DESC 
                     LIMIT 1
                 """, (minutes, minutes))
@@ -871,6 +855,65 @@ def get_spa_temp_ago(minutes: int):
 
 _cached_monthly_peaks = None
 _cached_monthly_peaks_time = None
+_monthly_peaks_refresh_inflight = False
+_monthly_peaks_lock = threading.Lock()
+
+
+def _compute_monthly_power_peaks(now: datetime) -> dict:
+    """Beräknar månadens effekttoppar utan att blockera anroparen längre än nödvändigt."""
+    with get_db() as conn:
+        df_peaks = pd.read_sql(local_sql("""
+            WITH hourly_data AS (
+                SELECT 
+                    DATE_TRUNC('hour', timestamp AT TIME ZONE __EW_TIMEZONE__) as hour_ts,
+                    DATE(timestamp AT TIME ZONE __EW_TIMEZONE__) as day_date,
+                    AVG(GREATEST(net_power, 0)) / 1000.0 as hr_consumed
+                FROM sensor_log
+                WHERE timestamp >= DATE_TRUNC('month', NOW() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__
+                  AND net_power IS NOT NULL
+                GROUP BY 1, 2
+            )
+            SELECT * FROM hourly_data
+        """), conn)
+
+    res = {'bas_p1': 0.0, 'bas_p2': 0.0, 'hog_p1': 0.0, 'hog_p2': 0.0}
+    if not df_peaks.empty:
+        df_peaks['hour_ts'] = pd.to_datetime(df_peaks['hour_ts']).dt.tz_localize(None)
+        df_peaks['dow'] = df_peaks['hour_ts'].dt.dayofweek
+        df_peaks['hour'] = df_peaks['hour_ts'].dt.hour
+        df_peaks['month'] = df_peaks['hour_ts'].dt.month
+
+        # Baslast (året runt, dygnet runt)
+        idx_bas = df_peaks.groupby('day_date')['hr_consumed'].idxmax()
+        max_bas = df_peaks.loc[idx_bas].sort_values('hr_consumed', ascending=False)
+        if len(max_bas) > 0: res['bas_p1'] = float(max_bas.iloc[0]['hr_consumed'])
+        if len(max_bas) > 1: res['bas_p2'] = float(max_bas.iloc[1]['hr_consumed'])
+
+        # Höglast (Nov-Mar, Mån-Fre 07-20)
+        mask_hog = df_peaks['hour_ts'].apply(settings.is_high_load_time)
+        df_hog = df_peaks[mask_hog]
+        if not df_hog.empty:
+            idx_hog = df_hog.groupby('day_date')['hr_consumed'].idxmax()
+            max_hog = df_hog.loc[idx_hog].sort_values('hr_consumed', ascending=False)
+            if len(max_hog) > 0: res['hog_p1'] = float(max_hog.iloc[0]['hr_consumed'])
+            if len(max_hog) > 1: res['hog_p2'] = float(max_hog.iloc[1]['hr_consumed'])
+
+    return res
+
+
+def _refresh_monthly_peaks_in_bg(snap_now: datetime) -> None:
+    global _cached_monthly_peaks, _cached_monthly_peaks_time, _monthly_peaks_refresh_inflight
+    try:
+        res = _compute_monthly_power_peaks(snap_now)
+        with _monthly_peaks_lock:
+            _cached_monthly_peaks = res
+            _cached_monthly_peaks_time = datetime.now(_local_tz())
+    except Exception as e:
+        print(f"❌ Fel vid hämtning av månadstoppar: {e}")
+    finally:
+        with _monthly_peaks_lock:
+            _monthly_peaks_refresh_inflight = False
+
 
 def get_monthly_power_peaks():
     """
@@ -878,56 +921,28 @@ def get_monthly_power_peaks():
     enligt Jönköping Energis regelverk.
     Returnerar dict med de olika topparna (Baslast och Höglast).
     """
-    global _cached_monthly_peaks, _cached_monthly_peaks_time
+    global _cached_monthly_peaks, _cached_monthly_peaks_time, _monthly_peaks_refresh_inflight
     now = datetime.now(_local_tz())
-    
-    if _cached_monthly_peaks and _cached_monthly_peaks_time and (now - _cached_monthly_peaks_time).total_seconds() < 900:
-        return _cached_monthly_peaks
-        
+
+    with _monthly_peaks_lock:
+        if _cached_monthly_peaks and _cached_monthly_peaks_time and (now - _cached_monthly_peaks_time).total_seconds() < 900:
+            return dict(_cached_monthly_peaks)
+        has_cache = bool(_cached_monthly_peaks)
+        if has_cache and not _monthly_peaks_refresh_inflight:
+            _monthly_peaks_refresh_inflight = True
+            threading.Thread(target=_refresh_monthly_peaks_in_bg, args=(now,), daemon=True,
+                             name="ew-monthly-peaks").start()
+            return dict(_cached_monthly_peaks)
+
     try:
-        with get_db() as conn:
-            df_peaks = pd.read_sql(local_sql("""
-                WITH hourly_data AS (
-                    SELECT 
-                        DATE_TRUNC('hour', timestamp AT TIME ZONE __EW_TIMEZONE__) as hour_ts,
-                        DATE(timestamp AT TIME ZONE __EW_TIMEZONE__) as day_date,
-                        AVG(GREATEST(net_power, 0)) / 1000.0 as hr_consumed
-                    FROM sensor_log
-                    WHERE timestamp >= DATE_TRUNC('month', NOW() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__
-                      AND net_power IS NOT NULL
-                    GROUP BY 1, 2
-                )
-                SELECT * FROM hourly_data
-            """), conn)
-            
-            res = {'bas_p1': 0.0, 'bas_p2': 0.0, 'hog_p1': 0.0, 'hog_p2': 0.0}
-            if not df_peaks.empty:
-                df_peaks['hour_ts'] = pd.to_datetime(df_peaks['hour_ts']).dt.tz_localize(None)
-                df_peaks['dow'] = df_peaks['hour_ts'].dt.dayofweek
-                df_peaks['hour'] = df_peaks['hour_ts'].dt.hour
-                df_peaks['month'] = df_peaks['hour_ts'].dt.month
-                
-                # Baslast (året runt, dygnet runt)
-                idx_bas = df_peaks.groupby('day_date')['hr_consumed'].idxmax()
-                max_bas = df_peaks.loc[idx_bas].sort_values('hr_consumed', ascending=False)
-                if len(max_bas) > 0: res['bas_p1'] = float(max_bas.iloc[0]['hr_consumed'])
-                if len(max_bas) > 1: res['bas_p2'] = float(max_bas.iloc[1]['hr_consumed'])
-                
-                # Höglast (Nov-Mar, Mån-Fre 07-20)
-                mask_hog = df_peaks['hour_ts'].apply(settings.is_high_load_time)
-                df_hog = df_peaks[mask_hog]
-                if not df_hog.empty:
-                    idx_hog = df_hog.groupby('day_date')['hr_consumed'].idxmax()
-                    max_hog = df_hog.loc[idx_hog].sort_values('hr_consumed', ascending=False)
-                    if len(max_hog) > 0: res['hog_p1'] = float(max_hog.iloc[0]['hr_consumed'])
-                    if len(max_hog) > 1: res['hog_p2'] = float(max_hog.iloc[1]['hr_consumed'])
-            
+        res = _compute_monthly_power_peaks(now)
+        with _monthly_peaks_lock:
             _cached_monthly_peaks = res
             _cached_monthly_peaks_time = now
-            return res
+        return dict(res)
     except Exception as e:
         print(f"❌ Fel vid hämtning av månadstoppar: {e}")
-        if _cached_monthly_peaks:
-            return _cached_monthly_peaks
+        with _monthly_peaks_lock:
+            if _cached_monthly_peaks:
+                return dict(_cached_monthly_peaks)
     return {'bas_p1': 0.0, 'bas_p2': 0.0, 'hog_p1': 0.0, 'hog_p2': 0.0}
-
