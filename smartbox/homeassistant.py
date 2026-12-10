@@ -277,9 +277,22 @@ def update_states():
         # Nätverksfel skrivs utan förlopp - bara oväntade fel får hela tracebacken.
         n = _ha_fail["n"]
         # 502/503/504 = Supervisor-proxyn svarar innan HA är uppe. Även långa avbrott är driftvarningar.
+        # #119: Supervisor-proxyn kan även svara 400 ("Home Assistant is not running") medan HA Core startar om
+        # efter en uppdatering (25 hus samtidigt 2026-12-03). Behandla 400 mot Supervisor som omstartsväntan under
+        # de första 30 försöken (~5 min); kvarstår det längre loggas ❌ inklusive HA:s svarskropp.
         dropped = net and not isinstance(e, requests.HTTPError)
+        body = ""
+        if isinstance(e, requests.HTTPError) and getattr(e, "response", None) is not None:
+            try:
+                body = " ".join(str(e.response.text or "").split())[:200]
+            except Exception:
+                body = ""
+        supervisor_400 = (
+            status == 400
+            and ("supervisor" in str(_BASE).lower() or "not running" in body.lower())
+        )
         restart = status in (502, 503, 504) or dropped
-        if restart and n < 30:
+        if (restart or supervisor_400) and n < 30:
             if n in (1, 10, 20):
                 print(f"⚠️ HA svarar inte än ({type(e).__name__}{' ' + str(status) if status else ''}) - väntar, troligen en omstart")
             return False
@@ -290,7 +303,8 @@ def update_states():
         if n < 3 and net:
             print(f"⚠️ HA svarade inte ({type(e).__name__}) - försöker igen")
         elif n == 3 or n % 10 == 0 or not net:
-            print(f"❌ HA: Fel vid update_states ({n} i rad): {type(e).__name__}: {str(e)[:160]}")
+            extra = f" (HA svarade {status}: {body})" if status is not None and body else ""
+            print(f"❌ HA: Fel vid update_states ({n} i rad): {type(e).__name__}: {str(e)[:160]}{extra}")
             if not net:
                 traceback.print_exc()
         return False

@@ -13,6 +13,7 @@ ALDRIG KÖRD MOT EN RIKTIG PUMP. Bara det källan bekräftar används; övrigt s
 number.set_value på integrationens egna number-entiteter (integrationen skriver registret till pumpen över MQTT).
 Skuggläge: inget skickas, bara loggas.
 """
+from drivers.hgw_detect import detect_thermiq_hgw
 from drivers.host import homeassistant
 from drivers.heatpump import HeatPumpDriver
 
@@ -45,16 +46,22 @@ class ThermIQHeatPumpDriver(HeatPumpDriver):
             indoor = indoor + dec / 10.0          # r01 hela grader + r02 tiondelar
         comp = homeassistant._get_numeric_state(self._e("binary_sensor", "compressor_on"))
         alarm = homeassistant._get_numeric_state(self._e("binary_sensor", "alarm_indication_on"))
+        ww_on = homeassistant._get_numeric_state(self._e("binary_sensor", "hotwaterproduction_on"))
+        hgw_inst = homeassistant._get_numeric_state(self._e("binary_sensor", "opt_hgw_installed"))
+        hgw_water_t = self._num("hgw_water_t")
+        water_temp = self._num("boiler_t")
+        hgw_running = detect_thermiq_hgw(comp, ww_on, hgw_inst, hgw_water_t, water_temp)
         return {
             "indoor_temp": indoor,
             "outdoor_temp": self._num("outdoor_t"),
             "forward_temp": self._num("supplyline_t"),
             "return_temp": self._num("returnline_t"),
-            "water_temp": self._num("boiler_t"),
+            "water_temp": water_temp,
             "degree_minutes": self._num("integral1"),
             "compressor_running": None if comp is None else bool(comp),
             "compressor_power_kw": None,
             "alarm_active": None if alarm is None else int(bool(alarm)),
+            "hgw_running": hgw_running,
         }
 
     def _state_extra(self, sensors: dict) -> dict:

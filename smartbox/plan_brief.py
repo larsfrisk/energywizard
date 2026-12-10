@@ -28,10 +28,10 @@ def _local(ts):
 
 
 def _kr(v, currency="SEK", symbol="kr"):
-    """Samma stil som webdashboardens fmtKrOre: under 1 kr i öre, annars kronor."""
+    """Samma som gränssnittets pris: alltid två decimaler och valutatecknet, aldrig öre."""
     if v is None:
         return "–"
-    return f"{round(v * 100)} öre" if currency == "SEK" and abs(v) < 1 and v != 0 else f"{_num(v, 2)} {symbol}"
+    return f"{_num(v, 2)} {symbol}"
 
 
 def _clock(ts, now):
@@ -42,8 +42,11 @@ def _clock(ts, now):
 
 
 def _num(v, dec=1):
-    """Svenskt decimalkomma, som i appen: 11,0 kW."""
-    return f"{v:.{dec}f}".replace(".", ",")
+    """Svenskt decimalkomma, som i appen: 11,0 kW. Ett avrundat minus noll tappar minustecknet."""
+    s = f"{float(v):.{dec}f}"
+    if s.startswith("-") and float(s) == 0:
+        s = s[1:]
+    return s.replace(".", ",")
 
 
 def _span(start, end, now):
@@ -119,7 +122,7 @@ def ev_items(ev_rows, prices, now, currency="SEK", symbol="kr"):
             davg = day_avg.get(b["start"].date())
             why = f"snittpris {_kr(avg, currency, symbol)}/kWh" if avg is not None else ""
             if avg is not None and davg is not None:
-                why += f" (dygnets snitt {_kr(davg, currency, symbol)})"
+                why += f" (dygnets snitt {_kr(davg, currency, symbol)}/kWh)"
             items.append({
                 "kind": "ev", "car": car, "start": b["start"].isoformat(), "end": b["end"].isoformat(),
                 "when": _span(max(b["start"], now), b["end"], now),

@@ -18,12 +18,16 @@ let currentPage = null;
   if (amb !== "0") { de.setAttribute("data-ambient", "1"); de.setAttribute("data-tod", todOf(new Date().getHours())); } else { de.removeAttribute("data-ambient"); de.removeAttribute("data-tod"); }
 })();
 
+// #774: pris är alltid två decimaler och valutatecknet, aldrig öre. Anroparen lägger till /kWh.
 function fmtKrOre(v) {
-  if (v == null) return "–";
-  return moneyCurrency === "SEK" && Math.abs(v) < 1 && v !== 0 ? `${Math.round(v * 100)} öre` : `${v.toFixed(2)} ${moneyUnit()}`;
+  if (v == null || v !== v) return "–";
+  return fmt(v, 2, " " + moneyUnit());
 }
-// aldrig "-0" eller "-0.0": ett litet minus blir 0. Raden får inte sluta med en kommentar och måste vara en rad: testerna läser den radvis.
-function fmt(v, dec, unit) { if (v == null) return "–"; const s = v.toFixed(dec); return `${/^-0(\.0+)?$/.test(s) ? s.slice(1) : s}${unit}`; }
+// aldrig "-0" eller "-0.0": ett litet minus blir 0. Komma på svenska och tjeckiska, punkt på engelska. Raden får inte sluta med en kommentar och måste vara en rad: testerna läser den radvis.
+function fmt(v, dec, unit) { if (v == null || v !== v) return "–"; const s = v.toFixed(dec); const t = /^-0(\.0+)?$/.test(s) ? s.slice(1) : s; const lang = (typeof window !== "undefined" && window.I18N && window.I18N.lang) || "sv"; return `${lang === "en" ? t : t.replace(".", ",")}${unit}`; }
+// Effekt: under 1 kW i watt. 80 W blir "80 W", aldrig "0,0 kW".
+function effekt(w) { if (w == null || w !== w) return "–"; const sign = w < 0 ? "-" : "", a = Math.abs(w); if (a < 1000) { let n = Math.round(a); if (n === 0 && a > 0) n = 1; return `${sign}${n} W`; } return `${sign}${fmt(a / 1000, 1, " kW")}`; }
+function pct(v) { if (v == null || v !== v) return "–"; const n = fmt(v, 0, ""); const lang = (typeof window !== "undefined" && window.I18N && window.I18N.lang) || "sv"; return lang === "en" ? `${n}%` : `${n} %`; }
 
 function metricCard(icon, label, value, sub) {
   return `<div class="card"><div class="note">${icon} ${label}</div><h2 style="margin-top:6px">${value}</h2>${sub ? `<div class="note">${sub}</div>` : ""}</div>`;
@@ -37,7 +41,7 @@ function heatBatteryHtml(hb, compact) {
     <div class="heatbatt${compact ? " compact" : ""}${cls}">
       <div class="tank"><div class="fill" style="height:${hb.charge_pct}%"></div></div>
       <div class="info">
-        <div><b>${hb.charge_pct.toFixed(0)}%</b> <span class="note">${icon} ${hb.status}</span></div>
+        <div><b>${pct(hb.charge_pct)}</b> <span class="note">${icon} ${hb.status}</span></div>
         <div class="note">${hb.water_temp.toFixed(0)}°C (${hb.floor.toFixed(0)}–${hb.ceiling.toFixed(0)}°C)</div>
       </div>
     </div>`;
@@ -355,7 +359,11 @@ async function mountFlow(slotId) {
     if (document.getElementById(slotId) !== slot) return;
     if (!d.ok) return;
     const batteryUpcoming = batteryUpcomingHtml(d.battery_plan);
-    const whyRows = d.nodes.filter((n) => d.why[n.key] || (n.key === "batteri" && batteryUpcoming)).map((n) => `<div style="display:flex;gap:10px;align-items:baseline;padding-top:8px;border-top:1px solid var(--line)"><span>${esc(n.icon)}</span><div><b>${esc(n.label)}</b> <span class="note" style="font-size:.9rem">${esc(d.why[n.key] || "")}</span>${n.key === "batteri" ? batteryUpcoming : ""}</div></div>`).join("");
+    const whyRows = d.nodes.filter((n) => d.why[n.key] || (n.key === "batteri" && batteryUpcoming)).map((n) => {
+      const named = window.EWLiveFlow && EWLiveFlow.name ? EWLiveFlow.name(n) : n.label;
+      const own = window.EWLiveFlow && EWLiveFlow.fixed && EWLiveFlow.fixed(n);
+      return `<div style="display:flex;gap:10px;align-items:baseline;padding-top:8px;border-top:1px solid var(--line)"><span>${esc(n.icon)}</span><div><b${own ? "" : " data-noi18n"}>${esc(named)}</b> <span class="note" style="font-size:.9rem">${esc(d.why[n.key] || "")}</span>${n.key === "batteri" ? batteryUpcoming : ""}</div></div>`;
+    }).join("");
     // #166: batterisensorn verkar ha omvänt tecken (huset räknas negativt) - föreslå att vända det
     const bs = d.battery_sign, kw = (w) => (w / 1000).toFixed(1).replace(".", ",");
     const parts = bs ? `Sol ${kw(bs.pv_w)} + nät ${kw(bs.net_w)}${bs.battery_w != null ? ` − batteri ${kw(bs.battery_w)}` : ""} = ${kw(bs.house_w)} kW.` : "";
@@ -542,12 +550,12 @@ async function renderOversikt() {
       <summary>Detaljer</summary>
       <div class="grid" style="margin-bottom:16px">
       ${d.price != null ? metricCard("⚡", "Elpris just nu", fmtKrOre(d.price) + "/kWh") : ""}
-      ${d.indoor_temp != null ? metricCard("🌡️", "Inne", fmt(d.indoor_temp, 1, "°C"), `Mål ${fmt(d.indoor_target, 1, "°C")}${d.indoor_humidity != null ? " · 💧 " + d.indoor_humidity.toFixed(0) + "%" : ""}`) : ""}
+      ${d.indoor_temp != null ? metricCard("🌡️", "Inne", fmt(d.indoor_temp, 1, "°C"), `Mål ${fmt(d.indoor_target, 1, "°C")}${d.indoor_humidity != null ? " · 💧 " + pct(d.indoor_humidity) : ""}`) : ""}
       ${d.outdoor_temp != null ? metricCard("🌲", "Ute (Pump)", fmt(d.outdoor_temp, 1, "°C")) : ""}
-      ${d.net_power_w != null ? metricCard(d.net_power_w < 0 ? "☀️" : "🔌", d.net_power_w < 0 ? "Netto (Säljer!)" : "Netto (Köper)", (d.net_power_w / 1000).toFixed(2) + " kW") : ""}
-      ${d.pv_power_w != null ? metricCard("☀️", "PV-effekt", (d.pv_power_w / 1000).toFixed(2) + " kW") : ""}
+      ${d.net_power_w != null ? metricCard(d.net_power_w < 0 ? "☀️" : "🔌", d.net_power_w < 0 ? "Netto (Säljer!)" : "Netto (Köper)", effekt(d.net_power_w)) : ""}
+      ${d.pv_power_w != null ? metricCard("☀️", "PV-effekt", effekt(d.pv_power_w)) : ""}
       ${d.water_temp != null ? metricCard("🛁", "Varmvatten", fmt(d.water_temp, 1, "°C")) : ""}
-      ${d.ev_power_kw != null ? metricCard("🚗", "EV Laddning", d.ev_power_kw.toFixed(1) + " kW") : ""}
+      ${d.ev_power_kw != null ? metricCard("🚗", "EV Laddning", effekt(d.ev_power_kw * 1000)) : ""}
       ${d.heat_battery ? `<div class="card"><div class="note">🔋 Värmebatteri</div><div style="margin-top:8px">${heatBatteryHtml(d.heat_battery, true)}</div></div>` : ""}
       </div>
     </details>
@@ -1738,7 +1746,7 @@ const HIST_COL = { grid: "#e11d74", solar: "#b38b00", battery: "#0e7490", house:
 function kwhTile(label, v, sub, color) {
   return `<div class="stat" style="border-left-color:${color}"><div class="l" style="text-transform:none;font-size:.85rem">${label}</div><div class="v">${v != null ? (v >= 100 ? v.toFixed(0) : v.toFixed(1)) : "–"} <span style="font-size:.9rem;font-weight:600;color:var(--mut)">kWh</span></div><div class="l" style="text-transform:none">${sub}</div></div>`;
 }
-function fmtW(w) { return w == null ? "–" : Math.abs(w) >= 1000 ? `${(w / 1000).toFixed(1)} kW` : `${Math.round(w)} W`; }
+function fmtW(w) { return effekt(w); }
 
 function historyHtml(d) {
   const t = d.totals[histPeriod];
@@ -2727,10 +2735,10 @@ async function mountBatteryPowerTest() {
   try { d = await api("api/battery-power-test"); } catch (e) { return; }
   if (!d.has_battery) return;
   document.getElementById("batpowercard").hidden = false;
-  const kw = (w) => (w == null ? "ej uppmätt" : `${(w / 1000).toFixed(1)} kW`);
+  const kw = (w) => (w == null ? "ej uppmätt" : effekt(w));
   const draw = () => {
     const r = d.result || {}, v = d.valid_w || {}, s = d.status;
-    const line = (k, name) => `${name}: <b>${kw(v[k])}</b> (tak ${(d.max_w[k] / 1000).toFixed(1)} kW)` +
+    const line = (k, name) => `${name}: <b>${kw(v[k])}</b> (tak ${effekt(d.max_w[k])})` +
       (r[k] && v[k] == null ? ` <span class="note">senast ${esc(String(r[k].at).slice(0, 10))}, för gammalt</span>` : r[k] && v[k] != null ? ` <span class="note">${esc(String(r[k].at).replace("T", " ").slice(0, 16))}${r[k].limited ? ", begränsat av säkringen" : ""}</span>` : "");
     let html = `<div>${line("charge", "Laddning")}</div><div>${line("discharge", "Urladdning")}</div>`;
     if (s && s.state === "running") html += `<div class="note" style="margin-top:6px">⏳ Provet pågår${(s.steps || []).length ? ": " + esc(s.steps.map((x) => x.note || x.name).filter(Boolean).join(" ")) : ""}</div>`;

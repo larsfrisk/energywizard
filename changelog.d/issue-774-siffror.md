@@ -1,0 +1,1 @@
+- **Siffror visas på samma sätt (#774).** Priset är alltid kronor per kWh med två decimaler, inte öre på ett ställe och kronor på ett annat. Effekt under 1 kW visas i watt, så en bil som laddar 80 W inte står som 0,0 kW. Svenska använder komma, engelska punkt, och procent skrivs 50 % på svenska.

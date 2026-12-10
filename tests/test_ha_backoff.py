@@ -94,3 +94,39 @@ def test_unauthorized_ha_still_requires_action(monkeypatch, capsys):
         assert ha.update_states() is False
     assert "❌ HA: token" in capsys.readouterr().out
     assert ha.last_update_ok is False
+
+
+def test_supervisor_400_during_restart_warns_then_escalates_with_body(monkeypatch, capsys):
+    """#119: Supervisor-proxyn svarar ibland 400 under HA-omstart; varna de första 29 försöken, eskalera vid 30 med svarskropp."""
+    monkeypatch.setattr(ha, "_states_cache", {})
+    monkeypatch.setattr(ha, "_ha_fail", {"n": 0})
+    monkeypatch.setattr(ha, "_BASE", "http://supervisor/core/api")
+    resp = requests.Response()
+    resp.status_code = 400
+    resp._content = b'{"result":"error","message":"Home Assistant is not running"}'
+    err = requests.HTTPError("400 Client Error: Bad Request", response=resp)
+    with patch.object(ha.requests, "get", side_effect=err):
+        for _ in range(29):
+            assert ha.update_states() is False
+        out_warn = capsys.readouterr().out
+        assert "⚠️ HA svarar inte än (HTTPError 400)" in out_warn
+        assert "❌" not in out_warn
+        assert ha.update_states() is False
+        out_err = capsys.readouterr().out
+        assert "❌ HA: Fel vid update_states (30 i rad)" in out_err
+        assert "HA svarade 400:" in out_err and "not running" in out_err
+
+
+def test_non_supervisor_400_still_escalates_after_three_attempts(monkeypatch, capsys):
+    monkeypatch.setattr(ha, "_states_cache", {})
+    monkeypatch.setattr(ha, "_ha_fail", {"n": 0})
+    monkeypatch.setattr(ha, "_BASE", "http://ha.local:8123/api")
+    resp = requests.Response()
+    resp.status_code = 400
+    resp._content = b'{"message":"Bad Request"}'
+    err = requests.HTTPError("400 Client Error: Bad Request", response=resp)
+    with patch.object(ha.requests, "get", side_effect=err):
+        for _ in range(3):
+            assert ha.update_states() is False
+    out = capsys.readouterr().out
+    assert "❌ HA: Fel vid update_states (3 i rad)" in out and "HA svarade 400:" in out
