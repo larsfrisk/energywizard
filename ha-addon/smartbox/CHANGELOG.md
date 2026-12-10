@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.263 (2026-12-10)
+- **Värmepumpsdrivrutin för Rego 6xx (`rego6xx`).** Stöd för IVT/Bosch/Carrier-värmepumpar med Rego 6xx-styrning via Home Assistant-integrationen `regoheatpump-ha` (avläsning, effektestimat, kurvförskjutning relativt `offset_normal`, rumsmål när rumsgivaren påverkar kurvan och varmvattenstopp med hysteres).
+
 ## 1.2.262 (2026-12-10)
 - **Inställningar är indelade i fyra grupper (#774).** Utrustning, Elpris och batteri, Styrning och Appen ligger under en rad som stannar kvar när man scrollar. Bilarnas rubrik är Dina bilar. Planernas ögonblicksbilder, varmvatten och smarta kontakter ligger under System.
 

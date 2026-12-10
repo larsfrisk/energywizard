@@ -1,1 +1,0 @@
-- **Värmepumpsdrivrutin för Rego 6xx (`rego6xx`).** Stöd för IVT/Bosch/Carrier-värmepumpar med Rego 6xx-styrning via Home Assistant-integrationen `regoheatpump-ha` (avläsning, effektestimat, kurvförskjutning relativt `offset_normal`, rumsmål när rumsgivaren påverkar kurvan och varmvattenstopp med hysteres).
