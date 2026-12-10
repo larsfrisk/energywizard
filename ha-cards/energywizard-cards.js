@@ -8,7 +8,7 @@
  *   entity: sensor.energywizard_kort     # valfritt, det här är standard
  *   title: Hemmet                        # valfritt
  *   tab: now                             # now | plan | cars (startflik, valfritt)
- *   language: sv                         # sv | en, annars HA:s språk
+ *   language: sv                         # sv | en | cs, annars HA:s språk
  *
  * Ekonomi: type: custom:energywizard-economy-card
  *   period: today                        # today | week | month, startperiod (valfritt)
@@ -84,6 +84,32 @@ const EW_TEXT = {
         batteryName: "Battery", powerNow: "Power now", noPlant: "No solar or battery in the installation.", noBatPlan: "No plan",
         forecastNote: "The forecast is the rest of today's and tomorrow's plan, not a full day.",
         batPlan: { charge: "Charging", discharge: "Discharging", hold: "Saving", idle: "Idle", export: "Selling", auto: "Self-consumption", standby: "Standby" } },
+  cs: { now: "Teď", plan: "Plán", cars: "Auta", cheap: "levné", dear: "drahé", unknown: "neznámé", noData: "Z EnergyWizardu zatím nejsou žádná data.",
+        missing: (e) => `Nelze najít ${e}. Je EnergyWizard aktualizovaný a připojený k Home Assistant?`, stale: "Stará data", clock: "Hodiny", skyline: "Skyline",
+        heat: "Vytápění", water: "Teplá voda", outdoor: "Venku", setpoint: "Požadovaná teplota", within: "během", cheapUntil: (h) => `Levné do ${h}`, dearUntil: (h) => `Drahé do ${h}`, thenCheap: "potom levné", thenDear: "potom drahé", noHeat: "Zatím žádná data o vytápění.", noPlan: "Žádný naplánovaný úsek", plannedAt: "Plánované nabíjení", battery: "Úroveň nabití", notCharging: "Nenabíjí", modes: { "Auto": "Auto", "Ladda nu": "Nabíjet teď", "Pausa": "Pozastavit" }, modeHint: "Auto = rozhoduje plán. Nabíjet teď nabíjí, dokud není auto plné nebo se neodpojí kabel.",
+        awayModes: { "Hemma": "Doma", "Borta": "Pryč" }, awayHint: "Pryč chrání dům proti mrazu na 15 °C, vypne teplou vodu a nechá vířivku vychladnout. Doma se zase řídí plánem.",
+        awayWhy: { manual: "Čerpadlo je v ručním režimu. Ochrana proti mrazu se do čerpadla nepošle, dokud se režim nevypne.", shadow: "Stínový režim je zapnutý. Režim se uloží, ale požadované hodnoty se neodesílají." },
+        heatModes: { "Auto": "Auto", "Varm": "Teplo", "Sänkt": "Sníženo" }, heatHint: "Auto se řídí cenou elektřiny. Teplo drží požadovanou hodnotu pro levnou elektřinu, Sníženo pro drahou.",
+        heatWhy: { manual: "Čerpadlo je v ručním režimu. Auto, Teplo a Sníženo nic neudělají, dokud se režim nevypne.", shadow: "Stínový režim je zapnutý. Režim se uloží do plánu, ale požadovaná hodnota se do čerpadla nepošle." },
+        summer: "Letní strategie", summerModes: { "Endast varmvatten": "Jen teplá voda", "Sänkt värmestopp": "Snížený stop vytápění", "Av": "Vypnuto" },
+        summerHint: "Řídí čerpadlo v létě: jen teplá voda, snížený stop vytápění s ponechaným Auto, nebo vypnuto (na nic nesáhne).",
+        cmdFailed: "Příkaz se nepodařilo provést.",
+        perKwh: "kWh", price: "Cena teď", cheapest: "Nejlevnější", dearest: "Nejdražší", sun: "Slunce", charging: "Nabíjí", noCars: "V instalaci nejsou žádné elektromobily.",
+        why: "Proč", house: "Dům", ago: (m) => `před ${m} min`,
+        bathTitle: "Teplá voda a vířivka", spa: "Vířivka", nextBath: "Příští koupání", bathingUntil: "Koupání do",
+        heatNow: "Udržuje koupel teplou", heatBefore: "Ohřev je naplánován před koupáním", heatLater: "Zatím není naplánován žádný ohřev",
+        noBath: "Zatím žádná data o teplé vodě ani vířivce.",
+        days: ["po", "út", "st", "čt", "pá", "so", "ne"],
+        economy: "Ekonomika", today: "Dnes", week: "7 dní", month: "Měsíc", bought: "Nakoupená elektřina", sold: "Prodaná elektřina", net: "Saldo",
+        netHint: "nakoupeno minus prodáno", avgFees: "průměrná cena včetně poplatků", avgSold: "průměrná cena",
+        savedTiming: "Ušetřeno časováním", savedWithSupport: "Ušetřeno", timingShort: "časováním", supportEstimate: "odhadovaná podpora na elektřinu",
+        cheaper: (p) => `${p} % levněji než běžná domácnost`,
+        savedBat: "Oproti vlastní spotřebě", noEco: "Zatím žádná ekonomická data. Aktualizujte EnergyWizard.",
+        ecoNote: "Stejná čísla jako na stránce Ekonomika. Dny bez ceny nebo výkonu se nepočítají jako nula.",
+        solarBattery: "Slunce a baterie", sunNow: "Slunce teď", forecastToday: "Předpověď dnes", forecastTomorrow: "Zítra",
+        batteryName: "Baterie", powerNow: "Výkon teď", noPlant: "V instalaci není slunce ani baterie.", noBatPlan: "Žádný plán",
+        forecastNote: "Předpověď je zbytek dnešního a zítřejšího plánu, ne celý den.",
+        batPlan: { charge: "Nabíjí", discharge: "Vybíjí", hold: "Šetří", idle: "Klid", export: "Prodává", auto: "Vlastní spotřeba", standby: "Pohotovost" } },
 };
 
 // Färg per nod. Följer HA:s tema för text och bakgrund, men energifärgerna är desamma i ljust och mörkt.
@@ -315,6 +341,9 @@ const EW_EDITOR_TEXT = {
   en: { entity: "Sensor", title: "Title (optional)", language: "Language", controls: "Show buttons", tab: "Start tab",
         car: "Car id (optional, empty = all cars)", period: "Start period", haLang: "Home Assistant's language",
         tabNow: "Now", tabPlan: "Plan", tabCars: "Cars", today: "Today", week: "7 days", month: "Month" },
+  cs: { entity: "Senzor", title: "Název (volitelné)", language: "Jazyk", controls: "Zobrazit tlačítka", tab: "Počáteční karta",
+        car: "Id auta (volitelné, prázdné = všechna auta)", period: "Počáteční období", haLang: "Jazyk Home Assistantu",
+        tabNow: "Teď", tabPlan: "Plán", tabCars: "Auta", today: "Dnes", week: "7 dní", month: "Měsíc" },
 };
 const EW_EDITOR_DEFAULTS = { entity: "sensor.energywizard_kort", tab: "now", period: "today", controls: true };
 
@@ -335,7 +364,7 @@ function ewEditorSchema(fields, lang) {
     car: { name: "car", selector: { text: {} } },
     tab: { name: "tab", selector: sel([{ value: "now", label: t.tabNow }, { value: "plan", label: t.tabPlan }, { value: "cars", label: t.tabCars }]) },
     period: { name: "period", selector: sel([{ value: "today", label: t.today }, { value: "week", label: t.week }, { value: "month", label: t.month }]) },
-    language: { name: "language", selector: sel([{ value: "", label: t.haLang }, { value: "sv", label: "Svenska" }, { value: "en", label: "English" }]) },
+    language: { name: "language", selector: sel([{ value: "", label: t.haLang }, { value: "sv", label: "Svenska" }, { value: "en", label: "English" }, { value: "cs", label: "Čeština" }]) },
     controls: { name: "controls", selector: { boolean: {} } },
   };
   return fields.map((f) => byName[f]).filter(Boolean);
@@ -363,7 +392,7 @@ class EnergyWizardCardEditor extends HTMLElement {
     if (!["now", "plan", "cars"].includes(all.tab)) all.tab = "now";
     if (!["today", "week", "month"].includes(all.period)) all.period = "today";
     const lang2 = String(all.language || "").slice(0, 2);
-    all.language = lang2 === "sv" || lang2 === "en" ? lang2 : "";
+    all.language = lang2 === "sv" || lang2 === "en" || lang2 === "cs" ? lang2 : "";
     const data = {};
     for (const f of this._fields || []) data[f] = all[f];
     return data;
@@ -403,7 +432,7 @@ class EnergyWizardCardEditor extends HTMLElement {
     // Fallback utan HA (preview.html): samma fält som vanliga inmatningar.
     const opts = { tab: [["now", t.tabNow], ["plan", t.tabPlan], ["cars", t.tabCars]],
                    period: [["today", t.today], ["week", t.week], ["month", t.month]],
-                   language: [["", t.haLang], ["sv", "Svenska"], ["en", "English"]] };
+                   language: [["", t.haLang], ["sv", "Svenska"], ["en", "English"], ["cs", "Čeština"]] };
     const field = (name) => {
       if (name === "controls") return `<label class="ew-ed-row"><span>${esc(t[name])}</span><input type="checkbox" data-field="${name}" ${data[name] ? "checked" : ""}></label>`;
       if (opts[name]) return `<label class="ew-ed-row"><span>${esc(t[name])}</span><select data-field="${name}">${opts[name].map(([v, l]) => `<option value="${esc(v)}" ${v === data[name] ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>`;
