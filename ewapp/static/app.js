@@ -220,14 +220,14 @@ function planList(c) {
 function hero(c) {
   const si = statusInfo(c), color = c.soc == null ? "var(--mut)" : c.soc < 20 ? "var(--bad)" : c.soc < 40 ? "var(--warn)" : "var(--acc)";
   const chips = [`<span class="chip ${c.home ? "ok" : ""}">${c.home ? "Hemma" : "Borta" + (c.away && c.away.car_km_from_home != null ? ` · ${c.away.car_km_from_home} km hemifrån` : "")}</span>`, c.home ? `<span class="chip ${c.plugged ? "ok" : "warn"}">${c.plugged ? "Kabel i" : "Ingen kabel"}</span>` : "", staleChip(c), chargerStaleChip(c), c.soc_stale ? `<span class="chip warn" title="Bilen svarar inte just nu – visar senast kända värden">Senast kända värde</span>` : "", heatChip(c), c.mode === "manual" ? `<span class="chip warn">${c.charge_now_target ? `Laddar till ${c.charge_now_target} % · ` : "Manuellt "}${c.amps} A${c.phases ? " · " + c.phases + "-fas" : ""}</span>` : "", ...(c.facts || []).slice(0, 2).map((f) => `<span class="chip">${esc(f)}</span>`)].join("");
-  return `<section class="card hero${c.climate_on ? " heating" : ""}"><div class="carname">${esc(c.name)} ${ER() === "family" ? "" : `<button class="link" data-a="cardata" data-c="${c.key}">Alla data</button>`}</div><div class="ring">${ring(c.soc, color)}<div class="pct" data-a="refreshsoc" data-c="${c.key}" title="Tryck för att uppdatera"><b>${c.soc == null ? "–" : c.soc}<small style="font-size:.45em">%</small></b><span>batteri</span></div></div>
+  return `<section class="card hero${c.climate_on ? " heating" : ""}"><div class="carname">${esc(c.name)} ${ER() === "family" ? "" : `<button class="link" data-a="cardata" data-c="${c.key}">Alla data</button>`}</div><div class="ring">${ring(c.soc, color)}<div class="pct" role="button" tabindex="0" data-a="refreshsoc" data-c="${c.key}" title="Tryck för att uppdatera"><b>${c.soc == null ? "–" : c.soc}<small style="font-size:.45em">%</small></b><span>batteri</span></div></div>
   <div class="chips">${chips}</div>${c.limit_note ? `<div class="note limnote">${esc(c.limit_note)}</div>` : ""}${c.goal_risk ? `<div class="note limnote">${esc(c.goal_risk)}</div>` : ""}${stopNote(c)}<div class="stat">${planLink(c, si.t)}${c.away && c.away.km ? ` <span class="note">· ${c.away.km} km kvar</span>` : ""}</div>${c.home && c.plugged ? `<div class="note sunline${c.solar && c.solar.active ? " on" : ""}">${esc(solarText(c))}</div>` : ""}${c.home ? actions(c, true) : ""}
   ${c.guest ? `<div class="chips"><button class="chip ok" data-a="guest" data-c="${c.key}">Gästbil: ${c.guest.kwh} kWh${c.guest.until ? " · klar " + hhmm(c.guest.until) : " · laddar direkt"}</button></div>` : ""}
   <div class="chips crowline">${ER() !== "guest" ? `<button class="mini" data-a="guest" data-c="${c.key}" title="Ladda en bil som inte är din på den här laddboxen">Gästbil</button>` : ""}${c.home ? `<button class="mini${c.climate_on ? " on heat" : ""}" data-a="${c.climate_on ? "heat_off" : "heat_on"}" data-c="${c.key}" title="${c.climate_on ? "Stoppa värme" : "Starta värme"}" aria-label="${c.climate_on ? "Stoppa värme" : "Starta värme"}">${c.climate_on ? "🔥 Värme" : "Värme"}</button>` : ""}${c.home && c.plugged ? `<button class="mini" data-a="power" data-c="${c.key}" title="Välj laddeffekt" aria-label="Välj effekt">Effekt</button>` : ""}${c.home && c.plugged ? `<button class="mini" data-a="trip" data-c="${c.key}">Resplan</button>` : ""}${c.mode !== "auto" ? `<button class="mini" data-a="auto" data-c="${c.key}">Auto</button>` : ""}${c.access ? `<button class="mini${c.access.locked ? "" : " warnb"}" data-a="access" title="Lås och luckor" aria-label="Lås och luckor">${c.access.locked ? "Lås" : "Olåst"}</button>` : ""}</div></section>`;
 }
 function compact(c) {
   const si = statusInfo(c);
-  return `<section class="card${c.climate_on ? " heating" : ""}"><div class="chead"><div class="cname">${esc(c.name)} ${ER() === "family" ? "" : `<button class="link" data-a="cardata" data-c="${c.key}">Alla data</button>`}</div><div class="csoc" data-a="refreshsoc" data-c="${c.key}" title="Tryck för att uppdatera">${c.soc ?? "–"}<small>%</small>${c.age_h != null && c.age_h > 2 ? `<small style="color:var(--warn);display:block;font-size:.62rem;font-weight:500">${ageTxt(c.age_h)} gammal</small>` : ""}</div></div><div class="bar"><i style="width:${c.soc ?? 0}%"></i></div>
+  return `<section class="card${c.climate_on ? " heating" : ""}"><div class="chead"><div class="cname">${esc(c.name)} ${ER() === "family" ? "" : `<button class="link" data-a="cardata" data-c="${c.key}">Alla data</button>`}</div><div class="csoc" role="button" tabindex="0" data-a="refreshsoc" data-c="${c.key}" title="Tryck för att uppdatera">${c.soc ?? "–"}<small>%</small>${c.age_h != null && c.age_h > 2 ? `<small style="color:var(--warn);display:block;font-size:.62rem;font-weight:500">${ageTxt(c.age_h)} gammal</small>` : ""}</div></div><div class="bar"><i style="width:${c.soc ?? 0}%"></i></div>
   <div class="note compact-note" style="margin-bottom:8px">${esc(si.t)}${c.climate_on ? " · 🔥 värmen är på" : ""}${c.inside != null ? " · Kupé " + f1(c.inside, 0) + " °" : ""}</div>${c.limit_note ? `<div class="note limnote" style="margin-bottom:8px">${esc(c.limit_note)}</div>` : ""}${c.goal_risk ? `<div class="note limnote" style="margin-bottom:8px">${esc(c.goal_risk)}</div>` : ""}${stopNote(c)}<div class="crow">${c.home ? actions(c, false) : ""}${c.home ? `<button class="mini" data-a="${c.climate_on ? "heat_off" : "heat_on"}" data-c="${c.key}">${c.climate_on ? "Stoppa värme" : "Starta värme"}</button>` : ""}${c.mode !== "auto" ? `<button class="mini" data-a="auto" data-c="${c.key}">Auto</button>` : ""}${c.access ? `<button class="mini" data-a="access">Lås</button>` : ""}</div></section>`;
 }
 const SUN_MIN_W = 2500;                                   // ca 2,5 kW sol = över 1,4 kW överskott efter husets last (solladdningens startgräns)
@@ -359,7 +359,7 @@ function svBattery() {                                   // #398: vad styrningen
 }
 function planNow() {                                   // vad görs nu och varför (per enhet, ur motorns beslut) + nästa steg i planen
   const now = (EN && EN.now) || [], nxt = PL ? (PL.items || []).find((i) => !i.active) : null;
-  if (!now.length && !nxt) return PL ? `<section class="card plannow" data-a="nowsheet"><div class="note">${(PL.headline_parts || [PL.headline]).map(part => `<span>${esc(part)}</span>`).join("")}</div></section>` : "";
+  if (!now.length && !nxt) return PL ? `<section class="card plannow" role="button" tabindex="0" data-a="nowsheet"><div class="note">${(PL.headline_parts || [PL.headline]).map(part => `<span>${esc(part)}</span>`).join("")}</div></section>` : "";
   // unslop 2026-11: etikett till vänster, hela meningen till höger (ingen emoji, inget "…")
   const rows = CL()
     ? now.slice(0, 3).map((i) => `<div class="pnrow"><span class="pnl">${esc(i.icon)}</span><span><b>${esc(i.label)}</b><span class="note"> ${esc(i.text)}</span></span></div>`).join("")
@@ -367,7 +367,7 @@ function planNow() {                                   // vad görs nu och varf�
   const later = !nxt ? "" : CL()
     ? `<div class="pnrow"><span class="pnl pnl-t">Sen</span><span><b>${esc(nxt.title.replace(/^[^\p{L}\p{N}]+/u, ""))}</b><span class="note"> ${esc(nxt.when)}</span></span></div>`
     : `<div class="pnrow2"><span class="pnk">Sen</span><span>${esc(nxt.title.replace(/^[^\p{L}\p{N}]+/u, ""))} <span class="note">${esc(nxt.when)}</span></span></div>`;
-  return `<section class="card plannow" data-a="nowsheet">${rows}${later}</section>`;
+  return `<section class="card plannow" role="button" tabindex="0" data-a="nowsheet">${rows}${later}</section>`;
 }
 async function roomsSheet() {                            // "alla rum": de valda innegivarna, live (api/rooms)
   sheet(`<h3>Rum</h3><div class="note">Laddar…</div>`);
@@ -438,7 +438,7 @@ function quickGrid(s, g, net, flowShown) {             // flowShown: nät och so
 function carsRow() {                                        // bilarnas laddnivå på en rad (tryck = Bil-fliken)
   const cars = (S && S.cars) || []; if (!cars.length) return "";
   // en bricka per bil: namn, laddnivå och en tunn laddstapel (grön när den laddar)
-  return `<div class="carsrow" data-a="tab" data-v="bil">${cars.map((c) => `<div class="card cr${c.charging ? " on" : ""}"><div class="crh"><b>${esc(c.name.split(" ")[0])}</b>
+  return `<div class="carsrow" role="button" tabindex="0" data-a="tab" data-v="bil">${cars.map((c) => `<div class="card cr${c.charging ? " on" : ""}"><div class="crh"><b>${esc(c.name.split(" ")[0])}</b>
     <span class="crs">${c.soc != null ? c.soc + "<small>%</small>" : "–"}</span></div><div class="crbar"><i style="width:${Math.max(0, Math.min(100, c.soc || 0))}%"></i></div>
     <div class="crn">${c.charging ? `laddar ${f1(c.power_kw)} kW` : !c.home ? "borta" : c.plugged ? "inkopplad" : "hemma"}</div></div>`).join("")}</div>`;
 }
@@ -460,7 +460,7 @@ function flowCard() {                    // delad med webbens Översikt (smartbo
 function newsLine() {
   if (isNativeApp()) return "";   // ingen nyhetsbrevsbanner på Hem i Android-appen (anmälan finns kvar under Nyheter)
   if (ER() !== "owner" || !NEWS || NEWS.status !== "none" || NEWS.dismissed) return "";
-  return `<section class="card newsline" data-a="newsopen"><span>Vill du få de senaste nyheterna om EnergyWizard i din inkorg, varje torsdag?</span><b>Anmäl</b><button class="nlx" data-a="newsx" aria-label="Dölj">×</button></section>`;
+  return `<section class="card newsline" role="button" tabindex="0" data-a="newsopen"><span>Vill du få de senaste nyheterna om EnergyWizard i din inkorg, varje torsdag?</span><b>Anmäl</b><button class="nlx" data-a="newsx" aria-label="Dölj">×</button></section>`;
 }
 function newsSheet(msg) {
   const st = NEWS || { status: "none" }, em = esc(st.email || "");
@@ -479,7 +479,7 @@ let NF = null;
 function pageNyheter() {
   if (!NF) return `<div class="page"><div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div></div>`;
   const sub = ER() === "owner" && NEWS && NEWS.status === "none"
-    ? `<section class="card newsline" data-a="newsopen"><span>Få nyheterna i din inkorg, varje torsdag kl 11.</span><b>Anmäl</b></section>` : "";
+    ? `<section class="card newsline" role="button" tabindex="0" data-a="newsopen"><span>Få nyheterna i din inkorg, varje torsdag kl 11.</span><b>Anmäl</b></section>` : "";
   if (!NF.length) return `<div class="page">${sub}<section class="card"><div class="note">Inga veckobrev ännu. Det första kommer på en torsdag kl 11.</div></section></div>`;
   const cards = NF.map((i) => `<section class="card nyh" data-noi18n><h4>${esc(I18N.tr("Vecka"))} ${esc(String(i.id).split("-w")[1] || "")}${i.period ? ` · ${esc(i.period)}` : ""}</h4>
     ${(i.items || []).map(([t, x]) => `<div class="nyr"><b>${esc(t)}</b><div class="note">${esc(x)}</div></div>`).join("")}
@@ -610,7 +610,7 @@ function powerSvg(sr) {                                   // nät/sol/hus/batter
   const paths = ser.map(([s, c]) => { let d = ""; s.forEach((v, i) => { if (v != null) d += (d ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); }); return `<path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`; }).join("");
   const lbl = (x) => sr.range === "24h" ? x.slice(11, 16) : `${x.slice(8, 10)}/${x.slice(5, 7)}`;
   // #371: tryck på grafen -> stor, lättläst version (bigChartSheet)
-  return `<div data-a="bigchart" style="cursor:zoom-in"><div class="ch"><span>${f1(mx, 0)} kW in</span><span class="note" style="margin:0">Tryck för större</span></div><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${Hh / 2}" y2="${Hh / 2}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>${paths}</svg><div class="ch"><span>${lbl(sr.t[0])}</span><span>${f1(mx, 0)} kW ut</span><span>nu</span></div></div>`;
+  return `<div role="button" tabindex="0" data-a="bigchart" style="cursor:zoom-in"><div class="ch"><span>${f1(mx, 0)} kW in</span><span class="note" style="margin:0">Tryck för större</span></div><svg viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none"><line x1="0" x2="${W}" y1="${Hh / 2}" y2="${Hh / 2}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>${paths}</svg><div class="ch"><span>${lbl(sr.t[0])}</span><span>${f1(mx, 0)} kW ut</span><span>nu</span></div></div>`;
 }
 // #371 (Emil 2026-11-13): grafen var svår att läsa. Stor vy med axlar, tider, teckenförklaring, periodval och
 // värden där man trycker eller drar med fingret.
@@ -770,7 +770,7 @@ function render() {
   // Scrollar sidan (stor text, tscroll) ska omritningen var 5:e sekund inte kasta en tillbaka till toppen
   const _oldPg = document.querySelector(".page"), _keepScroll = _oldPg && _oldPg.dataset.p === page ? _oldPg.scrollTop : 0;
   const _oldDay = document.querySelector(".dayscroll"), _keepDay = _oldDay ? _oldDay.scrollLeft : null;
-  app.innerHTML = `<div class="top"><div class="greet" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}${isNativeApp() ? "" : `<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button>`}</div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${OFFLINE ? `<div class="offlinebar" role="alert"><span><b>Ingen kontakt med servern</b> – visar senast kända data.${lastOkAt ? ` Senast uppdaterad ${new Date(lastOkAt).toTimeString().slice(0, 5)}.` : ""} Data kan vara gammal.</span><button class="mini" id="offretry" type="button">Försök igen</button></div>` : ""}${body}`;
+  app.innerHTML = `<div class="top"><div class="greet" role="button" tabindex="0" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}${isNativeApp() ? "" : `<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button>`}</div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${OFFLINE ? `<div class="offlinebar" role="alert"><span><b>Ingen kontakt med servern</b> – visar senast kända data.${lastOkAt ? ` Senast uppdaterad ${new Date(lastOkAt).toTimeString().slice(0, 5)}.` : ""} Data kan vara gammal.</span><button class="mini" id="offretry" type="button">Försök igen</button></div>` : ""}${body}`;
   const _off = $("#offretry"); if (_off) _off.onclick = () => load();
   if (nativeNav()) {
     const tb = $("#tabs"); if (tb) tb.remove();   // native NavigationBar äger navigeringen (batch 3)
@@ -1166,6 +1166,12 @@ async function climSave() {
   try { await api("schedule/climate", { car: schCar, week: x.week, temp: x.temp, hold_min: x.hold_min || 0 }); toast("Sparat"); }
   catch (e) { toast(e.message); }
 }
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const el = e.target && e.target.closest ? e.target.closest('[role="button"][data-a]') : null;
+  if (!el || el !== e.target || el.tagName === "BUTTON" || el.tagName === "A") return;
+  e.preventDefault(); el.click();
+});
 document.addEventListener("click", async (e) => {
   const jb = e.target.closest("[data-jback]");             // Höll vi planen? Idag/Igår (journal.js) - bara att titta, alla roller
   if (jb) { jBack = +jb.dataset.jback; JR = await api("control-journal?back=" + jBack).catch(() => JR); return render(); }

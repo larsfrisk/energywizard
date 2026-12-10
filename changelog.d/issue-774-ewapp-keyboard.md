@@ -1,0 +1,1 @@
+- Mobilappen (`ewapp`): klickbara kort och ytor har nu `role="button"`, `tabindex="0"` och tangentbordsstöd (Enter/Space) för skärmläsare och tangentbordsnavigering (#774).
