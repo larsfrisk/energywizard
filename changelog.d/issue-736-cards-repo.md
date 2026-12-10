@@ -1,1 +1,0 @@
-- Dokumentation: Home Assistant-korten hänvisar nu till det separata kortarkivet [`murre87/energywizard-cards`](https://github.com/murre87/energywizard-cards) för både Marknadsplatsen och HACS (#736).
