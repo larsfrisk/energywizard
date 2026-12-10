@@ -174,7 +174,10 @@ class FtwBatteryDriver(BatteryDriver):
         if not self._dev.fresh():
             return {"soc_pct": None, "power_w": None, "capacity_kwh": self.capacity_kwh, "mode": None}
         soc = b.get("soc")
-        if isinstance(soc, (int, float)) and soc <= 1.0 and soc > 0:
+        frac = b.get("SoC_nom_fract")                        # Sourcefuls datamodell (saj, solax, deye ...): andel 0..1
+        if soc is None and isinstance(frac, (int, float)) and not isinstance(frac, bool) and 0.0 <= frac <= 1.0:
+            soc = frac * 100.0
+        elif isinstance(soc, (int, float)) and soc <= 1.0 and soc > 0:
             soc = soc * 100.0                                # FTW skickar <= 1 % som andel
         cap = b.get("capacity_wh")
         return {"soc_pct": soc, "power_w": b.get("w", b.get("W")), "mode": None,
