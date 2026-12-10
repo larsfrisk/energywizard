@@ -1,0 +1,1 @@
+- Webb och mobilapp: kräv bekräftelse innan måndagens laddschema skriver över hela veckan, och höj minsta träffyta till 44 px på mobilappens knappar (#774).

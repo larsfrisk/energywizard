@@ -832,6 +832,7 @@ async function renderElbil() {
   });
   document.querySelectorAll(".sch-all").forEach(b => b.onclick = () => {
     const car = b.dataset.car;
+    if (!confirm(I18N.tr("Måndagens laddschema kommer att skriva över alla dagar i veckan. Fortsätta?"))) return;
     postAction("api/schedule", { car, days: [0, 1, 2, 3, 4, 5, 6], ...rowOf(car, 0) }, "Måndagens schema gäller nu alla dagar").then(renderElbil);
   });
   const climWeek = (car) => WD.map((_, day) => [0, 1].map((k) => ({
