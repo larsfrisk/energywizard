@@ -58,12 +58,18 @@ def read_activities(entities=None):
     return {k: _on(v) for k, v in ((entities or {}).get("activities") or {}).items() if v}
 
 
+def _toggle_domain(entity: str) -> str:
+    """Använd entitetens egen domän när den är switch, input_boolean eller light (energywizard #629), annars switch."""
+    dom = str(entity).split(".", 1)[0].strip().lower()
+    return dom if dom in ("switch", "input_boolean", "light") else "switch"
+
+
 def set_economy(enable: bool, entity: str | None = None):
     """Slår på eller av Economy Mode för Spabadet via HA (spa.entities.economy_mode)."""
     if not entity:
         return False
     try:
-        ha.post_service(f"switch/turn_{'on' if enable else 'off'}", {"entity_id": entity}, 5)
+        ha.post_service(f"{_toggle_domain(entity)}/turn_{'on' if enable else 'off'}", {"entity_id": entity}, 5)
         print(f"🛁 Spabad: Economy Mode {'AKTIVERAT' if enable else 'AVAKTIVERAT'}")
         return True
     except Exception as e:
@@ -90,7 +96,7 @@ def toggle_plug(turn_on: bool, entity: str | None = None):
         return False
     service = "turn_on" if turn_on else "turn_off"
     try:
-        ha.post_service(f"switch/{service}", {"entity_id": entity}, 5)
+        ha.post_service(f"{_toggle_domain(entity)}/{service}", {"entity_id": entity}, 5)
         return True
     except Exception as e:
         ha.report_failure(f"Fel vid styrning av spabadets plugg: {e}", e)
