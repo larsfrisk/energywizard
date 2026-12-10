@@ -11,6 +11,8 @@ Versionskontroll för Docker/Kubernetes med schemalagda och manuella kontroller:
 [![Sajten](https://img.shields.io/badge/sajt-murre87.github.io%2Fenergywizard-22d3a0)](https://murre87.github.io/energywizard/)
 [![Översätt](https://img.shields.io/badge/%C3%B6vers%C3%A4tt-svenska%20%C2%B7%20English%20%C2%B7%20ditt%20spr%C3%A5k-38bdf8)](TRANSLATING.md)
 
+> **Syfte:** Ett system som syftar till att få så lågt snittpris (kr/kWh) som möjligt utan att tappa komfort.
+
 **Ett öppet styrsystem som fattar minut-för-minut-beslut för hela huset efter
 elpriset** - inte en punktlösning för en enda sak. Elbilsladdning, värmepump,
 solcellsexport, husbatteri, spabad och huvudsäkringen koordineras tillsammans, byggt

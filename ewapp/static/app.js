@@ -25,8 +25,8 @@ if (typeof window !== "undefined" && window.EWCommon && window.EWCommon.bindHhmm
   }, true);
 }
 
-// EnergyWizard Mobil – fem flikar (Hem, Bil, Hus, Plan, Historik). Bil och Hus får plats utan scroll (fit() gömmer detaljer stegvis);
-// Hem, Plan och Historik får scrolla. Poll medan sidan syns.
+// EnergyWizard Mobil – fem flikar (Hem, Bil, Hus, Plan, Historik). Hem, Bil och Hus scrollar
+// när innehållet inte får plats (#774): kontroller göms inte. Plan och Historik krymper fortfarande. Poll medan sidan syns.
 const $ = (s) => document.querySelector(s), app = $("#app");
 const LS = {
   get: (k, d) => (typeof window !== "undefined" && window.EWCommon && window.EWCommon.storageGet ? window.EWCommon.storageGet(k, d) : (() => { try { return localStorage.getItem(k) ?? d; } catch { return d; } })()),
@@ -263,7 +263,7 @@ function pageBil() {
   const p = primary(), main = S.cars.find((c) => c.key === p) || S.cars[0], other = S.cars.find((c) => c !== main), simple = LS.get("ew_simple", "") === "1";
   const carseg = `<div class="seg carseg">${S.cars.map((c) => `<button data-a="swap" data-c="${c.key}" class="${c.key === main.key ? "on" : ""}">${esc(c.name.split(" ")[0])} · ${c.soc ?? "–"} %</button>`).join("")}</div>`;
   const ec = EC && window.EWJournal ? EWJournal.evCostHtml(EC, { compact: true, unit: moneyUnit() }) : "";     // laddat och vad det kostade (ev_cost.py)
-  return `<div class="page">${carseg}${hero(main)}${simple ? "" : compact(other)}${planChart(S.price, S.cars)}${ec && !simple ? `<section class="card">${ec}</section>` : ""}</div>`;
+  return `<div class="page">${carseg}${hero(main)}${!simple && other ? compact(other) : ""}${planChart(S.price, S.cars)}${ec && !simple ? `<section class="card">${ec}</section>` : ""}</div>`;
 }
 // ---- Hus -------------------------------------------------------------------------------------------------------------------------
 const MODE = { auto: "Auto", on: "Till", off: "Från" };
@@ -801,9 +801,10 @@ function fit() {                                           // krymper innehålle
   const pg = document.querySelector(".page"); if (!pg) return;
   const st = pg.scrollTop;                                 // omräkningen får inte nollställa scrollen
   pg.classList.remove("t1", "t2", "t3", "t4", "t5", "tscroll");   // t5 också: annars satt den kvar och dolde "Just nu"-raderna
-  if (page === "hem") {
-    // Hem scrollar hellre än att krympa: "Just nu"-flödet behåller full bredd/läsbar höjd och
-    // beslutstexten radbryts hel, i stället för att fit() gömmer rader och letterboxar flödet.
+  if (page === "hem" || page === "bil" || page === "hus") {
+    // Hem, Bil och Hus scrollar hellre än att krympa (#774). På Bil försvann Resplan, Auto
+    // och Lås, och priskortet, när t1–t5 tog bort rader eller hero klipptes. På Hus försvann
+    // tillsatsvarningen och lägesknapparna. Kontroller stannar; sidan scrollar.
     if (overflows(pg)) pg.classList.add("tscroll");
   } else {
     for (let l = 1; l <= 5 && overflows(pg); l++) pg.classList.add("t" + l);

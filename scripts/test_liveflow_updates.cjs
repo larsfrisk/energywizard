@@ -128,6 +128,21 @@ for (const compact of [false, true]) {
   const grid = overview.slice(overview.indexOf('<div class="grid"'), overview.indexOf('<div id="timelineslot"'));
   assert.equal((grid.match(/metricCard\(/g) || []).length, 7);
   assert.match(grid, /heatBatteryHtml\(/);
+  assert.match(grid, /d\.pv_power_w != null \? metricCard/);
+  assert.match(grid, /d\.water_temp != null \? metricCard/);
+  assert.match(grid, /d\.ev_power_kw != null \? metricCard/);
+  assert.match(grid, /d\.heat_battery \?/);
+  const headAt = overview.indexOf('decisionHeadlineHtml');
+  const flowAt = overview.indexOf('${rightNowCard()}');
+  const planAt = overview.indexOf('id="planslot"');
+  const detailsAt = overview.indexOf('<details class="ov-details">');
+  assert.ok(headAt >= 0 && headAt < flowAt && flowAt < planAt && planAt < detailsAt && detailsAt < overview.indexOf('<div class="grid"'),
+    'första skärmen är rubrik, flöde och plan; siffrorna ligger under Detaljer');
+  assert.match(overview, /<summary>Detaljer<\/summary>/);
+  assert.match(overview, /id="shadowslot"/);
+  assert.match(overview, /id="alertslot"/);
+  assert.match(overview, /id="updslot"/);
+  assert.doesNotMatch(overview, /insertAdjacentHTML/);
   const readings = overview.slice(overview.indexOf('heat-pump-readings'), overview.indexOf('</div>', overview.indexOf('heat-pump-readings')));
   assert.match(readings, /<b>Spotpris<\/b>.*fmt\(d\.price,[\s\S]*<b>Totalt pris<\/b>.*fmt\(d\.total_purchase_price,/);
   assert.match(readings, /d\.indoor_temp[\s\S]*d\.outdoor_temp/);

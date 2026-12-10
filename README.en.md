@@ -8,6 +8,8 @@
 [![Website](https://img.shields.io/badge/site-murre87.github.io%2Fenergywizard-22d3a0)](https://murre87.github.io/energywizard/en/)
 [![Translate](https://img.shields.io/badge/translate-svenska%20%C2%B7%20English%20%C2%B7%20your%20language-38bdf8)](TRANSLATING.md)
 
+> **Purpose:** A system aimed at achieving the lowest possible average price per kWh without losing comfort.
+
 **An open control system that makes minute-by-minute decisions for the whole house based on
 the electricity price** - not a point solution for a single thing. EV charging, heat pump, solar
 export, home battery, spa and the main fuse are coordinated together, built on top of
