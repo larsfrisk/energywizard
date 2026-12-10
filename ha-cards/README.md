@@ -83,7 +83,7 @@ type: custom:energywizard-battery-card
 type: custom:energywizard-bath-card
 ```
 
-Bil-kortet kan visa Ladda nu, Pausa och Auto när bilens MQTT-väljare finns. Hemmet och Värme kan visa Hemma och Borta, och Värme dessutom Auto, Varm och Sänkt samt sommarstrategin. Övriga kort läser bara. Varje kommando, även avvisade, journalförs i Historik med källa, enhet och läge.
+Bil-kortet kan visa Ladda nu, Pausa och Auto när bilens MQTT-väljare finns. Hemmet och Värme kan visa Hemma och Borta, och Värme dessutom Auto, Varm och Sänkt samt sommarstrategin. Övriga kort läser bara. Varje knapprad har en rubrik, och knapparna är minst 40 pixlar höga. Borta frågar först. Under skickandet står det Väntar och sedan Skickat. Om svaret uteblir eller misslyckas blir knappen klickbar igen. Varje kommando, även avvisade, journalförs i Historik med källa, enhet och läge.
 
 Tider visas alltid som 24-timmarsklocka (TT:MM), aldrig AM/PM.
 

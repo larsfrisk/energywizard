@@ -36,6 +36,9 @@ const EW_TEXT = {
         summer: "Sommarstrategi", summerModes: { "Endast varmvatten": "Endast varmvatten", "Sänkt värmestopp": "Sänkt värmestopp", "Av": "Av" },
         summerHint: "Styr pumpen när det är sommar: endast varmvatten, sänkt värmestopp med Auto kvar, eller av (rör ingenting).",
         cmdFailed: "Kommandot gick inte att utföra.",
+        rowAway: "Hemma eller borta", rowHeat: "Rumsvärme", rowCharge: "Laddning",
+        confirmAway: "Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Fortsätta?",
+        confirmYes: "Fortsätt", confirmNo: "Avbryt", waiting: "Väntar…", sent: "Skickat", cmdTimeout: "Inget svar. Försök igen.",
         perKwh: "kWh", price: "Pris nu", cheapest: "Billigast", dearest: "Dyrast", sun: "Sol", charging: "Laddar", noCars: "Inga elbilar i installationen.",
         why: "Varför", house: "Hemmet", ago: (m) => `${m} min sedan`,
         bathTitle: "Varmvatten och spabad", spa: "Spabad", nextBath: "Nästa badtid", bathingUntil: "Badar till",
@@ -62,6 +65,9 @@ const EW_TEXT = {
         summer: "Summer strategy", summerModes: { "Endast varmvatten": "Hot water only", "Sänkt värmestopp": "Lowered heat stop", "Av": "Off" },
         summerHint: "Controls the pump in summer: hot water only, a lowered heat stop with Auto kept, or off (touches nothing).",
         cmdFailed: "The command could not be carried out.",
+        rowAway: "Home or away", rowHeat: "Room heating", rowCharge: "Charging",
+        confirmAway: "Away frost-protects the house at 15 °C, turns off hot water and lets the spa cool. Continue?",
+        confirmYes: "Continue", confirmNo: "Cancel", waiting: "Waiting…", sent: "Sent", cmdTimeout: "No answer. Try again.",
         perKwh: "kWh", price: "Price now", cheapest: "Cheapest", dearest: "Most expensive", sun: "Sun", charging: "Charging", noCars: "No EVs in the installation.",
         why: "Why", house: "House", ago: (m) => `${m} min ago`,
         bathTitle: "Hot water and spa", spa: "Spa", nextBath: "Next bath", bathingUntil: "Bathing until",
@@ -113,43 +119,139 @@ const selectKey = (hass) => {
     return k + "=" + s.state + ":" + (a.blocked || "");
   }).join(";");
 };
-function awayCtl(hass, config, t) {
-  const sel = hass && hass.states ? hass.states["select.energywizard_away_mode"] : null;
-  if (!sel || !sel.attributes || !Array.isArray(sel.attributes.options) || (config && config.controls === false)) return "";
-  const why = (sel.attributes.blocked && t.awayWhy && t.awayWhy[sel.attributes.blocked]) || t.awayHint;
-  return `<div class="seg" style="justify-content:flex-start;padding:8px 0 2px">${sel.attributes.options.map((o) => `<button class="${o === sel.state ? "on" : ""}" data-select="select.energywizard_away_mode" data-option="${esc(o)}">${esc((t.awayModes && t.awayModes[o]) || o)}</button>`).join("")}</div>
-    <div class="why" style="margin-top:2px">${esc(why)}</div>`;
-}
-function selectCtl(hass, config, entity, labels, hint) {
+// #774: varje kommandorad har en rubrik och knappar som är minst 40 px. Borta frågar först.
+// Under skickandet står det Väntar, sedan Skickat. Knappen släpps igen om anropet kastar, lovar fel, inte lovar något, eller inte svarar.
+const CMD_WAIT_MS = 8000;
+function selectRow(hass, config, entity, labels, hint, title, confirmOption) {
   const sel = hass && hass.states ? hass.states[entity] : null;
   if (!sel || !sel.attributes || !Array.isArray(sel.attributes.options) || (config && config.controls === false)) return "";
-  return `<div class="seg" style="justify-content:flex-start;padding:8px 0 2px">${sel.attributes.options.map((o) => `<button class="${o === sel.state ? "on" : ""}" data-select="${entity}" data-option="${esc(o)}">${esc((labels && labels[o]) || o)}</button>`).join("")}</div>
-    <div class="why" style="margin-top:2px">${esc(hint)}</div>`;
+  const buttons = sel.attributes.options.map((o) => {
+    const ask = confirmOption && o === confirmOption ? ' data-confirm="1"' : "";
+    const on = o === sel.state ? " on" : "";
+    return `<button type="button" class="cmd${on}" data-select="${esc(entity)}" data-option="${esc(o)}"${ask}>${esc((labels && labels[o]) || o)}</button>`;
+  }).join("");
+  const head = title ? `<div class="ctl-h">${esc(title)}</div>` : "";
+  const note = hint ? `<div class="why">${esc(hint)}</div>` : "";
+  return `<div class="ctl">${head}<div class="seg ctl-seg">${buttons}</div>${note}</div>`;
 }
-function cmdFail(root, b, err, t) {
-  b.disabled = false; b.style.opacity = "";
-  const text = (err && (err.message || (typeof err === "string" ? err : ""))) || (t && t.cmdFailed) || "";
-  let msg = root.querySelector(".cmderr");
+function awayCtl(hass, config, t) {
+  const sel = hass && hass.states ? hass.states["select.energywizard_away_mode"] : null;
+  const why = (sel && sel.attributes && sel.attributes.blocked && t.awayWhy && t.awayWhy[sel.attributes.blocked]) || (t && t.awayHint) || "";
+  return selectRow(hass, config, "select.energywizard_away_mode", t && t.awayModes, why, t && t.rowAway, "Borta");
+}
+function selectCtl(hass, config, entity, labels, hint, title) {
+  return selectRow(hass, config, entity, labels, hint, title);
+}
+function ctlOf(b) {
+  return (b.closest && b.closest(".ctl")) || b.parentElement;
+}
+function showStat(b, text, bad) {
+  const box = ctlOf(b);
+  if (!box) return;
+  let msg = box.querySelector(".cmdstat");
   if (!msg) {
     msg = document.createElement("div");
-    msg.className = "why cmderr";
-    msg.style.color = "#e0443f";
-    b.parentElement.insertAdjacentElement("afterend", msg);
+    msg.className = "why cmdstat";
+    msg.setAttribute("aria-live", "polite");
+    box.appendChild(msg);
   }
-  msg.textContent = text;
+  msg.style.color = bad ? "#e0443f" : "";
+  msg.textContent = text || "";
+}
+function clearWait(b) {
+  if (b._waitTimer != null) { clearTimeout(b._waitTimer); b._waitTimer = null; }
+  b.disabled = false;
+  if (b.classList) b.classList.remove("wait");
+  if (b.style) b.style.opacity = "";
+  if (b.removeAttribute) b.removeAttribute("aria-busy");
+}
+function statText(err, t) {
+  if (!err) return "";
+  if (typeof err === "string") return err;
+  return err.message || (t && t.cmdFailed) || "";
+}
+function standingHint(box) {
+  if (!box || !box.children) return null;
+  for (const child of box.children) {
+    if (!child.classList || !child.classList.contains("why") || child.classList.contains("cmdstat")) continue;
+    return child;
+  }
+  return null;
+}
+function sendSelect(host, b) {
+  const t = host._t ? host._t() : {};
+  if (!host._hass) return;
+  const box = ctlOf(b);
+  const panel = box && box.querySelector(".confirm");
+  if (panel) panel.hidden = true;
+  const hint = standingHint(box);
+  if (hint) hint.hidden = false;
+  clearWait(b);
+  b.disabled = true;
+  b.classList.add("wait");
+  b.setAttribute("aria-busy", "true");
+  showStat(b, t.waiting || "", false);
+  let settled = false;
+  const finish = (err) => {
+    if (b.isConnected === false) { clearWait(b); return; }
+    if (settled) { if (!err) showStat(b, t.sent || "", false); return; }
+    settled = true;
+    clearWait(b);
+    if (err) showStat(b, statText(err, t), true);
+    else showStat(b, t.sent || "", false);
+  };
+  let done;
+  try {
+    done = host._hass.callService("select", "select_option", { entity_id: b.dataset.select, option: b.dataset.option });
+  } catch (err) {
+    finish(err);
+    return;
+  }
+  b._waitTimer = setTimeout(() => finish(t.cmdTimeout || t.cmdFailed || "timeout"), CMD_WAIT_MS);
+  if (done && typeof done.then === "function") done.then(() => finish(null), (err) => finish(err || t.cmdFailed || ""));
+  else finish(null);
+}
+function askConfirm(host, b) {
+  const t = host._t ? host._t() : {};
+  const box = ctlOf(b);
+  if (!box) return;
+  let panel = box.querySelector(".confirm");
+  if (!panel) {
+    panel = document.createElement("div");
+    panel.className = "confirm";
+    const q = document.createElement("div");
+    q.className = "why";
+    const row = document.createElement("div");
+    row.className = "seg ctl-seg";
+    const yes = document.createElement("button");
+    yes.type = "button";
+    yes.className = "cmd";
+    yes.setAttribute("data-confirm-yes", "");
+    const no = document.createElement("button");
+    no.type = "button";
+    no.className = "cmd";
+    no.setAttribute("data-confirm-no", "");
+    row.appendChild(yes);
+    row.appendChild(no);
+    panel.appendChild(q);
+    panel.appendChild(row);
+    box.appendChild(panel);
+  }
+  panel.hidden = false;
+  const q = panel.querySelector(".why");
+  if (q) q.textContent = t.confirmAway || "";
+  const hint = standingHint(box);
+  if (hint && t.awayHint && hint.textContent === t.awayHint) hint.hidden = true;
+  const yes = panel.querySelector("[data-confirm-yes]");
+  const no = panel.querySelector("[data-confirm-no]");
+  if (yes) { yes.textContent = t.confirmYes || ""; yes.onclick = () => sendSelect(host, b); }
+  if (no) { no.textContent = t.confirmNo || ""; no.onclick = () => { panel.hidden = true; if (hint) hint.hidden = false; }; }
 }
 function bindSelects(root, host) {
   root.querySelectorAll("button[data-select]").forEach((b) => b.addEventListener("click", () => {
-    if (!host._hass || b.classList.contains("on")) return;
-    b.disabled = true; b.style.opacity = ".5";
-    let done;
-    try {
-      done = host._hass.callService("select", "select_option", { entity_id: b.dataset.select, option: b.dataset.option });
-    } catch (err) {
-      cmdFail(root, b, err, host._t());
-      return;
-    }
-    if (done && typeof done.then === "function") done.catch((err) => cmdFail(root, b, err, host._t()));
+    if (!host._hass || b.classList.contains("on") || b.disabled) return;
+    if (b.dataset.confirm === "1") { askConfirm(host, b); return; }
+    sendSelect(host, b);
   }));
 }
 
@@ -186,6 +288,11 @@ svg text { font-family: var(--paper-font-body1_-_font-family, system-ui, sans-se
 .seg { display:flex; gap:6px; justify-content:flex-end; padding:6px 4px 2px; }
 .seg button { font:inherit; font-size:.72rem; letter-spacing:.5px; padding:4px 12px; border-radius:999px; border:1px solid var(--ew-line); background:none; color:var(--ew-mut); cursor:pointer; }
 .seg button.on { color:var(--primary-text-color); border-color:var(--primary-text-color); }
+.ctl { padding:2px 0 6px; }
+.ctl-h { font-size:.82rem; font-weight:600; color:var(--primary-text-color); padding:6px 4px 2px; }
+.seg.ctl-seg { padding:2px 0 0; justify-content:flex-start; }
+.seg button.cmd { min-height:40px; padding:8px 16px; font-size:.85rem; letter-spacing:.2px; box-sizing:border-box; }
+.confirm { margin-top:4px; }
 .legend { display:flex; gap:14px; flex-wrap:wrap; padding:2px 6px 0; color:var(--ew-mut); font-size:.78rem; }
 .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
 `;
@@ -613,9 +720,9 @@ class EnergyWizardHeatCard extends EnergyWizardBase {
     const dial = `<svg viewBox="0 0 300 250" role="img" aria-label="${esc(t.heat)}">${g}</svg>`;
     const sel = this._hass && this._hass.states ? this._hass.states["select.energywizard_heat_mode"] : null;
     const heatCtl = selectCtl(this._hass, this._config, "select.energywizard_heat_mode", t.heatModes,
-      (sel && sel.attributes && sel.attributes.blocked && t.heatWhy && t.heatWhy[sel.attributes.blocked]) || t.heatHint);
+      (sel && sel.attributes && sel.attributes.blocked && t.heatWhy && t.heatWhy[sel.attributes.blocked]) || t.heatHint, t.rowHeat);
     const summerCtl = selectCtl(this._hass, this._config, "select.energywizard_summer_strategy", t.summerModes,
-      `${t.summer}: ${t.summerHint}`);
+      t.summerHint, t.summer);
     const facts = [h.outdoor != null ? `${esc(t.outdoor)} ${f1(h.outdoor)} °C` : "", h.setpoint != null ? `${esc(t.setpoint)} ${f1(h.setpoint)} °C` : "",
       h.cop ? `COP ${f1(h.cop)}` : ""].filter(Boolean).join(" · ");
     const water = h.water != null ? `<div class="row"><span class="dot ${h.water >= (h.water_set || 99) - 3 ? "on" : ""}"></span><div style="flex:1"><div class="n">💧 ${esc(t.water)}</div></div><div class="n">${h.water} °C${h.water_set ? ` <span class="d">/ ${h.water_set}</span>` : ""}</div></div>` : "";
@@ -644,10 +751,9 @@ class EnergyWizardCarCard extends EnergyWizardBase {
       const wins = (c.win || []).map(([x, y, k]) => `${hhmm(x)}–${hhmm(y)} · ${powerW(k * 1000, langOf(this))}`);
       const planned = wins.length ? `<div class="why"><b>${esc(t.plannedAt)}:</b> ${esc(wins.slice(0, 3).join("  ·  "))}${wins.length > 3 ? " …" : ""}</div>` : `<div class="why">${esc(t.noPlan)}</div>`;
       const reason = a.why && a.why["ev_" + c.id] ? `<div class="why">${esc(a.why["ev_" + c.id])}</div>` : "";
-      const sel = this._hass && this._hass.states ? this._hass.states[`select.energywizard_ev_${c.id}_mode`] : null;
-      const ctl = sel && sel.attributes && Array.isArray(sel.attributes.options) && this._config.controls !== false
-        ? `<div class="seg" style="justify-content:flex-start;padding:8px 0 2px">${sel.attributes.options.map((o) => `<button class="${o === sel.state ? "on" : ""}" data-select="select.energywizard_ev_${esc(c.id)}_mode" data-option="${esc(o)}">${esc((t.modes && t.modes[o]) || o)}</button>`).join("")}</div>
-           ${cars.indexOf(c) === 0 ? `<div class="why" style="margin-top:2px">${esc(t.modeHint)}</div>` : ""}` : "";
+      const ctl = this._config.controls !== false
+        ? selectRow(this._hass, this._config, `select.energywizard_ev_${c.id}_mode`, t.modes, cars.indexOf(c) === 0 ? t.modeHint : "", t.rowCharge)
+        : "";
       return `<div style="padding:6px 4px 14px"><div class="row" style="border:0;padding:4px 0"><span class="dot ${c.on ? "on" : ""}"></span>
           <div style="flex:1;min-width:0"><div class="n">🚗 ${esc(c.name || c.id)}</div><div class="d">${status}</div></div>
           <div class="n" style="font-size:1.6rem;font-weight:300">${soc == null ? "–" : soc + " %"}</div></div>${bar}
