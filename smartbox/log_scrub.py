@@ -26,7 +26,8 @@ _DOMAINS = (r"sensor|binary_sensor|switch|number|input_\w+|climate|water_heater|
             r"notify|event|text|time|date|datetime|weather|camera|alarm_control_panel|remote|siren|valve|lawn_mower|image")
 _ENTITY = re.compile(rf"\b({_DOMAINS})\.[a-z0-9_]+\b", re.I)
 _URL = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>)]+", re.I)
-_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+# Kodplatser som "main_loop@gpm.py:468" är inga e-postadresser (de blev "<e-post>:468" i felutdragen).
+_EMAIL = re.compile(r"\b[\w.+-]+@(?![\w-]+\.(?:py|js)\b)[\w-]+(?:\.[\w-]+)+\b")
 _IPV4 = re.compile(r"\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?::\d{1,5})?\b")
 _IPV6 = re.compile(r"(?<![\w:])(?:[0-9a-f:]*::[0-9a-f:]*[0-9a-f]|(?:[0-9a-f]{1,4}:){5,7}[0-9a-f]{1,4})(?![\w:])", re.I)   # inte klockslag
 _MAC = re.compile(r"\b[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}\b", re.I)
@@ -45,7 +46,7 @@ _PATH = re.compile(r"(?:/home|/var|/opt|/data|/usr|/tmp|/config|/root|/media|/sh
 _MOBILE = re.compile(r"\bmobile_app_[a-z0-9_]+\b", re.I)
 
 # Slutkontrollen: syns något av detta efter saneringen tas hela raden bort
-_LEAK = [re.compile(p, re.I) for p in (r"://", r"@[\w-]+\.", r"\b\d{1,3}(?:\.\d{1,3}){3}\b", r"\beyJ", r"\bghp_",
+_LEAK = [re.compile(p, re.I) for p in (r"://", r"@(?![\w-]+\.(?:py|js)\b)[\w-]+\.", r"\b\d{1,3}(?:\.\d{1,3}){3}\b", r"\beyJ", r"\bghp_",
                                        r"\bmobile_app_", r"\b[0-9a-f]{32,}\b")]
 
 _words: dict = {"at": 0.0, "list": []}

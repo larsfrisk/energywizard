@@ -49,3 +49,10 @@ def test_slutkontroll_tar_bort_raden():
 def test_samlarens_kopia_ar_identisk():
     root = Path(__file__).resolve().parents[1]
     assert (root / "telemetry-collector/log_scrub.py").read_text() == (root / "smartbox/log_scrub.py").read_text()
+
+
+def test_kodplats_med_snabel_a_ar_ingen_epost():
+    import log_scrub
+    out = log_scrub.scrub("module=main_loop@gpm.py:468 evaluate\nkontakt: emil.test@example.com")
+    assert "main_loop@gpm.py:468" in out
+    assert "example.com" not in out
