@@ -686,10 +686,11 @@
  "Inga bilar hittades": "No cars found",
  "Inga bilar hittades.": "No cars found.",
  "Bilar i house_config.yaml": "Cars in house_config.yaml",
+ "Dina bilar": "Your cars",
  "uppskattat elstöd": "estimated electricity support",
  "Bilar hittade i Home Assistant": "Cars found in Home Assistant",
  "Visa bilarna från den sparade skanningen": "Show the cars from the saved scan",
- "Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Bilar i house_config.yaml överst.": "This is what Home Assistant showed during the scan. What applies now is listed under Cars in house_config.yaml at the top.",
+ "Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Dina bilar.": "This is what Home Assistant showed during the scan. What applies now is listed under Your cars.",
  "Bilar i senaste skanningen": "Cars in the latest scan",
  "Sparat skanningsresultat": "Saved scan results",
  "Ny skanning": "Fresh scan",
@@ -3647,5 +3648,7 @@
  "Utrustning": "Equipment",
  "Tid": "Time",
  "Händelser": "Events",
- "Det som skrivits i husets logg.": "What has been written in the house log."
+ "Det som skrivits i husets logg.": "What has been written in the house log.",
+ "Elpris och batteri": "Electricity price and battery",
+ "Status": "Status"
 }

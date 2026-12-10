@@ -685,9 +685,10 @@
   "Inga bilar hittades": "Nebyla nalezena žádná auta",
   "Inga bilar hittades.": "Nebyla nalezena žádná auta.",
   "Bilar i house_config.yaml": "Auta v souboru house_config.yaml",
+  "Dina bilar": "Vaše auta",
   "Bilar hittade i Home Assistant": "Auta nalezená v Home Assistantu",
   "Visa bilarna från den sparade skanningen": "Zobrazit auta z uloženého skenování",
-  "Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Bilar i house_config.yaml överst.": "Toto Home Assistant ukázal při skenování. Co platí nyní, je uvedeno nahoře v části Auta v house_config.yaml.",
+  "Det här är vad Home Assistant visade vid skanningen. Det som gäller nu står under Dina bilar.": "Toto Home Assistant ukázal při skenování. Co platí nyní, je uvedeno v části Vaše auta.",
   "Bilar i senaste skanningen": "Auta v posledním skenování",
   "Sparat skanningsresultat": "Uložené výsledky vyhledávání",
   "Ny skanning": "Nové vyhledávání",
@@ -3647,5 +3648,7 @@
   "Utrustning": "Vybavení",
   "Tid": "Čas",
   "Händelser": "Události",
-  "Det som skrivits i husets logg.": "Co bylo zapsáno do protokolu domu."
+  "Det som skrivits i husets logg.": "Co bylo zapsáno do protokolu domu.",
+  "Elpris och batteri": "Cena elektřiny a baterie",
+  "Status": "Stav"
 }

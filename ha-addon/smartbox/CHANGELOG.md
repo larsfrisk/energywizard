@@ -2,6 +2,29 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.263 (2026-12-10)
+- **Värmepumpsdrivrutin för Rego 6xx (`rego6xx`).** Stöd för IVT/Bosch/Carrier-värmepumpar med Rego 6xx-styrning via Home Assistant-integrationen `regoheatpump-ha` (avläsning, effektestimat, kurvförskjutning relativt `offset_normal`, rumsmål när rumsgivaren påverkar kurvan och varmvattenstopp med hysteres).
+
+## 1.2.262 (2026-12-10)
+- **Inställningar är indelade i fyra grupper (#774).** Utrustning, Elpris och batteri, Styrning och Appen ligger under en rad som stannar kvar när man scrollar. Bilarnas rubrik är Dina bilar. Planernas ögonblicksbilder, varmvatten och smarta kontakter ligger under System.
+
+## 1.2.261 (2026-12-10)
+- **Batteriplanen börjar ladda tidigare och har marginal.** Planen räknar nu med 80 % av batteriets laddeffekt (säkringen, bilen och batteriets avtrappning gör att full effekt sällan håller), så den behöver fler timmar och blir klar i god tid. När priserna är nästan lika väljer den dessutom de tidigare timmarna, så laddningen startar så snart priset gått ner i stället för att vänta på de allra billigaste kvartarna. Ett stort prisfall väntar den fortfarande in. Beställningen till batteriet är oförändrad, full effekt. Justera med `battery_plan_charge_margin` (0,5–1,0, standard 0,8) och `battery_plan_early_bias` (kr per kWh och timme, 0–0,2, standard 0,005; 0 stänger av).
+- **Lugnare HA-omstarter vid Supervisor 400 (#119).** HTTP 400 från Supervisor-proxyn medan Home Assistant Core startar om räknas nu som omstartsvarning de första fem minuterna och inkluderar HA:s svarskropp om felet kvarstår.
+- **Flödesnoderna följer språket (#774).** Sol, nät, hemmet, batteri, värmepump, varmvatten och spabad visas på engelska eller tjeckiska i Just nu och på Hemmet-kortet. Bilens eget namn lämnas. Svenska är som förut.
+- **Korten talar tjeckiska (#774).** När Home Assistant är på tjeckiska, eller språket är satt till cs, visas kortens texter och redigerarens etiketter på tjeckiska. Svenska och engelska är som förut.
+
+## 1.2.260 (2026-12-10)
+- **Knapparna på korten har rubrik och frågar innan Borta (#774).** Varje rad med knappar har en rubrik, knapparna är minst 40 pixlar höga, och Borta frågar först. Knappen visar Väntar och sedan Skickat, och fastnar inte grå om svaret uteblir.
+
+## 1.2.259 (2026-12-10)
+- **Överbelastad säkring: batteriet minskar laddningen i stället för att ladda ur.** Laddade batteriet från nätet när huvudsäkringen blev överbelastad (bil, värmepump och batteri tillsammans) började motorn ladda ur batteriet, flera gånger per natt. Nu minskas laddningen med överskottet (A på värsta fasen omräknat till effekt, 20 % marginal), så den inte fladdrar mellan full effekt och noll. Laddningen stoppas bara vid trip (över 1,2 x), okänt överskott eller när det som blir kvar är under 0,5 kW. Urladdning för att avlasta sker först när batteriet inte laddar och strömmen ändå är över gränsen.
+- **Batteriets nätladdning lämnar 1,5 A luft mot säkringen.** Taket för batteriladdningen räknade med noll marginal (`fuse_safety_margin_a` finns inte som inställning), så batteriet laddade ända upp till säkringsgränsen och varje lastsprång gav överbelastning och flackande laddning. Taket håller nu minst 1,5 A (ca 1 kW på tre faser) i reserv.
+- **Säkringsbegränsad batteriladdning hålls vid liv.** När säkringen tog en del av batteriets laddeffekt (regeln `fuse_cap`) förnyades inte kommandot, så Solis RC gick ut efter sin timeout och växelriktaren föll tillbaka till eget läge. Batteriet laddade då ur mot husets last, och laddning och urladdning pendlade med instabil näteffekt. Förnyelsen gäller nu även säkringsreglerna när det senast skrivna också var en säkringsregel med laddning eller håll.
+
+## 1.2.258 (2026-12-10)
+- **Siffror visas på samma sätt (#774).** Priset är alltid kronor per kWh med två decimaler, inte öre på ett ställe och kronor på ett annat. Effekt under 1 kW visas i watt, så en bil som laddar 80 W inte står som 0,0 kW. Svenska använder komma, engelska punkt, och procent skrivs 50 % på svenska.
+
 ## 1.2.257 (2026-12-10)
 - **Mindre risk för huvudloopsstopp vid DB-last (#812, #814, #815).** Månadens effekttoppar uppdateras i bakgrunden när cache finns, inställningspoolen har en 10 s standard-timeout med fallback till senast lästa värden vid pool-timeout, och schemaläsningen undviker `pandas.read_sql`.
 
