@@ -2504,7 +2504,8 @@ async def api_consumption_year(request: Request, year: int = 0):
     history = _consumption_history()
     with ENGINE.connect() as c:
         out = year_use.load(c, year or None, history=history)
-    out.update(owner=(role == "owner"), csv_columns=year_use.CSV_COLUMNS, history_months=len(history))
+    out.update(owner=(role == "owner"), csv_columns=year_use.CSV_COLUMNS, history_months=len(history),
+               has_spa=_house_parts()[1])             # None = okänt -> visa allt, False = inget spa i huset
     return out
 
 
