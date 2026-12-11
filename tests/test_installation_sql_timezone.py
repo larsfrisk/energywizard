@@ -38,9 +38,9 @@ def test_timeline_hour_uses_same_zone_as_sql(monkeypatch):
 
 def test_saved_savings_template_uses_updated_zone(db, monkeypatch):
     import savings
-    db.execute('CREATE TEMP TABLE sensor_log (timestamp timestamptz, price double precision, net_power double precision)')
+    db.execute('CREATE TEMP TABLE sensor_log (timestamp timestamptz, price double precision, net_power double precision, ev_power_kw double precision DEFAULT 0, ev_carport_power_kw double precision DEFAULT 0)')
     try:
-        db.execute("INSERT INTO sensor_log VALUES ('2026-11-16 23:30+00', 1, 1000)")
+        db.execute("INSERT INTO sensor_log (timestamp, price, net_power) VALUES ('2026-11-16 23:30+00', 1, 1000)")
         for zone, date, hour in [('Australia/Sydney', '2026-11-17', 10), ('America/New_York', '2026-11-16', 18)]:
             monkeypatch.setattr(nordpool, 'price_timezone', lambda: ZoneInfo(zone))
             sql = local_sql(savings._HOURLY_SQL).replace(':days', '%(days)s')
