@@ -28,12 +28,17 @@ PROFILE = [2.6, 2.3, 2.2, 2.2, 2.3, 2.8, 3.8, 4.8, 4.9, 4.4, 4.1, 4.0, 3.9, 3.8,
 _PS = sum(PROFILE)
 PROFILE = [p / _PS for p in PROFILE]
 
+# Timmar då en ostyrd elbil normalt pluggas in och laddar direkt vid hemkomst (17:00-21:00).
+EV_ARRIVAL_HOURS = (17, 18, 19, 20)
+
 _HOURLY_SQL = """
     SELECT (timestamp AT TIME ZONE __EW_TIMEZONE__)::date AS d,
            extract(hour FROM timestamp AT TIME ZONE __EW_TIMEZONE__)::int AS h,
            avg(price) AS p,
            sum(GREATEST(net_power, 0)) / 60000.0 AS kwh,
-           sum(GREATEST(net_power, 0) * price) / 60000.0 AS cost
+           sum(GREATEST(net_power, 0) * price) / 60000.0 AS cost,
+           sum(LEAST(COALESCE(ev_power_kw, 0) + COALESCE(ev_carport_power_kw, 0),
+                     GREATEST(net_power, 0) / 1000.0)) / 60.0 AS ev_kwh
     FROM sensor_log
     WHERE price IS NOT NULL AND net_power IS NOT NULL
       AND timestamp >= now() - make_interval(days => :days)
@@ -54,7 +59,7 @@ def vat_factor() -> float:
 def with_tou(day, hours):
     """Lägger tidstariffen (spotprisets bas, nordpool.tou_spot_extra) på timpriserna och kostnaden, så att tajmningen
     räknas på det man betalar, med samma prismodell som styrningen (granskningen 2026-12-08). hours = [(timme, pris,
-    kWh, kostnad)] för dygnet day (datum). Utan tidstariff: oförändrat."""
+    kWh, kostnad[, ev_kWh])] för dygnet day (datum). Utan tidstariff: oförändrat."""
     try:
         import nordpool
         from datetime import datetime
@@ -64,12 +69,14 @@ def with_tou(day, hours):
             return hours
         tz = installation_timezone()
         out = []
-        for h, p, k, cost in hours:
+        for row in hours:
+            h, p, k, cost = row[:4]
+            rest = row[4:]
             if p is None:
-                out.append((h, p, k, cost))
+                out.append(row)
                 continue
             extra = nordpool.tou_spot_extra(datetime(day.year, day.month, day.day, int(h), tzinfo=tz), c)
-            out.append((h, float(p) + extra, k, float(cost or 0) + float(k or 0) * extra))
+            out.append((h, float(p) + extra, k, float(cost or 0) + float(k or 0) * extra, *rest))
         return out
     except Exception as e:
         print(f"Tidstariffen kunde inte räknas in i tajmningen: {e}")
@@ -77,24 +84,44 @@ def with_tou(day, hours):
 
 
 def profile_day(hours, min_hours=12):
-    """hours = [(timme, snittpris, köpt kWh, faktisk kostnad)] för ett dygn -> (kWh, profilpris, betalt snittpris) eller
-    None. Profilpriset = vad en kWh kostar i snitt med en vanlig hushållsprofil; timmar utan pris viktas om bort."""
-    hours = [(int(h), float(p), float(k or 0), float(c or 0)) for h, p, k, c in hours if p is not None]
-    kwh = sum(k for _h, _p, k, _c in hours)
-    if kwh <= 0 or len(hours) < min_hours:
+    """hours = [(timme, snittpris, köpt kWh, faktisk kostnad[, ev_kWh])] för ett dygn -> (kWh, jämförelsepris,
+    betalt snittpris) eller None.
+
+    Hushållselen jämförs mot en vanlig hushållsprofil (PROFILE). Köpt elbilsladdning (ev_kWh, valfri 5:e kolumn)
+    jämförs mot kvällsinkoppling kl 17-21 (EV_ARRIVAL_HOURS), eftersom en ostyrd laddbox annars laddar direkt vid
+    hemkomst. Ingen dubbelräkning: ev_kWh bryts ut ur dygnets köpta kWh.
+    """
+    clean = []
+    for row in hours:
+        h, p, k, c = row[:4]
+        if p is None:
+            continue
+        ev_k = float(row[4] or 0) if len(row) > 4 else 0.0
+        clean.append((int(h), float(p), float(k or 0), float(c or 0), max(0.0, ev_k)))
+    kwh = sum(x[2] for x in clean)
+    if kwh <= 0 or len(clean) < min_hours:
         return None
-    w = sum(PROFILE[h] for h, _p, _k, _c in hours)
-    prof_price = sum(PROFILE[h] * p for h, p, _k, _c in hours) / w
-    paid = sum(c for _h, _p, _k, c in hours) / kwh
-    return kwh, prof_price, paid
+    w = sum(PROFILE[x[0]] for x in clean)
+    prof_price = sum(PROFILE[x[0]] * x[1] for x in clean) / w
+    ev_kwh = min(kwh, sum(x[4] for x in clean))
+    if ev_kwh > 0:
+        eve_prices = [x[1] for x in clean if x[0] in EV_ARRIVAL_HOURS]
+        ev_base = (sum(eve_prices) / len(eve_prices)) if eve_prices else prof_price
+        ev_base = max(ev_base, prof_price)
+        would_price = ((kwh - ev_kwh) * prof_price + ev_kwh * ev_base) / kwh
+    else:
+        would_price = prof_price
+    paid = sum(x[3] for x in clean) / kwh
+    return kwh, would_price, paid
 
 
 def daily_rows(conn, days=40, min_hours=12):
-    """[{day, kwh, day_avg (profilpris), paid_avg, saved_kr, would_cost_kr}] för de senaste dagarna. min_hours: så många
-    timmar med data krävs för att ett dygn ska räknas (12 för hela dygn; 1 för "idag hittills")."""
+    """[{day, kwh, day_avg (jämförelsepris), paid_avg, saved_kr, would_cost_kr}] för de senaste dagarna. min_hours:
+    så många timmar med data krävs för att ett dygn ska räknas (12 för hela dygn; 1 för "idag hittills")."""
     by_day = {}
-    for d, h, p, k, c in conn.execute(text(local_sql(_HOURLY_SQL)), {"days": int(days)}).fetchall():
-        by_day.setdefault(d, []).append((h, p, k, c))
+    for row in conn.execute(text(local_sql(_HOURLY_SQL)), {"days": int(days)}).fetchall():
+        d = row[0]
+        by_day.setdefault(d, []).append(row[1:])
     vf = vat_factor()
     out = []
     for d in sorted(by_day):
@@ -227,6 +254,38 @@ def total_benefit(conn, today):
                 FROM sensor_log WHERE net_power IS NOT NULL AND net_power <= 0 AND price IS NOT NULL""")).fetchone()
             if f and f[2] is not None and float(f[2]) > 0:
                 flexible = {"kr": round(float(f[2]), 0), "ev_kwh": round(float(f[0] or 0), 0), "spa_kwh": round(float(f[1] or 0), 0)}
+            # Undviken minusprisexport: timmar då spotpriset var negativt och EnergyWizard ströp solcellerna
+            neg = conn.execute(text("""
+                SELECT sum(LEAST(pv_power_w * (100.0 - solar_limit_pct) / GREATEST(solar_limit_pct, 10.0), 10000.0)) / 60000.0,
+                       sum(LEAST(pv_power_w * (100.0 - solar_limit_pct) / GREATEST(solar_limit_pct, 10.0), 10000.0) * ABS(price)) / 60000.0
+                FROM sensor_log
+                WHERE price IS NOT NULL AND price < 0 AND solar_limit_pct IS NOT NULL AND solar_limit_pct < 99
+                  AND pv_power_w IS NOT NULL AND pv_power_w > 0""")).fetchone()
+            if neg and len(neg) == 2 and neg[1] and float(neg[1]) >= 1.0:
+                items.append({"key": "neg_export", "kr": round(float(neg[1]), 0), "kwh": round(float(neg[0] or 0), 0)})
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+    # Spabadets eco-sänkning / badtider: sparar ca 25 % av badets el under eco-timmar (mätt mot 60 dygns historik),
+    # värderad till fullt köppris (spot + nätavgift + skatt + moms) eftersom varje sparad kWh aldrig köps.
+    try:
+        import nordpool
+        sp = conn.execute(text("""
+            SELECT sum(CASE WHEN spa_heater_running = 1 THEN COALESCE(spa_power_w, 3000) ELSE 0 END) / 60000.0,
+                   count(*) FILTER (WHERE spa_target IS NOT NULL AND spa_target <= 36.5) / 60.0,
+                   count(*) FILTER (WHERE spa_target IS NOT NULL) / 60.0,
+                   avg(price) FILTER (WHERE price IS NOT NULL)
+            FROM sensor_log WHERE spa_target IS NOT NULL""")).fetchone()
+        if sp and len(sp) == 4 and sp[0] and sp[1] and sp[2] and sp[3] is not None:
+            spa_kwh, eco_h, tot_h, avg_p = float(sp[0]), float(sp[1]), float(sp[2]), float(sp[3])
+            if eco_h >= 24.0 and spa_kwh > 10.0 and tot_h > 0:
+                eco_share = min(1.0, eco_h / tot_h)
+                saved_kwh = spa_kwh * 0.25 * eco_share
+                spa_kr = saved_kwh * nordpool.full_buy_cost(avg_p)
+                if spa_kr >= 10.0:
+                    items.append({"key": "spa_eco", "kr": round(spa_kr, 0), "kwh": round(saved_kwh, 0)})
     except Exception:
         try:
             conn.rollback()
@@ -235,6 +294,8 @@ def total_benefit(conn, today):
     val = {"since": timing.get("since"), "days": timing["days"], "items": items, "flexible": flexible,
            "total_kr": round(sum(i["kr"] for i in items), 0)}
     val = fold_support(val, _remember_support(conn, today, timing.get("since")))
+    if val["days"] >= 14:
+        val["yearly_kr"] = round(val["total_kr"] * 365.0 / val["days"], 0)
     _benefit_cache.update(t=now, day=today, val=val)
     return val
 

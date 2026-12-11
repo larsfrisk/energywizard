@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.275 (2026-12-11)
+- Webbdashboard: det nya gränssnittet (`wd2`) ersätter nu den klassiska vyn som standard på `/`, med ljust/mörkt tema, mobil bottenmeny och Kurvlabb (länkar till `/wd2/` skickas vidare till `/`).
+
 ## 1.2.274 (2026-12-10)
 - Mobilappen (`ewapp`): tomt tillstånd på Bil-fliken visar nu tydligt nästa steg (*Gå till Hem* eller *Försök igen* vid fel) i stället för en återvändsgränd (#774).
 
