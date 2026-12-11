@@ -145,7 +145,11 @@ def _clean_savings(v) -> str | None:
     out = {"month": num(v.get("month")), "month_days": num(v.get("month_days")), "total": num(v.get("total")),
            "since": since if len(since) == 7 and since[:4].isdigit() and since[4] == "-" and since[5:].isdigit() else None,
            "currency": cur or None}
-    return json.dumps(out) if out["total"] is not None or out["month"] is not None else None
+    for k in ("total_benefit", "total_monthly", "steering_monthly", "days"):
+        val = num(v.get(k))
+        if val is not None:
+            out[k] = val
+    return json.dumps(out) if out["total"] is not None or out["month"] is not None or out.get("total_monthly") is not None else None
 
 
 @app.post("/ingest/drivers")
@@ -577,14 +581,33 @@ async def stats(request: Request, me: str = ""):
                        "version": latest[h][0], "errors": sorted({e for v, e in errs.get(h, []) if v == latest[h][0]}),
                        # Vad prisstyrningen sparat (avrundat, husets valuta), None tills huset kör en version som skickar det
                        "savings": saved.get(h) or next((saved[o] for o in merged.get(h, []) if o in saved), None)})
-    savings_sum = {}                                    # summa per valuta över husen som rapporterat
+    savings_sum = {}                                    # summa och månadssnitt per valuta över husen som rapporterat
     for hh in houses:
         sv = hh["savings"]
         if sv and sv.get("currency"):
-            t = savings_sum.setdefault(sv["currency"], {"month": 0, "total": 0, "houses": 0})
+            t = savings_sum.setdefault(sv["currency"], {
+                "month": 0, "total": 0, "houses": 0,
+                "total_monthly_sum": 0, "total_monthly_houses": 0,
+                "steering_monthly_sum": 0, "steering_monthly_houses": 0,
+            })
             t["month"] += sv.get("month") or 0
             t["total"] += sv.get("total") or 0
             t["houses"] += 1
+            if sv.get("total_monthly") is not None:
+                t["total_monthly_sum"] += sv["total_monthly"]
+                t["total_monthly_houses"] += 1
+            if sv.get("steering_monthly") is not None:
+                t["steering_monthly_sum"] += sv["steering_monthly"]
+                t["steering_monthly_houses"] += 1
+    for t in savings_sum.values():
+        tsum, tn = t.pop("total_monthly_sum"), t.pop("total_monthly_houses")
+        ssum, sn = t.pop("steering_monthly_sum"), t.pop("steering_monthly_houses")
+        if tn:
+            t["total_monthly_avg"] = round(tsum / tn)
+            t["total_monthly_houses"] = tn
+        if sn:
+            t["steering_monthly_avg"] = round(ssum / sn)
+            t["steering_monthly_houses"] = sn
     week = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     label_of = {h: f"Hus {i}" for i, h in enumerate(sorted(latest, key=lambda x: since[x]), start=1)}
     dups = [{"a": label_of[a], "b": label_of[b], "parts": n} for a, b, n in _suspected_duplicates(latest, first)]

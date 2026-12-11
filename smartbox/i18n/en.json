@@ -3690,5 +3690,6 @@
   "strypt export när spotpriset var negativt": "curtailed export when spot price was negative",
   "Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.": "Price timing and eco control are what EnergyWizard controls. The solar items are what your solar panels produce, and the total adds all items together.",
   "Total ekonomisk nytta": "Total economic benefit",
-  "{kwh} kWh köpt för {paid} {currency}, mot {baseline} {currency} utan styrning (inkl. moms)": "{kwh} kWh bought for {paid} {currency}, compared with {baseline} {currency} without control (incl. VAT)"
+  "{kwh} kWh köpt för {paid} {currency}, mot {baseline} {currency} utan styrning (inkl. moms)": "{kwh} kWh bought for {paid} {currency}, compared with {baseline} {currency} without control (incl. VAT)",
+  "Sparat (snitt/mån)": "Saved (avg/month)"
 }

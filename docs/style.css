@@ -82,3 +82,9 @@ footer { border-top:1px solid var(--line); padding:28px 0 60px; color:var(--mut)
 .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .chip { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.85rem; background:var(--card); }
 .chip em { font-style:normal; color:var(--mut); margin-left:4px; }
+.ew-odo { display:inline-flex; align-items:baseline; font-variant-numeric:tabular-nums; line-height:1.15; }
+.ew-odo-d { display:inline-block; height:1.15em; overflow:hidden; vertical-align:bottom; }
+.ew-odo-s { display:flex; flex-direction:column; transition:transform 700ms cubic-bezier(.22,1,.36,1); will-change:transform; }
+.ew-odo-s > span { height:1.15em; line-height:1.15em; display:block; text-align:center; }
+.ew-odo-c { display:inline-block; line-height:1.15em; }
+@media (prefers-reduced-motion: reduce) { .ew-odo-s { transition:none; } }

@@ -326,31 +326,66 @@ function svShown(p) {                                      // månad och totalt 
   const support = p && p.support_kr ? p.support_kr : 0;
   return {kr: ((p && p.saved_kr) || 0) + support, support};
 }
+let _ewOdoPrev = null;
+function applyEwOdo() {
+  const el = document.getElementById("ew-svnum");
+  if (!el) return;
+  const text = el.dataset.val || "";
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || _ewOdoPrev === text) { el.textContent = text; _ewOdoPrev = text; return; }
+  const prev = _ewOdoPrev;
+  _ewOdoPrev = text;
+  const digits = "0123456789".split("").map((n) => `<span>${n}</span>`).join("");
+  const html = [...text].map((ch, idx) => {
+    if (ch < "0" || ch > "9") return `<span class="ew-odo-c">${ch === " " ? "&nbsp;" : ch}</span>`;
+    const pCh = prev && prev[idx] >= "0" && prev[idx] <= "9" ? Number(prev[idx]) : 0;
+    return `<span class="ew-odo-d"><span class="ew-odo-s" data-to="${ch}" style="transform:translateY(-${pCh * 1.15}em)">${digits}</span></span>`;
+  }).join("");
+  el.innerHTML = `<span class="ew-odo">${html}</span>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.querySelectorAll(".ew-odo-s").forEach((s) => { s.style.transform = `translateY(-${Number(s.dataset.to) * 1.15}em)`; });
+  }));
+}
 function svLine() {                                       // besparingen på en rad – bara ägaren (servern svarar hidden för andra)
   if (!SV || !SV.ok) return "";
-  const p = SV.periods[svPeriod] || SV.periods.week, shown = svShown(p), pos = shown.kr >= 0;
-  const pct = !shown.support && p.pct != null ? ` (${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} %)` : "";
-  const extra = shown.support ? ` · varav ${f1(shown.support, 0)} elstöd` : pct;
-  const pending = !shown.support && (svPeriod === "month" || svPeriod === "all") && SV.periods.support_pending ? `<div class="note" style="flex-basis:100%">Elstödet är inte inräknat än.</div>` : "";
-  return `<section class="card svline"><div><h4>${shown.support ? "Sparat" : "Sparat mot ett vanligt hushåll"}</h4><div class="v" style="color:${pos ? "var(--acc)" : "var(--bad)"}">${shown.kr > 0 ? "+" : shown.kr < 0 ? "−" : ""}${f1(Math.abs(shown.kr), 0)}<small> ${moneyUnit()}${extra}</small></div></div>
-    <div class="seg">${SVP.map(([k, l]) => `<button data-a="svp" data-v="${k}" class="${k === svPeriod ? "on" : ""}">${l}</button>`).join("")}</div>${pending}${svSince()}</section>`;
+  const b = SV.benefit && SV.benefit.items && SV.benefit.items.length > 1 ? SV.benefit : null;
+  const useHero = svPeriod === "all" && Boolean(b);
+  const p = SV.periods[svPeriod] || SV.periods.week, shown = svShown(p);
+  const krVal = useHero ? b.total_kr : shown.kr, pos = krVal >= 0;
+  const numTxt = `${krVal > 0 ? "+" : krVal < 0 ? "−" : ""}${f1(Math.abs(krVal), 0)}`;
+  const pct = !useHero && !shown.support && p.pct != null ? ` (${p.pct > 0 ? "+" : ""}${f1(p.pct, 0)} %)` : "";
+  const extra = useHero ? "" : (shown.support ? ` · varav ${f1(shown.support, 0)} elstöd` : pct);
+  const hasBenSup = Boolean(b && b.items && b.items.some((it) => it.key === "support"));
+  const pending = !useHero && !shown.support && (svPeriod === "month" || (svPeriod === "all" && !hasBenSup)) && SV.periods.support_pending ? `<div class="note" style="flex-basis:100%">Elstödet är inte inräknat än.</div>` : "";
+  const u = moneyUnit();
+  const pills = b && b.days >= 14 && b.monthly_kr != null
+    ? `<div class="sv-pills" data-noi18n><span class="sv-pill">≈ ${f1(b.monthly_kr, 0)} ${u}/mån</span>${b.yearly_kr != null ? `<span class="sv-pill mut">≈ ${f1(b.yearly_kr, 0)} ${u}/år</span>` : ""}${b.steering_monthly_kr != null && Math.round(b.steering_monthly_kr) !== Math.round(b.monthly_kr) ? `<span class="sv-pill mut">varav ≈ ${f1(b.steering_monthly_kr, 0)} ${u}/mån styrning</span>` : ""}<button class="link" data-a="benefit" style="margin-left:auto">Se alla poster</button></div>`
+    : (useHero && b ? `<div class="note" style="flex-basis:100%"><button class="link" data-a="benefit">Se alla poster</button></div>` : "");
+  const title = useHero ? "Total ekonomisk nytta" : (shown.support ? "Sparat" : "Sparat mot ett vanligt hushåll");
+  return `<section class="card svline"><div><h4>${title}</h4><div class="v" style="color:${pos ? "var(--acc)" : "var(--bad)"}"><span id="ew-svnum" data-val="${numTxt}" data-noi18n>${numTxt}</span><small> ${u}${extra}</small></div></div>
+    <div class="seg">${SVP.map(([k, l]) => `<button data-a="svp" data-v="${k}" class="${k === svPeriod ? "on" : ""}">${l}</button>`).join("")}</div>${pills}${pending}${useHero ? "" : svSince()}</section>`;
 }
 function svSince() {                                      // sparat sedan EnergyWizard startade, alltid synligt (samma för alla)
   const a = SV && SV.periods && SV.periods.all;
   if (!a || !a.days || svPeriod === "all") return "";
   const b = SV.benefit && SV.benefit.items && SV.benefit.items.length > 1 ? SV.benefit : null;
+  if (b && b.days >= 14 && b.monthly_kr != null) return "";  // redan visat i sv-pills ovan
   const v = b ? b.total_kr : a.saved_kr, lbl = b ? "Total nytta sedan start" : "Sedan start";
   return `<div class="note" style="flex-basis:100%">${lbl}${a.since ? " (" + a.since + ")" : ""}: <b style="color:${v >= 0 ? "var(--acc)" : "var(--bad)"}">${v > 0 ? "+" : v < 0 ? "−" : ""}${f1(Math.abs(v), 0)} ${moneyUnit()}</b>${b ? ` <button class="link" data-a="benefit">Se alla poster</button>` : ""}</div>`;
 }
-const BEN_LBL = { timing: ["Prisstyrning av köpt el", "jämfört med ett vanligt hushåll utan styrning"], solar_self: ["Solel som huset använt", "värderad till vad den hade kostat att köpa"], solar_sold: ["Såld solel", "intäkt för el som exporterats"], support: ["Uppskattat elstöd", "ersättning för köpt el, betalas ut separat"] };
+const BEN_LBL = { timing: ["Prisstyrning av köpt el", "mot vanligt hushåll + kvällsladdning (17–21)"], solar_self: ["Solel som huset använt", "värderad till fullt köppris (nät, skatt, moms)"], solar_sold: ["Såld solel", "intäkt för el som exporterats"], spa_eco: ["Spabadets eco-styrning", "sparade kWh vid badtider (inkl. nät, skatt, moms)"], neg_export: ["Undviken minusprisexport", "strypt export när spotpriset var negativt"], support: ["Uppskattat elstöd", "ersättning för köpt el, betalas ut separat"] };
 function benefitSheet() {
   const b = SV && SV.benefit; if (!b) return;
   const sg = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
+  const u = moneyUnit();
+  const avg = b.days >= 14 && b.monthly_kr != null
+    ? `<div class="sv-pills" style="margin:0 0 8px" data-noi18n><span class="sv-pill">≈ ${f1(b.monthly_kr, 0)} ${u}/mån</span>${b.yearly_kr != null ? `<span class="sv-pill mut">≈ ${f1(b.yearly_kr, 0)} ${u}/år</span>` : ""}${b.steering_monthly_kr != null && Math.round(b.steering_monthly_kr) !== Math.round(b.monthly_kr) ? `<span class="sv-pill mut">varav ≈ ${f1(b.steering_monthly_kr, 0)} ${u}/mån smartstyrning</span>` : ""}</div>` : "";
   sheet(`<h3>Total nytta sedan start${b.since ? " (" + b.since + ")" : ""}</h3>
-    <div class="v" style="color:${b.total_kr >= 0 ? "var(--acc)" : "var(--bad)"};margin-bottom:8px">${sg(b.total_kr)}${f1(Math.abs(b.total_kr), 0)}<small> ${moneyUnit()}</small></div>
+    <div class="v" style="color:${b.total_kr >= 0 ? "var(--acc)" : "var(--bad)"};margin-bottom:6px">${sg(b.total_kr)}${f1(Math.abs(b.total_kr), 0)}<small> ${u}</small></div>
+    ${avg}
     ${b.items.map((it) => `<div class="plrow"><div class="plw"><b>${sg(it.kr)}${f1(Math.abs(it.kr), 0)}</b></div><div><b>${BEN_LBL[it.key] ? BEN_LBL[it.key][0] : it.key}</b><div class="note">${BEN_LBL[it.key] ? BEN_LBL[it.key][1] : ""}${it.kwh ? " · " + f1(it.kwh, 0) + " kWh" : ""}</div></div></div>`).join("")}
-    ${b.flexible ? `<div class="note" style="margin-top:6px">Varav sol som gick till elbil och spabad: ${f1(b.flexible.kr, 0)} ${moneyUnit()} (${f1(b.flexible.ev_kwh, 0)} kWh elbil, ${f1(b.flexible.spa_kwh, 0)} kWh spabad).</div>` : ""}
-    <div class="note" style="margin-top:6px">Prisstyrningen är det EnergyWizard styr. Solposterna är vad solcellerna ger, med eller utan styrning, och summan lägger ihop alla poster.</div>
+    ${b.flexible ? `<div class="note" style="margin-top:6px">Varav sol som gick till elbil och spabad: ${f1(b.flexible.kr, 0)} ${u} (${f1(b.flexible.ev_kwh, 0)} kWh elbil, ${f1(b.flexible.spa_kwh, 0)} kWh spabad).</div>` : ""}
+    <div class="note" style="margin-top:6px">Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.</div>
     ${b.support_pending ? `<div class="note" style="margin-top:6px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : ""}
     <button class="mini" data-a="closesheet">Stäng</button>`);
 }
@@ -496,7 +531,7 @@ function pageHem() {
     ? `<section class="card" style="border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}"><b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></section>`
     : `<section class="card"><b><span class="alertdot ${a.level === "info" ? "info" : ""}"></span><span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></section>`).join("");
   // Planklockan/Skyline ligger bara under Plan (Emil 2026-11-08: framsidan visar vad som händer just nu)
-  return `<div class="page">${alerts}${flowCard()}${planNow()}${quickGrid(s, g, net, !!(FL && FL.ok))}${carsRow()}${ljusRow()}${newsLine()}</div>`;
+  return `<div class="page">${alerts}${svLine()}${flowCard()}${planNow()}${quickGrid(s, g, net, !!(FL && FL.ok))}${carsRow()}${ljusRow()}${newsLine()}</div>`;
 }
 async function spaBathSheet() {                           // badtider (smartbox/spa_bath.py) - samma som webben
   if (!H || !H.spa || !H.spa.bath_windows) { try { H = await api("home"); } catch (e) { toast(e.message); return; } }
@@ -775,6 +810,7 @@ function render() {
   const _oldDay = document.querySelector(".dayscroll"), _keepDay = _oldDay ? _oldDay.scrollLeft : null;
   app.innerHTML = `<div class="top"><div class="greet" role="button" tabindex="0" data-a="greet"><b><span class="dot ${ok ? "" : "off"}"></span>${esc(GR ? (CL() ? GR.hello : GR.hello.replace(/!+$/, "")) : "EnergyWizard")}</b>${priceLine()}${CL() ? (GR ? `<span class="gl">${esc([GR.weather, GR.line].filter(Boolean).join(" · "))}</span>` : "") : `${GR ? `<span class="gl">${esc(GR.weather || "")}</span>` : ""}`}${verBadge()}</div><div class="tools"><button class="icobtn" data-a="theme" aria-label="Byt tema">${themeIcon()}</button>${warn ? `<button class="icobtn warn" data-a="health">⚠ ${S.health.length}</button>` : ""}${isNativeApp() ? "" : `<button class="icobtn" data-a="settings" aria-label="Inställningar">${ICON.gear}</button>`}</div></div>${ROLE === "owner" && VIEWAS ? `<button class="vastrip" data-a="viewas" data-v="">Visar som ${VIEWAS === "family" ? "familj" : "gäst"} · tryck för att avsluta</button>` : ER() === "guest" ? `<div class="vastrip">Gästläge · bara titta</div>` : ""}${needInstall() && page === "bil" ? `<button class="installbar" data-a="installapp"><b>Installera som app</b><span>${installEvt ? "Ett tryck" : "Så gör du"}</span></button>` : ""}${OFFLINE ? `<div class="offlinebar" role="alert"><span><b>Ingen kontakt med servern</b> – visar senast kända data.${lastOkAt ? ` Senast uppdaterad ${new Date(lastOkAt).toTimeString().slice(0, 5)}.` : ""} Data kan vara gammal.</span><button class="mini" id="offretry" type="button">Försök igen</button></div>` : ""}${body}`;
   const _off = $("#offretry"); if (_off) _off.onclick = () => load();
+  applyEwOdo();
   if (nativeNav()) {
     const tb = $("#tabs"); if (tb) tb.remove();   // native NavigationBar äger navigeringen (batch 3)
   } else {

@@ -192,6 +192,7 @@ def main():
                    for m in sorted(set(timing_month) | set(solar_month))]
 
     years_covered = max(days / 365.0, 1 / 365.0)
+    months_covered = max(days / 30.4375, 1 / 30.4375)
     combined_saved = total_saved + (solar["value_kr"] if solar else 0)
     data = {
         "generated_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
@@ -204,6 +205,8 @@ def main():
         "solar": solar,
         "solar_flexible_load": flexible,
         "total_saved_kr": round(combined_saved, 0),
+        "saved_kr_per_month_avg": round(combined_saved / months_covered, 0),
+        "steering_kr_per_month_avg": round(total_saved / months_covered, 0),
         "saved_kr_per_year_avg": round(combined_saved / years_covered, 0),
         "heating": heating,
         "monthly": monthly,

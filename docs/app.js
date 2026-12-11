@@ -86,13 +86,16 @@ function renderZones(z) {
 
 function render(d) {
   const since = d.since ? new Date(d.since).toLocaleDateString(T.locale) : "–";
+  const monAvg = d.saved_kr_per_month_avg != null ? d.saved_kr_per_month_avg : (d.days_covered >= 14 ? Math.round(d.total_saved_kr * 30.4375 / d.days_covered) : null);
+  const monTag = monAvg != null ? `<span class="tag">${LANG === "en" ? `Avg. ${monAvg.toFixed(0)} kr/month` : `Snitt ${monAvg.toFixed(0)} kr/mån`}</span> ` : "";
+  const totalTxt = `${Math.round(d.total_saved_kr).toLocaleString(T.locale)} kr`;
   const el = document.getElementById("stats");
   el.innerHTML = `
     <div class="card">
       <div class="note">${T.savedSince(since, d.days_covered)}</div>
-      <div class="stat">${d.total_saved_kr.toFixed(0)} kr <small>${T.total}</small></div>
+      <div class="stat"><span id="pub-odo" data-val="${totalTxt}">${totalTxt}</span> <small>${T.total}</small></div>
       <div class="note">${T.breakdown(d.price_timing_saved_kr.toFixed(0), d.solar ? d.solar.value_kr.toFixed(0) : "0", d.price_timing_pct_cheaper != null ? d.price_timing_pct_cheaper.toFixed(0) : null)}</div>
-      <span class="tag">${T.avg(d.saved_kr_per_year_avg.toFixed(0))}</span>
+      <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${monTag}<span class="tag">${T.avg(d.saved_kr_per_year_avg.toFixed(0))}</span></div>
     </div>
     ${d.solar ? `
     <div class="card">
@@ -114,6 +117,16 @@ function render(d) {
         <tbody>${d.monthly.map(m => `<tr><td>${m.month}</td><td>${m.timing_kr.toFixed(0)} kr</td><td>${m.solar_kr.toFixed(0)} kr</td></tr>`).join("")}</tbody>
       </table>
     </div>` : ""}`;
+  const odo = document.getElementById("pub-odo");
+  if (odo && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    const digits = "0123456789".split("").map((n) => `<span>${n}</span>`).join("");
+    odo.innerHTML = `<span class="ew-odo">${[...odo.dataset.val].map((ch) => (ch >= "0" && ch <= "9")
+      ? `<span class="ew-odo-d"><span class="ew-odo-s" data-to="${ch}" style="transform:translateY(0)">${digits}</span></span>`
+      : `<span class="ew-odo-c">${ch === " " ? "&nbsp;" : ch}</span>`).join("")}</span>`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      odo.querySelectorAll(".ew-odo-s").forEach((s) => { s.style.transform = `translateY(-${Number(s.dataset.to) * 1.15}em)`; });
+    }));
+  }
 }
 
 const EQUIP_URL = new URL("data/utrustning.json", document.currentScript.src);

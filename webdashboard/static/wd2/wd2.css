@@ -114,3 +114,15 @@ html.w2m .kl-chart { height:290px; }
 html.w2m .sidebar { display:none; }
 html.w2m .sidebar.open { display:flex; }
 @media (max-width: 420px) { html.w2m .w2-kpi .v { font-size:1.35rem; } }
+
+/* ---------- Fintech-odometer (sifferhjul) + månadssnitt-piller ---------- */
+.ew-odo { display:inline-flex; align-items:baseline; font-variant-numeric:tabular-nums; line-height:1.15; }
+.ew-odo-d { display:inline-block; height:1.15em; overflow:hidden; vertical-align:bottom; }
+.ew-odo-s { display:flex; flex-direction:column; transition:transform 650ms cubic-bezier(.22,1,.36,1); will-change:transform; }
+.ew-odo-s > span { height:1.15em; line-height:1.15em; display:block; text-align:center; }
+.ew-odo-c { display:inline-block; line-height:1.15em; }
+.w2-sav-pills { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.w2-sav-pill { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:99px; font-size:.82rem; font-weight:700; background:rgba(34,211,160,.14); color:var(--acc); border:1px solid rgba(34,211,160,.28); font-variant-numeric:tabular-nums; }
+.w2-sav-pill.mut { background:var(--card2); color:var(--txt); border-color:var(--line); font-weight:600; }
+@media (prefers-reduced-motion: reduce) { .ew-odo-s { transition:none; } }
+

@@ -3690,5 +3690,6 @@
   "strypt export när spotpriset var negativt": "omezený export při záporné spotové ceně",
   "Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.": "Cenové časování a eco řízení řídí EnergyWizard. Solární položky jsou přínos fotovoltaiky a součet sčítá všechny položky.",
   "Total ekonomisk nytta": "Celkový ekonomický přínos",
-  "{kwh} kWh köpt för {paid} {currency}, mot {baseline} {currency} utan styrning (inkl. moms)": "{kwh} kWh nakoupeno za {paid} {currency} oproti {baseline} {currency} bez řízení (včetně DPH)"
+  "{kwh} kWh köpt för {paid} {currency}, mot {baseline} {currency} utan styrning (inkl. moms)": "{kwh} kWh nakoupeno za {paid} {currency} oproti {baseline} {currency} bez řízení (včetně DPH)",
+  "Sparat (snitt/mån)": "Ušetřeno (průměr/měs.)"
 }

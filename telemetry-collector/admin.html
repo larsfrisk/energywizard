@@ -114,7 +114,14 @@ function overview() {
 // Vad prisstyrningen sparat (avrundat, husets valuta). Ren text, escapas där den används.
 function savedTxt(s) {
   if (!s) return "";
-  return "💰 Sparat: " + (s.month != null ? s.month + " denna månad · " : "") + (s.total != null ? s.total : 0) + " sedan " + (s.since || "start") + " (" + (s.currency || "") + ")";
+  const cur = s.currency || "";
+  const parts = [];
+  if (s.total_monthly != null) parts.push("Total " + s.total_monthly + " " + cur + "/mån");
+  if (s.steering_monthly != null) parts.push("Styrning " + s.steering_monthly + " " + cur + "/mån");
+  if (!parts.length && s.month != null) parts.push(s.month + " " + cur + " denna månad");
+  if (s.total_benefit != null) parts.push(s.total_benefit + " " + cur + " totalt sedan " + (s.since || "start"));
+  else if (s.total != null) parts.push(s.total + " " + cur + " sedan " + (s.since || "start"));
+  return "💰 " + parts.join(" · ");
 }
 function houses() {
   const q = Q.toLowerCase();

@@ -144,6 +144,12 @@
     wrap.id = "w2top";
     wrap.innerHTML = head + kpiHtml(d, sav, jour, cons, unit) + `<div class="w2-two"><div class="card"><h2>Huset just nu</h2>${houseSvg(d)}</div><div class="card"><h2>Följer enheterna planen idag?</h2>${deviceHtml(jour)}</div></div>`;
     if (card) { card.replaceWith(wrap); } else main.prepend(wrap);
+    const savSlot = $("savingsslot");
+    const statusEl = wrap.querySelector(".w2-status");
+    if (savSlot && statusEl) {
+      savSlot.style.marginBottom = "16px";
+      statusEl.insertAdjacentElement("afterend", savSlot);
+    }
     const slot = $("w2top");
     slot.querySelectorAll("[data-rcpt]").forEach((b) => (b.onclick = () => {
       const r = $("rc-" + b.dataset.rcpt); if (r) r.hidden = !r.hidden;

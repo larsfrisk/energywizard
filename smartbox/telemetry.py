@@ -425,6 +425,10 @@ def _savings_summary(engine=None, today: str | None = None) -> dict | None:
         with engine.connect() as c:
             month = savings.summarize_periods(savings.daily_rows(c, days=40), today)["month"]
             total = savings.all_time(c, today)
+            try:
+                benefit = savings.total_benefit(c, today)
+            except Exception:
+                benefit = None
         if not total.get("days"):
             return None
         try:
@@ -432,8 +436,23 @@ def _savings_summary(engine=None, today: str | None = None) -> dict | None:
             currency = str(nordpool.cost_settings()["currency"])[:3]
         except Exception:
             currency = "SEK"
-        return {"month": _round_step(month["saved_kr"]) if month.get("days") else None, "month_days": int(month.get("days") or 0),
-                "total": _round_step(total["saved_kr"]), "since": str(total.get("since") or "")[:7], "currency": currency}
+        days = int(total.get("days") or 0)
+        out = {
+            "month": _round_step(month["saved_kr"]) if month.get("days") else None,
+            "month_days": int(month.get("days") or 0),
+            "total": _round_step(total["saved_kr"]),
+            "days": days,
+            "since": str(total.get("since") or "")[:7],
+            "currency": currency,
+        }
+        if isinstance(benefit, dict):
+            if benefit.get("total_kr") is not None:
+                out["total_benefit"] = _round_step(benefit["total_kr"])
+            if benefit.get("monthly_kr") is not None:
+                out["total_monthly"] = _round_step(benefit["monthly_kr"])
+            if benefit.get("steering_monthly_kr") is not None:
+                out["steering_monthly"] = _round_step(benefit["steering_monthly_kr"])
+        return out
     except Exception:
         return None
 

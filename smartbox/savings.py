@@ -291,11 +291,17 @@ def total_benefit(conn, today):
             conn.rollback()
         except Exception:
             pass
+    steering_keys = {"timing", "spa_eco", "neg_export", "peak_shaving"}
+    steering_kr = round(sum(i["kr"] for i in items if i["key"] in steering_keys), 0)
     val = {"since": timing.get("since"), "days": timing["days"], "items": items, "flexible": flexible,
+           "steering_kr": steering_kr,
            "total_kr": round(sum(i["kr"] for i in items), 0)}
     val = fold_support(val, _remember_support(conn, today, timing.get("since")))
     if val["days"] >= 14:
+        val["monthly_kr"] = round(val["total_kr"] * 30.4375 / val["days"], 0)
         val["yearly_kr"] = round(val["total_kr"] * 365.0 / val["days"], 0)
+        val["steering_monthly_kr"] = round(val["steering_kr"] * 30.4375 / val["days"], 0)
+        val["steering_yearly_kr"] = round(val["steering_kr"] * 365.0 / val["days"], 0)
     _benefit_cache.update(t=now, day=today, val=val)
     return val
 

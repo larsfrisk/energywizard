@@ -73,15 +73,48 @@ function benefitRowsHtml(b) {
     <div class="note" style="margin-top:4px">Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.</div>
     ${b.support_pending ? `<div class="note" style="margin-top:4px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : ""}`;
 }
+// Ren fintech-odometer (sifferhjul utan 3D-effekter). Rullar mjukt vid första inladdning och vid periodbyte.
+const _odoPrev = {};
+function renderOdometer(el, text, key) {
+  if (!el) return;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const prev = _odoPrev[key];
+  _odoPrev[key] = text;
+  if (reduced) { el.textContent = text; return; }
+  const digits = "0123456789".split("").map((n) => `<span>${n}</span>`).join("");
+  const html = [...text].map((ch, idx) => {
+    if (ch < "0" || ch > "9") return `<span class="ew-odo-c">${ch === " " ? "&nbsp;" : ch}</span>`;
+    const pCh = prev && prev[idx] >= "0" && prev[idx] <= "9" ? Number(prev[idx]) : 0;
+    return `<span class="ew-odo-d"><span class="ew-odo-s" data-to="${ch}" style="transform:translateY(-${pCh * 1.15}em)">${digits}</span></span>`;
+  }).join("");
+  el.innerHTML = `<span class="ew-odo">${html}</span>`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.querySelectorAll(".ew-odo-s").forEach((s) => { s.style.transform = `translateY(-${Number(s.dataset.to) * 1.15}em)`; });
+  }));
+}
+
+function savAvgPillsHtml(b) {
+  if (!b || !b.days || b.days < 14 || b.monthly_kr == null) return "";
+  const u = moneyUnit();
+  const mon = Math.round(b.monthly_kr).toLocaleString("sv-SE");
+  const yr = b.yearly_kr != null ? Math.round(b.yearly_kr).toLocaleString("sv-SE") : null;
+  const stMon = b.steering_monthly_kr != null ? Math.round(b.steering_monthly_kr).toLocaleString("sv-SE") : null;
+  const hasExtra = stMon != null && Math.round(b.steering_monthly_kr) !== Math.round(b.monthly_kr);
+  return `<div class="w2-sav-pills" data-noi18n>
+    <span class="w2-sav-pill">≈ ${mon} ${u}/mån</span>
+    ${yr ? `<span class="w2-sav-pill mut">≈ ${yr} ${u}/år</span>` : ""}
+    ${hasExtra ? `<span class="w2-sav-pill mut">varav ≈ ${stMon} ${u}/mån smartstyrning</span>` : ""}
+  </div>`;
+}
+
 function savingsSinceStart(d) {
   const b = d.benefit, a = d.periods && d.periods.all;
   const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
   const col = (v) => (v >= 0 ? "var(--acc)" : "var(--bad)");
   if (b && b.items && b.items.length > 1) {
-    const yr = b.yearly_kr ? ` <span class="note" data-noi18n>(≈ ${Math.round(b.yearly_kr).toLocaleString("sv-SE")} ${moneyUnit()}/år)</span>` : "";
     return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="note">Total nytta sedan start${b.since ? " (" + b.since + ")" : ""}</span>
-      <div style="font-size:1.5rem;font-weight:800;color:${col(b.total_kr)};font-variant-numeric:tabular-nums">${sgn(b.total_kr)}${Math.abs(b.total_kr).toLocaleString("sv-SE")} ${moneyUnit()}${yr}</div>
-      ${benefitRowsHtml(b)}</div>`;
+      <div style="font-size:1.5rem;font-weight:800;color:${col(b.total_kr)};font-variant-numeric:tabular-nums">${sgn(b.total_kr)}${Math.abs(b.total_kr).toLocaleString("sv-SE")} ${moneyUnit()}</div>
+      ${savAvgPillsHtml(b)}${benefitRowsHtml(b)}</div>`;
   }
   if (!a || !a.days) return "";
   return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="note">Sparat sedan start${a.since ? " (" + a.since + ")" : ""}</span>
@@ -98,9 +131,7 @@ function savingsCardHtml(d) {
   const pos = shown >= 0;
   const sign = shown > 0 ? "+" : shown < 0 ? "−" : "";
   const kr = `${sign}${Math.abs(Math.round(shown)).toLocaleString("sv-SE")} ${moneyUnit()}`;
-  const pct = useBenefitHero
-    ? (b.yearly_kr ? ` <span style="font-size:1rem;font-weight:700;opacity:.8" data-noi18n>(≈ ${Math.round(b.yearly_kr).toLocaleString("sv-SE")} ${moneyUnit()}/år)</span>` : "")
-    : (!support && p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "");
+  const pct = !useBenefitHero && !support && p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "";
   const sub = useBenefitHero
     ? `Total ekonomisk nytta sedan ${b.since || "start"} · ${b.days} dagar med data`
     : (p.days
@@ -117,8 +148,9 @@ function savingsCardHtml(d) {
         <h2 style="margin:0">💰 ${title}</h2>
         <div class="seg" id="savingsseg">${SAVINGS_PERIODS.map(([k, l]) => `<button data-p="${k}" class="${k === savingsPeriod ? "on" : ""}">${l}</button>`).join("")}</div>
       </div>
-      <div style="font-size:2.1rem;font-weight:800;margin-top:10px;color:${pos ? "var(--acc)" : "var(--bad)"};font-variant-numeric:tabular-nums">${kr}${pct}</div>
-      <div class="note">${sub}</div>
+      <div style="font-size:2.2rem;font-weight:800;margin-top:10px;color:${pos ? "var(--acc)" : "var(--bad)"};font-variant-numeric:tabular-nums"><span id="savnum" data-val="${kr}" data-noi18n>${kr}</span>${pct}</div>
+      ${useBenefitHero ? savAvgPillsHtml(b) : ""}
+      <div class="note" style="margin-top:6px">${sub}</div>
       ${supportNote}
       ${useBenefitHero ? benefitRowsHtml(b) : savingsSinceStart(d)}
       <div id="savingsbars" style="height:90px;margin-top:8px"></div>
@@ -135,6 +167,8 @@ async function mountSavings(slotId, tries = 0) {
   if (!d.ok) { slot.innerHTML = ""; return; }
   const draw = () => {
     slot.innerHTML = savingsCardHtml(d);
+    const numEl = slot.querySelector("#savnum");
+    if (numEl) renderOdometer(numEl, numEl.dataset.val, slotId);
     const n = savingsPeriod === "today" ? 1 : savingsPeriod === "week" ? 7 : d.days.filter((r) => r.day.startsWith(d.today.slice(0, 7))).length;
     savingsBars("savingsbars", d.days.slice(-Math.max(n, 7)));
     slot.querySelectorAll("#savingsseg button").forEach((b) => b.onclick = () => {
@@ -3124,8 +3158,8 @@ async function renderInstalls() {
         <span class="note" style="flex:0 0 clamp(84px,30%,120px)">Fel senaste dygnet</span><span style="flex:1 1 auto;min-width:0;overflow-wrap:anywhere${errs.length ? ";color:#c0392b" : ""}">${errs.length ? errs.map(esc).join("<br>") : `<span class="note">inga</span>`}</span></div>`;
     const sv = h.savings;
     const savedRow = `<div style="display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span style="flex:0 0 26px">💰</span>
-        <span class="note" style="flex:0 0 clamp(84px,30%,120px)">Sparat (prisstyrning)</span><span style="flex:1 1 0;min-width:0;overflow-wrap:anywhere">${sv
-          ? `${sv.month != null ? `<b>${esc(money(sv.month, sv.currency))}</b> denna månad${sv.month_days ? ` <span class="note">(${sv.month_days} dygn)</span>` : ""} · ` : ""}<b>${esc(money(sv.total || 0, sv.currency))}</b> sedan ${esc(sv.since || "start")}`
+        <span class="note" style="flex:0 0 clamp(84px,30%,120px)">Sparat (snitt/mån)</span><span style="flex:1 1 0;min-width:0;overflow-wrap:anywhere">${sv
+          ? `${sv.total_monthly != null ? `Total <b>${esc(money(sv.total_monthly, sv.currency))}/mån</b> · ` : ""}${sv.steering_monthly != null ? `Smartstyrning <b>${esc(money(sv.steering_monthly, sv.currency))}/mån</b> · ` : ""}${sv.total_monthly == null && sv.month != null ? `<b>${esc(money(sv.month, sv.currency))}</b> denna månad${sv.month_days ? ` <span class="note">(${sv.month_days} dygn)</span>` : ""} · ` : ""}<b>${esc(money(sv.total_benefit != null ? sv.total_benefit : (sv.total || 0), sv.currency))}</b> totalt sedan ${esc(sv.since || "start")}`
           : `<span class="note">skickas från nästa version</span>`}</span></div>`;
     const verRow = h.version ? `<div class="note" style="padding-top:6px">Version ${esc(h.version)}</div>` : "";
     return `<div class="card" style="padding:14px${h.mine ? ";border-color:var(--acc)" : ""}${errs.length ? ";box-shadow:0 0 0 2px #e74c3c55" : ""}">
@@ -3150,17 +3184,30 @@ async function renderInstalls() {
     if ((dv.spa || [])[0]) parts.push("🛁");
     return parts.join("  ") || (h.ping_only ? "anonym (äldre version)" : "inga enheter valda");
   };
-  // Besparing per hus (prisstyrningen, samma siffra som besparingskortet), avrundad till tiotal i husets valuta
+  // Besparing per hus (total nytta + smartstyrning i snitt/mån), avrundad till tiotal i husets valuta
   const CUR = { SEK: "kr", NOK: "kr", DKK: "kr", EUR: "€" };
   const money = (v, cur) => `${Math.round(v).toLocaleString("sv-SE")} ${CUR[cur] || cur || "kr"}`;
   const savedShort = (h) => { const s = h.savings; if (!s) return "";
+    if (s.total_monthly != null || s.steering_monthly != null) {
+      const p = [];
+      if (s.total_monthly != null) p.push(`Total ${money(s.total_monthly, s.currency)}/mån`);
+      if (s.steering_monthly != null) p.push(`Styrning ${money(s.steering_monthly, s.currency)}/mån`);
+      return `💰 ${p.join(" · ")}`;
+    }
     return s.month != null ? `💰 ${money(s.month, s.currency)}/mån` : s.total != null ? `💰 ${money(s.total, s.currency)} totalt` : ""; };
   const withErr = houses.filter((h) => realErr(h).length);
   const tile = (n, t, col) => `<div style="flex:1 1 120px"><div style="font-size:1.9rem;font-weight:800${col ? ";color:" + col : ""}">${n}</div><div class="note">${t}</div></div>`;
+  const savTiles = Object.entries(d.savings || {}).map(([cur, t]) => {
+    const out = [];
+    if (t.total_monthly_avg != null) out.push(tile(`${money(t.total_monthly_avg, cur)}/mån`, `total nytta i snitt (${t.total_monthly_houses} hus)`, "var(--acc)"));
+    if (t.steering_monthly_avg != null) out.push(tile(`${money(t.steering_monthly_avg, cur)}/mån`, `endast smartstyrning i snitt (${t.steering_monthly_houses} hus)`, "var(--acc2)"));
+    if (!out.length) out.push(tile(money(t.month, cur), `sparat denna månad (${t.houses} hus, ${money(t.total, cur)} sedan start)`, "var(--acc)"));
+    return out.join("");
+  }).join("");
   const head = `<div class="card" style="margin-bottom:16px"><div style="font-size:1.1rem;font-weight:700">👥 Installationer</div>
     <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px">${tile(d.active, `aktiva (${d.active_days} dygn)`)}${tile(d.new_last_7d, "nya senaste veckan")}
     ${tile(withErr.length, "med fel just nu", withErr.length ? "#e74c3c" : "var(--acc)")}${tile(`${d.current_versions != null ? d.current_versions : "–"}/${d.active}`, "kör en aktuell version")}
-    ${Object.entries(d.savings || {}).map(([cur, t]) => tile(money(t.month, cur), `sparat denna månad (${t.houses} hus, ${money(t.total, cur)} sedan start)`, "var(--acc)")).join("")}</div>
+    ${savTiles}</div>
     <div class="note" style="margin-top:8px">Anonymt numrerade i den ordning de kom. Bara drivrutin och märke, aldrig vem eller var. Tillfälliga nätverksfel (Home Assistant eller ett moln svarade inte en stund) räknas inte som fel.</div></div>`;
   const groups = (d.error_groups || []);
   const gRow = (g) => { const t = TRANS.test(g.key); return `<div style="display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--line)">
