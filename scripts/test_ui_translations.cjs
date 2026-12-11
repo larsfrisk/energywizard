@@ -169,7 +169,7 @@ function checkScreenshotCards(lang,tr) {
   for(const currency of ['€','Kč','kr']){
     ctx.symbol=currency;
     const rendered=text(ctx.savingsCardHtml({periods:{week:{saved_kr:11,paid_kr:39,kwh:94,days:5}}}),tr);
-    const line={sv:`94 kWh köpt för 39 ${currency}, mot 50 ${currency} i ett vanligt hushåll utan styrning (inkl. moms)`,en:`94 kWh bought for 39 ${currency}, compared with 50 ${currency} in an ordinary household without control (incl. VAT)`,cs:`94 kWh nakoupeno za 39 ${currency} oproti 50 ${currency} v běžné domácnosti bez řízení (včetně DPH)`}[lang];
+    const line={sv:`94 kWh köpt för 39 ${currency}, mot 50 ${currency} utan styrning (inkl. moms)`,en:`94 kWh bought for 39 ${currency}, compared with 50 ${currency} without control (incl. VAT)`,cs:`94 kWh nakoupeno za 39 ${currency} oproti 50 ${currency} bez řízení (včetně DPH)`}[lang];
     assert(rendered.includes(line),`${lang}: ${rendered}`);
   }
   const shadow=web.match(/🕶️ <b>Skuggläge:<\/b>[\s\S]*?<\/div>/)[0];
