@@ -3679,5 +3679,7 @@
   "Sparat på tajmning": "Saved by timing",
   "Elpatron merkostnad": "Immersion heater extra cost",
   "Nettobesparing": "Net savings",
-  "Elpatron merkostnad är extra el jämfört med kompressorns COP och dras av i nettobesparingen.": "Immersion heater extra cost is the extra electricity compared to compressor COP and is deducted in net savings."
+  "Elpatron merkostnad är extra el jämfört med kompressorns COP och dras av i nettobesparingen.": "Immersion heater extra cost is the extra electricity compared to compressor COP and is deducted in net savings.",
+  "Växla ljust/mörkt tema": "Toggle light/dark theme",
+  "Växla tema": "Toggle theme"
 }

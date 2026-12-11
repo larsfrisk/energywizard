@@ -4,16 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EnergyWizard</title>
+<script>
+/* Mobilvy: smal skärm -> html.w2m. Visar Chrome "datorversion" på en telefon (innerWidth ~980 fast skärmen är smal)
+   zoomar vi in så att mobilvyn ändå får rätt storlek. */
+(function () {
+  var d = document.documentElement, sw = Math.min(screen.width || 9999, screen.height || 9999);
+  var desk = sw <= 700 && window.innerWidth > sw * 1.25;
+  if (desk) d.style.zoom = (window.innerWidth / sw).toFixed(3);
+  function mq() { d.classList.toggle("w2m", desk || window.matchMedia("(max-width: 860px)").matches); }
+  mq(); window.addEventListener("resize", mq);
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/wd2/wd2.css">
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 </head>
 <body>
 <div id="login">
   <form class="loginbox" id="loginform">
-    <h1 style="margin:0;font-size:1.3rem">⚡ EnergyWizard</h1>
+    <h1 style="margin:0;font-size:1.3rem">EnergyWizard</h1>
     <input type="text" id="user" placeholder="Användarnamn (admin = ägare)" autocomplete="username">
     <input type="password" id="pw" placeholder="Lösenord" autocomplete="current-password" required>
     <div class="err" id="loginerr"></div>
@@ -39,6 +51,7 @@
       <span id="running-version" class="running-version" role="status" hidden></span>
     </div>
     <a class="icobtn" href="mobile/" style="text-decoration:none">📱 <span>Mobilappen</span></a>
+    <button class="icobtn" id="themebtn" title="Växla ljust/mörkt tema" aria-label="Växla tema"></button>
     <button class="icobtn" id="logoutbtn">Logga ut</button>
   </div>
   <nav class="sidebar" id="sidebar"></nav>
@@ -46,6 +59,8 @@
   <div id="sponsorbanner" hidden></div>
   <main id="main"></main>
 </div>
+<nav id="bnav" class="bnav" aria-label="Huvudmeny"></nav>
+<div id="sheet" class="sheet" hidden></div>
 <div id="toast"></div>
 
 <script src="i18n/i18n.js"></script>
@@ -58,5 +73,6 @@
 <script src="static/charts.js"></script>
 <script src="static/news_systest.js"></script>
 <script src="static/app.js"></script>
+<script src="static/wd2/wd2.js"></script>
 </body>
 </html>
