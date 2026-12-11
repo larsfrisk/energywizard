@@ -399,3 +399,22 @@ def test_total_nytta_raknar_in_elstodet_som_egen_post(monkeypatch):
     assert b["items"][0]["kr"] == 100 and b["items"][-1]["kr"] == 225 and b["items"][-1]["kwh"] == 1000
     assert b["total_kr"] == 375
     assert savings.read_support("2026-11-27")["month_kr"] == 225.4
+
+
+def test_elbil_jamfors_mot_kvallsladdning_utan_dubbelrakning():
+    import savings
+    # Nattpris 0.5 kr (00-06), dag 1.0 kr (07-16, 21-23), kvällstopp 3.0 kr (17-20)
+    def price(h):
+        return 0.5 if h < 7 else (3.0 if 17 <= h <= 20 else 1.0)
+    # 20 kWh elbil laddad kl 02 + 24 kWh hushåll (1 kWh/h)
+    hours_no_ev = [(h, price(h), 1.0 + (20.0 if h == 2 else 0.0), (1.0 + (20.0 if h == 2 else 0.0)) * price(h)) for h in range(24)]
+    hours_with_ev = [(h, price(h), 1.0 + (20.0 if h == 2 else 0.0), (1.0 + (20.0 if h == 2 else 0.0)) * price(h), 20.0 if h == 2 else 0.0) for h in range(24)]
+    kwh_a, prof_a, paid_a = savings.profile_day(hours_no_ev)
+    kwh_b, prof_b, paid_b = savings.profile_day(hours_with_ev)
+    assert kwh_a == kwh_b == 44.0
+    assert paid_a == paid_b
+    # Med elbilen mot kvällstopp (3.0 kr) är jämförelsepriset klart högre än med flack hushållsprofil
+    assert prof_b > prof_a
+    # Exakt kontroll: (24 * prof_a + 20 * 3.0) / 44
+    assert abs(prof_b - (24.0 * prof_a + 20.0 * 3.0) / 44.0) < 1e-6
+

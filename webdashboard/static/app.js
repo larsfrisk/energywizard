@@ -56,24 +56,32 @@ try { savingsPeriod = localStorage.getItem("ew_savings_period") || "week"; } cat
 
 
 // Sparat sedan EnergyWizard startade, alltid synligt under siffran (samma för alla installationer), med alla poster
-const BENEFIT_LABELS = { timing: ["Prisstyrning av köpt el", "jämfört med ett vanligt hushåll utan styrning"],
-  solar_self: ["Solel som huset använt", "värderad till vad den hade kostat att köpa"],
+const BENEFIT_LABELS = { timing: ["Prisstyrning av köpt el", "mot vanligt hushåll + kvällsladdning (17–21)"],
+  solar_self: ["Solel som huset använt", "värderad till fullt köppris (nät, skatt, moms)"],
   solar_sold: ["Såld solel", "intäkt för el som exporterats"],
+  spa_eco: ["Spabadets eco-styrning", "sparade kWh vid badtider (inkl. nät, skatt, moms)"],
+  neg_export: ["Undviken minusprisexport", "strypt export när spotpriset var negativt"],
   support: ["Uppskattat elstöd", "ersättning för köpt el, betalas ut separat"] };
+function benefitRowsHtml(b) {
+  const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
+  const col = (v) => (v >= 0 ? "var(--acc)" : "var(--bad)");
+  const rows = b.items.map((it) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)">
+    <div><div>${BENEFIT_LABELS[it.key] ? BENEFIT_LABELS[it.key][0] : it.key}</div><div class="note">${BENEFIT_LABELS[it.key] ? BENEFIT_LABELS[it.key][1] : ""}${it.kwh ? " · " + it.kwh.toLocaleString("sv-SE") + " kWh" : ""}</div></div>
+    <b style="color:${col(it.kr)};white-space:nowrap;font-variant-numeric:tabular-nums">${sgn(it.kr)}${Math.abs(it.kr).toLocaleString("sv-SE")} ${moneyUnit()}</b></div>`).join("");
+  const flex = b.flexible ? `<div class="note" style="margin-top:4px">Varav sol som gick till elbil och spabad: ${b.flexible.kr.toLocaleString("sv-SE")} ${moneyUnit()} (${b.flexible.ev_kwh.toLocaleString("sv-SE")} kWh elbil, ${b.flexible.spa_kwh.toLocaleString("sv-SE")} kWh spabad).</div>` : "";
+  return `<div style="margin-top:6px">${rows}</div>${flex}
+    <div class="note" style="margin-top:4px">Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.</div>
+    ${b.support_pending ? `<div class="note" style="margin-top:4px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : ""}`;
+}
 function savingsSinceStart(d) {
   const b = d.benefit, a = d.periods && d.periods.all;
   const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
   const col = (v) => (v >= 0 ? "var(--acc)" : "var(--bad)");
   if (b && b.items && b.items.length > 1) {
-    const rows = b.items.map((it) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)">
-      <div><div>${BENEFIT_LABELS[it.key] ? BENEFIT_LABELS[it.key][0] : it.key}</div><div class="note">${BENEFIT_LABELS[it.key] ? BENEFIT_LABELS[it.key][1] : ""}${it.kwh ? " · " + it.kwh.toLocaleString("sv-SE") + " kWh" : ""}</div></div>
-      <b style="color:${col(it.kr)};white-space:nowrap;font-variant-numeric:tabular-nums">${sgn(it.kr)}${Math.abs(it.kr).toLocaleString("sv-SE")} ${moneyUnit()}</b></div>`).join("");
-    const flex = b.flexible ? `<div class="note" style="margin-top:4px">Varav sol som gick till elbil och spabad: ${b.flexible.kr.toLocaleString("sv-SE")} ${moneyUnit()} (${b.flexible.ev_kwh.toLocaleString("sv-SE")} kWh elbil, ${b.flexible.spa_kwh.toLocaleString("sv-SE")} kWh spabad).</div>` : "";
+    const yr = b.yearly_kr ? ` <span class="note" data-noi18n>(≈ ${Math.round(b.yearly_kr).toLocaleString("sv-SE")} ${moneyUnit()}/år)</span>` : "";
     return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="note">Total nytta sedan start${b.since ? " (" + b.since + ")" : ""}</span>
-      <div style="font-size:1.5rem;font-weight:800;color:${col(b.total_kr)};font-variant-numeric:tabular-nums">${sgn(b.total_kr)}${Math.abs(b.total_kr).toLocaleString("sv-SE")} ${moneyUnit()}</div>
-      <div style="margin-top:6px">${rows}</div>${flex}
-      <div class="note" style="margin-top:4px">Prisstyrningen är det EnergyWizard styr. Solposterna är vad solcellerna ger, med eller utan styrning, och summan lägger ihop alla poster.</div>
-      ${b.support_pending ? `<div class="note" style="margin-top:4px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : ""}</div>`;
+      <div style="font-size:1.5rem;font-weight:800;color:${col(b.total_kr)};font-variant-numeric:tabular-nums">${sgn(b.total_kr)}${Math.abs(b.total_kr).toLocaleString("sv-SE")} ${moneyUnit()}${yr}</div>
+      ${benefitRowsHtml(b)}</div>`;
   }
   if (!a || !a.days) return "";
   return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="note">Sparat sedan start${a.since ? " (" + a.since + ")" : ""}</span>
@@ -83,28 +91,36 @@ function savingsSinceStart(d) {
 
 function savingsCardHtml(d) {
   const p = d.periods[savingsPeriod] || d.periods.week;
+  const b = d.benefit;
+  const useBenefitHero = savingsPeriod === "all" && b && b.items && b.items.length > 1;
   const support = p.support_kr ? p.support_kr : 0;
-  const shown = p.saved_kr + support;
+  const shown = useBenefitHero ? b.total_kr : (p.saved_kr + support);
   const pos = shown >= 0;
   const sign = shown > 0 ? "+" : shown < 0 ? "−" : "";
-  const kr = `${sign}${Math.abs(shown).toFixed(0)} ${moneyUnit()}`;
-  const pct = !support && p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "";
-  const sub = p.days
-    ? `${p.kwh.toFixed(0)} kWh köpt för ${p.paid_kr.toFixed(0)} ${moneyUnit()}, mot ${(p.paid_kr + p.saved_kr).toFixed(0)} ${moneyUnit()} i ett vanligt hushåll utan styrning (inkl. moms)${p.days > 1 ? ` · ${p.days} dagar med data` : ""}`
-    : (support ? "" : "Ingen mätdata för perioden än.");
-  const supportNote = support
+  const kr = `${sign}${Math.abs(Math.round(shown)).toLocaleString("sv-SE")} ${moneyUnit()}`;
+  const pct = useBenefitHero
+    ? (b.yearly_kr ? ` <span style="font-size:1rem;font-weight:700;opacity:.8" data-noi18n>(≈ ${Math.round(b.yearly_kr).toLocaleString("sv-SE")} ${moneyUnit()}/år)</span>` : "")
+    : (!support && p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "");
+  const sub = useBenefitHero
+    ? `Total ekonomisk nytta sedan ${b.since || "start"} · ${b.days} dagar med data`
+    : (p.days
+      ? `${p.kwh.toFixed(0)} kWh köpt för ${p.paid_kr.toFixed(0)} ${moneyUnit()}, mot ${(p.paid_kr + p.saved_kr).toFixed(0)} ${moneyUnit()} utan styrning (inkl. moms)${p.days > 1 ? ` · ${p.days} dagar med data` : ""}`
+      : (support ? "" : "Ingen mätdata för perioden än."));
+  const hasBenefitSupport = Boolean(b && b.items && b.items.some((it) => it.key === "support"));
+  const supportNote = useBenefitHero ? "" : (support
     ? `<div class="note"><span>Varav</span> <span data-noi18n>${Number(p.saved_kr).toFixed(0)} ${moneyUnit()}</span> <span>genom tajmning och</span> <span data-noi18n>${Number(p.support_kr).toFixed(0)} ${moneyUnit()}</span> <span>uppskattat elstöd. Elstödet betalas ut separat och timpriserna för styrningen ändras inte.</span></div>`
-    : ((savingsPeriod === "month" || savingsPeriod === "all") && d.periods.support_pending ? `<div class="note">Elstödet är inte inräknat än.</div>` : "");
+    : ((savingsPeriod === "month" || (savingsPeriod === "all" && !hasBenefitSupport)) && d.periods.support_pending ? `<div class="note">Elstödet är inte inräknat än.</div>` : ""));
+  const title = useBenefitHero ? "Total ekonomisk nytta" : (support ? "Sparat" : "Sparat genom smart tajmning");
   return `
     <div class="card" id="savingscard">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <h2 style="margin:0">💰 ${support ? "Sparat" : "Sparat genom smart tajmning"}</h2>
+        <h2 style="margin:0">💰 ${title}</h2>
         <div class="seg" id="savingsseg">${SAVINGS_PERIODS.map(([k, l]) => `<button data-p="${k}" class="${k === savingsPeriod ? "on" : ""}">${l}</button>`).join("")}</div>
       </div>
       <div style="font-size:2.1rem;font-weight:800;margin-top:10px;color:${pos ? "var(--acc)" : "var(--bad)"};font-variant-numeric:tabular-nums">${kr}${pct}</div>
       <div class="note">${sub}</div>
       ${supportNote}
-      ${savingsSinceStart(d)}
+      ${useBenefitHero ? benefitRowsHtml(b) : savingsSinceStart(d)}
       <div id="savingsbars" style="height:90px;margin-top:8px"></div>
     </div>`;
 }

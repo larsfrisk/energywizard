@@ -3681,5 +3681,13 @@
   "Nettobesparing": "Net savings",
   "Elpatron merkostnad är extra el jämfört med kompressorns COP och dras av i nettobesparingen.": "Immersion heater extra cost is the extra electricity compared to compressor COP and is deducted in net savings.",
   "Växla ljust/mörkt tema": "Toggle light/dark theme",
-  "Växla tema": "Toggle theme"
+  "Växla tema": "Toggle theme",
+  "mot vanligt hushåll + kvällsladdning (17–21)": "vs ordinary household + evening EV charging (17–21)",
+  "värderad till fullt köppris (nät, skatt, moms)": "valued at full purchase price (grid, tax, VAT)",
+  "Spabadets eco-styrning": "Spa eco control",
+  "sparade kWh vid badtider (inkl. nät, skatt, moms)": "saved kWh outside bath times (incl. grid, tax, VAT)",
+  "Undviken minusprisexport": "Avoided negative-price export",
+  "strypt export när spotpriset var negativt": "curtailed export when spot price was negative",
+  "Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.": "Price timing and eco control are what EnergyWizard controls. The solar items are what your solar panels produce, and the total adds all items together.",
+  "Total ekonomisk nytta": "Total economic benefit"
 }

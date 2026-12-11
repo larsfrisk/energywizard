@@ -3681,5 +3681,13 @@
   "Nettobesparing": "Čistá úspora",
   "Elpatron merkostnad är extra el jämfört med kompressorns COP och dras av i nettobesparingen.": "Příplatek za patronu je elektřina navíc oproti COP kompresoru a odečítá se od čisté úspory.",
   "Växla ljust/mörkt tema": "Přepnout světlý/tmavý motiv",
-  "Växla tema": "Přepnout motiv"
+  "Växla tema": "Přepnout motiv",
+  "mot vanligt hushåll + kvällsladdning (17–21)": "oproti běžné domácnosti + večernímu nabíjení EV (17–21)",
+  "värderad till fullt köppris (nät, skatt, moms)": "oceněno plnou nákupní cenou (síť, daň, DPH)",
+  "Spabadets eco-styrning": "Eco řízení vířivky",
+  "sparade kWh vid badtider (inkl. nät, skatt, moms)": "ušetřené kWh mimo časy koupání (vč. sítě, daně, DPH)",
+  "Undviken minusprisexport": "Zabráněný export za zápornou cenu",
+  "strypt export när spotpriset var negativt": "omezený export při záporné spotové ceně",
+  "Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.": "Cenové časování a eco řízení řídí EnergyWizard. Solární položky jsou přínos fotovoltaiky a součet sčítá všechny položky.",
+  "Total ekonomisk nytta": "Celkový ekonomický přínos"
 }
