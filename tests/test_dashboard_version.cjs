@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync('webdashboard/static/app.js', 'utf8');
 const markup = fs.readFileSync('webdashboard/static/index.html', 'utf8');
 const css = fs.readFileSync('webdashboard/static/style.css', 'utf8');
-assert.match(markup, /class="brand-block"[\s\S]*?<div class="brand">[^\n]+EnergyWizard<\/div>\s+<span id="running-version"/);
+assert.match(markup, /class="brand-block"[\s\S]*?<div class="brand">[^\n]+EnergyWizard(?:<\/span>)?<\/div>\s+<span id="running-version"/);
 assert.match(css, /\[data-status="up_to_date"\].*var\(--acc\)/);
 assert.match(css, /\[data-status="update_available"\].*var\(--bad\)/);
 

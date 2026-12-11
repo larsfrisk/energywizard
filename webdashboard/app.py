@@ -3605,10 +3605,10 @@ _INDEX_CACHE = {"key": None, "html": ""}
 
 
 def _index_html() -> str:
-    """index.html med versionsmärkta app.js/style.css (?v=innehållets hash). #167: Home Assistant-appen på iOS visade en
+    """index.html med versionsmärkta app.js/style.css/wd2 (?v=innehållets hash). #167: Home Assistant-appen på iOS visade en
     sparad, gammal style.css trots Cache-Control: no-cache - ett nytt filnamn per version hämtas alltid på nytt."""
     import hashlib
-    assets = ("app.js", "charts.js", "news_systest.js", "style.css")
+    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js")
     files = ("static/index.html", *(f"static/{name}" for name in assets))
     key = tuple(os.path.getmtime(f) for f in files)
     if _INDEX_CACHE["key"] != key:
@@ -3620,34 +3620,15 @@ def _index_html() -> str:
     return _INDEX_CACHE["html"]
 
 
-_WD2_CACHE = {"key": None, "html": ""}
-
-
-def _wd2_html() -> str:
-    """wd2: samma sidor som /wd/ (klassiska app.js) med nytt skal ovanpå. <base href="../"> gör att alla relativa
-    api-/static-sökvägar går till samma ställen som i /wd/. Tillgångarna märks med ?v=hash."""
-    import hashlib
-    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js")
-    files = ("static/wd2/index.html", *(f"static/{name}" for name in assets))
-    key = tuple(os.path.getmtime(f) for f in files)
-    if _WD2_CACHE["key"] != key:
-        html = open(files[0], encoding="utf-8").read()
-        for name in assets:
-            v = hashlib.sha1(open(f"static/{name}", "rb").read()).hexdigest()[:10]
-            html = html.replace(f'"static/{name}"', f'"static/{name}?v={v}"')
-        _WD2_CACHE.update(key=key, html=html)
-    return _WD2_CACHE["html"]
-
-
 @app.get("/wd2")
 async def wd2_redirect():
-    return RedirectResponse("wd2/", status_code=307)
+    return RedirectResponse("./", status_code=307)
 
 
 @app.get("/wd2/")
 @app.get("/wd2/{sub:path}")
 async def wd2_spa(sub: str = ""):
-    return HTMLResponse(_wd2_html(), headers={"Cache-Control": "no-cache"})
+    return RedirectResponse("../", status_code=307)
 
 
 @app.get("/{full_path:path}")
