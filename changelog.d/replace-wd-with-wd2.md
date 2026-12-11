@@ -1,1 +1,0 @@
-- Webbdashboard: det nya gränssnittet (`wd2`) ersätter nu den klassiska vyn som standard på `/`, med ljust/mörkt tema, mobil bottenmeny och Kurvlabb (länkar till `/wd2/` skickas vidare till `/`).
