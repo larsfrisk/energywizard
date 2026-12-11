@@ -65,6 +65,10 @@ html[data-ambient] body, body { background:var(--bg); }
 @keyframes w2spin { to { transform:rotate(360deg); } }
 @keyframes w2steam { 0%,100% { opacity:.15; } 50% { opacity:.7; } }
 @media (prefers-reduced-motion: reduce) { .w2-house .flow, .w2-house .w2spin, .w2-house .steam { animation:none; } }
+.w2-house .ice path { fill:#B5D4F4; stroke:#378ADD; stroke-width:.8; stroke-linejoin:round; }
+.w2-house .w2sleigh { animation:w2glide 7s ease-in-out infinite; }
+@keyframes w2glide { 0%,100% { transform:translate(0,6px); } 50% { transform:translate(-26px,-6px); } }
+@media (prefers-reduced-motion: reduce) { .w2-house .w2sleigh { animation:none; } }
 .w2-chips { display:none; flex-wrap:wrap; gap:6px; margin-top:10px; }
 .w2-chip { font-size:.8rem; padding:4px 9px; border-radius:999px; border:1px solid var(--line); color:var(--mut); }
 .w2-chip.on { border-color:var(--acc); color:var(--txt); }
