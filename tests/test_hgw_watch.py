@@ -53,3 +53,10 @@ def test_is_enabled_env_and_setting(monkeypatch):
     assert hgw_watch.is_enabled(True)
     monkeypatch.setenv("EW_NOTIFY_HGW", "1")
     assert hgw_watch.is_enabled(False)
+
+
+def test_thermia_h66_does_not_guess_hgw():
+    src = (Path(__file__).resolve().parents[1] / "smartbox/drivers/thermia_pump.py").read_text(encoding="utf-8")
+    assert "HgwDetector" not in src
+    assert '"hgw_running":          None' in src
+

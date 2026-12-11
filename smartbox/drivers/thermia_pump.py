@@ -3,10 +3,7 @@ import re
 import threading
 import time
 
-from drivers.hgw_detect import HgwDetector
 from drivers.host import homeassistant, shadow
-
-_hgw_detector = HgwDetector()
 _READ_TRANSPORT_ERRORS = (OSError,)
 try:                                # finns i motorns bild men inte i mobilappens (som bara läser installationen)
     from pymodbus.client import ModbusTcpClient
@@ -195,12 +192,6 @@ def _read_sensors_once():
 
         water_temp_top = get_temp(6)
         hot_gas_temp = get_temp(7)
-        hgw_running = _hgw_detector.update(
-            compressor_running=reg[25],
-            hotwater_valve=reg[30],
-            water_temp=water_temp_top,
-            hot_gas_temp=hot_gas_temp,
-        )
 
         return {
             # Temperaturer (Input Registers)
@@ -251,7 +242,7 @@ def _read_sensors_once():
             "add_heat_2":           reg[27],        # 27 (1A03): Add heat step 2 (0/1)
             "add_heat_pct":         reg[31] / 10.0, # 31 (3104): Add heat status, procent
             "hotwater_valve":       reg[30],        # 30: Switch valve 1 (1A07): 0 = husvärme, 1 = varmvatten
-            "hgw_running":          hgw_running,    # HGW (#587): detekterad ur stigande VV under husvärme + hetgas > VV+5 °C
+            "hgw_running":          None,           # Husdata H66 saknar HGW-register; 1 °C-stigning i water_temp_top falsktriggade på vanlig avrundning
 
             # Larm & Historik
             "alarm_active":         reg[32],        # 32: Alarm
