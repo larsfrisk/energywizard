@@ -127,7 +127,7 @@ function savingsCardHtml(d) {
 
 // Kostnad per dag och besparingsgrafer (costBars, savingsBars) ligger i static/charts.js.
 
-async function mountSavings(slotId, again) {
+async function mountSavings(slotId, tries = 0) {
   const slot = document.getElementById(slotId);
   if (!slot) return;
   let d;
@@ -144,7 +144,8 @@ async function mountSavings(slotId, again) {
     });
   };
   draw();
-  if (!again && d.periods && d.periods.support_pending) setTimeout(() => { if (document.getElementById(slotId)) mountSavings(slotId, true); }, 4000);
+  const warming = !d.benefit || (d.periods && d.periods.support_pending);
+  if (tries < 6 && warming) setTimeout(() => { if (document.getElementById(slotId)) mountSavings(slotId, tries + 1); }, 3000);
   return d;
 }
 

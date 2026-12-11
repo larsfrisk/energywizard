@@ -15,7 +15,7 @@
 :root[data-theme=dark] { --bg:#070b14; --card:rgba(255,255,255,.055); --card2:rgba(255,255,255,.09); --line:rgba(255,255,255,.10); --txt:#f3f6fb; --mut:#8e9bb5; --acc:#22d3a0; --acc2:#38bdf8; --shadow:0 10px 30px -14px rgba(0,0,0,.55); color-scheme: dark; }
 
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-html, body { margin:0; min-height:100%; background:var(--bg); color:var(--txt); font:15px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
+html, body { margin:0; min-height:100%; overflow-x:clip; background:var(--bg); color:var(--txt); font:15px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
 body {
   background:
     radial-gradient(1100px 620px at 12% -8%, rgba(34,211,160,.12), transparent 60%),
@@ -32,7 +32,7 @@ h1, h2, h3 { font-family:inherit; letter-spacing:-.01em; }
 
 /* -- glasdesign: samma systrem som ewapp (html[data-glass]), på som standard här också --
    frostade kort som släpper igenom bakgrundens dygnsfärger, inte en egen separat stil. */
-html[data-glass] body::before { content:""; position:fixed; inset:-10%; z-index:-1; pointer-events:none; filter:blur(46px); background: radial-gradient(40% 32% at 18% 14%, rgba(34,211,160,.42), transparent 70%), radial-gradient(38% 30% at 86% 30%, rgba(56,189,248,.38), transparent 70%), radial-gradient(44% 34% at 30% 88%, rgba(168,85,247,.30), transparent 70%); }
+html[data-glass] body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background: radial-gradient(52% 40% at 18% 14%, rgba(34,211,160,.26), transparent 72%), radial-gradient(48% 38% at 86% 30%, rgba(56,189,248,.24), transparent 72%), radial-gradient(54% 42% at 30% 88%, rgba(168,85,247,.20), transparent 72%); }
 html[data-glass] .card, html[data-glass] .stat, html[data-glass] .sidebar, html[data-glass] .topbar, html[data-glass] .loginbox { background:rgba(255,255,255,.07); -webkit-backdrop-filter:blur(22px) saturate(170%); backdrop-filter:blur(22px) saturate(170%); border-color:rgba(255,255,255,.16); box-shadow:0 10px 32px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.16); }
 html[data-glass] .icobtn, html[data-glass] .badge { background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.18); }
 :root[data-theme=light][data-glass] .card, :root[data-theme=light][data-glass] .stat, :root[data-theme=light][data-glass] .sidebar, :root[data-theme=light][data-glass] .topbar, :root[data-theme=light][data-glass] .loginbox { background:rgba(255,255,255,.52); border-color:rgba(255,255,255,.85); box-shadow:0 10px 30px rgba(15,23,42,.10), inset 0 1px 0 rgba(255,255,255,.9); }

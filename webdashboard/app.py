@@ -197,6 +197,15 @@ app = FastAPI(title="EnergyWizard Webdashboard")
 async def _start_image_checks():
     global _image_update_task
     _image_update_task = asyncio.create_task(_image_update_loop())
+    try:
+        import savings
+        from datetime import datetime
+        from local_sql import installation_timezone
+        today = datetime.now(installation_timezone()).date().isoformat()
+        with ENGINE.connect() as c:
+            savings.cached(c, today)
+    except Exception:
+        pass
 
 
 @app.on_event("shutdown")
