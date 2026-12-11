@@ -1,1 +1,0 @@
-- Värmepump (Thermia via Husdata H66): slutade gissa `hgw_running` ur +1 °C i varmvattentoppen, eftersom det falsktriggade HGW-notiser och driftläge på vanlig givaravrundning/skiktning.
