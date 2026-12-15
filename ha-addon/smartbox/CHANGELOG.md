@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.297 (2026-12-15)
+- **Alla manuella överstyrningar går tillbaka till Auto av sig själva (#877).** Värme och varmvatten gäller högst 6 h, spabadets Eco och bilens Pausa högst 24 h, spabadets Värm nu till midnatt och Ladda nu högst 24 h även utan mål — en glömd inställning ligger inte kvar för evigt. Tiden som återstår syns i appen ("Auto om …"), och en överstyrning som redan var satt får sin tidsgräns från första gången motorn ser den.
+
 ## 1.2.296 (2026-12-15)
 - **Laddbox som bara kan slås på/av startar inte över säkringen (#876).** En laddare utan strömgräns att strypa med drar full ström direkt, så den startas nu bara när hela strömmen ryms inom säkringstaket — annars väntar laddningen och appen förklarar varför. Har laddaren egen lastbalansering med strömtång anges `own_load_balancing: {grid_limit_a: …}` i installationen, med nätgränsen minst 1 A under huvudsäkringen.
 
