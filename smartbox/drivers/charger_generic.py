@@ -34,18 +34,6 @@ switch "Charger Enable" (21210 = laddboxen tillgänglig). Samma ordning som evcc
 på = switch på (tillgänglig) + start-knappen; av = stopp-knappen, laddboxen förblir tillgänglig.
 Samma knapp trycks högst en gång per BUTTON_REPEAT_S, så en gräns på 0 A varje varv skriver inte
 registret om och om igen.
-
-Switch-only (#876): utan current_limit/current_limit_service kan motorn bara slå på/av, och
-laddaren drar då full ström (charger.max_a) direkt. Den startas därför bara när hela strömmen
-ryms inom säkringstaket. Har laddaren egen lastbalansering med strömtång på huvudmatningen
-(t.ex. Zappi med CT-klämma) anges det i husets config, med nätgränsen minst 1 A under
-huvudsäkringen - då stryper laddaren själv och får starta ändå:
-
-    charger:
-      driver: generic
-      max_a: 16
-      own_load_balancing: {grid_limit_a: 24}   # huvudsäkring 25 A
-      entities: {switch: ..., status: ...}
 """
 import time
 
@@ -105,26 +93,11 @@ class GenericChargerDriver(ChargerDriver):
     (på/av) - strömgräns är valfri, fasväxling stöds inte."""
     supports_phase_switch = False
 
-    def __init__(self, id: str, entities: dict | None = None, current_limit_service: dict | None = None,
-                 own_load_balancing: bool = False, grid_limit_a=None):
+    def __init__(self, id: str, entities: dict | None = None, current_limit_service: dict | None = None):
         self.id = id
         self._e = entities or {}
         self._svc = _parse_service(current_limit_service)
-        # #876: egen lastbalansering med strömtång på huvudmatningen + nätgräns (A) under
-        # huvudsäkringen. Bara då får en switch-only-laddare starta utan att full ström ryms
-        # i motorns säkringstak - laddaren stryper själv (fuse_guard.switch_only_decision).
-        self.own_load_balancing = bool(own_load_balancing)
-        try:
-            self.grid_limit_a = float(grid_limit_a) if grid_limit_a is not None else None
-        except (TypeError, ValueError):
-            self.grid_limit_a = None
         self._last_write = {"amps": None, "t": 0.0}
-
-    @property
-    def can_limit_current(self) -> bool:
-        """False = switch-only: ingen number-entitet och ingen tjänst för strömgränsen,
-        motorn kan bara slå på/av och laddaren drar då full ström (#876)."""
-        return bool(self._e.get("current_limit")) or self._svc is not None
 
     def read_state(self) -> dict:
         status_e = self._e.get("status")

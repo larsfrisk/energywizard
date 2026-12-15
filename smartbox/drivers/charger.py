@@ -10,16 +10,6 @@ from abc import ABC, abstractmethod
 class ChargerDriver(ABC):
     id: str
     supports_phase_switch: bool = False
-    # #876: kan motorn strypa laddströmmen? En laddare som bara kan slås på/av drar full
-    # ström direkt och får bara startas när hela strömmen ryms inom säkringstaket
-    # (fuse_guard.switch_only_decision), om den inte balanserar själv med egen strömtång.
-    can_limit_current: bool = True
-    own_load_balancing: bool = False
-    grid_limit_a: float | None = None
-
-    @property
-    def switch_only(self) -> bool:
-        return not self.can_limit_current
 
     @abstractmethod
     def read_state(self) -> dict:
