@@ -172,6 +172,7 @@ PAGES = [
     {"id": "varmepump", "name": "Värmepump", "icon": "♨️", "built": True, "group": "Utrustning"},
     {"id": "solceller", "name": "Solceller", "icon": "☀️", "built": True, "group": "Utrustning"},
     {"id": "spabad", "name": "Spabad", "icon": "🛁", "built": True, "group": "Utrustning"},
+    {"id": "lampor", "name": "Lampor", "icon": "💡", "built": True, "group": "Utrustning"},
     {"id": "temperaturer", "name": "Temperaturer", "icon": "🌡️", "built": True, "group": "Utrustning", "fold": "varmepump"},
     {"id": "prognos", "name": "Prognos", "icon": "📅", "built": True, "group": "Tid"},
     {"id": "historik", "name": "Historik", "icon": "📈", "built": True, "group": "Tid"},
@@ -3024,7 +3025,10 @@ async def api_lamp_menu(request: Request):
     if role != "owner":
         return JSONResponse({"detail": "Bara ägaren"}, status_code=403)
     import lamp_menu
-    return {"ok": True, "registered": lamp_menu.registered(), "config": lamp_menu.load()}
+    import portal_signup
+    st = portal_signup.state()
+    return {"ok": True, "registered": st["registered"], "admin": st["admin"],
+            "entitled": st["entitled"], "config": lamp_menu.load()}
 
 
 @app.get("/api/lamp-menu/entities")

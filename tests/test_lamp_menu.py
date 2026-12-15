@@ -116,3 +116,62 @@ def test_night_skip_vid_tandning():
     lm.run_due(datetime(2026, 12, 15, 19, 0, tzinfo=TZ), states,
                lambda e, a: sent.append((e, a)), LAT, LON, is_registered=True)
     assert sent == [(["light.a", "switch.shelly"], "on")]
+
+
+def test_adminflagga_laser_upp_utan_registrering():
+    import portal_signup
+    # oregistrerad utan flagga: låst med förklaring
+    assert portal_signup.state()["entitled"] is False
+    assert lm.authorize("owner")[0] == 403
+    # adminflagga i konfigfilen: upplåst, men family/guest fortsatt utan inställningsrätt
+    ew_settings.update(premium_admin=True)
+    st = portal_signup.state()
+    assert st["admin"] is True and st["registered"] is False and st["entitled"] is True
+    assert lm.registered() is True
+    assert lm.authorize("owner") is None
+    assert lm.authorize("family")[0] == 403
+    assert lm.authorize("guest")[0] == 403
+    # scheman körs för admin
+    lm.save(_cfg())
+    sent = []
+    states = {"light.fonsterlampor": {"attributes": {"entity_id": ["light.a"]}}}
+    done = lm.run_due(datetime(2026, 12, 15, 23, 0, tzinfo=TZ), states,
+                      lambda e, a: sent.append((e, a)), LAT, LON)
+    assert done == ["windows:natt"] and sent
+    # bara exakt true räknas, strängen "true" låser inte upp
+    ew_settings.update(premium_admin="true")
+    assert portal_signup.entitled() is False
+    assert lm.authorize("owner")[0] == 403
+
+
+def test_registrerad_upplast_utan_adminflagga():
+    import portal_signup
+    ew_settings.update(portal_signup={"email": "a@b.se", "plan": "beta_free", "api_key": "x"})
+    st = portal_signup.state()
+    assert st["registered"] is True and st["admin"] is False and st["entitled"] is True
+    assert "api_key" not in st
+    assert lm.authorize("owner") is None
+
+
+def test_appknappar_standard_och_val():
+    # utan val: gamla beteendet fönster + uppe
+    ew_settings.update(lights={"windows_group": ["light.fonsterlampor"], "up": ["light.trapp"]})
+    assert lm.load()["app_buttons"] == ["windows", "up"]
+    # eget val sparas och läses tillbaka; okända grupper filtreras bort
+    cfg = _cfg()
+    cfg["groups"].append({"id": "ute", "name": "Ute", "entities": ["light.ute"], "schedules": []})
+    cfg["app_buttons"] = ["ute", "windows", "finns_inte"]
+    saved = lm.save(cfg)
+    assert saved["app_buttons"] == ["ute", "windows"]
+    assert lm.load()["app_buttons"] == ["ute", "windows"]
+    # tomt val = inga gruppknappar i appen
+    cfg["app_buttons"] = []
+    assert lm.save(cfg)["app_buttons"] == []
+
+
+def test_lampor_egen_flik_i_wd():
+    app_js = open(os.path.join(ROOT, "webdashboard/static/app.js"), encoding="utf-8").read()
+    app_py = open(os.path.join(ROOT, "webdashboard/app.py"), encoding="utf-8").read()
+    assert '"id": "lampor", "name": "Lampor"' in app_py
+    assert 'id === "lampor"' in app_js and "renderLampor" in app_js
+    assert "Knappar i appen" in app_js and "lampappbtn" in app_js

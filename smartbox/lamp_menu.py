@@ -31,9 +31,11 @@ class LampError(ValueError):
 
 
 def registered() -> bool:
-    """Premiumrättigheten: registrerad hos plannern (nyckel sparad lokalt, visas aldrig)."""
+    """Premiumrättigheten: registrerad hos plannern (nyckel sparad lokalt, visas aldrig)
+    eller adminflagga i konfigfilen (Emil/utvecklare, premium_admin — sätts bara i
+    /data/energywizard.json, ingen UI-väg)."""
     import portal_signup
-    return bool(portal_signup.state().get("registered"))
+    return portal_signup.entitled()
 
 
 def authorize(role, is_registered=None):
@@ -97,7 +99,15 @@ def normalize(raw) -> dict:
                           "to": max(0, min(23, int(ns.get("to", 8))))}
         except (TypeError, ValueError):
             raise LampError("Ogiltiga timmar för nattregeln")
-    return {"groups": groups, "night_skip": night_skip, "skip": _entities(raw.get("skip"))}
+    # Grupper som visas som knappar i ewapp (Emil 2026-12-15). Saknas valet gäller
+    # det gamla beteendet: fönster + uppe. Tom lista = inga gruppknappar i appen.
+    ids = {g["id"] for g in groups}
+    if isinstance(raw.get("app_buttons"), list):
+        app_buttons = [b for b in dict.fromkeys(raw["app_buttons"]) if b in ids]
+    else:
+        app_buttons = [b for b in ("windows", "up") if b in ids]
+    return {"groups": groups, "night_skip": night_skip, "skip": _entities(raw.get("skip")),
+            "app_buttons": app_buttons}
 
 
 def from_legacy(lights) -> dict:
