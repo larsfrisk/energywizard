@@ -1,15 +1,15 @@
 {
- "updated": "2026-12-14",
- "installations": 97,
+ "updated": "2026-12-15",
+ "installations": 102,
  "equipment": {
   "heatpump": [
    {
     "name": "NIBE",
-    "n": 21
+    "n": 22
    },
    {
     "name": "Thermia",
-    "n": 6
+    "n": 7
    },
    {
     "name": "Mitsubishi Electric",
@@ -40,12 +40,12 @@
   ],
   "solar": [
    {
-    "name": "Sungrow",
+    "name": "Huawei",
     "n": 5
    },
    {
-    "name": "Huawei",
-    "n": 4
+    "name": "Sungrow",
+    "n": 5
    },
    {
     "name": "GoodWe",
@@ -60,6 +60,10 @@
     "n": 3
    },
    {
+    "name": "Solis",
+    "n": 3
+   },
+   {
     "name": "Ferroamp",
     "n": 2
    },
@@ -68,8 +72,8 @@
     "n": 2
    },
    {
-    "name": "Solis",
-    "n": 2
+    "name": "FoxESS",
+    "n": 1
    },
    {
     "name": "Fronius",
@@ -94,16 +98,20 @@
     "n": 5
    },
    {
-    "name": "Growatt",
-    "n": 3
+    "name": "Solis",
+    "n": 4
    },
    {
-    "name": "Solis",
+    "name": "Growatt",
     "n": 3
    },
    {
     "name": "Victron",
     "n": 3
+   },
+   {
+    "name": "Sigenergy",
+    "n": 2
    },
    {
     "name": "SolaX",
@@ -119,10 +127,6 @@
    },
    {
     "name": "Fronius",
-    "n": 1
-   },
-   {
-    "name": "Sigenergy",
     "n": 1
    },
    {
@@ -167,7 +171,7 @@
   "car": [
    {
     "name": "Tesla",
-    "n": 12
+    "n": 14
    },
    {
     "name": "Volkswagen",
@@ -179,7 +183,7 @@
    },
    {
     "name": "Kia",
-    "n": 4
+    "n": 5
    },
    {
     "name": "Škoda",
@@ -225,11 +229,11 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 29
+    "n": 32
    },
    {
     "name": "HomeWizard",
-    "n": 8
+    "n": 11
    },
    {
     "name": "Victron",

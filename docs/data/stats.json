@@ -1,52 +1,52 @@
 {
-  "generated_at": "2026-12-14T04:20:18.429125Z",
+  "generated_at": "2026-12-15T04:20:18.579813Z",
   "since": "2026-03-26",
-  "days_covered": 249,
-  "total_kwh_bought": 8547.0,
-  "price_timing_saved_kr": 2461.0,
-  "price_timing_pct_cheaper": 17.0,
+  "days_covered": 250,
+  "total_kwh_bought": 8681.0,
+  "price_timing_saved_kr": 2582.0,
+  "price_timing_pct_cheaper": 18.0,
   "method": "total_benefit_incl_vat",
   "solar": {
-    "value_kr": 2720.0,
-    "kwh": 1991.0
+    "value_kr": 2701.0,
+    "kwh": 1964.0
   },
   "solar_flexible_load": {
-    "ev_kwh": 282.0,
+    "ev_kwh": 272.0,
     "spa_kwh": 47.0,
-    "value_kr": 209.0
+    "value_kr": 208.0
   },
   "benefit_items": [
     {
       "key": "timing",
-      "kr": 2461.0,
-      "kwh": 8547.0
+      "kr": 2582.0,
+      "kwh": 8681.0
     },
     {
       "key": "solar_self",
-      "kr": 2720.0,
-      "kwh": 1991.0
+      "kr": 2701.0,
+      "kwh": 1964.0
     },
     {
       "key": "solar_sold",
-      "kr": 2637.0,
-      "kwh": 5777.0
+      "kr": 2636.0,
+      "kwh": 5770.0
     },
     {
       "key": "spa_eco",
-      "kr": 185.0,
+      "kr": 187.0,
       "kwh": 109.0
     },
     {
       "key": "support",
-      "kr": 1232.0,
-      "kwh": 4161.0
+      "kr": 1344.0,
+      "kwh": 4327.0
     }
   ],
-  "steering_kr": 2646.0,
-  "total_saved_kr": 9235.0,
-  "saved_kr_per_month_avg": 978.0,
-  "steering_kr_per_month_avg": 323.0,
-  "saved_kr_per_year_avg": 11731.0,
+  "steering_kr": 2769.0,
+  "total_saved_kr": 9450.0,
+  "saved_kr_per_month_avg": 987.0,
+  "steering_kr_per_month_avg": 337.0,
+  "saved_kr_per_year_avg": 11835.0,
   "heating": {
     "generated_at": "2026-12-13T17:37:11.578664+00:00",
     "days_used": 29,
@@ -74,8 +74,8 @@
     },
     {
       "month": "2026-06",
-      "timing_kr": 43.0,
-      "solar_kr": 254.0
+      "timing_kr": 41.0,
+      "solar_kr": 233.0
     },
     {
       "month": "2026-07",
@@ -104,8 +104,8 @@
     },
     {
       "month": "2026-12",
-      "timing_kr": 313.0,
-      "solar_kr": 121.0
+      "timing_kr": 437.0,
+      "solar_kr": 123.0
     }
   ]
 }
