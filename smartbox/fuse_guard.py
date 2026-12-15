@@ -247,3 +247,35 @@ def merge_trip_limits(*trips):
         for car_id, limit in (trip or {}).items():
             out[car_id] = limit if car_id not in out else min(out[car_id], limit)
     return out
+
+
+# ---------- switch-only-laddare (#876) ----------
+
+def switch_only_decision(full_a, cap_a, own_load_balancing=False, grid_limit_a=None, fuse_a=None):
+    """Får en laddare som bara kan slås på/av (ingen strömgräns att strypa med) startas?
+
+    En sådan laddare drar sin fulla ström (full_a, laddboxens/bilens max) så fort den slås på.
+    Den får därför bara starta när hela strömmen ryms inom säkringstaket (cap_a = ledig ström
+    för just den här bilen, efter andra bilars andel). Undantag, FTW-modellen: laddaren har egen
+    lastbalansering med strömtång på huvudmatningen OCH en nätgräns minst 1 A under
+    huvudsäkringen - då stryper laddaren själv och får starta ändå. En flagga utan giltig
+    nätgräns räcker inte. Okänt tak (cap_a None) = ingen start: okänt är inte ledigt.
+    Returnerar (tillåten, orsakskod)."""
+    try:
+        full = float(full_a)
+    except (TypeError, ValueError):
+        return (False, "unknown_full_current")
+    if full <= 0:
+        return (False, "unknown_full_current")
+    if cap_a is not None and full <= float(cap_a):
+        return (True, "fits")
+    if own_load_balancing:
+        try:
+            grid = float(grid_limit_a)
+            fuse = float(fuse_a)
+        except (TypeError, ValueError):
+            return (False, "own_load_balancing_invalid")
+        if 0 < grid <= fuse - 1.0:
+            return (True, "own_load_balancing")
+        return (False, "own_load_balancing_invalid")
+    return (False, "full_current_exceeds_cap")

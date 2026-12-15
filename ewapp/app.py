@@ -816,7 +816,7 @@ def car_state(key: str, st: dict, ov: dict) -> dict:
         _trip = None
     return {"key": key, "name": c["name"], "charge_now_target": charge_now_target or None,
             "trip": {"at": _trip[0].isoformat(), "soc": _trip[1]} if _trip else None,
-            "limit_note": (ov.get(f"{key}_limit_note") or None) if charging else None,     # #385
+            "limit_note": (ov.get(f"{key}_limit_note") or None) if plugged else None,     # #385, #876 (väntar på säkringsutrymme)
             "goal_risk": (ov.get(f"{key}_goal_risk") or None) if plugged else None,
             # #802: senaste laddstoppets skäl / varför bilen väntar (motorn, ev_stop.py). Visas bara
             # inkopplad och inte laddande - ett gammalt stopp ska inte se ut som nuvarande läge.
@@ -1018,6 +1018,13 @@ def car_command(car: str, kind: str, body: dict | None = None) -> dict | None:
         set_override(f"{car}_charge_now_target", str(target) if target else "")
         set_override(f"{car}_charge_now_until", str(int(time.time() + 24 * 3600)) if target else "")
         drv = CHARGER_DRV.get(car)
+        if drv is not None and getattr(drv, "switch_only", False):
+            # #876: laddaren kan bara slås på/av och drar då full ström. Appen slår inte på
+            # den direkt - motorn startar den när hela strömmen ryms inom säkringstaket
+            # (eller laddaren balanserar själv med egen strömtång).
+            until = f" till {target} %, sedan tar planen över" if target else ""
+            return {"ok": True, "msg": "Laddboxen kan bara slås på/av och drar då full ström – motorn startar "
+                                       "laddningen när hela strömmen ryms inom säkringen" + until}
         ok = drv.set_limit_a(amps) if drv else False
         if drv and status in ("awaiting_start", "paused", "off", "ready_to_charge", "completed"):
             drv.turn_on()

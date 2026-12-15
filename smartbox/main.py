@@ -1069,6 +1069,7 @@ def _battery_fuse_cap_w(battery_w):
     caps = [c for c in caps if c is not None]
     return min(caps) if caps else None
 last_sent_ev_limit = {}  # {car_id: int|None} - ersätter de tidigare hårdkodade _nissan/_tesla-varianterna
+_switch_only_blocked = {}  # {car_id: förklaring} - #876: switch-only-laddare som väntar på säkringsutrymme
 
 _ev_heating_model_cache = {"at": None, "model": None}
 
@@ -1474,6 +1475,9 @@ def _run_fast_tick(now):
     # Gemensam nödbroms för båda mätpunkterna.
     try:
         for _car, _amps in fuse_guard.merge_trip_limits(_trip_grid, _trip_load).items():
+            # #876: en switch-only-laddare kan inte strypas till _amps - nödbromsen stänger av den helt.
+            if getattr(physical_charger_drivers.get(_fuse_charger_ids[_car]), "switch_only", False):
+                _amps = 0
             _reason = f"Säkringsskydd: fas över {fuse_guard.TRIP_FACTOR} × säkringen"
             if charger_set_limit(_fuse_charger_ids[_car], _amps, reason=_reason):
                 last_sent_ev_limit[_car] = _amps
@@ -3312,6 +3316,49 @@ while True:
                 except Exception as _ge:
                     print(f"⚠️ Gästbilen ({car_id}): {_ge}")
 
+            # Switch-only-laddare (#876): utan strömgräns att strypa med drar laddaren full
+            # ström (max_a) så fort den slås på. Den får därför bara gå när hela strömmen ryms
+            # inom säkringstaket (efter andra bilars andel) - annars 0 A tills det ryms, även
+            # vid manuell tvångsladdning. Undantag: egen lastbalansering med strömtång och
+            # nätgräns under huvudsäkringen (own_load_balancing i installationen), då stryper
+            # laddaren själv. Taket är den termiska modellens; utan färsk mätdata samma
+            # reservformel som gpm.py (säkring - marginal - husets last).
+            _so_cap = ev_fuse_cap_a if ev_fuse_cap_a is not None else max(
+                0.0, float(_fuse_cfg["fuse_a"]) - float(_fuse_cfg["margin_a"]) - float(house_load_excluding_ev_a or 0))
+            for car_id in car_ids:
+                _drv = physical_charger_drivers.get(car_charger_id.get(car_id))
+                if ev_amps[car_id] <= 0 or not getattr(_drv, "switch_only", False):
+                    _switch_only_blocked.pop(car_id, None)
+                    continue
+                _full_a = int((CAR_SPECS.get(car_id) or {}).get("max_a") or 16)
+                _reserved = 0
+                for _other in car_ids:
+                    if _other == car_id or ev_amps[_other] <= 0:
+                        continue
+                    _odrv = physical_charger_drivers.get(car_charger_id.get(_other))
+                    _reserved += int((CAR_SPECS.get(_other) or {}).get("max_a") or 16) \
+                        if getattr(_odrv, "switch_only", False) else ev_amps[_other]
+                _avail_a = _so_cap - _reserved
+                _allowed, _why = fuse_guard.switch_only_decision(
+                    _full_a, _avail_a, own_load_balancing=getattr(_drv, "own_load_balancing", False),
+                    grid_limit_a=getattr(_drv, "grid_limit_a", None), fuse_a=_fuse_cfg["fuse_a"])
+                if _allowed:
+                    _switch_only_blocked.pop(car_id, None)
+                    continue
+                ev_amps[car_id] = 0
+                ev_set_phases[car_id] = None
+                if _why == "own_load_balancing_invalid":
+                    _note = (f"Laddboxen kan bara slås på/av och drar då {_full_a} A. Egen lastbalansering är angiven "
+                             f"men nätgränsen saknas eller ligger inte minst 1 A under huvudsäkringen "
+                             f"({_fuse_cfg['fuse_a']} A), så laddningen väntar tills hela strömmen ryms inom säkringen.")
+                else:
+                    _note = (f"Laddboxen kan bara slås på/av och drar då {_full_a} A, men säkringen tillåter just nu "
+                             f"{max(0, int(_avail_a))} A. Laddningen väntar tills hela strömmen ryms.")
+                ev_reason_stop[car_id] = _note
+                if _switch_only_blocked.get(car_id) != _note:
+                    print(f"⚡ {(CAR_SPECS.get(car_id) or {}).get('name') or car_id}: {_note}")
+                _switch_only_blocked[car_id] = _note
+
             current_chosen_temp = int(gpm_actions["pump_target_temp"] * 10)
             current_chosen_water = decisions.WATER_ON if gpm_actions.get("pump_run_water") else decisions.WATER_OFF
             current_mode = gpm_actions["pump_mode"]
@@ -3353,7 +3400,18 @@ while True:
                 if connected:
                     # FIX: hoppa över ström-sättning under pågående fasbyte (laddaren ska ligga på 0A)
                     if not ev_phase_switch_active[car_id]:
-                        if ev_amps[car_id] != last_sent_ev_limit.get(car_id):
+                        _drv = physical_charger_drivers.get(charger_id)
+                        if ev_amps[car_id] > 0 and getattr(_drv, "switch_only", False):
+                            # #876: grinden ovan har släppt igenom den, så laddaren drar full
+                            # ström - registrera det som skickat, annars ser nödbromsen (10 s)
+                            # och rampbudgeten aldrig lasten. set_limit_a(>0) returnerar False
+                            # för switch-only, det finns ingen gräns att skicka.
+                            _full_a = int((CAR_SPECS.get(car_id) or {}).get("max_a") or 16)
+                            if last_sent_ev_limit.get(car_id) != _full_a:
+                                if not shadow.active():
+                                    _ramp.grant("ev", _full_a - (last_sent_ev_limit.get(car_id) or 0))
+                                last_sent_ev_limit[car_id] = _full_a
+                        elif ev_amps[car_id] != last_sent_ev_limit.get(car_id):
                             if charger_set_limit(charger_id, ev_amps[car_id], reason=ev_reason_stop.get(car_id)):
                                 if not shadow.active():
                                     _ramp.grant("ev", ev_amps[car_id] - (last_sent_ev_limit.get(car_id) or 0))
@@ -3363,7 +3421,7 @@ while True:
                         _check_ev_stall(car_id, ev_amps[car_id], charger_data, charger_id, ev_phase_switch_active[car_id], now)
                         _check_ev_unpaused(car_id, ev_amps[car_id], charger_data, charger_id, ev_phase_switch_active[car_id], now)
                     try:                    # #385: varför bilen får mindre än vi bad om (visas i appen)
-                        _ln = charger_limit.explain(last_sent_ev_limit.get(car_id), charger_data) or ""
+                        _ln = _switch_only_blocked.get(car_id) or charger_limit.explain(last_sent_ev_limit.get(car_id), charger_data) or ""
                         if _ln != (all_overrides.get(f"{car_id}_limit_note") or ""):
                             logger.set_override(f"{car_id}_limit_note", _ln)
                             all_overrides[f"{car_id}_limit_note"] = _ln
