@@ -1,4 +1,4 @@
-"""#397: varmvatten "Till" med tid går tillbaka till Auto av sig själv. "Tills jag ändrar" och "Från" som förut."""
+"""#397: varmvatten "Till" med tid går tillbaka till Auto av sig själv. #877: även "Från" och alla andra överstyrningar har tidsgräns; "Tills jag ändrar" finns inte längre."""
 import os
 
 import timed_override as to
@@ -32,7 +32,8 @@ def test_giltiga_längder():
 def test_kopplat_i_motor_och_app():
     root = os.path.join(os.path.dirname(__file__), "..")
     rd = lambda *p: open(os.path.join(root, *p), encoding="utf-8").read()
-    assert 'timed_override.expired(all_overrides, "hotwater", time.time())' in rd("smartbox", "main.py")
+    # #877: motorn kör timed_override.plan() för alla överstyrningar (inkl. varmvatten).
+    assert "timed_override.plan(all_overrides, car_ids, time.time())" in rd("smartbox", "main.py")
     app = rd("ewapp", "app.py")
-    assert 'set_override("hotwater_until"' in app and '"until": intval(ov.get("hotwater_until"))' in app
+    assert 'set_override(f"{what}_until"' in app and '"until": intval(ov.get("hotwater_until"))' in app
     assert "return hotwaterSheet();" in rd("ewapp", "static", "app.js")

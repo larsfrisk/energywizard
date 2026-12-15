@@ -37,6 +37,9 @@ def should_end(overrides: dict, car: str, soc, connected: bool, now_ts: float, c
     if t is None:
         if not forced_on:
             return False, None                       # inget Ladda nu pågår
+        u = until(overrides, car)
+        if u is not None and now_ts >= u:
+            return True, "timeout"                   # #877: högst MAX_S, även utan mål
         if not connected:
             return True, "unplugged"
         if completed:

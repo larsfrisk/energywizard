@@ -1675,11 +1675,15 @@ while True:
                 _run_sponsor_notice(now)
             cfg = settings.get_settings()
             all_overrides = logger.get_all_overrides()
-            if timed_override.expired(all_overrides, "hotwater", time.time()):     # #397: tiden gick ut -> Auto
-                logger.set_override("hotwater", "auto")
-                logger.set_override("hotwater_until", "")
-                all_overrides.update(hotwater="auto", hotwater_until="")
-                print("💧 Varmvatten: tiden gick ut - tillbaka till Auto.")
+            # #397/#877: alla manuella överstyrningar har en tid och går tillbaka till Auto
+            # (värme/varmvatten 6 h, spa-Eco och bilpaus 24 h, Ladda nu 24 h via charge_now).
+            # En överstyrning utan tid stämplas med standardtiden första gången den syns.
+            _ov_updates, _ov_ended = timed_override.plan(all_overrides, car_ids, time.time())
+            for _k, _v in _ov_updates.items():
+                logger.set_override(_k, _v)
+                all_overrides[_k] = _v
+            for _k, _label in _ov_ended:
+                print(f"⏱️ {_label}: tiden gick ut - tillbaka till Auto.")
             ai_thoughts = []
 
             # Bilens värme från appen: följ upp tills bilen faktiskt värmer, annars säg till (car_climate_watch.py).
@@ -1792,7 +1796,18 @@ while True:
                                 cur_main.execute("UPDATE system_settings SET spa_force_heat = FALSE WHERE id = 1")
                                 conn_main.commit()
                                 cfg["spa_force_heat"] = False
+                                logger.set_override("spa_force_heat_until", "")
+                                all_overrides["spa_force_heat_until"] = ""
                                 print("🌙 Midnattsåterställning: Stänger av spabadets Tvångsvärme för det nya dygnet.")
+                        # #877: synlig expiry (appen sätter spa_force_heat_until till midnatt).
+                        _spa_until = timed_override.until(all_overrides, "spa_force_heat")
+                        if cfg.get("spa_force_heat") and _spa_until is not None and time.time() >= _spa_until:
+                            cur_main.execute("UPDATE system_settings SET spa_force_heat = FALSE WHERE id = 1")
+                            conn_main.commit()
+                            cfg["spa_force_heat"] = False
+                            logger.set_override("spa_force_heat_until", "")
+                            all_overrides["spa_force_heat_until"] = ""
+                            print("⏱️ Spabadets tvångsvärme: tiden gick ut - tillbaka till Auto.")
             except Exception as e:
                 print(f"❌ Kunde inte läsa spa_force_heat från databasen: {e}")
 
