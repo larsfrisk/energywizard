@@ -276,12 +276,14 @@
     // ---- elnät: gitterstolpe + två ledningar
     const buy = nat && nat.w != null && nat.w > 50, sell = nat && nat.w != null && nat.w < -50;
     const wire = hot(nat) ? `flow ${sell ? "rev sell" : "buy"}` : "wire";
+    // mer effekt = snabbare rörelse: ~2,1 s per streck vid 50 W, ~1,1 s vid 1,5 kW, ~0,5 s vid 5 kW, lägst 0,3 s
+    const wsty = hot(nat) && nat.w != null ? ` style="animation-duration:${Math.max(0.3, 2.2 / (1 + Math.abs(nat.w) / 1500)).toFixed(2)}s"` : "";
     s += `<g class="n"${pg(nat)}><rect x="30" y="60" width="100" height="270" fill="transparent"/>
       <g class="st"><path d="M52 330L74 96M108 330L86 96M74 96H86M80 96V66M48 100H112M56 130H104"/>
       <path d="M52 330L102.4 270M108 330L57.6 270M57.6 270L96.7 210M102.4 270L63.3 210M63.3 210L91.1 150M96.7 210L68.9 150M68.9 150L86 96M91.1 150L74 96"/>
       <path d="M57.6 270H102.4M63.3 210H96.7M68.9 150H91.1" stroke-width="1"/></g>
       <circle cx="112" cy="100" r="2.5" class="fillm"/><circle cx="104" cy="130" r="2.5" class="fillm"/></g>
-      <path class="${wire}" d="M112 100Q150 190 220 232"/><path class="${wire}" d="M104 130Q150 205 220 246"/>
+      <path class="${wire}"${wsty} d="M112 100Q150 190 220 232"/><path class="${wire}"${wsty} d="M104 130Q150 205 220 246"/>
       <text class="th" x="80" y="352" text-anchor="middle">Elnät</text><text class="ts" x="80" y="371" text-anchor="middle">${nat ? E(nat.detail) : "–"}</text>`;
     // ---- tak, solpaneler (lutar åt vänster) och sol
     s += `<path class="st" d="M200 200L370 115L540 200" stroke-width="2.2"/>`;
