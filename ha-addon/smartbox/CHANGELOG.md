@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.293 (2026-12-15)
+- **Solgivare-validering (#913).** En ackumulerad energigivare (kWh) vald som effektgivare, eller fel skala, blåser inte längre upp besparingen: orimliga dygn (produktion på natten, monotont stigande "dagsenergi", orimlig egenförbrukning) räknas inte in i solposten, Sparat-kortet varnar och telemetrin märker huset tills givaren är rätt. Energigivare avvisas också direkt vid läsning i generisk/Huawei/Modbus-soldrivrutin.
+
 ## 1.2.292 (2026-12-15)
 - **NIBE F730/F370-preset, pumpmätare och mätareditor (#900).** Guiden förifyller pumpens givare (BT1/BT2/BT3/BT6/BT50, kompressorfrekvens, kurvförskjutning 47011) med sök/välj bland Home Assistant-entiteter, och overifierade pumpar börjar i skuggläge tills ägaren uttryckligen bekräftar aktiv styrning. Pumpens eleffekt valideras strikt (energiräknare avvisas, faser summeras bara komplett) och märks alltid med källa, och elmätare kan bytas i Inställningar utan att köra om guiden. Idéerna kommer från hittepos fork, implementationen är egen.
 
