@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.290 (2026-12-15)
+- **Besparing: samma definition överallt, uppskattad månadstakt redan efter 30 dygn.** Styrningens egen besparing (tajmning och spabad) är nu huvudvärdet i Sparat-kortet på webben, i appen, i telemetrin och på sajten, och total nytta inkl. solel (och elstöd) visas separat märkt som det. Under 30 räknade dygn visas ingen månadssiffra (samlar data), 30–59 dygn visas en uppskattad styrningsbesparing per månad med dygnsantal, och från 60 dygn gäller det fasta månadsvärdet som förut.
+
 ## 1.2.289 (2026-12-15)
 - **Lampmeny med grupper och scheman (#889).** Registrerade användare kan under Inställningar välja lampor från Home Assistant, göra grupper och sätta scheman för tändning och släckning med fasta tider eller soluppgång/solnedgång. Scheman körs lokalt och fortsätter fungera även om molnet är nere; befintliga lampknappar och grupper fungerar som förut utan registrering.
 
