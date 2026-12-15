@@ -176,7 +176,7 @@ function statusInfo(c) {
   if (!c.plugged) return { t: "Kabeln är inte ansluten" };
   if (c.charging) return { t: `Laddar ${f1(c.power_kw)} kW` + (c.eta ? ` · klar kl ${c.eta}` : ""), sun: c.solar && c.solar.active };
   if (c.status === "completed") return { t: "Fulladdad" };
-  if (c.mode === "hold") return { t: "Stoppad av dig" };
+  if (c.mode === "hold") return { t: "Stoppad av dig" + (c.mode_until ? ` · Auto om ${hwLeft(c.mode_until)}` : "") };   // #877
   const p = planText(c);
   const sw = c.soc != null && c.soc >= 98 ? null : sunWindow(S && S.price);
   return { t: c.mode === "manual" ? "Väntar på start" : (p ? "Planerad: " + p : sw ? `☀ Solladdning väntas ca ${sw.txt}` : "Ingen laddning planerad"), plan: true };
@@ -299,9 +299,9 @@ function pageHus() {
   const pct = pw.limit_kw && pw.total_w != null ? Math.min(100, (pw.total_w / 1000 / pw.limit_kw) * 100) : 0;
   return `<div class="page"><div class="grid2">
   <section class="card tile wide"><h4>Hemma eller borta</h4><div class="note">${awayNote(H)}</div>${seg("away", H.away ? "away" : "home", [["home", "Hemma"], ["away", "Borta"]])}</section>
-  <section class="card tile"><h4>Värme inne <button class="link" data-a="rooms" style="padding:0 0 0 6px;font-size:.8rem">alla rum</button></h4><div class="v">${f1(h.inside)}<small> °C</small></div><div class="note">Mål ${f1(h.target)}° · ute ${f1(h.outside, 0)}° · pump ${h.pump_w != null ? Math.round(h.pump_w) : "–"} W</div>${auxNote(h.aux)}${seg("heat", h.mode, [["auto", "Auto"], ["on", "Varm"], ["off", "Sänkt"]])}</section>
+  <section class="card tile"><h4>Värme inne <button class="link" data-a="rooms" style="padding:0 0 0 6px;font-size:.8rem">alla rum</button></h4><div class="v">${f1(h.inside)}<small> °C</small></div><div class="note">Mål ${f1(h.target)}° · ute ${f1(h.outside, 0)}° · pump ${h.pump_w != null ? Math.round(h.pump_w) : "–"} W${h.until ? ` · Auto om ${hwLeft(h.until)}` : ""}</div>${auxNote(h.aux)}${seg("heat", h.mode, [["auto", "Auto"], ["on", "Varm"], ["off", "Sänkt"]])}</section>
   <section class="card tile"><h4>Varmvatten</h4><div class="v">${f1(w.temp, 0)}<small> °C</small></div><div class="note">COP ${f1(h.cop)}${w.until ? ` · Auto om ${hwLeft(w.until)}` : ""}</div>${seg("hotwater", w.mode, [["auto", "Auto"], ["on", "Till"], ["off", "Från"]])}</section>
-  <section class="card tile wide"><h4>Spabad</h4><div class="v">${f1(sp.temp)}<small> °C</small></div><div class="note">Mål ${f1(sp.target)}° · ${esc(sp.heater || "")}${sp.error && sp.error !== "None" ? ` · ${esc(sp.error)}` : ""}</div>
+  <section class="card tile wide"><h4>Spabad</h4><div class="v">${f1(sp.temp)}<small> °C</small></div><div class="note">Mål ${f1(sp.target)}° · ${esc(sp.heater || "")}${sp.error && sp.error !== "None" ? ` · ${esc(sp.error)}` : ""}${sp.force_heat_until ? ` · Auto om ${hwLeft(sp.force_heat_until)}` : sp.eco_until ? ` · Auto om ${hwLeft(sp.eco_until)}` : ""}</div>
     <div class="tilelink"><button class="link" data-a="spaready" style="padding:0;font-size:.82rem">${sp.ready_at ? `Klart ${esc(sp.ready_at)} (${f1(sp.ready_temp)}°) – ändra` : "Ställ in: klart kl…"}</button>${ROLE !== "guest" ? ` · <button class="link" data-a="spabath" style="padding:0;font-size:.82rem">Badtider${(sp.bath_windows || []).some((w) => w.on) ? ` (${(sp.bath_windows || []).filter((w) => w.on).length})` : ""}</button>` : ""}</div><div class="seg"><button data-a="spa" data-k="spa_auto" data-v="1" class="${!sp.force_heat && !sp.eco ? "on" : ""}" title="Följer sitt eget schema, som Home Assistant styr">Auto</button><button data-a="spa" data-k="spa_heat" data-v="${sp.force_heat ? 0 : 1}" class="${sp.force_heat ? "on" : ""}">Värm nu</button><button data-a="spa" data-k="spa_eco" data-v="${sp.eco ? 0 : 1}" class="${sp.eco ? "on" : ""}">Eco</button></div></section>
   <section class="card tile wide"><div style="display:flex;justify-content:space-between;align-items:baseline"><h4>Effekt nu</h4><span class="note">${pw.peak ? `Effektvakt på · gräns ${f1(pw.limit_kw)} kW` : "Effektvakt av"}</span></div><div class="v">${pw.total_w != null ? effektHtml(pw.total_w) : "–"}</div>
     <div class="meter" ${pw.peak ? "" : 'style="opacity:.35"'}><i class="${pct > 85 ? "hi" : ""}" style="width:${pw.peak ? pct : 0}%"></i></div><div class="chips" style="justify-content:flex-start">${gridChip(pw)}${limitChip(pw)}<span class="chip">Elbil ${pw.ev_w != null ? effekt(pw.ev_w) : "–"}</span><span class="chip ${pw.solar_w > 100 ? "ok" : ""}">Sol ${pw.solar_w != null ? effekt(pw.solar_w) : "–"}</span><span class="chip ok">Sparat idag ${f1(pw.saving_today, 1)} ${moneyUnit()}</span></div></section>
@@ -934,7 +934,7 @@ function hotwaterSheet() {
   const opts = [[30, "30 min"], [60, "1 h"], [120, "2 h"], [240, "4 h"], [360, "6 h"]];
   sheet(`<h3>Varmvatten till</h3><div class="note">Hur länge? Sedan går varmvattnet tillbaka till Auto.</div>
     <div class="cn-tg">${opts.map(([m, l]) => `<button class="mini" data-x="${m}">${l}</button>`).join("")}</div>
-    <button class="mini" data-x="0" style="width:100%;margin-top:8px">Tills jag ändrar</button><button class="mini" data-x="no" style="width:100%;margin-top:8px">Avbryt</button>`);
+    <button class="mini" data-x="no" style="width:100%;margin-top:8px">Avbryt</button>`);   // #877: ingen överstyrning utan tidsgräns
   $("#sheet").onclick = async (e) => { const b = e.target.closest("[data-x]"); if (!b) { if (e.target.id === "sheet") closeSheet(); return; } closeSheet(); if (b.dataset.x === "no") return;
     buzz(); try { const r = await api("home/hotwater", { value: "on", minutes: +b.dataset.x || null }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } };
 }

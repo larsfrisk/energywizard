@@ -594,6 +594,12 @@ async def car_guest(car: str, request: Request):
     return {"ok": True, "msg": f"Gästbil: {kwh:.0f} kWh" + (f", klar {b['until']} (billigaste timmarna)" if until else ", laddar direkt")}
 
 
+def _next_midnight_ts() -> float:
+    """Nästa midnatt (lokal tid) som unix-tid - spabadets tvångsvärme gäller dit (#877)."""
+    now = dt.datetime.now(tz())
+    return dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time.min, tzinfo=tz()).timestamp()
+
+
 def set_override(device: str, mode: str) -> None:
     with ENGINE.begin() as c:
         c.execute(text("INSERT INTO overrides (device, mode, updated_at) VALUES (:d, :m, NOW()) ON CONFLICT (device) DO UPDATE SET mode = EXCLUDED.mode, updated_at = NOW()"), {"d": device, "m": mode})
@@ -815,6 +821,9 @@ def car_state(key: str, st: dict, ov: dict) -> dict:
     except Exception:
         _trip = None
     return {"key": key, "name": c["name"], "charge_now_target": charge_now_target or None,
+            # #877: när den manuella överstyrningen går ut och planen tar över (syns i appen).
+            "mode_until": (intval(ov.get(f"{key}_hold_until")) or None) if hold else
+                          ((intval(ov.get(f"{key}_charge_now_until")) or None) if amps > 0 else None),
             "trip": {"at": _trip[0].isoformat(), "soc": _trip[1]} if _trip else None,
             "limit_note": (ov.get(f"{key}_limit_note") or None) if plugged else None,     # #385, #876 (väntar på säkringsutrymme)
             "goal_risk": (ov.get(f"{key}_goal_risk") or None) if plugged else None,
@@ -1013,10 +1022,12 @@ def car_command(car: str, kind: str, body: dict | None = None) -> dict | None:
             if soc >= target:
                 raise HTTPException(409, f"Bilen har redan {round(soc)} %")
         set_override(f"{car}_hold", "off")
+        set_override(f"{car}_hold_until", "")
         set_override(f"{car}_force_amps", str(amps))
         set_override(f"{car}_force_phases", str(phases))
         set_override(f"{car}_charge_now_target", str(target) if target else "")
-        set_override(f"{car}_charge_now_until", str(int(time.time() + 24 * 3600)) if target else "")
+        # #877: högst 24 h även utan mål - en glömd tvångsladdning går tillbaka till planen.
+        set_override(f"{car}_charge_now_until", str(int(time.time() + 24 * 3600)))
         drv = CHARGER_DRV.get(car)
         if drv is not None and getattr(drv, "switch_only", False):
             # #876: laddaren kan bara slås på/av och drar då full ström. Appen slår inte på
@@ -1037,13 +1048,15 @@ def car_command(car: str, kind: str, body: dict | None = None) -> dict | None:
         set_override(f"{car}_force_amps", "0")
         set_override(f"{car}_force_phases", "0")
         set_override(f"{car}_hold", "on")
+        set_override(f"{car}_hold_until", str(int(time.time() + 24 * 3600)))   # #877: pausen går ut efter 24 h
         drv = CHARGER_DRV.get(car)
         if drv:
             drv.set_limit_a(0)
             drv.turn_off()
-        return {"ok": True, "msg": "Laddning stoppad (håller tills du väljer Auto)"}
+        return {"ok": True, "msg": "Laddning stoppad (paus i 24 h, sedan tar planen över – välj Auto för att släppa tidigare)"}
     if kind == "auto":
         set_override(f"{car}_hold", "off")
+        set_override(f"{car}_hold_until", "")
         set_override(f"{car}_force_amps", "0")
         set_override(f"{car}_force_phases", "0")
         set_override("force_ev_recalc", "true")
@@ -1270,11 +1283,14 @@ def home():
     return {"ok": True,
             "away": bool(cfg.get("away_mode_enabled")), "away_why": _away_why(ov),
             "heat": {"inside": num(st, "sensor.smartbox_inomhustemp"), "target": num(st, "sensor.smartbox_maltemperatur"), "outside": num(st, "sensor.smartbox_utetemperatur"), "mode": ov.get("heat", "auto"),
-                     "pump_w": num(st, "sensor.smartbox_effekt_varmepump"), "price_mode": val(st, "sensor.smartbox_lage"), "cop": num(st, "sensor.smartbox_cop"), "temp_cheap": cfg.get("temp_cheap"), "temp_expensive": cfg.get("temp_expensive"), "aux": _aux_heat()},
+                     "pump_w": num(st, "sensor.smartbox_effekt_varmepump"), "price_mode": val(st, "sensor.smartbox_lage"), "cop": num(st, "sensor.smartbox_cop"), "temp_cheap": cfg.get("temp_cheap"), "temp_expensive": cfg.get("temp_expensive"), "aux": _aux_heat(),
+                     "until": intval(ov.get("heat_until")) or None if ov.get("heat") in ("on", "off") else None},
             "water": {"temp": num(st, "sensor.smartbox_varmvatten"), "mode": ov.get("hotwater", "auto"),
-                      "until": intval(ov.get("hotwater_until")) or None if ov.get("hotwater") == "on" else None},
+                      "until": intval(ov.get("hotwater_until")) or None if ov.get("hotwater") in ("on", "off") else None},
             "spa": {"bath_suggestion": _spa_bath_suggestion(), "bath_windows": _spa_bath_listing(), "bath_mode": (ew_settings.get("spa_bath_mode") if ew_settings else None) or "bath", "temp": spa_temps(st)[0], "target": spa_temps(st)[1], "heater": spa_temps(st)[2],
                     "force_heat": bool(cfg.get("spa_force_heat")), "eco": ov.get("spa_force_eco") == "on",
+                    "force_heat_until": intval(ov.get("spa_force_heat_until")) or None if cfg.get("spa_force_heat") else None,
+                    "eco_until": intval(ov.get("spa_force_eco_until")) or None if ov.get("spa_force_eco") == "on" else None,
                     "ready_at": (cfg["spa_target_datetime"].astimezone(tz()).strftime("%a %H:%M") if cfg.get("spa_schedule_enabled") and cfg.get("spa_target_datetime") else None), "ready_temp": cfg.get("spa_target_temp") if cfg.get("spa_schedule_enabled") else None, "power_w": num(st, "sensor.smartbox_effekt_spa"), "error": val(st, SPA_E["error"]) if SPA_E.get("error") else None},
             "power": {"total_w": num(st, "sensor.smartbox_effekt_total"), "ev_w": num(st, "sensor.smartbox_effekt_elbil"), "limit_kw": cfg.get("power_limit_kw"), "peak": bool(cfg.get("peak_shaving_enabled")),
                       "solar_w": first_num(st, SOLAR["pv"]), "solar_forecast_w": num(st, "sensor.smartbox_solprognos"), "saving_today": num(st, "sensor.smartbox_besparing_idag"),
@@ -1290,24 +1306,32 @@ async def home_action(what: str, request: Request):
         if v not in ("auto", "on", "off"):
             raise HTTPException(400, "Ogiltigt läge")
         set_override(what, v)
-        # #397: varmvatten "Till" med tid - motorn går tillbaka till Auto när tiden gått ut (timed_override.py)
-        mins = timed_override.minutes(body.get("minutes")) if what == "hotwater" and v == "on" else None
-        if what == "hotwater":
-            set_override("hotwater_until", str(int(time.time() + mins * 60)) if mins else "")
+        # #397/#877: värme och varmvatten med tid - motorn går tillbaka till Auto när tiden
+        # gått ut (timed_override.py). Vald tid (15 min-6 h) eller standard 6 h; ingen
+        # överstyrning gäller tills vidare längre.
+        mins = timed_override.minutes(body.get("minutes")) if v != "auto" else None
+        if v != "auto" and mins is None:
+            mins = timed_override.DEFAULT_MIN[what]
+        set_override(f"{what}_until", str(int(time.time() + mins * 60)) if mins else "")
         dur = "" if not mins else (f" i {mins // 60} h" if mins % 60 == 0 else f" i {mins} min")
         return {"ok": True, "msg": {"auto": "Auto", "on": "Tvingar PÅ", "off": "Tvingar FRÅN"}[v] + (" – värme" if what == "heat" else " – varmvatten") + dur}
     if what == "spa_heat":
         with ENGINE.begin() as c:
             c.execute(text("UPDATE system_settings SET spa_force_heat = :v WHERE id = 1"), {"v": bool(v)})
-        return {"ok": True, "msg": "Spabad: värmer nu" if v else "Spabad: tvångsvärme av"}
+        # #877: synlig expiry - tvångsvärmen gäller till midnatt (motorn nollställer då).
+        set_override("spa_force_heat_until", str(int(_next_midnight_ts())) if v else "")
+        return {"ok": True, "msg": "Spabad: värmer nu (till midnatt, sedan Auto)" if v else "Spabad: tvångsvärme av"}
     if what == "spa_auto":                                   # Auto = följer sitt eget schema (HA/smartboxen styr): inget tvång, ingen Eco-överstyrning
         with ENGINE.begin() as c:
             c.execute(text("UPDATE system_settings SET spa_force_heat = FALSE WHERE id = 1"))
         set_override("spa_force_eco", "auto")
+        set_override("spa_force_eco_until", "")
+        set_override("spa_force_heat_until", "")
         return {"ok": True, "msg": "Spabad: Auto – följer sitt schema"}
     if what == "spa_eco":
         set_override("spa_force_eco", "on" if v else "auto")
-        return {"ok": True, "msg": "Spabad: Eco på" if v else "Spabad: Eco av"}
+        set_override("spa_force_eco_until", str(int(time.time() + 24 * 3600)) if v else "")   # #877
+        return {"ok": True, "msg": "Spabad: Eco på (24 h, sedan Auto)" if v else "Spabad: Eco av"}
     if what == "away":
         if v not in ("home", "away"):
             raise HTTPException(400, "Ogiltigt läge")
@@ -2615,7 +2639,9 @@ def _spa_apply(option: str) -> None:
     """Spabadets lägen (exklusiva): Auto = följer sitt schema, Värm nu = tvångsvärme, Eco = Eco-överstyrning."""
     with ENGINE.begin() as c:
         c.execute(text("UPDATE system_settings SET spa_force_heat = :v WHERE id = 1"), {"v": option == "Värm nu"})
+    set_override("spa_force_heat_until", str(int(_next_midnight_ts())) if option == "Värm nu" else "")
     set_override("spa_force_eco", "on" if option == "Eco" else "auto")
+    set_override("spa_force_eco_until", str(int(time.time() + 24 * 3600)) if option == "Eco" else "")
 
 
 def _house_channels() -> list:
@@ -2623,7 +2649,12 @@ def _house_channels() -> list:
     def three(key, labels):
         names = {"auto": "Auto", "on": labels[0], "off": labels[1]}
         inv = {v: k for k, v in names.items()}
-        return (lambda ov: names.get(str(ov.get(key, "auto")).lower(), "Auto"), lambda opt: set_override(key, inv[opt]), ["Auto", labels[0], labels[1]])
+        def _set(opt, key=key, inv=inv):
+            set_override(key, inv[opt])
+            # #877: HA-väljaren får samma tidsgräns som appknapparna (standard 6 h).
+            mins = timed_override.DEFAULT_MIN[key] if inv[opt] != "auto" else None
+            set_override(f"{key}_until", str(int(time.time() + mins * 60)) if mins else "")
+        return (lambda ov: names.get(str(ov.get(key, "auto")).lower(), "Auto"), _set, ["Auto", labels[0], labels[1]])
     heat, hw = three("heat", ("Varm", "Sänkt")), three("hotwater", ("Till", "Från"))
     return [("input_select.energywizard_varme", "Värme inne läge", *heat),
             ("input_select.energywizard_varmvatten", "Varmvatten läge", *hw),

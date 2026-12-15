@@ -169,16 +169,20 @@ def apply_car_mode(cid: str, option: str, max_a: int, set_override, journal=None
     """Samma överstyrningar som appens knappar (ewapp). Ladda nu laddar tills bilen är full eller kabeln dras ur
     (charge_now.py). False om alternativet är okänt."""
     if option == "Ladda nu":
-        for k, v in {f"{cid}_hold": "off", f"{cid}_force_amps": str(int(max_a)), f"{cid}_force_phases": "0",
-                     f"{cid}_charge_now_target": "", f"{cid}_charge_now_until": ""}.items():
+        # #877: högst 24 h, sedan tar planen över (samma som appens Ladda nu).
+        for k, v in {f"{cid}_hold": "off", f"{cid}_hold_until": "", f"{cid}_force_amps": str(int(max_a)),
+                     f"{cid}_force_phases": "0", f"{cid}_charge_now_target": "",
+                     f"{cid}_charge_now_until": str(int(time.time() + 24 * 3600))}.items():
             set_override(k, v)
     elif option == "Pausa":
         for k, v in {f"{cid}_charge_now_target": "", f"{cid}_charge_now_until": "", f"{cid}_force_amps": "0",
-                     f"{cid}_force_phases": "0", f"{cid}_hold": "on"}.items():
+                     f"{cid}_force_phases": "0", f"{cid}_hold": "on",
+                     f"{cid}_hold_until": str(int(time.time() + 24 * 3600))}.items():   # #877: paus i 24 h
             set_override(k, v)
     elif option == "Auto":
         for k, v in {f"{cid}_charge_now_target": "", f"{cid}_charge_now_until": "", f"{cid}_hold": "off",
-                     f"{cid}_force_amps": "0", f"{cid}_force_phases": "0", "force_ev_recalc": "true"}.items():
+                     f"{cid}_hold_until": "", f"{cid}_force_amps": "0", f"{cid}_force_phases": "0",
+                     "force_ev_recalc": "true"}.items():
             set_override(k, v)
     else:
         _journal(journal, cid, option, accepted=False, reason="okänt laddläge")
@@ -315,6 +319,8 @@ def apply_heat_mode(option: str, set_override, journal=None) -> bool:
         _journal(journal, "Värme", option, accepted=False, reason="okänt läge")
         return False
     set_override("heat", value)
+    # #877: samma tidsgräns som appknapparna (6 h), sedan Auto.
+    set_override("heat_until", str(int(time.time() + 6 * 3600)) if value != "auto" else "")
     print(f"📡 MQTT: värme {option} (från Home Assistant)")
     _journal(journal, "Värme", option)
     return True
