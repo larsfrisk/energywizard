@@ -198,8 +198,17 @@ def _build_charger_driver(charger_cfg: dict):
     if driver_cls is EaseeChargerDriver:
         return _easee_driver(charger_cfg)
     if driver_cls is GenericChargerDriver:
+        # #876: own_load_balancing: true + grid_limit_a, eller {grid_limit_a: 24} - laddarens
+        # egen lastbalansering med strömtång. Utan giltig nätgräns under huvudsäkringen
+        # gäller den inte (fuse_guard.switch_only_decision avgör vid start).
+        _olb = charger_cfg.get("own_load_balancing")
+        _grid = charger_cfg.get("grid_limit_a")
+        if isinstance(_olb, dict):
+            _grid = _olb.get("grid_limit_a", _grid)
+            _olb = True
         return GenericChargerDriver(id=charger_cfg.get("id", ""), entities=(charger_cfg.get("entities") or {}),
-                                     current_limit_service=charger_cfg.get("current_limit_service"))
+                                     current_limit_service=charger_cfg.get("current_limit_service"),
+                                     own_load_balancing=bool(_olb), grid_limit_a=_grid)
     return driver_cls(id=charger_cfg.get("id", ""))
 
 

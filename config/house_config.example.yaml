@@ -34,6 +34,11 @@ evs: []
 #       entities:
 #         status: sensor.min_laddare_status
 #         current_a: sensor.min_laddare_strom
+#       # Saknar laddaren både number-entitet och tjänst för strömgränsen kan den bara slås på/av
+#       # och drar då full ström (max_a) direkt. Den startas då bara när hela strömmen ryms inom
+#       # säkringstaket. Har den egen lastbalansering med strömtång på huvudmatningen (t.ex.
+#       # Zappi med CT-klämma) anges det så här, med nätgränsen minst 1 A under huvudsäkringen:
+#       # own_load_balancing: {grid_limit_a: 24}   # huvudsäkring 25 A
 #       # Saknar laddaren en number-entitet för strömgränsen men har en egen tjänst (t.ex. Charge Amps
 #       # molnintegration, kirei/hass-chargeamps), styrs strömmen via tjänsten istället:
 #       # current_limit_service:
