@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.295 (2026-12-15)
+- **Planeringen får väderprognos, komfortmål och batterinivå.** Core skickar nu timprognosen för utetemperatur, komfortcentrum, MPC på/av och husbatteriets laddnivå i planner-kontraktet (v1.3.0) — fälten planeringen läste men aldrig fick, så vädermedveten förvärmning och batterimedveten varmvatten-boost nu fungerar i drift.
+
 ## 1.2.294 (2026-12-15)
 - **Skugglägesrapport efter 30 dygn.** Kör du i skuggläge får du efter 30 räknade dygn en rapport på Hem och som notis: styrningsbesparingen i kr/mån (uppskattad vid 30–59 dygn, fast värde vid 60+ dygn då rapporten uppdateras en gång), total nytta inkl. solel separat och solel/elstöd som egna poster — samma siffror som Sparat-kortet. Rapporten säger rakt ut att EnergyWizard ännu inte styrt något och vad som händer när du slår på skarp styrning eller registrerar dig gratis. Den går att klicka bort med "Inte nu" och notisen stängs av med notiskategorin System.
 
