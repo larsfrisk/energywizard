@@ -290,12 +290,7 @@
       <path class="${wire}"${wsty} d="M112 100Q150 190 220 232"/><path class="${wire}"${wsty} d="M104 130Q150 205 220 246"/>
       <text class="th" x="80" y="352" text-anchor="middle">Elnät</text><text class="ts" x="80" y="371" text-anchor="middle">${nat ? E(nat.detail) : "–"}</text>`;
     // ---- tak, solpaneler (lutar åt vänster) och sol
-    s += `<path class="st" d="M200 200L370 115L540 200M200 200H540" stroke-width="2.2"/>`;
-    const out = d && d.outdoor_temp != null ? Number(d.outdoor_temp) : null;
-    if (out != null && out < 0) {                                           // minusgrader: några istappar längs takfoten
-      const L = [14, 9, 18, 11, 16, 8, 20, 12, 15, 10, 17, 13, 19, 9];
-      s += `<g class="ice">` + L.map((l, i) => { const x = 212 + i * 24; return `<path d="M${x} 200L${x + 6} 200L${x + 3} ${200 + l}Z"/>`; }).join("") + `</g>`;
-    }
+    s += `<path class="st" d="M200 200L370 115L540 200" stroke-width="2.2"/>`;
     if (sol && sol.w != null) {
       const P = (t) => [200 + 170 * t, 200 - 85 * t], o = [-5.8, -11.6];
       const on = hot(sol);
@@ -310,7 +305,7 @@
     // ---- huset: väggar, skiljelinjer och rutor för det som finns
     s += `<rect class="st" x="220" y="200" width="300" height="130" stroke-width="2.2"/><path class="st" d="M370 200V330M220 265H520" stroke-width="1" opacity=".6"/>`;
     inner.forEach((n, i) => {
-      const x = 220 + (i % 2) * 150, y = 200 + Math.floor(i / 2) * 65, ix = x + 10, iy = y + 16, tx = x + 54;
+      const x = 220 + (i % 2) * 150, y = 200 + Math.floor(i / 2) * 65, ix = x + 10, iy = y + 14, tx = x + 54;
       let ic = "", v = "", l3 = "";
       if (n.key === "batteri") {
         const m = /(\d+)\s*%/.exec(n.detail || ""), soc = m ? +m[1] : null;
@@ -333,7 +328,7 @@
         l3 = d && d.indoor_target != null ? "mål " + N(d.indoor_target, 1) : "";
       }
       s += `<g class="n"${pg(n)}><title>${E(n.detail || n.label)}</title><rect x="${x}" y="${y}" width="150" height="65" class="cell${n.active ? " on" : ""}"/>${ic}
-        <text class="ts" x="${tx}" y="${y + 24}">${E(n.label)}</text><text class="tv" x="${tx}" y="${y + 44}">${v}</text><text class="ts" x="${tx}" y="${y + 60}">${E(l3)}</text></g>`;
+        <text class="ts" x="${tx}" y="${y + 20}">${E(n.label)}</text><text class="tv" x="${tx}" y="${y + 41}">${v}</text><text class="ts" x="${tx}" y="${y + 58}">${E(l3)}</text></g>`;
     });
     s += `<text class="th" x="370" y="352" text-anchor="middle">Hemmet</text><text class="ts" x="370" y="371" text-anchor="middle">${hus ? E(hus.detail) : "–"}</text>`;
     // ---- bilar utomhus: en laddstolpe och en bil per laddbox
@@ -341,7 +336,7 @@
       const sx = 535 + i * 170, cx = sx + 30, dx = cx - 538, on = hot(n);
       s += `<g class="n"${pg(n)}><title>${E(n.detail || n.label)}</title><rect x="${sx}" y="262" width="${165}" height="70" fill="transparent"/>
         <rect class="st" x="${sx}" y="284" width="12" height="42" rx="3"/><circle class="fillm" cx="${sx + 6}" cy="294" r="2"/>
-        <path class="${on ? "flow buy" : "cab"}" d="M${sx + 12} 304Q${sx + 20} 318 ${sx + 33} 309"/>
+        <path class="${on ? "flow buy" : "cab"}"${on && n.w != null ? ` style="animation-duration:${Math.max(0.3, 2.2 / (1 + Math.abs(n.w) / 1500)).toFixed(2)}s"` : ""} d="M${sx + 12} 304Q${sx + 20} 318 ${sx + 33} 309"/>
         <g transform="translate(${dx} 0)"><path class="car${on ? " on" : ""}" d="M538 320L538 306Q538 300 546 298L570 294L584 280Q590 274 600 272L628 272Q640 273 648 283L656 296L664 298Q669 301 669 308L669 320L653 320A12 12 0 0 0 629 320L577 320A12 12 0 0 0 553 320Z"/>
         <path class="win" d="M587 294L598 281Q601 278 606 278L626 278Q634 279 640 286L646 294Z"/><path class="st" d="M614 278V294" stroke-width="1"/>
         <rect x="539" y="302" width="7" height="3" rx="1" class="lamp"/>
