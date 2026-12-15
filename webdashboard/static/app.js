@@ -101,16 +101,26 @@ function renderOdometer(el, text, key, forceFromZero = false) {
 }
 
 function savAvgPillsHtml(b) {
-  if (!b || !b.days || b.days < 14 || b.monthly_kr == null) return "";
+  // Samma definition överallt: styrningens egen besparing (tajmning + spa) är huvudvärdet,
+  // total nytta inkl. solel visas separat märkt. Under 30 räknade dygn ingen månadssiffra
+  // (samlar data), 30–59 dygn uppskattad med dygnsantal, 60+ dygn fast värde.
+  if (!b || !b.days) return "";
   const u = moneyUnit();
-  const mon = Math.round(b.monthly_kr).toLocaleString("sv-SE");
-  const yr = b.yearly_kr != null ? Math.round(b.yearly_kr).toLocaleString("sv-SE") : null;
-  const stMon = b.steering_monthly_kr != null ? Math.round(b.steering_monthly_kr).toLocaleString("sv-SE") : null;
-  const hasExtra = stMon != null && Math.round(b.steering_monthly_kr) !== Math.round(b.monthly_kr);
-  return `<div class="w2-sav-pills" data-noi18n>
-    <span class="w2-sav-pill">≈ ${mon} ${u}/mån</span>
-    ${yr ? `<span class="w2-sav-pill mut">≈ ${yr} ${u}/år</span>` : ""}
-    ${hasExtra ? `<span class="w2-sav-pill mut">varav ≈ ${stMon} ${u}/mån smartstyrning</span>` : ""}
+  const fmt = (v) => Math.round(v).toLocaleString("sv-SE");
+  const level = b.level || (b.days >= 60 ? "fixed" : b.days >= 30 ? "estimated" : "collecting");
+  if (level === "collecting") {
+    return `<div class="w2-sav-pills"><span class="w2-sav-pill mut">samlar data, ${b.days} av 30 dygn</span></div>`;
+  }
+  const est = level === "estimated";
+  const stMon = est ? b.steering_monthly_estimated_kr : b.steering_monthly_kr;
+  const totMon = est ? b.total_monthly_estimated_kr : b.monthly_kr;
+  if (stMon == null && totMon == null) return "";
+  const stYr = est ? b.steering_yearly_estimated_kr : b.steering_yearly_kr;
+  return `<div class="w2-sav-pills">
+    ${stMon != null ? `<span class="w2-sav-pill"><span>${est ? "Uppskattad styrningsbesparing" : "Styrningsbesparing"}</span> <span data-noi18n>≈ ${fmt(stMon)} ${u}/mån</span></span>` : ""}
+    ${stYr != null ? `<span class="w2-sav-pill mut" data-noi18n>≈ ${fmt(stYr)} ${u}/år</span>` : ""}
+    ${totMon != null && (stMon == null || Math.round(totMon) !== Math.round(stMon)) ? `<span class="w2-sav-pill mut"><span>${est ? "total nytta inkl. solel (uppskattad)" : "total nytta inkl. solel"}</span> <span data-noi18n>≈ ${fmt(totMon)} ${u}/mån</span></span>` : ""}
+    ${est ? `<span class="w2-sav-pill mut">${b.days} räknade dygn</span>` : ""}
   </div>`;
 }
 
@@ -120,7 +130,8 @@ function savingsSinceStart(d) {
   const col = (v) => (v >= 0 ? "var(--acc)" : "var(--bad)");
   if (b && b.items && b.items.length > 1) {
     const valTxt = `${sgn(b.total_kr)}${Math.abs(Math.round(b.total_kr)).toLocaleString("sv-SE")} ${moneyUnit()}`;
-    return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="note">Total nytta sedan start${b.since ? " (" + b.since + ")" : ""}</span>
+    const hasSupport = b.items.some((it) => it.key === "support");
+    return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><span class="note">${hasSupport ? "Total nytta inkl. solel och elstöd sedan start" : "Total nytta inkl. solel sedan start"}${b.since ? " (" + b.since + ")" : ""}</span>
       <div style="font-size:1.5rem;font-weight:800;color:${col(b.total_kr)};font-variant-numeric:tabular-nums"><span id="savnum2" data-val="${valTxt}" data-noi18n>${valTxt}</span></div>
       ${savAvgPillsHtml(b)}${benefitRowsHtml(b)}</div>`;
   }
@@ -141,16 +152,16 @@ function savingsCardHtml(d) {
   const sign = shown > 0 ? "+" : shown < 0 ? "−" : "";
   const kr = `${sign}${Math.abs(Math.round(shown)).toLocaleString("sv-SE")} ${moneyUnit()}`;
   const pct = !useBenefitHero && !support && p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "";
+  const hasBenefitSupport = Boolean(b && b.items && b.items.some((it) => it.key === "support"));
   const sub = useBenefitHero
-    ? `Total ekonomisk nytta sedan ${b.since || "start"} · ${b.days} dagar med data`
+    ? `${hasBenefitSupport ? "Total ekonomisk nytta inkl. solel och elstöd" : "Total ekonomisk nytta inkl. solel"} sedan ${b.since || "start"} · ${b.days} dagar med data`
     : (p.days
       ? `${p.kwh.toFixed(0)} kWh köpt för ${p.paid_kr.toFixed(0)} ${moneyUnit()}, mot ${(p.paid_kr + p.saved_kr).toFixed(0)} ${moneyUnit()} utan styrning (inkl. moms)${p.days > 1 ? ` · ${p.days} dagar med data` : ""}`
       : (support ? "" : "Ingen mätdata för perioden än."));
-  const hasBenefitSupport = Boolean(b && b.items && b.items.some((it) => it.key === "support"));
   const supportNote = useBenefitHero ? "" : (support
     ? `<div class="note"><span>Varav</span> <span data-noi18n>${Number(p.saved_kr).toFixed(0)} ${moneyUnit()}</span> <span>genom tajmning och</span> <span data-noi18n>${Number(p.support_kr).toFixed(0)} ${moneyUnit()}</span> <span>uppskattat elstöd. Elstödet betalas ut separat och timpriserna för styrningen ändras inte.</span></div>`
     : ((savingsPeriod === "month" || (savingsPeriod === "all" && !hasBenefitSupport)) && d.periods.support_pending ? `<div class="note">Elstödet är inte inräknat än.</div>` : ""));
-  const title = useBenefitHero ? "Total ekonomisk nytta" : (support ? "Sparat" : "Sparat genom smart tajmning");
+  const title = useBenefitHero ? (hasBenefitSupport ? "Total ekonomisk nytta inkl. solel och elstöd" : "Total ekonomisk nytta inkl. solel") : (support ? "Sparat" : "Sparat genom smart tajmning");
   return `
     <div class="card" id="savingscard">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -3259,6 +3270,12 @@ async function renderInstalls() {
     <div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:10px">${big(d.active, `aktiva (hörda senaste ${d.active_days} dygnen)`)}${big(d.total_known, "totalt sedan start")}${big(d.new_last_7d, "nya senaste veckan")}</div>
     <div class="note" style="margin-top:10px">Ett kort per användare, anonymt numrerade i den ordning de kom. Bara drivrutin och märke, aldrig vem eller var.${d.ping_only ? ` ${d.ping_only} kör en äldre version som bara skickar version (anonymt) – de visar sin utrustning när de uppdaterat till 1.2.45, där telemetrin är obligatorisk.` : ""}</div></div>`;
   const houses = [...(d.houses || [])].sort((x, y) => (y.mine ? 1 : 0) - (x.mine ? 1 : 0));
+  // Besparingens uppskattningsnivå: <30 räknade dygn samlar data (ingen månadssiffra),
+  // 30–59 uppskattad styrningsbesparing/mån, 60+ fast månadsvärde.
+  const savLevel = (s) => s.savings_level || (s.days != null ? (s.days >= 60 ? "fixed" : s.days >= 30 ? "estimated" : "collecting") : (s.steering_monthly != null || s.total_monthly != null ? "fixed" : "collecting"));
+  const estRate = (v, tot, days) => v != null ? v : (tot != null && days >= 30 && days < 60 ? Math.round(tot * 30.4375 / days / 10) * 10 : null);
+  const estSteering = (s) => estRate(s.steering_monthly_estimated, s.steering_total, s.days);
+  const estTotal = (s) => estRate(s.total_monthly_estimated, s.total_benefit_ex_support, s.days);
   const cardHtml = (h) => {
     const n = Object.values(h.devices).reduce((a, l) => a + l.length, 0);
     const rows = INSTALL_CATS.map(([cat, ico, name]) => {
@@ -3281,7 +3298,7 @@ async function renderInstalls() {
         <span class="note" style="flex:0 0 clamp(84px,30%,120px)">Sparat (snitt/mån)</span><span style="flex:1 1 0;min-width:0;overflow-wrap:anywhere">${h.savings_suspect
           ? `<span style="color:var(--warn)">Orimligt värde (troligt sensorfel)</span>`
           : sv
-            ? `${sv.total_monthly != null ? `Total <b>${esc(money(sv.total_monthly, sv.currency))}/mån</b> · ` : ""}${sv.steering_monthly != null ? `${h.shadow ? "Befintlig styrning" : "Smartstyrning"} <b>${esc(money(sv.steering_monthly, sv.currency))}/mån</b> · ` : ""}${sv.total_monthly == null && sv.month != null ? `<b>${esc(money(sv.month, sv.currency))}</b> denna månad${sv.month_days ? ` <span class="note">(${sv.month_days} dygn)</span>` : ""} · ` : ""}<b>${esc(money(sv.total_benefit != null ? sv.total_benefit : (sv.total || 0), sv.currency))}</b> totalt sedan ${esc(sv.since || "start")}`
+            ? `${savLevel(sv) === "collecting" && sv.days != null ? `<span class="note">samlar data, ${sv.days} av 30 dygn</span> · ` : ""}${savLevel(sv) === "estimated" && estSteering(sv) != null ? `Uppskattad styrningsbesparing <b>${esc(money(estSteering(sv), sv.currency))}/mån</b> <span class="note">(${sv.days} räknade dygn)</span> · ` : ""}${savLevel(sv) === "fixed" && sv.total_monthly != null ? `Total <b>${esc(money(sv.total_monthly, sv.currency))}/mån</b> · ` : ""}${savLevel(sv) === "fixed" && sv.steering_monthly != null ? `${h.shadow ? "Befintlig styrning" : "Smartstyrning"} <b>${esc(money(sv.steering_monthly, sv.currency))}/mån</b> · ` : ""}${savLevel(sv) === "estimated" && estTotal(sv) != null ? `total nytta inkl. solel (uppskattad) <b>${esc(money(estTotal(sv), sv.currency))}/mån</b> · ` : ""}${sv.total_monthly == null && sv.month != null && savLevel(sv) !== "collecting" && savLevel(sv) !== "estimated" ? `<b>${esc(money(sv.month, sv.currency))}</b> denna månad${sv.month_days ? ` <span class="note">(${sv.month_days} dygn)</span>` : ""} · ` : ""}<b>${esc(money(sv.total_benefit != null ? sv.total_benefit : (sv.total || 0), sv.currency))}</b> totalt sedan ${esc(sv.since || "start")}`
             : `<span class="note">skickas från nästa version</span>`}</span></div>`;
     const verRow = h.version ? `<div class="note" style="padding-top:6px">Version ${esc(h.version)}</div>` : "";
     return `<div class="card" style="padding:14px${h.mine ? ";border-color:var(--acc)" : ""}${errs.length ? ";box-shadow:0 0 0 2px #e74c3c55" : ""}">
@@ -3311,6 +3328,13 @@ async function renderInstalls() {
   const money = (v, cur) => `${Math.round(v).toLocaleString("sv-SE")} ${CUR[cur] || cur || "kr"}`;
   const savedShort = (h) => { const s = h.savings; if (!s) return "";
     if (h.savings_suspect) return `⚠️ sensorfel?`;
+    if (savLevel(s) === "collecting") return s.days != null ? `💰 samlar data, ${s.days} av 30 dygn` : "";
+    if (savLevel(s) === "estimated") {
+      const p = [];
+      if (estSteering(s) != null) p.push(`Uppskattad styrning ${money(estSteering(s), s.currency)}/mån (${s.days} dygn)`);
+      if (estTotal(s) != null) p.push(`total nytta inkl. solel (uppskattad) ${money(estTotal(s), s.currency)}/mån`);
+      return p.length ? `${h.shadow ? "🕶️" : "💰"} ${p.join(" · ")}` : "";
+    }
     if (s.total_monthly != null || s.steering_monthly != null) {
       const p = [];
       if (s.total_monthly != null) p.push(`Total ${money(s.total_monthly, s.currency)}/mån`);
@@ -3325,6 +3349,7 @@ async function renderInstalls() {
     const sh = (n) => n === 1 ? "1 skarpt hus" : `${n} skarpa hus`;
     if (t.total_monthly_avg != null) out.push(tile(`${money(t.total_monthly_avg, cur)}/mån`, `total nytta i snitt (${sh(t.total_monthly_houses)})`, "var(--acc)"));
     if (t.steering_monthly_avg != null) out.push(tile(`${money(t.steering_monthly_avg, cur)}/mån`, `endast smartstyrning i snitt (${sh(t.steering_monthly_houses)})`, "var(--acc2)"));
+    if (t.steering_monthly_estimated_avg != null) out.push(tile(`${money(t.steering_monthly_estimated_avg, cur)}/mån`, `uppskattad smartstyrning i snitt, 30–59 dygn (${sh(t.steering_monthly_estimated_houses)})`, "var(--acc2)"));
     if (!out.length) out.push(tile(money(t.month, cur), `sparat denna månad (${t.houses} hus, ${money(t.total, cur)} sedan start)`, "var(--acc)"));
     return out.join("");
   }).join("");
