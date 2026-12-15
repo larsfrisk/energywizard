@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.289 (2026-12-15)
+- **Lampmeny med grupper och scheman (#889).** Registrerade användare kan under Inställningar välja lampor från Home Assistant, göra grupper och sätta scheman för tändning och släckning med fasta tider eller soluppgång/solnedgång. Scheman körs lokalt och fortsätter fungera även om molnet är nere; befintliga lampknappar och grupper fungerar som förut utan registrering.
+
 ## 1.2.288 (2026-12-13)
 - **Laddboxen går tillbaka till 3-fas efter solladdningen.** Förut blev en laddbox som solladdningen ställt på 1-fas kvar där så länge bilen var inkopplad, och nattens planerade laddning gick då på ungefär en tredjedel av effekten och fick fortsätta dagtid till högre pris. Nu ställs den tillbaka till 3-fas så fort solladdningen slutat, fasläget läses rätt från Easees fassensor (som säger "single"/"three") och det senast satta läget minns även efter en omstart.
 
