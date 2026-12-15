@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.296 (2026-12-15)
+- **Laddbox som bara kan slås på/av startar inte över säkringen (#876).** En laddare utan strömgräns att strypa med drar full ström direkt, så den startas nu bara när hela strömmen ryms inom säkringstaket — annars väntar laddningen och appen förklarar varför. Har laddaren egen lastbalansering med strömtång anges `own_load_balancing: {grid_limit_a: …}` i installationen, med nätgränsen minst 1 A under huvudsäkringen.
+
 ## 1.2.295 (2026-12-15)
 - **Planeringen får väderprognos, komfortmål och batterinivå.** Core skickar nu timprognosen för utetemperatur, komfortcentrum, MPC på/av och husbatteriets laddnivå i planner-kontraktet (v1.3.0) — fälten planeringen läste men aldrig fick, så vädermedveten förvärmning och batterimedveten varmvatten-boost nu fungerar i drift.
 
