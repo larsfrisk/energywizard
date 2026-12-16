@@ -5,17 +5,10 @@ const moneyUnit = () => moneySymbol;
 let PAGES = [];
 let currentPage = null;
 
-// Glas + dygnsfärger på som standard - samma designspråk som ewapp (html[data-glass]/
-// html[data-ambient][data-tod]), inte en egen plattare stil. localStorage-nycklarna är
-// delade namn med ewapp men EGEN lagring (skild origin) - "0" = avstängt av användaren.
-(function applyAmbientTheme() {
-  if (typeof window !== "undefined" && window.EWCommon && window.EWCommon.applyAmbientTheme) { window.EWCommon.applyAmbientTheme(document); return; }
+// #955 Nordisk blå: platt tema, ingen glass/dygnsgradient (tidigare glasläge avstängt).
+(function applyFlatTheme() {
   const de = document.documentElement;
-  const todOf = (h) => (h >= 5 && h < 10 ? "morning" : h >= 10 && h < 16 ? "day" : h >= 16 && h < 21 ? "evening" : "night");
-  let glass = "1", amb = "1";
-  try { glass = localStorage.getItem("ew_glass") ?? "1"; amb = localStorage.getItem("ew_ambient") ?? "1"; } catch (e) { /* privat läge etc - kör med standard */ }
-  if (glass !== "0") de.setAttribute("data-glass", "1"); else de.removeAttribute("data-glass");
-  if (amb !== "0") { de.setAttribute("data-ambient", "1"); de.setAttribute("data-tod", todOf(new Date().getHours())); } else { de.removeAttribute("data-ambient"); de.removeAttribute("data-tod"); }
+  de.removeAttribute("data-glass"); de.removeAttribute("data-ambient"); de.removeAttribute("data-tod");
 })();
 
 // #774: pris är alltid två decimaler och valutatecknet, aldrig öre. Anroparen lägger till /kWh.
@@ -244,9 +237,9 @@ function sunDaysHtml(sd) {
 // Under: en remsa för de närmaste 12 timmarna och bilarnas mål. Spot/totalt växlar priset (totalt = inkl.
 // moms, nätavgift och skatt, samma som motorn räknar med). Bara visning - inga nya beslut fattas här.
 let clockPriceMode = localStorage.getItem("ew_clock_price") || "total";
-const CLOCK_COL = { cheap: "#22d3a0", mid: "#38bdf8", dear: "#f87171", heat: "#fb923c", charge: "#22d3a0", discharge: "#fbbf24",
-  hold: "#38bdf8", idle: "#94a3b8", standby: "#94a3b8", export: "#d946ef" };   // export = laddar ur och säljer överskottet (egen färg, Anders på Discord)
-const CAR_COL = ["#38bdf8", "#a78bfa", "#f472b6", "#22d3a0"];
+const CLOCK_COL = { cheap: "#1E7A4C", mid: "#1D6FB8", dear: "#D97706", heat: "#D97706", charge: "#1D6FB8", discharge: "#B45309",
+  hold: "#52697D", idle: "#94A9BB", standby: "#94A9BB", export: "#0F4C81" };   // #955 Nordisk blå, amber varning, grönt bara status/billigt   // export = laddar ur och säljer överskottet (egen färg, Anders på Discord)
+const CAR_COL = ["#1D6FB8", "#0F4C81", "#4C9BDD", "#52697D"];
 const kr = (v) => v == null ? "–" : v.toFixed(2).replace(".", ",");
 // Legionella: när varmvattnet senast nådde temperaturen (värmepumpssidan)
 function legLast(iso) {
@@ -414,7 +407,7 @@ async function mountPlan(slotId) {
     const d = await api("api/plan");
     slot.innerHTML = d.ok ? planCardHtml(d) : "";
     const pcs = slot.querySelector(".ewpcslot");
-    if (pcs) api("api/planclock").then((pc) => { if (pc && pc.ok) EWPlanView.mount(pcs, pc, { lang: (window.I18N && I18N.lang) || "sv", unit: moneyUnit() }); }).catch(() => {});
+    if (pcs) api("api/planclock").then((pc) => { if (pc && pc.ok) EWPlanView.mount(pcs, pc, { lang: (window.I18N && I18N.lang) || "sv", unit: moneyUnit(), defaultMode: "clock" }); }).catch(() => {});
     slot.querySelectorAll("[data-clockprice]").forEach((b) => b.onclick = () => {
       clockPriceMode = b.dataset.clockprice; localStorage.setItem("ew_clock_price", clockPriceMode); mountPlan(slotId);
     });
@@ -424,7 +417,7 @@ async function mountPlan(slotId) {
 // ---------- Just nu: levande energiflöde (bara det huset har) ----------
 // Huset i mitten, källor till vänster (sol, nät, batteri), förbrukare till höger. Prickarnas fart
 // följer effekten, riktningen visar köp/sälj. Inaktivt tonas ned. Klick öppnar enhetens sida.
-const FLOW_COL = { sol: "#fbbf24", nat: "#38bdf8", natut: "#22d3a0", batteri: "#0e7490", varmepump: "#fb923c", varmvatten: "#60a5fa", spabad: "#a78bfa", ev: "#22d3a0" };
+const FLOW_COL = { sol: "#D97706", nat: "#1D6FB8", natut: "#1E7A4C", batteri: "#0F4C81", varmepump: "#D97706", varmvatten: "#4C9BDD", spabad: "#52697D", ev: "#1D6FB8" };
 const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 let flowTimer = null;
 
@@ -543,7 +536,7 @@ function timelineChart(elId, d) {
     },
     series: [
       { name: "Sol", type: "bar", color: "#fbbf24", xAxisIndex: 0, yAxisIndex: 1, data: d.solar_kw.map((v, i) => ({ value: v, itemStyle: { color: "#fbbf24", opacity: d.future[i] ? 0.35 : 0.75 } })), barWidth: "70%" },
-      { name: "Elpris", type: "line", color: "#38bdf8", step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: d.price, symbol: "none", lineStyle: { color: "#38bdf8", width: 2 },
+      { name: "Elpris", type: "line", color: "#1D6FB8", step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: d.price, symbol: "none", lineStyle: { color: "#1D6FB8", width: 2 },
         markLine: nowIdx >= 0 ? { symbol: "none", label: { formatter: "nu", color: mut, position: "insideStartTop" }, lineStyle: { color: mut, type: "dashed" }, data: [{ xAxis: nowIdx }] } : undefined,
         markArea: { silent: true, data: futArea } },
       // Uppmätt heldraget bakåt, plan streckad framåt; de möts vid "nu" (förankringen görs i timeline.py).
@@ -669,7 +662,7 @@ async function renderOversikt() {
   };
   api("api/control-alerts").then((r) => {                // en enhet som inte gör som den blir tillsagd syns i sin plats
     if (!r || !r.alerts || !r.alerts.length) return;
-    fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}">
+    fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#1D6FB8" : "#ef4444"}">
       <b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></div>`).join("")}</div>`);
   }).catch(() => {});
   api("api/update-status").then((u) => {                // en nyare version finns: säg det i sin plats (update_check.py)
@@ -695,7 +688,7 @@ async function renderOversikt() {
     if (btn) btn.onclick = () => { if (window.openVerification) window.openVerification(); };
   }).catch(() => {});
   if (localStorage.getItem("ew_android_promo_dismissed") !== "1" && !/EnergyWizardAndroid\//.test(navigator.userAgent)) {
-    if (fillBanner("androidpromoslot", `<div class="card" id="androidpromobanner" style="margin-bottom:16px;border-color:var(--acc,#22d3a0)">
+    if (fillBanner("androidpromoslot", `<div class="card" id="androidpromobanner" style="margin-bottom:16px;border-color:var(--primary,#1D6FB8)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div>
           <b>📱 EnergyWizard finns som Android-app</b>
@@ -766,7 +759,7 @@ async function renderOversikt() {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <input type="email" id="planneremail" placeholder="din@epost.se" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:190px">
-          <button class="icobtn" id="plannerregbtn" style="font-weight:700;background:var(--acc);color:#04251c;border-color:var(--acc)">Aktivera gratis</button>
+          <button class="icobtn" id="plannerregbtn" style="font-weight:700;background:var(--primary);color:#fff;border-color:var(--acc)">Aktivera gratis</button>
           <button class="icobtn" id="plannerdismiss">Visa inte igen</button>
         </div>
       </div>
@@ -834,7 +827,7 @@ function lineChart(elId, series, opts) {
     },
     xAxis: { type: "category", data: series.map(p => p.t.slice(11, 16)), axisLabel: { interval: Math.ceil(series.length / 8) }, axisLine: { lineStyle: { color: "#93a0b8" } } },
     yAxis: { type: "value", name: unit, nameTextStyle: { color: "#93a0b8" }, axisLine: { lineStyle: { color: "#93a0b8" } }, splitLine: { lineStyle: { color: "rgba(255,255,255,.08)" } }, ...(opts && opts.yAxis) || {} },
-    series: [{ type: "line", data: series.map(p => p[yKey]), step: opts && opts.step, lineStyle: { color: (opts && opts.color) || "#38bdf8", width: 2 }, areaStyle: { color: (opts && opts.areaColor) || "rgba(56,189,248,.15)" }, symbol: "none" }],
+    series: [{ type: "line", data: series.map(p => p[yKey]), step: opts && opts.step, lineStyle: { color: (opts && opts.color) || "#1D6FB8", width: 2 }, areaStyle: { color: (opts && opts.areaColor) || "rgba(29,111,184,.14)" }, symbol: "none" }],
   });
   new ResizeObserver(() => chart.resize()).observe(el);
 }
@@ -1271,7 +1264,7 @@ async function renderSolarPayback() {
     const el = document.getElementById("spbchart");
     if (el && d.months.length && window.echarts) {
       const chart = echarts.init(el, null, { renderer: "svg" });
-      const css = getComputedStyle(document.documentElement), good = css.getPropertyValue("--acc").trim() || "#22d3a0", blue = css.getPropertyValue("--acc2").trim() || "#38bdf8";
+      const css = getComputedStyle(document.documentElement), good = css.getPropertyValue("--acc").trim() || "#1D6FB8", blue = css.getPropertyValue("--acc2").trim() || "#1D6FB8";
       const closed = sm.series;
       chart.setOption({
         grid: { left: 48, right: 56, top: 28, bottom: 30 }, legend: { top: 0, textStyle: { color: "#93a0b8" }, data: ["Nytta per månad", "Hittills"] },
@@ -2016,7 +2009,7 @@ async function renderPrognos() {
 // Summor Idag/7 dagar/30 dagar + effekt över tid + senaste värden (smartbox/energy_history.py).
 let histPeriod = "today", histRange = "24h";
 try { histPeriod = localStorage.getItem("ew_hist_period") || "today"; histRange = localStorage.getItem("ew_hist_range") || "24h"; } catch (e) { /* privat läge */ }
-const HIST_COL = { grid: "#e11d74", solar: "#b38b00", battery: "#0e7490", house: "#64748b" };
+const HIST_COL = { grid: "#0F4C81", solar: "#D97706", battery: "#1D6FB8", house: "#52697D" };
 
 function kwhTile(label, v, sub, color) {
   return `<div class="stat" style="border-left-color:${color}"><div class="l" style="text-transform:none;font-size:.85rem">${label}</div><div class="v">${v != null ? (v >= 100 ? v.toFixed(0) : v.toFixed(1)) : "–"} <span style="font-size:.9rem;font-weight:600;color:var(--mut)">kWh</span></div><div class="l" style="text-transform:none">${sub}</div></div>`;
@@ -5354,7 +5347,7 @@ async function renderOm() {
         <b>✨ Aktivera molnoptimeraren gratis (öppen beta)</b>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
           <input type="email" id="omplanneremail" placeholder="din@epost.se" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:200px">
-          <button class="icobtn" id="omplannerbtn" style="font-weight:700;background:var(--acc);color:#04251c;border-color:var(--acc)">Aktivera gratis</button>
+          <button class="icobtn" id="omplannerbtn" style="font-weight:700;background:var(--primary);color:#fff;border-color:var(--acc)">Aktivera gratis</button>
         </div>
         <div id="omplannermsg" class="note" style="margin-top:6px"></div>
       </div>`;

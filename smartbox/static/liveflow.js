@@ -14,7 +14,7 @@
  */
 (function () {
   "use strict";
-  const COL = { sol: "#fbbf24", nat: "#38bdf8", natut: "#22d3a0", batteri: "#2dd4bf", varmepump: "#fb923c", varmvatten: "#60a5fa", spabad: "#a78bfa", ev: "#22d3a0" };
+  const COL = { sol: "#D97706", nat: "#1D6FB8", natut: "#1E7A4C", batteri: "#0F4C81", varmepump: "#D97706", varmvatten: "#4C9BDD", spabad: "#52697D", ev: "#1D6FB8" };   // #955 Nordisk blå
   // Namn ur nodens nyckel (live_flow.py), inte ur den svenska etiketten. En bil som heter Sol ska inte bli Solar.
   // Samma ord som i smartbox/i18n. Okänt språk faller tillbaka på svenska. Statusorden översätts som förut.
   const FLOW_NAME = {
