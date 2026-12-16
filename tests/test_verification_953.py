@@ -67,3 +67,33 @@ def test_absence_confirmed_and_grid_rewards_named():
     assert items["bilar"]["title"] == "Bilar: inga"
     assert "SE4" in items["elavtal"]["desc"] and "Tibber styr tesla" in items["elavtal"]["desc"]
     assert items["effektavgift"]["title"] == "Effektavgift: påslagen"
+
+
+def test_korten_visar_konkret_varde_att_bedoma():
+    """Emil 2026-12-16: \"Hur vet jag att det stämmer med ort här?\" - korten ska visa
+    ort/koordinater + prognostemp och givarnamn + värde. Värdena ligger i texten,
+    inte i kvittots fingeravtryck (temperaturen ändras ju hela tiden)."""
+    facts = {"place": "Home Assistants hemzon 57.68, 14.13", "forecast_temp": 6.0,
+             "outdoor_value": 5.0, "indoor_values": {"Matkällare": 19.0, "Tvättstuga": 21.0}}
+    items = {i["id"]: i for i in v.build_items(
+        FULL, {}, indoor_labels=["Matkällare", "Tvättstuga"], facts=facts)}
+    assert "57.68, 14.13" in items["utetemp"]["desc"]
+    assert "säger 6 °C" in items["utetemp"]["desc"]
+    assert "utegivaren visar 5 °C" in items["utetemp"]["desc"]
+    assert "Matkällare 19 °C" in items["innetemp"]["desc"]
+    assert "Tvättstuga 21 °C" in items["innetemp"]["desc"]
+    warmer = {i["id"]: i for i in v.build_items(
+        FULL, {}, indoor_labels=["Matkällare", "Tvättstuga"],
+        facts={**facts, "forecast_temp": 9.0})}
+    assert v.fingerprint(list(items.values())) == v.fingerprint(list(warmer.values()))
+
+
+def test_delbekraftelser_kommas_ihag():
+    """Emil 2026-12-16: valen på verifieringskorten ska överleva att man går ut
+    och in igen - men bara för exakt samma utrustning."""
+    items = v.build_items(FULL, {}, indoor_labels=["Hall"])
+    draft = v.make_draft(items, ["spabad", "sakring", "okand-post"], "owner", 123)
+    assert v.draft_answers(draft, items) == ["spabad", "sakring"]
+    changed = v.build_items({**FULL, "fuse": {"main_fuse_a": 25}}, {}, indoor_labels=["Hall"])
+    assert v.draft_answers(draft, changed) == []
+    assert v.draft_answers(None, items) == []

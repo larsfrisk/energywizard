@@ -975,7 +975,7 @@ async function renderElbil() {
             <span style="width:34px;font-weight:600">${WD[x.day]}</span>
             <label class="switch" style="flex:none"><input type="checkbox" class="sch-en" data-car="${c.id}" data-day="${x.day}" ${x.enabled ? "checked" : ""}><span class="slider"></span></label>
             <input type="text" inputmode="numeric" maxlength="5" placeholder="TT:MM" autocomplete="off" class="sch-t hhmm" data-car="${c.id}" data-day="${x.day}" value="${esc(x.time)}" style="flex:0 0 5.6em;width:5.6em;min-width:0;text-align:center">
-            <input type="number" class="sch-s" data-car="${c.id}" data-day="${x.day}" min="20" max="100" value="${esc(x.soc)}" style="width:64px"> %
+            <input type="number" class="sch-s" data-car="${c.id}" data-day="${x.day}" min="20" max="100" value="${esc(x.soc)}" style="width:88px"> %
           </div>`).join("")}
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
             <button class="icobtn sch-save" data-car="${c.id}">Spara veckan</button>
@@ -987,14 +987,14 @@ async function renderElbil() {
           <div class="seg evgrid" data-car="${c.id}" style="margin-top:6px">
             <button data-g="1">Sol och nät</button><button data-g="0">Bara sol</button></div>
           <div class="numfield" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
-            <span style="white-space:nowrap"><span>Ladda aldrig över</span> <input type="number" class="evmax" data-car="${c.id}" min="0" max="20" step="0.05" placeholder="–" style="width:80px"> <span>kr/kWh</span></span></div>
+            <span style="white-space:nowrap"><span>Ladda aldrig över</span> <input type="number" class="evmax" data-car="${c.id}" min="0" max="20" step="0.05" placeholder="–" style="width:88px"> <span>kr/kWh</span></span></div>
           <div class="numfield" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
-            <span style="white-space:nowrap"><span>Mål utan klar-tid</span> <input type="number" class="evopen" data-car="${c.id}" min="20" max="100" step="5" placeholder="–" style="width:70px"> %</span>
+            <span style="white-space:nowrap"><span>Mål utan klar-tid</span> <input type="number" class="evopen" data-car="${c.id}" min="20" max="100" step="5" placeholder="–" style="width:88px"> %</span>
             <span style="white-space:nowrap"><span>vänta högst</span> <input type="number" class="evwait" data-car="${c.id}" min="6" max="72" step="1" style="width:64px"> <span>timmar</span></span></div>
           <div class="numfield" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
-            <span style="white-space:nowrap"><span>Solmål</span> <input type="number" class="evsolsoc" data-car="${c.id}" min="20" max="100" step="5" placeholder="–" style="width:70px"> %</span>
+            <span style="white-space:nowrap"><span>Solmål</span> <input type="number" class="evsolsoc" data-car="${c.id}" min="20" max="100" step="5" placeholder="–" style="width:88px"> %</span>
             <span style="white-space:nowrap"><span>start vid överskott</span> <input type="number" class="evsolkw" data-car="${c.id}" min="1.4" max="11" step="0.1" placeholder="1,4" style="width:70px"> kW</span>
-            <span style="white-space:nowrap"><span>balanspunkt</span> <input type="number" class="evsolbal" data-car="${c.id}" min="-2000" max="2000" step="50" style="width:80px"> W</span></div>
+            <span style="white-space:nowrap"><span>balanspunkt</span> <input type="number" class="evsolbal" data-car="${c.id}" min="-2000" max="2000" step="50" style="width:96px"> W</span></div>
           <div class="numfield" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
             <span style="white-space:nowrap"><span>Morgongolv kl 06</span> <input type="number" class="evfloor" data-car="${c.id}" min="0" max="50" step="5" style="width:64px"> %</span>
             <button class="icobtn evrule-save" data-car="${c.id}">Spara</button></div>
@@ -1884,7 +1884,7 @@ async function renderSpabad() {
         <h2>🌡️ Temperaturer</h2>
         <div class="note">Som värmepumpens: vad motorn håller badet på i de olika lägena.</div>
         <div class="numfield" style="margin-top:10px;flex-wrap:wrap;gap:10px">
-          <label>Normal <input type="number" id="spanormal" step="0.5" min="20" max="40" value="${esc(d.normal_temp ?? "")}"> °C</label>
+          <label>Normal <input type="number" id="spanormal" step="0.5" min="10" max="40" value="${esc(d.normal_temp ?? "")}"> °C</label>
           <label>Max (minuspris/sol) <input type="number" id="spamax" step="0.5" min="30" max="40" value="${esc(d.max_temp ?? "")}"> °C</label>
           <label>Eco-golv <input type="number" id="spalow" step="0.5" min="10" max="30" value="${esc(d.low_temp ?? "")}"> °C</label>
         </div>

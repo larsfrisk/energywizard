@@ -1,4 +1,5 @@
 """Skuggläge (shadow.py): ingenting skickas till prylarna, allt loggas, läsning och egna sensorer fungerar."""
+import os
 from unittest.mock import patch
 
 import pytest
@@ -61,3 +62,30 @@ def test_thermia_och_heishamon_skriver_inte(monkeypatch):
             raise AssertionError("inget anrop i skuggläget")
     assert HeishaMonHeatPumpDriver("hm", session=Http())._command("SetHeatpump", 0)
     assert ("Thermia (Husdata) register", "13 = 600") in logged and ("HeishaMon", "SetHeatpump=0") in logged
+
+
+def test_skuggblockerat_svar_markeras_sa_loggen_inte_ljuger(monkeypatch):
+    """Easee-anrop i skuggläge ska logga 'skickades INTE', inte 'skickade' (odlan 2026-12-16)."""
+    monkeypatch.setenv("SHADOW_MODE", "1")
+    assert shadow.FakeResponse().shadow_blocked is True
+    src = open(os.path.join(os.path.dirname(__file__), "..", "smartbox", "drivers", "ha_easee.py"),
+               encoding="utf-8").read()
+    assert "shadow_blocked" in src and "skickades INTE" in src
+
+
+def test_manuellt_laddkommando_gar_igenom_skugglaget():
+    """Ägarens egna start/stopp i appen ska gå igenom trots skuggläge; automatiken spärras."""
+    src = open(os.path.join(os.path.dirname(__file__), "..", "ewapp", "app.py"), encoding="utf-8").read()
+    assert src.count("_shadow.bypass()") >= 2
+
+
+def test_spa_normaltemp_kan_sattas_till_10():
+    """Anton vill hålla badet på 10 °C nu — normalmålet får inte ha golv 20."""
+    src = open(os.path.join(os.path.dirname(__file__), "..", "ewapp", "app.py"), encoding="utf-8").read()
+    assert '"spa_normal_temp": ("float", 10.0, 40.0, 0.5)' in src
+
+
+def test_komfortgranser_oppnar_formular():
+    src = open(os.path.join(os.path.dirname(__file__), "..", "webdashboard", "static",
+                            "verification.js"), encoding="utf-8").read()
+    assert "comfort-save" in src and "vcomfortmin" in src

@@ -963,7 +963,7 @@ def _verification_state():
     except Exception:
         gr = None
     items = verification.build_items(cfg, ew_settings.load(), indoor_labels=labels,
-                                     grid_rewards=gr)
+                                     grid_rewards=gr, facts=verification.collect_facts(cfg))
     saved = ew_settings.get("sharp_verification")
     return items, saved, verification.receipt_valid(saved, items)
 
@@ -975,9 +975,26 @@ async def verification_get():
     import shadow
     items, saved, valid = _verification_state()
     return {"ok": True, "items": items, "active": shadow.active(),
+            "draft_answers": verification.draft_answers(
+                ew_settings.get("sharp_verification_draft"), items),
             "forced_by_env": os.environ.get("SHADOW_MODE", "").lower() in ("1", "true", "ja", "yes"),
             "verified": valid, "receipt": saved if isinstance(saved, dict) else None,
             "fuse_guard_always_on": True}
+
+
+@app.post("/api/verification/draft")
+async def verification_draft(request: Request):
+    """Spara delbekräftelser server-side så de överlever omladdning/omstart och
+    att man går ut och in i verifieringen igen (Emil 2026-12-16)."""
+    role, user = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren kan bekräfta verifieringen"}, status_code=403)
+    import verification
+    body = await request.json() or {}
+    items, _saved, _valid = _verification_state()
+    draft = verification.make_draft(items, body.get("answers") or [], user, int(time.time()))
+    ew_settings.update(sharp_verification_draft=draft)
+    return {"ok": True, "draft_answers": draft["answers"]}
 
 
 @app.post("/api/verification/activate")
@@ -997,7 +1014,8 @@ async def verification_activate(request: Request):
     if err:
         return JSONResponse({"error": err}, status_code=409)
     rec = verification.receipt(items, user, int(time.time()))
-    ew_settings.update(sharp_verification=rec, shadow_mode=None)
+    ew_settings.update(sharp_verification=rec, shadow_mode=None,
+                       sharp_verification_draft=None)
     def _report_live():
         try:
             import telemetry

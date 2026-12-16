@@ -156,7 +156,8 @@ def test_main_använder_modulen():
 
 def test_växelventilen_loggas():
     root = os.path.join(os.path.dirname(__file__), "..", "smartbox")
-    assert '"hotwater_valve":       reg[30]' in open(os.path.join(root, "drivers", "thermia_pump.py"), encoding="utf-8").read()
+    # Växelventilen läses via namnlösta registerkartan (G3 reg 30, Atria reg 32; drivers 0.3.7)
+    assert '"hotwater_valve":       raw("hotwater_valve")' in open(os.path.join(root, "drivers", "thermia_pump.py"), encoding="utf-8").read()
     lg = open(os.path.join(root, "logger.py"), encoding="utf-8").read()
     # Kolumnen migreras in via _SENSOR_LOG_COLUMNS (#868: DDL bara för saknade kolumner)
     import logger

@@ -460,10 +460,11 @@ _FIELDS = {
 }
 # Fält som måste hittas i listan för att kartan ska litas på (läsning + skrivning). Saknas något är det en annan
 # styrenhet (t.ex. IVT/Bosch Rego 600) och motorn ska varna i stället för att gissa.
-_ESSENTIAL_FIELDS = ("forward_temp", "outdoor_temp", "water_temp_top", "calc_forward_temp",
+_ESSENTIAL_FIELDS = ("forward_temp", "brine_in_temp", "outdoor_temp", "water_temp_top", "calc_forward_temp",
                      "water_setpoint", "operating_mode", "room_temp_setpoint",
                      "compressor_running", "hotwater_valve", "alarm_active", "compressor_runtime_h")
 _map_cache = {}   # ip -> {fält: index} vald efter gatewayens lista
+_page_cache = {}  # ip -> senast lästa startsida (så verifieringen inte hämtar den igen)
 
 
 def _norm_name(name: str) -> str:
@@ -491,7 +492,9 @@ def resolve_register_map(page: dict) -> dict:
                 break
     if any(f not in out for f in _ESSENTIAL_FIELDS):
         return {}
-    return out
+    # Fält som saknas i listan (t.ex. brine på en luft/vatten utan den givaren) får G3-indexet
+    # som reserv så läsningen aldrig kraschar; check_register_map rapporterar dem som avvikelse.
+    return {field: out.get(field, g3) for field, (_k, _w, g3) in _FIELDS.items()}
 
 
 def _register_map(ip: str | None = None) -> dict:
@@ -500,9 +503,11 @@ def _register_map(ip: str | None = None) -> dict:
     if not PUMP_IPS:
         return {}
     ip = ip or PUMP_IPS[min(_active_ip_index, len(PUMP_IPS) - 1)]
-    if ip in _map_cache:
+    if ip in _map_cache and ip in _map_checked:
         return _map_cache[ip]
     page = fetch_home_page(ip)
+    if page:
+        _page_cache[ip] = page
     resolved = resolve_register_map(page) if page else {}
     if resolved:
         _map_cache[ip] = resolved
@@ -521,11 +526,11 @@ def check_register_map(page: dict) -> list:
     regs = (page or {}).get("registers") or {}
     if not regs:
         return ["kunde inte läsa registerlistan på H66:ans startsida"]
-    if resolve_register_map(page):
-        return []
-    names = {_norm_name(r.get("name")) for r in regs.values()}
-    return [f"register för '{_FIELDS[f][1]}' saknas i gatewayens lista"
-            for f in _ESSENTIAL_FIELDS if not any(n.startswith(_FIELDS[f][1]) for n in names)]
+    names = [_norm_name(r.get("name")) for r in regs.values() if r.get("kind")]
+    missing = [f for f, (kind, want, _g) in _FIELDS.items()
+               if not any(want in _norm_name(r.get("name")) for r in regs.values() if r.get("kind") == kind)]
+    return [f"register {_FIELDS[f][2]}: motorn förväntar '{_FIELDS[f][1]}', gatewayen saknar det"
+            for f in missing]
 
 
 def fetch_home_page(ip: str, timeout: float = 3.0) -> dict | None:
@@ -563,19 +568,21 @@ def _verify_register_map_once(ip: str) -> None:
     if ip in _map_checked:
         return
     _map_checked.add(ip)
-    page = fetch_home_page(ip)
+    page = _page_cache.get(ip) or fetch_home_page(ip)
     if not page:
         _map_checked.discard(ip)           # försök igen nästa gång
         return
     bad = check_register_map(page)
     ctrl = page.get("controller") or "okänd"
+    if resolve_register_map(page):
+        _map_cache[ip] = resolve_register_map(page)
     if not bad:
         resolved = resolve_register_map(page)
         _map_cache[ip] = resolved
         shifted = [f for f, idx in resolved.items() if idx != _FIELDS[f][2]]
         variant = (f"förskjuten variant vald efter gatewayens lista ({len(shifted)} register flyttade, "
                    f"t.ex. {shifted[0]} på {resolved[shifted[0]]})" if shifted else "Diplomat Optimum G3")
-        print(f"✅ Husdata: registerkarta {variant} (styrenhet: {ctrl}, firmware {page.get('firmware')}).")
+        print(f"✅ Husdata: registerkartan stämmer ({variant}, styrenhet: {ctrl}, firmware {page.get('firmware')}).")
     else:
         print(f"⚠️ Husdata: styrenhet '{ctrl}' har en annan registerkarta än Thermia Diplomat som motorn förutsätter - "
               f"värdena kan vara fel. {'; '.join(bad[:4])}")
