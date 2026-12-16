@@ -71,7 +71,7 @@ def test_live_planning_uses_credit_only_when_explicitly_enabled(monkeypatch):
     monkeypatch.setattr(ha_solar_forecast, "power_at", lambda *args: 0)
     monkeypatch.setattr(battery_plan, "_charge_samples", lambda *args: [])
     monkeypatch.setattr(nordpool, "full_buy_cost", lambda price, at: price)
-    monkeypatch.setattr(nordpool, "full_sell_income", lambda price: price)
+    monkeypatch.setattr(nordpool, "full_sell_income", lambda price, t=None: price)
     monkeypatch.setattr(plan_snapshot, "capture", lambda *args, **kwargs: None)
     quote = MagicMock(return_value=(START, NOW, 1.024, 1000, 1))
     monkeypatch.setattr(battery_support, "estimated_quote", quote)

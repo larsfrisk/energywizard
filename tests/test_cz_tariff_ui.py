@@ -14,7 +14,7 @@ def test_contract_errors_and_currency_labels_translate():
 const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
 async function check(lang) {
  const dict=JSON.parse(fs.readFileSync('smartbox/i18n/'+lang+'.json','utf8'));
- const el={style:{setProperty(){}},classList:{add(){},remove(){}},setAttribute(){},addEventListener(){}};
+ const el={style:{setProperty(){}},classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){},addEventListener(){}};
  const ctx=vm.createContext({console,document:{readyState:'loading',currentScript:null,documentElement:el,addEventListener(){},getElementById:()=>el,querySelector:()=>el},
  localStorage:{getItem:()=>lang},navigator:{},location:{search:''},URLSearchParams,history:{replaceState(){}},
  innerWidth:400,innerHeight:800,matchMedia:()=>({matches:true}),setTimeout(){},clearTimeout(){},setInterval(){},

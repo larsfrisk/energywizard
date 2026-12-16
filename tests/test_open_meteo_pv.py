@@ -132,7 +132,7 @@ def test_real_candidate_uses_pv_periods_keeps_gaps_and_rejects_active_override(d
     monkeypatch.setattr(weather,'get_weather_at',lambda *args:(0,0,0,0))
     monkeypatch.setattr(weather,'get_smart_solar_w',lambda *args,**kwargs:500)
     monkeypatch.setattr(nordpool,'full_buy_cost',lambda price,*args:price)
-    monkeypatch.setattr(nordpool,'full_sell_income',lambda price:0)
+    monkeypatch.setattr(nordpool,'full_sell_income',lambda price,t=None:0)
     monkeypatch.setattr(nordpool,'cost_settings',lambda:{'currency':'SEK'})
     monkeypatch.setattr(nordpool,'prices_include_vat',lambda:False)
     snapshots=[]

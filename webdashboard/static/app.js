@@ -2144,7 +2144,7 @@ async function mrCardHtml() {
       <div class="note" style="margin:6px 0">${mailNote} Använd din egen mailtjänst; lösenordet sparas lokalt och visas aldrig igen.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <input id="mrsmtphost" placeholder="smtp.exempel.se" value="${esc(mail.host || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
-        <input id="mrsmtpport" type="number" placeholder="587" value="${mail.port || 587}" style="width:80px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtpport" type="number" placeholder="587" value="${esc(mail.port || 587)}" style="width:80px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
         <input id="mrsmtpuser" placeholder="användare" value="${esc(mail.user || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
         <input id="mrsmtppass" type="password" placeholder="${mail.has_password ? "lösenord sparat" : "lösenord"}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
         <input id="mrsmtpfrom" placeholder="från@epost.se" value="${esc(mail.from || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">

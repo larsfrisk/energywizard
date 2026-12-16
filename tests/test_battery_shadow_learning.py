@@ -125,7 +125,7 @@ def test_learning_outcome_is_bound_into_real_comparison_snapshot(db, monkeypatch
     monkeypatch.setattr(weather, "get_weather_at", lambda *args: (0,0,0,0))
     monkeypatch.setattr(weather, "get_smart_solar_w", lambda *args, **kwargs: 0)
     monkeypatch.setattr(nordpool, "full_buy_cost", lambda price, *args: price)
-    monkeypatch.setattr(nordpool, "full_sell_income", lambda price: 0)
+    monkeypatch.setattr(nordpool, "full_sell_income", lambda price, t=None: 0)
     captured = []
     def capture(*args, **kwargs):
         snap = plan_snapshot.build(*args, **kwargs)
