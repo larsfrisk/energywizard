@@ -72,6 +72,15 @@ def normalize(raw) -> dict:
         raise MeterError("Fasmätning kräver minst två faser")
     main = raw.get("main") if isinstance(raw.get("main"), dict) else {}
     main_entities = _entities(main.get("entities") or main.get("entity"), limit=1)
+    # #974: samma mätare som husets huvudmätare OCH värmepumpens elmätare är
+    # nästan alltid felvalet från installationen (Pulse vald på båda ställena)
+    # - då tror EnergyWizard att hela huset är pumpen. Stoppa, spara aldrig tyst.
+    if set(pump_entities) & set(main_entities):
+        raise MeterError(
+            "Stopp: samma mätare är vald för både husets huvudmätare och "
+            "värmepumpens elmätare. Huvudmätaren mäter hela huset - lämna "
+            "värmepumpens elmätare tom om pumpen saknar en egen mätare, "
+            "då märks pumpens effekt som uppskattad i stället.")
     others = []
     for o in raw.get("others") or []:
         if not isinstance(o, dict):

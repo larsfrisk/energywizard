@@ -87,7 +87,7 @@ def _load_cars():
         cars[cid] = {
             "name": ev.get("name") or cid.capitalize(), "charger": getattr(drivers.get(cid), "id", "") or "",
             "status": ce.get("status"), "power": ce.get("power_kw") or ce.get("power"), "online": ce.get("online"),
-            "soc": e.get("soc"), "tracker": e.get("tracker"), "cap_kwh": float(ev.get("battery_kwh") or 60),
+            "soc": e.get("soc"), "tracker": e.get("tracker"), "plugged_in": ev.get("plugged_in") or e.get("plugged_in"), "cap_kwh": float(ev.get("battery_kwh") or 60),
             "phases": 1 if specs.get(cid, {}).get("phases") == "1" else 3, "fixed_phases": specs.get(cid, {}).get("phases") == "1",
             "max_a": int(ch["max_a"]) if ch.get("max_a") else None,      # installationens maxström (#182), annars inlärd/16
             "arrival": e.get("arrival_time"), "dist": e.get("distance_to_arrival"), "destination": e.get("destination_tracker"),
@@ -766,10 +766,14 @@ def car_state(key: str, st: dict, ov: dict) -> dict:
     c = CARS[key]
     status = (val(st, c["status"]) or "unknown").lower()
     plugged = status not in ("disconnected", "offline", "unknown")
+    if (val(st, c.get("plugged_in")) or "").lower() == "on":
+        plugged = True
     tracker = (val(st, c["tracker"]) or "unknown").lower()
-    home = tracker == "home"
     p = num(st, c["power"]) or 0.0
     power_kw = p / 1000.0 if p > 100 else p
+    # Inkopplad i hemmaladdboxen (eller laddande) = hemma, även utan GPS-tracker
+    # (Kia Optima på odlan 2026-12-16: appen sa "Inte hemma" under laddning).
+    home = tracker == "home" or plugged or power_kw > 0.3
     soc = num(st, c["soc"])
     # En sovande bil eller en HA-omstart ger "unknown": visa då senast kända värden i stället för "–" och "borta" (högst 48 h gamla).
     _car_mem_load()
@@ -1036,9 +1040,13 @@ def car_command(car: str, kind: str, body: dict | None = None) -> dict | None:
             until = f" till {target} %, sedan tar planen över" if target else ""
             return {"ok": True, "msg": "Laddboxen kan bara slås på/av och drar då full ström – motorn startar "
                                        "laddningen när hela strömmen ryms inom säkringen" + until}
-        ok = drv.set_limit_a(amps) if drv else False
-        if drv and status in ("awaiting_start", "paused", "off", "ready_to_charge", "completed"):
-            drv.turn_on()
+        # Manuellt kommando från användaren går igenom även i skuggläge (Emil 2026-12-16):
+        # skuggläget spärrar automatisk styrning, inte ägarens egna tryck.
+        import shadow as _shadow
+        with _shadow.bypass():
+            ok = drv.set_limit_a(amps) if drv else False
+            if drv and status in ("awaiting_start", "paused", "off", "ready_to_charge", "completed"):
+                drv.turn_on()
         until = f" till {target} %, sedan tar planen över" if target else ""
         return {"ok": bool(ok), "msg": (f"Startar laddning, {amps} A" + (f" ({phases}-fas)" if phases else "") + until + " – det kan ta en halv minut innan bilen börjar") if ok else "Laddaren svarade inte – försök igen"}
     if kind in ("stop", "auto"):
@@ -1051,8 +1059,10 @@ def car_command(car: str, kind: str, body: dict | None = None) -> dict | None:
         set_override(f"{car}_hold_until", str(int(time.time() + 24 * 3600)))   # #877: pausen går ut efter 24 h
         drv = CHARGER_DRV.get(car)
         if drv:
-            drv.set_limit_a(0)
-            drv.turn_off()
+            import shadow as _shadow
+            with _shadow.bypass():   # manuellt stopp går igenom även i skuggläge
+                drv.set_limit_a(0)
+                drv.turn_off()
         return {"ok": True, "msg": "Laddning stoppad (paus i 24 h, sedan tar planen över – välj Auto för att släppa tidigare)"}
     if kind == "auto":
         set_override(f"{car}_hold", "off")
@@ -1191,7 +1201,7 @@ async def car_access(car: str, request: Request):
 # -- Hus: värme, varmvatten, spabad, effekt ----------------------------------------------------------------
 SETTING_RULES = {  # kolumn: (typ, min, max, steg)
     "peak_shaving_enabled": ("bool",), "power_limit_kw": ("float", 3.0, 25.0, 0.5), "fuse_size_a": ("float", 16.0, 63.0, 1.0),
-    "temp_cheap": ("float", 17.0, 25.0, 0.5), "temp_expensive": ("float", 15.0, 24.0, 0.5), "spa_normal_temp": ("float", 20.0, 40.0, 0.5), "spa_max_temp": ("float", 30.0, 40.0, 0.5), "spa_low_temp": ("float", 10.0, 30.0, 0.5),
+    "temp_cheap": ("float", 17.0, 25.0, 0.5), "temp_expensive": ("float", 15.0, 24.0, 0.5), "spa_normal_temp": ("float", 10.0, 40.0, 0.5), "spa_max_temp": ("float", 30.0, 40.0, 0.5), "spa_low_temp": ("float", 10.0, 30.0, 0.5),
     # Komfortbandet (#884): golvet tvingar värme oavsett pris, taket slår på överhettningsskyddet.
     # Gränserna hålls i synk med smartbox/settings.py INDOOR_MIN/MAX_RANGE.
     "indoor_min": ("float", 15.0, 23.0, 0.5), "indoor_max": ("float", 19.0, 27.0, 0.5),

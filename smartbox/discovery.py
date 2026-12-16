@@ -50,7 +50,7 @@ FORECAST_SERVICES = re.compile(r"forecast\.?solar|solcast|open.?meteo|met\.no|we
 # ensam räcker inte: telefoner och plattor med HA-appen, hundhalsband och gräsklippare har också en.
 CAR_EVIDENCE = re.compile(r"range|räckvidd|odometer|mätarställning|plugged|plug\b|laddkabel|laddlucka|charge ?port|"
                           r"charge ?limit|charging ?(rate|power|current)|laddgräns|laddström|tire|däck|fuel|bränsle", re.I)
-SOLAR = re.compile(r"solar|sol(el|ar)?\b|pv\b|photovolt|inverter|växelriktare|produktion|production|yield", re.I)
+SOLAR = re.compile(r"solar|solcell\w*|solpanel\w*|sol(el|ar)?\b|pv\b|photovolt|inverter|växelriktare|produktion|production|yield", re.I)
 INVERTER_MAKERS = re.compile(r"solaredge|huawei|fronius|sma\b|growatt|enphase|goodwe|solis|sungrow|deye|victron|ferroamp|solax|kostal|apsystems", re.I)
 HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|ivt|ctc|bosch|daikin|mitsubishi|panasonic|vaillant|viessmann|heat ?pump|värmepump|bergvärme|luft.?vatten|ecoforest|qvantum|nordic", re.I)
 SPA = re.compile(r"balboa|gecko|spa\b|spabad|jacuzzi|hot ?tub|bubbelpool|lay-?z|intex|softub|arctic spa|bwa", re.I)
@@ -98,6 +98,7 @@ _TEMPLATE = """{% set ns = namespace(out=[]) %}
       "m": device_attr(d, 'manufacturer') if d else none,
       "mo": device_attr(d, 'model') if d else none,
       "dc": s.attributes.device_class | default(none),
+      "sc": s.attributes.state_class | default(none),
       "u": s.attributes.unit_of_measurement | default(none),
       "st": s.state,
       "options": s.attributes.options | default(none) if s.entity_id.startswith('select.') else none,
@@ -362,7 +363,7 @@ def _find(ents, domain, rx):
 # Use measurement names, not the device's shared "inverter" label: hybrid
 # inverters expose grid, battery and load sensors on the very same device.
 _NOT_PV = re.compile(r"\b(grid|import|export|feed|battery|batteri|storage|charge|charging|discharge|discharging|load|consumption|reactive|apparent)\b", re.I)
-_PV_INPUT = re.compile(r"\b(pv|solar|sol|solel|photovolt\w*|mppt|dc|string)\b", re.I)
+_PV_INPUT = re.compile(r"\b(pv|solar|solcell\w*|solpanel\w*|sol|solel|photovolt\w*|mppt|dc|string)\b", re.I)
 _PV_TOTAL = re.compile(r"\b(total|combined|sum)\b", re.I)
 
 
@@ -951,6 +952,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                  and not _NOT_PV.search(_measurement_name(e))
                  and (_has(e.get("n"), SOLAR) or _PV_INPUT.search(_measurement_name(e))
                       or _has(_candidate(e), INVERTER_MAKERS))]
+    # En egen summasensor (sensor.solceller_total_effekt på odlan) plus varje
+    # växelriktares total dubbelräknar om förslaget sparas — summasensorn ensam räcker.
+    _sum_sensors = [e for e in power_sol if re.search(r"solceller.*(total|summa)|total.*solceller", e.get("e") or "", re.I)]
+    if _sum_sensors and len(power_sol) > len(_sum_sensors):
+        power_sol = _sum_sensors[:1]
     solar_e = max(power_sol, key=_solar_rank, default=None)
     solar = None
     if solar_e:
@@ -1447,7 +1453,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                                f"({', '.join(battery['banks'])}). Fyll i varje banks storlek (bank_kwh) så vägs laddnivån rätt.").strip()
 
     # Alla effektsensorer, för fritt val av elmätare (issue #86: en IAMMETER för hela huset hittas inte som "nätmätare")
-    power_sensors = sorted(({"entity": e["e"], "name": e.get("n") or e["e"], "unit": e.get("u"), "state": e.get("st")}
+    power_sensors = sorted(({"entity": e["e"], "name": e.get("n") or e["e"], "unit": e.get("u"), "state": e.get("st"), "state_class": e.get("sc")}
                             for e in entities if e["e"].startswith("sensor.") and (e.get("dc") == "power" or e.get("u") in ("W", "kW"))),
                            key=lambda x: x["name"].lower())
     hint = ftw_control_suggestion(battery, solar)

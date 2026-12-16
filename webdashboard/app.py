@@ -963,7 +963,7 @@ def _verification_state():
     except Exception:
         gr = None
     items = verification.build_items(cfg, ew_settings.load(), indoor_labels=labels,
-                                     grid_rewards=gr)
+                                     grid_rewards=gr, facts=verification.collect_facts(cfg))
     saved = ew_settings.get("sharp_verification")
     return items, saved, verification.receipt_valid(saved, items)
 
@@ -973,11 +973,29 @@ async def verification_get():
     """Verifiering A (#953): poster, läge och sparat kvitto. Säkringsskyddet
     är alltid på — det ingår som egen post och väntar aldrig på verifieringen."""
     import shadow
+    import verification
     items, saved, valid = _verification_state()
     return {"ok": True, "items": items, "active": shadow.active(),
+            "draft_answers": verification.draft_answers(
+                ew_settings.get("sharp_verification_draft"), items),
             "forced_by_env": os.environ.get("SHADOW_MODE", "").lower() in ("1", "true", "ja", "yes"),
             "verified": valid, "receipt": saved if isinstance(saved, dict) else None,
             "fuse_guard_always_on": True}
+
+
+@app.post("/api/verification/draft")
+async def verification_draft(request: Request):
+    """Spara delbekräftelser server-side så de överlever omladdning/omstart och
+    att man går ut och in i verifieringen igen (Emil 2026-12-16)."""
+    role, user = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren kan bekräfta verifieringen"}, status_code=403)
+    import verification
+    body = await request.json() or {}
+    items, _saved, _valid = _verification_state()
+    draft = verification.make_draft(items, body.get("answers") or [], user, int(time.time()))
+    ew_settings.update(sharp_verification_draft=draft)
+    return {"ok": True, "draft_answers": draft["answers"]}
 
 
 @app.post("/api/verification/activate")
@@ -997,7 +1015,8 @@ async def verification_activate(request: Request):
     if err:
         return JSONResponse({"error": err}, status_code=409)
     rec = verification.receipt(items, user, int(time.time()))
-    ew_settings.update(sharp_verification=rec, shadow_mode=None)
+    ew_settings.update(sharp_verification=rec, shadow_mode=None,
+                       sharp_verification_draft=None)
     def _report_live():
         try:
             import telemetry
@@ -2406,6 +2425,17 @@ async def api_solar():
         pv_today = c.execute(text(local_sql("SELECT sum(pv_power_w) / 60000.0 FROM sensor_log WHERE pv_power_w > 0 AND "
                                   "timestamp >= date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__"))).scalar()
     auto = str(ov.get("solar_auto_export", "true")).lower() != "false"
+    # #982/#984: exportgräns visas bara aktiv när växelriktaren faktiskt kan
+    # styras (export_limit-entitet eller drivrutin med styrning). Growatt via
+    # moln (generic_number, bara läsning) kan det inte.
+    try:
+        _solar_cfg = house_config.load_house_config(HOUSE_CONFIG_FILE).get("solar") or {}
+    except Exception:
+        _solar_cfg = {}
+    _solar_ents = _solar_cfg.get("entities") if isinstance(_solar_cfg.get("entities"), dict) else _solar_cfg
+    can_limit = bool(_solar_cfg.get("enabled")) and (
+        bool((_solar_ents or {}).get("export_limit_pct") or (_solar_ents or {}).get("export_limit_w"))
+        or _solar_cfg.get("driver") in ("solaredge", "huawei", "sungrow", "ferroamp", "fronius"))
     price_now = _n(row.get("price"))
     return {"ok": True, "pv_power_w": _n(row.get("pv_power_w")),
             "solar_today_kwh": _n(row.get("solar_today_kwh")) if row.get("solar_today_kwh") is not None else _n(pv_today),
@@ -2416,7 +2446,8 @@ async def api_solar():
             "battery_power_w": _n(row.get("battery_power_w")), "net_power_w": _n(row.get("net_power")),
             "price": _n(row.get("price")), "price_24h": price_24h,
             "auto_export": auto, "ai_limit": auto and price_now is not None and price_now < 0,
-            "notify": ov.get("notify_solar_limit", "true") == "true"}
+            "notify": ov.get("notify_solar_limit", "true") == "true",
+            "can_limit_export": can_limit}
 
 
 @app.get("/api/economy")
@@ -2790,7 +2821,8 @@ async def sign_settings_get(request: Request):
         hc = {}
     bat, pm = (hc.get("battery") or {}), (hc.get("power_meter") or {})
     pm_e = pm.get("entities") if isinstance(pm.get("entities"), dict) else pm
-    return {"ok": True, "has_battery": bool(bat.get("enabled")),
+    return {"ok": True, "has_battery": bool(bat.get("enabled")) and bool(
+                bat.get("driver") or bat.get("capacity_kwh") or bat.get("entities") or bat.get("host") or bat.get("control")),
             "battery": bool(ew_settings.get("battery_power_invert", False)), "battery_locked": "power_invert" in bat,
             "grid": bool(ew_settings.get("grid_power_invert", False)), "grid_locked": "power_w_invert" in (pm_e or {})}
 
@@ -3560,11 +3592,18 @@ async def api_meter_editor_entities(request: Request):
         return bad
     ents = await asyncio.to_thread(discovery.read_all_entities)
     out = [{"entity": e["e"], "name": e.get("n") or e["e"], "area": e.get("a"),
-            "state": e.get("st"), "unit": e.get("u")}
+            "state": e.get("st"), "unit": e.get("u"), "state_class": e.get("sc")}
            for e in ents if str(e.get("e", "")).startswith("sensor.")
            and (e.get("dc") == "power" or e.get("u") in ("W", "kW"))]
-    out.sort(key=lambda e: e["name"].lower())
-    return {"ok": True, "entities": out}
+    # #974 variant A: förslaget räknas ut här (momentan effekt = huvudmätare,
+    # Max/Min/Genomsnittlig/Produktion = fel val) så webben kan förvälja det
+    # och stoppa fel val med varning i stället för att användaren gissar.
+    import meter_choice
+    out = meter_choice.annotate(out)
+    rec = meter_choice.recommend_main(out)
+    return {"ok": True, "entities": out,
+            "recommended_main": rec["entity"] if rec else None,
+            "recommended_reason": rec["reason"] if rec else ""}
 
 
 @app.post("/api/meter-editor")
@@ -4030,7 +4069,7 @@ def _build_house_config_yaml(sel: dict) -> str:
                 if _v and _eid_ok(_v) and (_k != "current_temp" or _v.startswith("sensor.")):
                     lines.append(f"    {_k}: {_v}")
         elif spa.get("current_temp_entity"):
-            lines.append(f"    current_temp: {spa['current_temp_entity']}")
+            lines.append(f"    climate: {spa['current_temp_entity']}")
         if spa.get("power_entity") and not str(spa["power_entity"]).split(".", 1)[-1].startswith(("smartbox_", "energywizard_")):
             lines.append(f"    power_w: {spa['power_entity']}")
     else:

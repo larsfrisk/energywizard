@@ -64,9 +64,52 @@ def _item(id_, group, title, desc, *, warn=False, warn_note="", yes="Stämmer",
     }
 
 
-def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None) -> list:
+def _fmt_values(values) -> str:
+    out = []
+    for label, value in (values or {}).items():
+        try:
+            out.append(f"{label} {float(value):.0f} °C")
+        except (TypeError, ValueError):
+            out.append(str(label))
+    return ", ".join(out)
+
+
+def collect_facts(cfg=None) -> dict:
+    """Konkreta värden till verifieringskorten (Emil 2026-12-16: "Hur vet jag att det
+    stämmer med ort här?") - ort/koordinater + prognostemp och givarnamn + värde, så
+    Stämmer/Fel går att bedöma. Bara i korttexten, aldrig i kvittots fingeravtryck."""
+    facts = {}
+    try:
+        import weather
+        lat, lon = weather.refresh_location()
+        src = {"inställning": "inställd position", "zone.home": "Home Assistants hemzon",
+               "reserv": "reservläge - ingen position hittad"}.get(weather.LOCATION_SOURCE, weather.LOCATION_SOURCE)
+        facts["place"] = f"{src} {lat:.2f}, {lon:.2f}"
+        facts["forecast_temp"] = weather.get_current_weather()[3]
+    except Exception:
+        pass
+    try:
+        import homeassistant
+        values = {}
+        for sensor in homeassistant.indoor_sensors():
+            if sensor.get("entity"):
+                value = homeassistant._get_numeric_state(sensor["entity"])
+                if value is not None:
+                    values[sensor.get("label") or sensor["entity"]] = value
+        if values:
+            facts["indoor_values"] = values
+        outdoor = _d(_d(cfg).get("heat_pump")).get("entities", {}).get("outdoor_temp") \
+            if isinstance(_d(_d(cfg).get("heat_pump")).get("entities"), dict) else None
+        if outdoor:
+            facts["outdoor_value"] = homeassistant._get_numeric_state(outdoor)
+    except Exception:
+        pass
+    return facts
+
+
+def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None, facts=None) -> list:
     """De 14 posterna för det här huset, i förslagets ordning."""
-    cfg, settings = _d(cfg), _d(settings)
+    cfg, settings, facts = _d(cfg), _d(settings), _d(facts)
     items = []
 
     # ---- Mäter ----
@@ -103,6 +146,7 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None) -> li
     if labels:
         items.append(_item(
             "innetemp", "Mäter", f"Innetempgivare: {', '.join(labels)}",
+            (f"Visar just nu: {_fmt_values(facts.get('indoor_values'))}. " if facts.get("indoor_values") else "") +
             "Mäter temperaturen inne, så värmen aldrig sänks för mycket. Givaren ska "
             "sitta i ett rum ni vistas i — inte i solsken eller bredvid kaminen.",
             confirmed=f"Innetempgivare: {', '.join(labels)}",
@@ -121,12 +165,15 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None) -> li
 
     has_outdoor = bool(hp_entities.get("outdoor_temp") or _d(settings.get("sensors")).get("outdoor"))
     has_pos = bool(settings.get("home_latitude") and settings.get("home_longitude"))
+    place = facts.get("place") or ("position inställd" if has_pos else "orten hämtas från Home Assistant")
+    concrete = f"Prognosen gäller {place}"
+    if facts.get("forecast_temp") is not None:
+        concrete += f" och säger {float(facts['forecast_temp']):.0f} °C just nu"
+    if facts.get("outdoor_value") is not None:
+        concrete += f"; utegivaren visar {float(facts['outdoor_value']):.0f} °C"
     items.append(_item(
         "utetemp", "Mäter", "Utetemperatur & väderprognos",
-        ("Pumpens utegivare och prognos för er ort. " if has_outdoor else
-         "Väderprognos för er ort" + (" (position inställd). " if has_pos else
-          " (orten hämtas från Home Assistant). ")) +
-        "Fel ort ger fel värmeplan.",
+        concrete + ". Stämmer det med vädret hos er? Fel ort ger fel värmeplan.",
         no="Fel ort", confirmed="Utetemp & väderprognos för orten",
         fix="Då rättar vi orten först, så värmeplanen räknar på rätt väder."))
 
@@ -195,7 +242,11 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None) -> li
             fix="Lägg till laddboxen först, så bilen kan laddas skarpt."))
 
     battery = _d(cfg.get("battery"))
-    if _enabled(battery):
+    # Bara enabled:true utan drivrutin/kapacitet/entiteter är ett tomt skal
+    # (Growatts tomma batterifält på odlan 2026-12-16) — inget batteri.
+    has_battery = _enabled(battery) and bool(
+        battery.get("driver") or battery.get("capacity_kwh") or battery.get("entities"))
+    if has_battery:
         ctrl = str(battery.get("control") or "").strip()
         who = "EnergyWizard bestämmer när det laddar och laddar ur." if ctrl == "styr" else \
             "EnergyWizard läser batteriet; styrningen sker " + \
@@ -239,8 +290,13 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None) -> li
                 fix="Lägg till värmepumpen först, så värmen kan styras."))
 
     hw = _d(hp.get("hot_water_control"))
+    # Pump med egen varmvattenstyrning via drivrutinen (Husdata/Thermia, Nibe ...)
+    # räknas även utan HA-entiteter: varmvattnet läses/styrs via pumpen.
+    pump_hw = _enabled(hp) and str(hp.get("driver") or "") in (
+        "thermia_husdata", "nibe_local", "nibe_myuplink", "heishamon", "daikin")
     has_hw = bool(hp_entities.get("water_temp") or hp_entities.get("water_temp_top") or hp_entities.get("water_temp_mid")
-              or hp_entities.get("water_temp_start") or hp_entities.get("water_start") or hw.get("enabled"))
+              or hp_entities.get("water_temp_start") or hp_entities.get("water_start") or hw.get("enabled")
+              or pump_hw)
     if has_hw:
         items.append(_item(
             "varmvatten", "Styr", "Varmvatten via värmepumpen",
@@ -364,6 +420,21 @@ def validate_answers(items, answers) -> str | None:
     return None
 
 
+def draft_answers(saved, items) -> list:
+    """Sparade delbekräftelser (Emil 2026-12-16: valen ska kommas ihåg om man går
+    ut och in igen). Gäller bara om utrustningen är exakt densamma (fingeravtryck)."""
+    if not isinstance(saved, dict) or saved.get("fingerprint") != fingerprint(items):
+        return []
+    valid = {i["id"] for i in items}
+    return [a for a in (saved.get("answers") or []) if a in valid]
+
+
+def make_draft(items, answers, user, ts) -> dict:
+    valid = {i["id"] for i in items}
+    return {"fingerprint": fingerprint(items), "user": user or "owner", "ts": ts,
+            "answers": [a for a in (answers or []) if a in valid]}
+
+
 def receipt(items, user, ts) -> dict:
     return {
         "ts": ts, "user": user or "owner",
@@ -428,7 +499,7 @@ def current_state(house_config_path=None):
     except Exception:
         gr = None
     items = build_items(cfg, ew_settings.load(), indoor_labels=labels,
-                        grid_rewards=gr)
+                        grid_rewards=gr, facts=collect_facts(cfg))
     saved = ew_settings.get("sharp_verification")
     return items, saved, receipt_valid(saved, items)
 

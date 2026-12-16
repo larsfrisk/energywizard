@@ -88,7 +88,9 @@ def record(what: str, detail: str = "") -> None:
 
 
 class FakeResponse:
-    """Svar till kod som kontrollerar status_code/raise_for_status/json efter ett (uteblivet) anrop."""
+    """Svar till kod som kontrollerar status_code/raise_for_status/json efter ett (uteblivet) anrop.
+    shadow_blocked=True så anroparen kan logga ärligt att inget skickades."""
+    shadow_blocked = True
     status_code = 200
     ok = True
     text = "[]"

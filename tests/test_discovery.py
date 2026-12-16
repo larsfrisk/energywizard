@@ -613,6 +613,18 @@ def test_tibbers_produktion_blir_inte_solceller():
     assert discover_house(ents)["solar"]["pv_power_entity"] == "sensor.solis_pv_power"
 
 
+def test_solceller_summa_sensor_hittas():
+    """Odlan 2026-12-16: 2 Growatt + summa-sensor "Solceller total effekt" gav
+    "Solceller: Inget hittades" - "solceller" matchade inte SOLAR-monstret."""
+    ents = [{"e": "sensor.solceller_total_effekt", "n": "Solceller total effekt", "a": None, "d": None,
+             "dn": None, "m": None, "mo": None, "dc": "power", "u": "W", "st": "0.0"},
+            {"e": "sensor.hus_total_uteffekt", "n": "Hus Total Uteffekt", "a": None, "d": "dev_hus",
+             "dn": "Hus", "m": "Growatt", "mo": None, "dc": "power", "u": "W", "st": "0"}]
+    sol = discover_house(ents)["solar"]
+    assert sol is not None
+    assert "sensor.solceller_total_effekt" in sol["pv_power_entity"]
+
+
 def test_nibe_myuplink_kompressor_kopplas():
     """#184: kompressorns frekvens kopplas så att flödet vet om pumpen går (inte starttider eller drifttimmar)."""
     from discovery import _nibe_bt_entities

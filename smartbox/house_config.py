@@ -115,7 +115,22 @@ def merge_setup_config(existing: dict, generated: dict) -> dict:
             if key in old:
                 out[name][key] = deepcopy(old[key])
     old_cars = {car.get("id"): car for car in existing.get("evs", []) if isinstance(car, dict)}
-    out["evs"] = [merge(old_cars.get(car.get("id"), {}), car) for car in generated.get("evs", [])]
+    gen_cars = [car for car in generated.get("evs", []) if isinstance(car, dict)]
+    old_list = [car for car in existing.get("evs", []) if isinstance(car, dict)]
+    merged_cars = []
+    for car in gen_cars:
+        old = old_cars.get(car.get("id"))
+        if old is None and len(old_list) == 1 and len(gen_cars) == 1:
+            # #983: skanningen hittar samma bil men med generiskt id (generic_ev)
+            # och 60 kWh. Den får aldrig skriva över den konfigurerade bilen
+            # (kia_optima 11,26 kWh, carport_kontakt, ingen SOC på odlan).
+            old = old_list[0]
+            car = {**car, "id": old.get("id")}
+            for key in ("battery_kwh", "name", "max_charge_kw", "entities", "charger"):
+                if old.get(key) is not None:
+                    car[key] = deepcopy(old[key])
+        merged_cars.append(merge(old or {}, car))
+    out["evs"] = merged_cars
     return out
 
 
@@ -398,7 +413,11 @@ def battery_settings(cfg: dict) -> dict:
             resolve(0.9, **directional)
         except (KeyError, TypeError, ValueError, OverflowError):
             raise ValueError("Configure both battery directional efficiencies in (0, 1]") from None
-    return {**directional, "control": control if bat.get("enabled") else "av", "reserve_soc": f("reserve_soc", 20.0),
+    # #984: bara enabled:true utan drivrutin/kapacitet/entiteter är ett tomt
+    # skal (Growatts tomma batterifält) — inget batteri, inga inställningar.
+    has_battery = bool(bat.get("enabled")) and bool(
+        bat.get("driver") or bat.get("capacity_kwh") or bat.get("entities") or bat.get("host") or bat.get("control"))
+    return {**directional, "control": control if has_battery else "av", "reserve_soc": f("reserve_soc", 20.0),
             "priority_soc": f("priority_soc", 50.0), "max_soc": f("max_soc", 100.0, True),
             "normal_max_soc": bat.get("normal_max_soc"),
             # Växelriktarens egen minsta laddnivå (%) när drivrutinen inte kan läsa den,

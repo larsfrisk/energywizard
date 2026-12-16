@@ -69,7 +69,12 @@
         "<b>" + esc(tr(item.title)) + "</b>" +
         '<div class="vdesc">' + esc(tr(item.desc)) + "</div>" +
         (item.warn && !yes ? '<div class="vwarn">' + esc(tr(item.warn_note)) + "</div>" : "") +
-        (yes
+        (item.id === "komfort" && state.comfort && !yes
+          ? '<div class="vactions" style="flex-wrap:wrap;align-items:center;gap:8px">' +
+            '<label>' + esc(tr("Lägsta innetemperatur")) + ' <input type="number" id="vcomfortmin" step="0.5" min="15" max="23" value="19" style="width:72px"> °C</label>' +
+            '<label>' + esc(tr("Högsta innetemperatur")) + ' <input type="number" id="vcomfortmax" step="0.5" min="19" max="27" value="22.5" style="width:72px"> °C</label>' +
+            '<button type="button" class="vbtn yes" data-v="comfort-save">' + esc(tr("Spara gränser")) + "</button></div>"
+          : yes
           ? '<div class="vdone">✓ ' + esc(tr("Bekräftat")) + "</div>"
           : '<div class="vactions">' +
             (item.blocking ? "" :
@@ -119,7 +124,32 @@
   function act(action, id, btn) {
     if (action === "close") return close();
     if (!state) return;
-    if (action === "yes") { state.answers[id] = "yes"; state.paused = null; render(); }
+    if (action === "yes") {
+      state.answers[id] = "yes"; state.paused = null; render();
+      // Spara direkt server-side: valen ska kommas ihåg om man går ut och in igen.
+      fetch("api/verification/draft", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers: Object.keys(state.answers).filter(function (k) {
+          return state.answers[k] === "yes"; }) })
+      }).catch(function () {});
+    }
+    else if (action === "no" && id === "komfort") {
+      // Komfortgränser ska gå att välja direkt här, oavsett värmepump (Emil 2026-12-16).
+      state.comfort = true; state.paused = null; render();
+    }
+    else if (action === "comfort-save") {
+      var lo = parseFloat(document.getElementById("vcomfortmin").value);
+      var hi = parseFloat(document.getElementById("vcomfortmax").value);
+      var save = function (key, value) {
+        return fetch("api/settings-action", { method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key: key, value: value }) });
+      };
+      save("indoor_max", hi).then(function () { return save("indoor_min", lo); })
+        .then(function () { state.comfort = false; act("yes", "komfort", btn); })
+        .catch(function (e) { if (window.toast) window.toast(e.message); });
+    }
     else if (action === "no") {
       var item = state.items.filter(function (i) { return i.id === id; })[0];
       state.paused = item ? item.fix_text : "";
@@ -162,6 +192,7 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
         state = { data: d, items: d.items || [], answers: {}, paused: null };
+        (d.draft_answers || []).forEach(function (id) { state.answers[id] = "yes"; });
         overlay().hidden = false;
         overlay().scrollTop = 0;
         if (!d.active && d.verified && d.receipt) renderReceipt(d.receipt, state.items);

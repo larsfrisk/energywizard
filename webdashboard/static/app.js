@@ -975,7 +975,7 @@ async function renderElbil() {
             <span style="width:34px;font-weight:600">${WD[x.day]}</span>
             <label class="switch" style="flex:none"><input type="checkbox" class="sch-en" data-car="${c.id}" data-day="${x.day}" ${x.enabled ? "checked" : ""}><span class="slider"></span></label>
             <input type="text" inputmode="numeric" maxlength="5" placeholder="TT:MM" autocomplete="off" class="sch-t hhmm" data-car="${c.id}" data-day="${x.day}" value="${esc(x.time)}" style="flex:0 0 5.6em;width:5.6em;min-width:0;text-align:center">
-            <input type="number" class="sch-s" data-car="${c.id}" data-day="${x.day}" min="20" max="100" value="${esc(x.soc)}" style="width:64px"> %
+            <input type="number" class="sch-s" data-car="${c.id}" data-day="${x.day}" min="20" max="100" value="${esc(x.soc)}" style="width:88px"> %
           </div>`).join("")}
           <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
             <button class="icobtn sch-save" data-car="${c.id}">Spara veckan</button>
@@ -987,14 +987,14 @@ async function renderElbil() {
           <div class="seg evgrid" data-car="${c.id}" style="margin-top:6px">
             <button data-g="1">Sol och nät</button><button data-g="0">Bara sol</button></div>
           <div class="numfield" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
-            <span style="white-space:nowrap"><span>Ladda aldrig över</span> <input type="number" class="evmax" data-car="${c.id}" min="0" max="20" step="0.05" placeholder="–" style="width:80px"> <span>kr/kWh</span></span></div>
+            <span style="white-space:nowrap"><span>Ladda aldrig över</span> <input type="number" class="evmax" data-car="${c.id}" min="0" max="20" step="0.05" placeholder="–" style="width:88px"> <span>kr/kWh</span></span></div>
           <div class="numfield" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
-            <span style="white-space:nowrap"><span>Mål utan klar-tid</span> <input type="number" class="evopen" data-car="${c.id}" min="20" max="100" step="5" placeholder="–" style="width:70px"> %</span>
+            <span style="white-space:nowrap"><span>Mål utan klar-tid</span> <input type="number" class="evopen" data-car="${c.id}" min="20" max="100" step="5" placeholder="–" style="width:88px"> %</span>
             <span style="white-space:nowrap"><span>vänta högst</span> <input type="number" class="evwait" data-car="${c.id}" min="6" max="72" step="1" style="width:64px"> <span>timmar</span></span></div>
           <div class="numfield" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
-            <span style="white-space:nowrap"><span>Solmål</span> <input type="number" class="evsolsoc" data-car="${c.id}" min="20" max="100" step="5" placeholder="–" style="width:70px"> %</span>
+            <span style="white-space:nowrap"><span>Solmål</span> <input type="number" class="evsolsoc" data-car="${c.id}" min="20" max="100" step="5" placeholder="–" style="width:88px"> %</span>
             <span style="white-space:nowrap"><span>start vid överskott</span> <input type="number" class="evsolkw" data-car="${c.id}" min="1.4" max="11" step="0.1" placeholder="1,4" style="width:70px"> kW</span>
-            <span style="white-space:nowrap"><span>balanspunkt</span> <input type="number" class="evsolbal" data-car="${c.id}" min="-2000" max="2000" step="50" style="width:80px"> W</span></div>
+            <span style="white-space:nowrap"><span>balanspunkt</span> <input type="number" class="evsolbal" data-car="${c.id}" min="-2000" max="2000" step="50" style="width:96px"> W</span></div>
           <div class="numfield" style="margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px">
             <span style="white-space:nowrap"><span>Morgongolv kl 06</span> <input type="number" class="evfloor" data-car="${c.id}" min="0" max="50" step="5" style="width:64px"> %</span>
             <button class="icobtn evrule-save" data-car="${c.id}">Spara</button></div>
@@ -1128,22 +1128,22 @@ async function renderSolceller() {
       <div class="note" style="margin-top:6px">${fmt(d.battery_power_w, 0, " W")} ${d.battery_power_w > 0 ? "(laddar)" : d.battery_power_w < 0 ? "(laddar ur)" : ""}</div>
       ${d.battery_soc_at ? `<div class="note" style="margin-top:6px">${d.battery_soc_age_min != null && d.battery_soc_age_min > 10 ? "⚠️ Värdet är gammalt – senast läst" : "Senast läst"} ${esc(d.battery_soc_at)}. Stämmer det inte med Home Assistant är det troligen en annan sensor som valts i installationen.</div>` : ""}
     </div>` : ""}
-    <div class="card" style="margin-bottom:16px">
+    <div class="card${d.can_limit_export === false ? " row-disabled" : ""}" style="margin-bottom:16px">
       <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
-        <h2 style="margin:0">🤖 Automatisk exportstyrning</h2>
+        <h2 style="margin:0">🤖 Automatisk exportstyrning</h2>${d.can_limit_export === false ? `<div class="note" style="margin-top:6px">Din växelriktare kan inte styras av EnergyWizard (bara läsning), så exportgränsen går inte att sätta här. Det kräver en styrbar exportgräns i Home Assistant eller Modbus till växelriktaren.</div>` : ""}
         <div style="margin-top:6px;font-weight:600">${!d.auto_export ? "Av – du styr exportgränsen själv" : d.ai_limit ? "Aktiv nu: minuspris, solelen används hemma i stället för att säljas" : "På – väntar på minuspris (exporten är fri)"}</div></div>
-        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="solarauto" ${d.auto_export ? "checked" : ""}><span class="slider"></span></label></div>
+        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="solarauto" ${d.can_limit_export === false ? "disabled" : ""} ${d.auto_export ? "checked" : ""}><span class="slider"></span></label></div>
       <div class="note" style="margin-top:10px;line-height:1.5"><b>Vad den gör:</b> <span>När elpriset blir negativt får du betala för att sälja.</span>
         <span>Då sänker EnergyWizard växelriktarens exportgräns steg för steg så att nästan ingenting går ut på nätet, och huset använder solen själv.</span>
         <span>Vid minuspris laddas också elbilen och spabadet gärna med den gratis elen.</span> <span>När priset blir positivt igen släpps gränsen till 100 %.</span></div>
       <div class="note" style="margin-top:8px;line-height:1.5"><b>Det här kan du göra:</b> <span>Låt automatiken sköta exporten eller stäng av den för att ställa in en egen gräns nedan.</span></div>
       <div class="togglerow" style="margin-top:10px"><span>Avisera när exporten begränsas</span><label class="switch"><input type="checkbox" id="solarnotify" ${d.notify ? "checked" : ""}><span class="slider"></span></label></div>
     </div>
-    <div class="card${d.ai_limit ? " row-disabled" : ""}" style="margin-bottom:16px">
+    <div class="card${d.ai_limit || d.can_limit_export === false ? " row-disabled" : ""}" style="margin-bottom:16px">
       <h2>🎚️ Manuell exportgräns${d.ai_limit ? " · automatiken styr just nu" : ""}</h2>
       <div class="note">${d.auto_export ? "Gäller tills nästa minuspris, då tar automatiken över." : "Ligger kvar tills du ändrar den."}</div>
-      <div class="numfield" style="margin-top:8px"><input type="range" id="solarlimit" min="0" max="100" step="5" value="${esc(d.solar_limit_pct != null ? d.solar_limit_pct : 100)}"><span id="solarlimitval" style="min-width:48px;text-align:right;font-weight:700">${d.solar_limit_pct != null ? d.solar_limit_pct.toFixed(0) : 100} %</span></div>
-      <button class="icobtn" id="setsolarlimitbtn" style="margin-top:10px">Sätt gräns</button>
+      <div class="numfield" style="margin-top:8px"><input type="range" id="solarlimit" ${d.can_limit_export === false ? "disabled" : ""} min="0" max="100" step="5" value="${esc(d.solar_limit_pct != null ? d.solar_limit_pct : 100)}"><span id="solarlimitval" style="min-width:48px;text-align:right;font-weight:700">${d.solar_limit_pct != null ? d.solar_limit_pct.toFixed(0) : 100} %</span></div>
+      <button class="icobtn" id="setsolarlimitbtn" ${d.can_limit_export === false ? "disabled" : ""} style="margin-top:10px">Sätt gräns</button>
     </div>
     <div class="card" id="solarorder" style="margin-bottom:16px"><h2>☀️ Ordning för solöverskott</h2><div class="note">Laddar…</div></div>
     <div class="card" id="solarforecastsettings" style="margin-bottom:16px"><h2>📈 Källa för solprognosen</h2><div class="note">Läser inställningarna för solprognosen…</div></div>
@@ -1884,7 +1884,7 @@ async function renderSpabad() {
         <h2>🌡️ Temperaturer</h2>
         <div class="note">Som värmepumpens: vad motorn håller badet på i de olika lägena.</div>
         <div class="numfield" style="margin-top:10px;flex-wrap:wrap;gap:10px">
-          <label>Normal <input type="number" id="spanormal" step="0.5" min="20" max="40" value="${esc(d.normal_temp ?? "")}"> °C</label>
+          <label>Normal <input type="number" id="spanormal" step="0.5" min="10" max="40" value="${esc(d.normal_temp ?? "")}"> °C</label>
           <label>Max (minuspris/sol) <input type="number" id="spamax" step="0.5" min="30" max="40" value="${esc(d.max_temp ?? "")}"> °C</label>
           <label>Eco-golv <input type="number" id="spalow" step="0.5" min="10" max="30" value="${esc(d.low_temp ?? "")}"> °C</label>
         </div>
@@ -4461,48 +4461,237 @@ async function gridTakeover(id, action) {
   } catch (e) { toast(e.message); }
 }
 
+// #975/#974 variant A "Bekräfta förslaget": frågetecken (?) vid varje val i
+// startguiden och inställningarna. Tryck öppnar en kort förklaring på enkel
+// svenska: vad som ska väljas, konkret exempel, vad som är fel val och vad
+// som händer om man lämnar tomt. Samma mönster överallt, så användaren
+// bekräftar ett förslag i stället för att gissa bland likadana namn.
+const EW_HELP = {
+  main_meter: { title: "Husets huvudmätare",
+    what: "Mätaren på inkommande el till hela huset. Den visar effekten just nu, i watt. EnergyWizard använder den för säkringsskyddet och för att se vad huset köper och säljer.",
+    example: "Tibber Pulse Effekt (sensor.tibber_pulse_effekt), t.ex. 3 119 W. En HAN/P1-mätares momentana effekt går lika bra.",
+    wrong: "Max effekt, Min effekt och Genomsnittlig effekt är fel - de visar ett extremvärde eller medelvärde, inte nuet. Elproduktion är det du säljer, inte det huset använder.",
+    empty: "Lämnar du tomt används mätaren i konfigfilen om det finns en. Utan huvudmätare kan säkringsskyddet inte se husets last." },
+  pump_meter: { title: "Värmepumpens elmätare",
+    what: "En egen elmätare som bara mäter värmepumpens el. Den gör pumpens effekt och verkningsgrad (COP) uppmätt i stället för uppskattad.",
+    example: "En Shelly eller elmätare på pumpens matning, t.ex. 1 450 W när kompressorn går. Per fas om mätaren ger tre givare.",
+    wrong: "Husets huvudmätare (t.ex. Tibber Pulse) är fel här - då tror EnergyWizard att hela husets förbrukning är pumpen. Samma mätare på båda ställena stoppas med varning.",
+    empty: "Lämna tom om pumpen saknar egen mätare, till exempel om Husdata inte är installerad än. Pumpens effekt märks då som uppskattad, och det kan du ändra senare." },
+  meter_search: { title: "Sök mätare",
+    what: "Sök bland Home Assistants effektsensorer. Listan visar namn, entitet och aktuellt värde, och förslaget är märkt Rekommenderad.",
+    example: "Skriv Pulse så syns Tibber Pulse-sensorerna. Välj den som heter bara Effekt för husets huvudmätare.",
+    wrong: "Sensorer märkta Fel val (Max/Min/Genomsnittlig/Elproduktion) stoppas med varning om du väljer dem som huvudmätare.",
+    empty: "Tom sökning visar alla effektsensorer." },
+  other_meter: { title: "Övriga förbrukare",
+    what: "Enskilda förbrukare du vill se separat, till exempel spa, garage eller laddbox, med var sin elmätare.",
+    example: "Spabad med en Shelly på matningen. Namnet är det som visas i översikten.",
+    wrong: "Husets huvudmätare igen är fel - den räknas redan som hela huset.",
+    empty: "Lämna tomt om du inte har separata mätare. Det går att lägga till senare." },
+  cars: { title: "Bilar",
+    what: "Bilarna EnergyWizard planerar laddning för. Kryssa i bilen, kontrollera batteristorleken i kWh och välj laddnivågivaren (SOC).",
+    example: "Kia Optima SW PHEV 2019: 11,26 kWh. Laddnivån är bilens stora batteri i procent.",
+    wrong: "12 V-batteriets procent är fel givare. En bil som inte är uppkopplad mot Home Assistant ska inte ha en gammal SOC-givare - mata in laddnivån manuellt i appen i stället.",
+    empty: "Ingen bil ikryssad betyder ingen laddplanering. Det går att lägga till senare." },
+  heat_pump: { title: "Värmepump",
+    what: "Pumpen EnergyWizard styr efter elpriset, inom dina temperaturgränser. Förslaget är förifyllt från skanningen - bekräfta att det är rätt pump.",
+    example: "Thermia via Husdata, Nibe via Home Assistant-givare (BT1/BT2/BT50).",
+    wrong: "En pump som någon annan redan styr (tillverkarapp, Node-RED, HA-automation) ska inte styras av två system samtidigt.",
+    empty: "Ingen pump vald eller Husdata inte installerad än: värmen planeras inte, resten av huset fungerar. Styrningen börjar alltid i skuggläge." },
+  solar: { title: "Solceller",
+    what: "Solcellernas effekt- och energigivare, så EnergyWizard kan räkna egenanvändning och sälja överskott smart.",
+    example: "Växelriktarens momentana effekt i W och dagsenergi i kWh.",
+    wrong: "En prognos (Forecast.Solar, Solcast) är inte en mätare och ska aldrig väljas som solgivare.",
+    empty: "Inga solceller valda: produktionen räknas inte in. Det går att lägga till senare." },
+  spa: { title: "Spabad",
+    what: "Spabadets temperatur- och effektgivare. EnergyWizard värmer när elen är billig och håller badtemperaturen till när du vill bada.",
+    example: "Balboa/Gecko via Home Assistant: aktuell temperatur och effekt.",
+    wrong: "En givare som visar börvärde i stället för aktuell temperatur ger fel planering.",
+    empty: "Inget spa valt: badet styrs inte. Det går att lägga till senare." },
+  battery: { title: "Husbatteri",
+    what: "Husbatteriets laddnivå och effekt. Utan egen drivrutin läses det bara - EnergyWizard fattar inga automatiska laddbeslut för det.",
+    example: "SOC i procent och effekt i W från växelriktaren.",
+    wrong: "Bilens batteri är inte ett husbatteri, och tvärtom.",
+    empty: "Inget batteri valt: inget läses. Det går att lägga till senare." },
+  chargers: { title: "Laddare",
+    what: "Laddboxen som laddar bilen. EnergyWizard styr strömmen efter pris och säkring, bilen bestämmer själv hur mycket den tar emot.",
+    example: "Easee: status, effekt och sessionsenergi. Tibbers smarta laddning i boxen ska vara av när EnergyWizard styr, annars slåss två system om samma laddare.",
+    wrong: "En laddbox som operatören styr (Grid Rewards) ska inte styras av EnergyWizard samtidigt - då gäller samordning, inte direktstyrning.",
+    empty: "Ingen laddare vald: bilen planeras inte. Det går att lägga till senare." },
+  grid_meter: { title: "Elmätare / Tibber Pulse",
+    what: "Husets huvudmätare för effektvakt, säkringsskydd och solladdning. Förslaget är förifyllt - bekräfta det. Bäst är ström per fas (L1-L3).",
+    example: "Tibber Pulse med köp-/säljeffekt och ström per fas. En HAN/P1-smartmätare med bara effekt fungerar också.",
+    wrong: "Max/Min/Genomsnittlig effekt och Elproduktion är fel som huvudmätare. Att byta ut Pulse-förslaget mot en enkel effektsensor tar bort fasströmmen ur säkringsskyddet och stoppas med varning.",
+    empty: "Ingen mätare vald: säkringsskyddet ser inte husets last. Välj förslaget om du har en Pulse." },
+  price: { title: "Elpris",
+    what: "Varifrån spotpriset hämtas, så planeringen vet vilka timmar som är billiga. Moms och avgifter ställs in separat under Elpris och avgifter.",
+    example: "I Sverige hämtas Nord Pool-priset automatiskt för ditt elområde.",
+    wrong: "En prissensor som visar pris inklusive moms och avgifter, när EnergyWizard också lägger på dem, ger dubbelräkning.",
+    empty: "Utan priskälla kan inget planeras efter pris." },
+  sensors: { title: "Sensorer",
+    what: "Givare EnergyWizard läser, till exempel inne- och utetemperatur. De styr komfortgränserna: planen får aldrig kyla under din lägsta temperatur.",
+    example: "Innetemperatur från en klimatsensor i hallen, utetemperatur från pumpen (BT1).",
+    wrong: "En givare i ett kallt utrymme (garage, uterum) som innetemperatur ger fel styrning.",
+    empty: "Saknas innegivare används pumpens egen eller ett antaget värde, och det märks ut. Det går att komplettera senare." },
+  sharp: { title: "Skarp styrning och verifiering",
+    what: "Skuggläge betyder att EnergyWizard räknar och journalför planen men skickar inga kommandon. Skarp styrning slås på först när verifieringen är grön: rätt mätare, rätt givare, säkringen känd.",
+    example: "Verifieringen kontrollerar bland annat huvudmätare, innetemperatur och att ingen annan styr samma enhet.",
+    wrong: "Att slå på skarp styrning innan mätare och givare är kontrollerade kan ge fel styrning av värme och laddning.",
+    empty: "Lämna skuggläget på tills du sett planen stämma några dagar. Det går att slå på skarp styrning senare, och tillbaka till skuggläge när som helst." },
+  setup_password: { title: "Lösenord",
+    what: "Lösenordet skyddar webben och mobilappen. Det sparas bara lokalt hos dig.",
+    example: "Minst 8 tecken. Du loggar in med bara lösenordet, användarnamn behövs inte för ägaren.",
+    wrong: "Ett lösenord du använder på andra sidor är ett dåligt val, eftersom webben kan nås utifrån om du öppnar porten.",
+    empty: "Utan lösenord går det inte vidare - det är skyddet för hela installationen." },
+  setup_ha: { title: "Koppla Home Assistant",
+    what: "EnergyWizard läser och styr allt via Home Assistant. Adressen är din HA och token är en långlivad åtkomsttoken du skapar i HA under ditt namn, Säkerhet, Långlivade åtkomsttoken.",
+    example: "http://homeassistant.local:8123 eller 192.168.1.10.",
+    wrong: "Ditt HA-lösenord är inte en token och ska aldrig klistras in här. Tokenen kan tas bort i HA när som helst.",
+    empty: "Utan HA-koppling hittar EnergyWizard ingen utrustning och kan inte styra något." },
+  discovery: { title: "Hitta utrustning",
+    what: "EnergyWizard skannar Home Assistant och föreslår bil, värmepump, solceller, spa, laddare och mätare. Du bekräftar förslagen ett steg i taget - inget sparas förrän du trycker Spara och starta.",
+    example: "En Easee-laddare och en Tibber Pulse hittas automatiskt och förifylls.",
+    wrong: "Att kryssa i utrustning du inte har, eller en givare som tillhör en annan enhet, ger fel planering. Avmarkera det som inte stämmer.",
+    empty: "Hittas inget kan du ändå spara tomt och lägga till senare under Inställningar. Allt går att ändra i efterhand." },
+};
+function helpBtn(key) {
+  const h = EW_HELP[key];
+  if (!h) return "";
+  return `<button type="button" class="helpbtn" data-help="${key}" aria-label="Hjälp: ${esc(h.title)}" title="Vad ska jag välja här?">?</button>`;
+}
+function openHelp(key) {
+  const h = EW_HELP[key];
+  if (!h) return;
+  closeHelp();
+  const back = document.createElement("div");
+  back.className = "helpbackdrop";
+  back.id = "helpbackdrop";
+  back.innerHTML = `<div class="helpsheet" role="dialog" aria-modal="true" aria-label="${esc(h.title)}">
+    <button type="button" class="icobtn helpclose" id="helpclose">Stäng</button>
+    <h3>${esc(h.title)}</h3>
+    <div class="helprow"><b>Vad ska väljas:</b> <span>${esc(h.what)}</span></div>
+    <div class="helprow"><b>Exempel:</b> <span>${esc(h.example)}</span></div>
+    <div class="helprow"><b>Fel val:</b> <span>${esc(h.wrong)}</span></div>
+    <div class="helprow"><b>Om du lämnar tomt:</b> <span>${esc(h.empty)}</span></div>
+    <div class="helprow note"><span>Detta kan du ändra senare under Inställningar.</span></div>
+  </div>`;
+  document.body.appendChild(back);
+  back.addEventListener("click", (ev) => { if (ev.target === back) closeHelp(); });
+  document.getElementById("helpclose").onclick = closeHelp;
+  document.getElementById("helpclose").focus();
+}
+function closeHelp() {
+  const back = document.getElementById("helpbackdrop");
+  if (back) back.remove();
+}
+if (typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest ? ev.target.closest("[data-help]") : null;
+    if (btn) { ev.preventDefault(); openHelp(btn.dataset.help); }
+  });
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeHelp(); });
+}
+
 // Mätareditor + pumpbekräftelse (#900): öppen grund, owner-only.
 let _meter = null;
+function meterVerdict(entity) {
+  const e = (_meter.entities || []).find(x => x.entity === entity);
+  return e ? (e.verdict || "ok") : "ok";
+}
+function meterReason(entity) {
+  const e = (_meter.entities || []).find(x => x.entity === entity);
+  return e ? (e.reason || "") : "";
+}
 function meterOptions(selected) {
   const sel = new Set(selected || []);
   const known = new Set((_meter.entities || []).map(e => e.entity));
   const extra = [...sel].filter(e => !known.has(e)).map(e => ({ entity: e, name: e, state: null, unit: null }));
-  return [...(_meter.entities || []), ...extra].map(e =>
-    `<option value="${esc(e.entity)}"${sel.has(e.entity) ? " selected" : ""}>${esc(e.name)} · ${esc(e.entity)}${e.state != null ? " · " + esc(e.state) + (e.unit ? " " + esc(e.unit) : "") : ""}</option>`).join("");
+  return [...(_meter.entities || []), ...extra].map(e => {
+    const mark = e.verdict === "recommended" ? "★ Rekommenderad · "
+      : e.verdict === "wrong" ? "⚠ Fel val som huvudmätare · " : "";
+    return `<option value="${esc(e.entity)}"${sel.has(e.entity) ? " selected" : ""}>${mark}${esc(e.name)} · ${esc(e.entity)}${e.state != null ? " · " + esc(e.state) + (e.unit ? " " + esc(e.unit) : "") : ""}</option>`;
+  }).join("");
 }
 async function mountMeterEditor() {
   const body = document.getElementById("meterbody");
   if (!body) return;
   let d;
   try { d = await api("api/meter-editor"); } catch (e) { body.innerHTML = `<div class="note">${esc(e.message)}</div>`; return; }
-  _meter = { config: d.config, entities: [] };
-  try { _meter.entities = (await api("api/meter-editor/entities")).entities || []; } catch (e) { _meter.entities = []; }
+  _meter = { config: d.config, entities: [], recommended: null, recommendedReason: "" };
+  try {
+    const r = await api("api/meter-editor/entities");
+    _meter.entities = r.entities || [];
+    _meter.recommended = r.recommended_main || null;
+    _meter.recommendedReason = r.recommended_reason || "";
+  } catch (e) { _meter.entities = []; }
   renderMeterEditor();
+}
+// #974 variant A: fel val stoppas med varning, sparas aldrig tyst.
+function meterChoiceProblem(cfg) {
+  const main = (cfg.main.entities || [])[0] || "";
+  const pump = cfg.pump.entities || [];
+  if (main && pump.includes(main)) {
+    return "Stopp: samma mätare är vald för både husets huvudmätare och värmepumpens elmätare. "
+      + "Huvudmätaren mäter hela huset - lämna värmepumpens elmätare tom om pumpen saknar en egen "
+      + "mätare (t.ex. Husdata inte installerad än), då märks pumpens effekt som uppskattad.";
+  }
+  if (main && meterVerdict(main) === "wrong") {
+    return "Stopp: den valda huvudmätaren är fel sorts givare. " + meterReason(main)
+      + " Välj förslaget i stället, det är märkt Rekommenderad.";
+  }
+  const wrongPump = pump.find(e => meterVerdict(e) === "wrong");
+  if (wrongPump) {
+    return "Stopp: värmepumpens elmätare är fel sorts givare. " + meterReason(wrongPump)
+      + " Välj en mätare som visar pumpens effekt just nu, eller lämna tomt.";
+  }
+  return "";
+}
+function paintMeterWarning() {
+  const box = document.getElementById("meterwarn");
+  const save = document.getElementById("metersave");
+  if (!box) return "";
+  const problem = meterChoiceProblem(collectMeter());
+  box.hidden = !problem;
+  box.textContent = problem ? (window.I18N ? I18N.tr(problem) : problem) : "";
+  if (save) save.disabled = !!problem;
+  return problem;
 }
 function renderMeterEditor() {
   const body = document.getElementById("meterbody");
   if (!body || !_meter) return;
   const cfg = _meter.config;
+  const rec = (_meter.entities || []).find(e => e.entity === _meter.recommended);
+  const mainChosen = (cfg.main.entities || [])[0] || "";
+  const proposal = rec && mainChosen !== rec.entity ? `
+    <div class="meterproposal" id="meterproposal">
+      <span class="tag">Förslag</span> <b>${esc(rec.name)}</b> · ${esc(rec.entity)}${rec.state != null ? " · " + esc(rec.state) + (rec.unit ? " " + esc(rec.unit) : "") : ""}
+      <div class="note" style="margin-top:4px"><span>${esc(_meter.recommendedReason || rec.reason || "")}</span>
+      <span>Detta kan du ändra senare.</span></div>
+      <button type="button" class="icobtn" id="meteruserec" style="margin-top:8px;font-weight:700">Använd förslaget</button>
+    </div>` : "";
   const others = (cfg.others || []).map((o, i) => `
     <div class="meterother" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
       <input class="mo-name" type="text" value="${esc(o.name)}" maxlength="60" style="flex:1;min-width:140px" aria-label="Namn">
-      <select class="mo-entities" multiple size="3" style="flex:2;min-width:220px">${meterOptions(o.entities)}</select>
+      <select class="mo-entities meterpick" multiple size="3" style="flex:2;min-width:220px">${meterOptions(o.entities)}</select>
       <button type="button" class="icobtn mo-del">Ta bort</button>
     </div>`).join("");
   body.innerHTML = `
-    <label style="display:block"><span>Sök mätare</span>
+    <label style="display:block"><span>Sök mätare</span>${helpBtn("meter_search")}
       <input type="search" id="metersearch" style="width:100%" placeholder="Shelly, Pulse, fas…"></label>
-    <div style="margin-top:12px;font-weight:700"><span>Värmepumpens elmätare</span></div>
+    ${proposal}
+    <div style="margin-top:12px;font-weight:700"><span>Husets huvudmätare</span>${helpBtn("main_meter")}</div>
+    <div class="note"><span>Mätaren på inkommande el till hela huset, effekten just nu. Förslaget är märkt Rekommenderad.</span></div>
+    <select id="metermain" class="meterpick" style="margin-top:8px"><option value="">– som i konfigfilen –</option>${meterOptions(cfg.main.entities)}</select>
+    <div style="margin-top:12px;font-weight:700"><span>Värmepumpens elmätare</span>${helpBtn("pump_meter")}</div>
+    <div class="note"><span>Bara om pumpen har en egen elmätare. Saknas den, till exempel om Husdata inte är installerad än: lämna tomt, då märks pumpens effekt som uppskattad.</span></div>
     <label style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
       <span><input type="radio" name="metermode" value="total"${cfg.pump.mode !== "phases" ? " checked" : ""}> <span>En totalmätare</span></span>
       <span><input type="radio" name="metermode" value="phases"${cfg.pump.mode === "phases" ? " checked" : ""}> <span>Per fas (summeras bara komplett)</span></span>
     </label>
-    <select id="meterpump" multiple size="5" style="width:100%;margin-top:8px">${meterOptions(cfg.pump.entities)}</select>
-    <div style="margin-top:12px;font-weight:700"><span>Husets huvudmätare</span></div>
-    <select id="metermain" style="width:100%;margin-top:8px"><option value="">– som i konfigfilen –</option>${meterOptions(cfg.main.entities)}</select>
-    <div style="margin-top:12px;font-weight:700"><span>Övriga förbrukare</span></div>
+    <select id="meterpump" class="meterpick" multiple size="5" style="margin-top:8px">${meterOptions(cfg.pump.entities)}</select>
+    <div style="margin-top:12px;font-weight:700"><span>Övriga förbrukare</span>${helpBtn("other_meter")}</div>
     <div id="meterothers">${others}</div>
     <button type="button" class="icobtn" id="meteraddother" style="margin-top:8px">Lägg till förbrukare</button>
+    <div class="meterwarn" id="meterwarn" role="alert" hidden></div>
     <div style="display:flex;gap:8px;align-items:center;margin-top:14px">
       <button type="button" class="icobtn" id="metersave" style="font-weight:700">Spara mätare</button>
       <span id="metermsg" class="note"></span>
@@ -4513,6 +4702,16 @@ function renderMeterEditor() {
       o.hidden = !!q && o.value && !o.textContent.toLowerCase().includes(q);
     });
   };
+  const useRec = document.getElementById("meteruserec");
+  if (useRec) useRec.onclick = () => {
+    document.getElementById("metermain").value = _meter.recommended;
+    paintMeterWarning();
+    document.getElementById("metermsg").textContent = window.I18N
+      ? I18N.tr("Förslaget är valt - tryck Spara mätare för att bekräfta.") : "Förslaget är valt - tryck Spara mätare för att bekräfta.";
+  };
+  ["metermain", "meterpump"].forEach(id => {
+    document.getElementById(id).addEventListener("change", paintMeterWarning);
+  });
   body.querySelectorAll(".mo-del").forEach(btn => {
     btn.onclick = () => { _meter.config = collectMeter(); _meter.config.others.splice([...body.querySelectorAll(".meterother")].indexOf(btn.closest(".meterother")), 1); renderMeterEditor(); };
   });
@@ -4522,6 +4721,7 @@ function renderMeterEditor() {
     renderMeterEditor();
   };
   document.getElementById("metersave").onclick = async (ev) => {
+    if (paintMeterWarning()) return;
     ev.target.disabled = true;
     try {
       const d = await postJSON("api/meter-editor", { config: collectMeter() });
@@ -4533,6 +4733,7 @@ function renderMeterEditor() {
       ev.target.disabled = false;
     }
   };
+  paintMeterWarning();
 }
 function collectMeter() {
   const mode = (document.querySelector("input[name=metermode]:checked") || {}).value || "total";
@@ -4600,50 +4801,50 @@ async function renderInstallningar() {
   const main = document.getElementById("main");
   main.innerHTML = settingsNavHtml(SETTINGS_GROUPS) + settingsGroupHtml("utrustning", `
     <div class="card" style="margin-bottom:16px">
-      <h2>🚗 <span>Dina bilar</span></h2>
+      <h2>🚗 <span>Dina bilar</span>${helpBtn("cars")}</h2>
       <div id="configuredCars" class="note" aria-live="polite">Laddar…</div>
     </div>
     <div class="card" style="margin-bottom:16px">
-      <div style="font-size:1.1rem;font-weight:700">⚙️ Entitetsväljare</div>
+      <div style="font-size:1.1rem;font-weight:700">⚙️ Entitetsväljare${helpBtn("discovery")}</div>
       <div class="note" style="margin-top:4px">Skannar ditt Home Assistant efter värmepump, bilar, solceller, batteri, spa och laddare. Kryssa i det som stämmer och tryck <b>Spara och starta</b>.</div>
       <button class="icobtn" id="scanbtn" style="margin-top:10px">Skanna mitt Home Assistant</button>
     </div>
 
     <div id="discoverResults"></div>
     <div class="card" style="margin-bottom:16px" id="metercard">
-      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Elmätare</span></div>
+      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Elmätare</span>${helpBtn("main_meter")}</div>
       <div class="note" style="margin-top:4px"><span>Välj värmepumpens elmätare (total eller per fas), husets huvudmätare och övriga förbrukare. Gäller direkt, utan att köra om guiden. Pumpens effekt märks alltid med källa: elmätare, drivrutin eller uppskattad.</span></div>
       <div id="meterbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="signcard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">± Effektgivarnas tecken</div>
+      <div style="font-size:1.1rem;font-weight:700">± Effektgivarnas tecken${helpBtn("main_meter")}</div>
       <div class="note" style="margin-top:4px">EnergyWizard räknar nätet som <b>+ när du köper</b> och <b>− när du säljer</b>, och batteriet som <b>+ när det laddar</b>. Visar Översikt tvärtom (t.ex. "Köper" när du säljer): vänd tecknet här. Gäller direkt.</div>
       <div id="signbody" style="margin-top:8px"></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="sensorcard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">🏠 Givare inne och ute</div>
+      <div style="font-size:1.1rem;font-weight:700">🏠 Givare inne och ute${helpBtn("sensors")}</div>
       <div class="note" style="margin-top:4px">Välj vilka temperaturgivare som visar husets innetemperatur (medianen används när du har tre eller fler) och vilken som sitter ute. Förslagen är markerade ⭐.</div>
       <div id="sensorbody" style="margin-top:10px"></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="hacard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">🏠 Home Assistant</div>
+      <div style="font-size:1.1rem;font-weight:700">🏠 Home Assistant${helpBtn("setup_ha")}</div>
       <div class="note" style="margin-top:4px" id="hainfo"></div>
       <button class="icobtn" id="habtn" style="margin-top:10px">Ändra anslutning</button>
     </div>
     <div class="card" style="margin-bottom:16px">
-      <div style="font-size:1.1rem;font-weight:700">📡 Sök Modbus-värmepump på nätverket</div>
+      <div style="font-size:1.1rem;font-weight:700">📡 Sök Modbus-värmepump på nätverket${helpBtn("heat_pump")}</div>
       <div class="note" style="margin-top:4px">Om din värmepump inte syns i Home Assistant alls (pratar direkt Modbus) kan den här knappen leta upp den på ditt lokala nätverk istället. Kan ta upp till en minut - söker bara, ändrar inget.</div>
       <button class="icobtn" id="scanmodbusbtn" style="margin-top:10px">Sök Modbus-värmepump på nätverket</button>
     </div>
     <div id="modbusScanResults"></div>
   `) + settingsGroupHtml("elpris", `
     <div class="card" style="margin-bottom:16px" id="pricecard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">💶 Elpris och avgifter</div>
+      <div style="font-size:1.1rem;font-weight:700">💶 Elpris och avgifter${helpBtn("price")}</div>
       <div class="note" style="margin-top:4px">Gör spotpriset till din verkliga kostnad. Nätavgift, energiskatt och påslag står på elräkningen.</div>
       <div id="pricebody" style="margin-top:10px"></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="batplancard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">🔋 Batteriets planering</div>
+      <div style="font-size:1.1rem;font-weight:700">🔋 Batteriets planering${helpBtn("battery")}</div>
       <div class="note" style="margin-top:4px">Hur mycket planen litar på prognosen för sol och förbrukning. Säkerhetsgränserna är desamma i alla stilar.</div>
       <div class="seg" id="batstyle" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"></div>
       <div style="display:flex;justify-content:space-between;font-size:.8rem;opacity:.7;margin-top:4px"><span>Sparar mer i batteriet</span><span>Litar mer på prognosen</span></div>
@@ -4683,17 +4884,17 @@ async function renderInstallningar() {
     </div>
     <div class="card" style="margin-bottom:16px" id="shadowcard">
       <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
-        <div style="font-size:1.1rem;font-weight:700">🕶️ Skuggläge</div>
+        <div style="font-size:1.1rem;font-weight:700">🕶️ Skuggläge${helpBtn("sharp")}</div>
         <div class="note" style="margin-top:4px;line-height:1.5">${esc(I18N.tr("Skuggläge låter dig prova planeringen utan enhetskommandon. Separat godkända lokala styrundantag visas nedan."))}</div></div>
         <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="shadowtoggle"><span class="slider"></span></label></div>
       <div id="shadowlist" style="margin-top:10px"></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="pumpcontrolcard" hidden>
-      <div style="font-size:1.1rem;font-weight:700">♨️ <span>Overifierad värmepump</span></div>
+      <div style="font-size:1.1rem;font-weight:700">♨️ <span>Overifierad värmepump</span>${helpBtn("sharp")}</div>
       <div id="pumpcontrolbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="gridrewardscard">
-      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Tibber Grid Rewards</span></div>
+      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Tibber Grid Rewards</span>${helpBtn("chargers")}</div>
       <div class="note" style="margin-top:4px;line-height:1.5"><span>Detaljer för den som vill: mål, avfärdstid, ersättning och exakta siffror via Home Assistant. Det vanliga valet gör du under Vem styr vad? ovan.</span></div>
       <div id="gridrewardsbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
     </div>
@@ -4972,15 +5173,18 @@ function meterOverrideConflict(d, meterChecked, aggregateEntity) {
     && [1, 2, 3].every(ph => ents[`current_l${ph}`]));
 }
 const METER_PHASE_WARNING = "Stopp: den valda effektsensorn skulle ersätta elmätarförslaget och ta bort strömmen per fas (L1–L3) från säkringsskyddet. Välj Förslaget ovan, eller kryssa ur elmätarförslaget först om du verkligen vill byta elmätare.";
+const METER_WRONG_WARNING = "Stopp: den valda huvudmätaren är fel sorts givare (Max/Min/Genomsnittlig effekt eller Elproduktion visar inte effekten just nu). Välj Förslaget ovan eller sensorn som heter bara Effekt, märkt Rekommenderad.";
 function paintMeterPhaseWarning() {
   const box = document.getElementById("pm_phase_warning");
   if (!box) return false;
   const checked = document.querySelector('.pick[data-cat="Elmätare"]')?.checked;
   const aggregate = document.getElementById("pm_main")?.value || "";
   const conflict = meterOverrideConflict(_discovered, checked, aggregate);
-  box.hidden = !conflict;
-  box.textContent = conflict ? (window.I18N ? I18N.tr(METER_PHASE_WARNING) : METER_PHASE_WARNING) : "";
-  return conflict;
+  const wrong = !!aggregate && /max|peak|topp|min[ _-]?effekt|min[ _-]?power|minimum|lägsta|genomsnitt|average|medel|snitt|elproduktion|produktion|production|export/i.test(aggregate);
+  const text = wrong ? METER_WRONG_WARNING : conflict ? METER_PHASE_WARNING : "";
+  box.hidden = !text;
+  box.textContent = text ? (window.I18N ? I18N.tr(text) : text) : "";
+  return !!text;
 }
 async function runDiscovery(ev, cached) {
   const results = document.getElementById("discoverResults");
@@ -4991,6 +5195,18 @@ async function runDiscovery(ev, cached) {
     if (!d.ok) { results.innerHTML = `<div class="placeholder">${d.error}</div>`; return; }
   }
   _discovered = d;
+  // #983: skanningen får aldrig föreslå generisk 60 kWh-bil över en redan
+  // konfigurerad bil — förifyll id/batteri/kabel från house_config.
+  try {
+    const conf = await api("api/house-config/cars");
+    const rows = (conf && conf.cars) || [];
+    if (rows.length === 1 && d.cars.length === 1) {
+      const r = rows[0], c = d.cars[0];
+      c.configured_id = r.id; c.configured_kwh = r.battery_kwh;
+      if (r.plugged_in) c.plugged_in_entity = r.plugged_in;
+      if (!r.soc) c.soc_candidates = [];
+    }
+  } catch (e) { /* skanningen visas ändå */ }
 
   const driverTag = (item, genericKey) => {
     if (item.driver_known) return `<span class="tag">drivrutin: ${item.driver}</span>`;
@@ -5003,7 +5219,7 @@ async function runDiscovery(ev, cached) {
   let html = "";
 
   const scannedAt = d.scanned_at ? new Date(d.scanned_at * 1000).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-  html += `<div class="card" style="margin-bottom:16px"><h2>🚗 <span>${cached ? "Bilar i senaste skanningen" : "Bilar hittade i Home Assistant"}</span> (${d.cars.length})</h2>
+  html += `<div class="card" style="margin-bottom:16px"><h2>🚗 <span>${cached ? "Bilar i senaste skanningen" : "Bilar hittade i Home Assistant"}</span> (${d.cars.length})${helpBtn("cars")}</h2>
     <div class="note"><span>${cached ? "Sparat skanningsresultat" : "Ny skanning"}</span>${scannedAt ? ` · ${esc(scannedAt)}` : ""}. <span>EnergyWizard använder bilarnas givare från house_config.yaml.</span></div>
     <button type="button" class="icobtn" id="rescanbtn" style="margin-top:8px">Skanna mitt Home Assistant</button>`;
   // #604: ett sparat skanningsresultat kan vara gammalt (givare från första skanningen) och såg ut som bilarnas aktuella
@@ -5013,8 +5229,8 @@ async function runDiscovery(ev, cached) {
   d.cars.forEach((c, i) => {
     html += `<div class="note" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
       <label><input type="checkbox" class="car-pick" data-i="${i}" checked> <b data-noi18n>${esc(c.device_name)}</b></label> ${driverTag(c)}<br>
-      id: <input type="text" class="car-id" data-i="${i}" value="${esc(c.driver)}" style="width:100px"> &nbsp;
-      batteri (kWh): <input type="number" class="car-kwh" data-i="${i}" value="60" style="width:70px"><br>
+      id: <input type="text" class="car-id" data-i="${i}" value="${esc(c.configured_id || c.driver)}" style="width:100px"> &nbsp;
+      batteri (kWh): <input type="number" class="car-kwh" data-i="${i}" value="${esc(c.configured_kwh || 60)}" style="width:70px">${c.configured_id ? ` <span class="note">redan konfigurerad — värdena behålls</span>` : ""}<br>
       ${carSocSelect(c, i, "car-soc")}${(c.soc_candidates || []).length > 1 ? `<div class="note">Välj bilens laddnivå, inte 12 V-batteriet.</div>` : ""}
       <span style="font-size:.8rem"><span>Kabel</span>: ${esc(c.plugged_in_entity || "-")} · <span>Klimat</span>: ${esc(c.climate_entity || "-")}</span>
       <div class="car-learned" data-i="${i}"></div>
@@ -5024,15 +5240,16 @@ async function runDiscovery(ev, cached) {
   if (!d.cars.length) html += `<div class="note">Inga bilar hittades.</div>`;
   html += `<div id="learned-other"></div></div>`;
 
+  const HELP_BY_TITLE = { "Värmepump": "heat_pump", "Solceller": "solar", "Spabad": "spa", "Husbatteri": "battery" };
   const simpleCard = (icon, title, item, fields) => {
-    if (!item) return `<div class="card" style="margin-bottom:16px"><h2>${icon} ${title}</h2><div class="note">Inget hittades i Home Assistant${title === "Värmepump" ? " - normalt om din pump pratar direkt via Modbus istället för via en HA-integration (t.ex. Thermia/Husdata). Sätt heat_pump.enabled: true och fyll i anslutningen för hand i den nedladdade filen efteråt." : ""}.</div></div>`;
-    return `<div class="card" style="margin-bottom:16px"><h2>${icon} ${title}</h2>
+    if (!item) return `<div class="card" style="margin-bottom:16px"><h2>${icon} ${title}${helpBtn(HELP_BY_TITLE[title])}</h2><div class="note">Inget hittades i Home Assistant${title === "Värmepump" ? " - normalt om din pump pratar direkt via Modbus istället för via en HA-integration (t.ex. Thermia/Husdata). Sätt heat_pump.enabled: true och fyll i anslutningen för hand i den nedladdade filen efteråt." : ""}.</div></div>`;
+    return `<div class="card" style="margin-bottom:16px"><h2>${icon} ${title}${helpBtn(HELP_BY_TITLE[title])}</h2>
       <label><input type="checkbox" class="pick" data-cat="${title}" checked> Använd detta fynd</label> ${driverTag(item, title)}
       <div class="note" style="margin-top:6px;font-size:.8rem">${fields}</div>${item.note ? `<div class="note" style="margin-top:6px">${esc(item.note)}</div>` : ""}</div>`;
   };
   html += simpleCard("♨️", "Värmepump", d.heat_pump, d.heat_pump ? `<span data-noi18n>${esc(d.heat_pump.device_name || "")}</span> ${compressorPicker(d)}` : "");
   if ((d.radiators || []).length) {
-    html += `<div class="card" style="margin-bottom:16px"><h2>Direktel och luft-luft</h2>
+    html += `<div class="card" style="margin-bottom:16px"><h2>Direktel och luft-luft${helpBtn("heat_pump")}</h2>
       <div class="note">Kryssa i element, golvvärme och luft-luftvärmepumpar (även via Broadlink/SmartIR) som ska följa elpriset inom komfortbandet lägst–högst. Alla element behöver inte vara smarta. Schema (varmt morgon/kväll) går före priset. Styrningen är av tills du sätter control: true, så skuggläget visar börvärdet först.</div>`;
     d.radiators.forEach((r, i) => {
       html += `<div class="note" style="margin:10px 0"><label><input type="checkbox" class="heat-pick" data-i="${i}" data-entity="${esc(r.entity)}"> <b data-noi18n>${esc(r.name)}</b></label>
@@ -5054,7 +5271,7 @@ async function runDiscovery(ev, cached) {
   html += simpleCard("🛁", "Spabad", d.spa, d.spa ? `Temp: ${d.spa.current_temp_entity || "-"} · Effekt: ${d.spa.power_entity || "-"}` : "");
   html += simpleCard("🔋", "Husbatteri", d.battery, d.battery ? `SOC: ${d.battery.soc_entity || "-"} · Effekt: ${d.battery.power_entity || "-"} · bara läsning/enkel styrning, EnergyWizard fattar inga automatiska laddningsbeslut - kör Predbat parallellt för det.` : "");
 
-  html += `<div class="card" style="margin-bottom:16px"><h2>🔌 Laddare (${d.chargers.length})</h2>`;
+  html += `<div class="card" style="margin-bottom:16px"><h2>🔌 Laddare (${d.chargers.length})${helpBtn("chargers")}</h2>`;
   d.chargers.forEach((c, i) => {
     html += `<label style="display:block;margin:6px 0"><input type="checkbox" class="charger-pick" data-i="${i}" checked> <span data-noi18n>${esc(c.device_name)}</span></label> ${driverTag(c, `charger:${i}`)}`;
   });
@@ -5086,7 +5303,7 @@ async function runDiscovery(ev, cached) {
     : phaseStatus.currentEntities.length
     ? "Fasdata är ofullständig: ström saknas för någon fas, så säkringsskyddet får inte hela bilden."
     : "Fasdata saknas: säkringsskyddet får ingen ström per fas och kan bara räkna på total effekt.";
-  html += `<div class="card" style="margin-bottom:16px"><h2>⚡ Elmätare / Tibber Pulse</h2>
+  html += `<div class="card" style="margin-bottom:16px"><h2>⚡ Elmätare / Tibber Pulse${helpBtn("grid_meter")}</h2>
     <div class="note">Krävs för effektvakten, säkringsskyddet och solladdningen. Bäst är en mätare med ström per fas (t.ex. Tibber Pulse); en smartmätare (HAN/P1) med bara effekt fungerar också.</div>
     ${d.power_meter ? `<label style="display:block;margin:8px 0"><input type="checkbox" class="pick" data-cat="Elmätare" checked> ${useMeter(d.power_meter)}</label>` : ""}
     <div class="note" id="pm_phase_status" style="margin-top:6px"><span>${phaseStatusText}</span></div>
@@ -5098,10 +5315,16 @@ async function runDiscovery(ev, cached) {
   if (!(d.grid_meters || []).length) html += `<div class="note" style="margin-top:6px">Ingen hittades.</div>`;
   // Fritt val bland alla effektsensorer i HA (issue #86), plus en valfri mätare för en annan byggnad
   const ps = d.power_sensors || [];
-  const opt = (sel0) => ps.map((p) => `<option value="${esc(p.entity)}"${p.entity === sel0 ? " selected" : ""}>${esc(p.name)} (${esc(p.entity)}${p.state != null ? ", " + esc(p.state) + " " + esc(p.unit || "") : ""})</option>`).join("");
+  // #974: samma klassning som servern (smartbox/meter_choice.py) så förslaget
+  // märks Rekommenderad och fel val (Max/Min/Genomsnittlig/Elproduktion)
+  // stoppas med varning i guiden också, inte bara i mätareditorn.
+  const wrongRx = /max|peak|topp|min[ _-]?effekt|min[ _-]?power|minimum|lägsta|genomsnitt|average|medel|snitt|elproduktion|produktion|production|export/i;
+  const meterMark = (p) => wrongRx.test(p.entity + " " + p.name) ? "⚠ Fel val som huvudmätare · "
+    : (p.state_class === "measurement" && /(effekt|power)$/i.test(p.entity)) ? "★ Rekommenderad · " : "";
+  const opt = (sel0, mark) => ps.map((p) => `<option value="${esc(p.entity)}"${p.entity === sel0 ? " selected" : ""}>${mark ? meterMark(p) : ""}${esc(p.name)} (${esc(p.entity)}${p.state != null ? ", " + esc(p.state) + " " + esc(p.unit || "") : ""})</option>`).join("");
   if (ps.length) html += `
     <label style="display:flex;flex-direction:column;gap:4px;margin-top:12px"><span class="note">Elmätare för hela huset (valfri effektsensor, + = köper)</span>
-      <select id="pm_main"><option value="">${d.power_meter ? "Förslaget ovan" : "– ingen –"}</option>${opt("")}</select></label>
+      <select id="pm_main" class="meterpick"><option value="">${d.power_meter ? "Förslaget ovan" : "– ingen –"}</option>${opt("", true)}</select></label>
     <label style="display:flex;flex-direction:column;gap:4px;margin-top:8px"><span class="note">Säljeffekt (valfri – om mätaren har en egen sensor för export, t.ex. Tibber Pulses "effekt produktion"; då räknas sensorn ovan som köp)</span>
       <select id="pm_export"><option value="">– ingen –</option>${opt("")}</select></label>
     <label style="display:flex;flex-direction:column;gap:4px;margin-top:8px"><span class="note">Mätare för en annan byggnad (valfri, t.ex. ett annex - visas, styr inte säkringsskyddet)</span>
@@ -5109,7 +5332,7 @@ async function runDiscovery(ev, cached) {
     <div class="note" id="pm_phase_warning" role="alert" hidden style="margin-top:10px;color:var(--bad,#b42318);font-weight:600"></div>`;
   html += `</div>`;
 
-  html += `<div class="card" style="margin-bottom:16px"><h2>💶 Elpris</h2>
+  html += `<div class="card" style="margin-bottom:16px"><h2>💶 Elpris${helpBtn("price")}</h2>
     <div class="note">Varifrån spotpriset hämtas. Utanför Sverige hämtas det automatiskt från Nord Pool, utom i Tjeckien och Australien där du väljer en prissensor i Home Assistant. Moms och avgifter ställer du in under Elpris och avgifter.</div>
     <div id="discprice" style="margin-top:8px"></div></div>`;
 
@@ -5233,7 +5456,7 @@ async function generateConfig(save) {
   const pmExport = (document.getElementById("pm_export") || {}).value;
   if (paintMeterPhaseWarning()) {
     const msg = document.getElementById("savemsg");
-    if (msg) msg.textContent = window.I18N ? I18N.tr(METER_PHASE_WARNING) : METER_PHASE_WARNING;
+    if (msg) msg.textContent = document.getElementById("pm_phase_warning")?.textContent || METER_PHASE_WARNING;
     document.getElementById("pm_main")?.focus();
     return;
   }
@@ -5432,7 +5655,7 @@ async function postJSON(path, body) {
 function setupPassword(total) {
   mountLangSelect("setuplang", true);
   showSetup(1, total, "välj lösenord",
-    `<div class="note">Lösenordet skyddar webben och mobilappen. Logga in med det sedan (användarnamn behövs inte).</div>
+    `<div class="note">Lösenordet skyddar webben och mobilappen. Logga in med det sedan (användarnamn behövs inte).${helpBtn("setup_password")}</div>
      <input type="password" id="s_pw" placeholder="Lösenord, minst 8 tecken" autocomplete="new-password" required minlength="8">
      <input type="password" id="s_pw2" placeholder="Samma lösenord igen" autocomplete="new-password" required>`,
     "Spara lösenord", async () => {
@@ -5445,7 +5668,7 @@ function setupPassword(total) {
 
 function setupHA(total, prev) {
   showSetup(2, total, "koppla Home Assistant",
-    `<div class="note">EnergyWizard läser och styr allt via Home Assistant.</div>
+    `<div class="note">EnergyWizard läser och styr allt via Home Assistant. Detta kan du ändra senare under Inställningar.${helpBtn("setup_ha")}</div>
      <input type="text" id="s_url" placeholder="Adress, t.ex. 192.168.1.10 eller http://homeassistant.local:8123" value="${esc(prev || "")}" required>
      <input type="password" id="s_tok" placeholder="Token" required>
      <details class="note"><summary>Var hittar jag token?</summary>
