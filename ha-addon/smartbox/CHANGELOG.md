@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.302 (2026-12-16)
+- **Tibber Grid Rewards (#930).** Ny opt-in under Inställningar: Tibber styr bilen eller batteriet och EnergyWizard lämnar enheten helt i fred, styr resten av huset och låter säkringsskyddet räkna med enhetens uppmätta effekt. Med registrering samordnar EnergyWizard runt Grid Rewards, bevakar avfärdsladdningen (sista timmen vinner EnergyWizard) och bokför bekräftad ersättning som egen post i total nytta.
+
 ## 1.2.301 (2026-12-16)
 - **Pushnotiser till appen fungerar igen.** ewapp-bilden saknade `cryptography` som VAPID/WebPush behöver, så pushregistreringen gav serverfel (500) trots att appen var parad.
 
