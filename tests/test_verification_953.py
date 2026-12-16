@@ -130,3 +130,19 @@ def test_lamp_registrering_via_planner_token(monkeypatch):
                         lambda k, d=None: "tok" if k == "planner_token" else d)
     assert portal_signup.entitled() is True
     assert portal_signup.state()["registered"] is True
+
+
+def test_balboa_current_temp_nyckel_lases():
+    """Odlan 2026-12-16: config current_temp: climate.bp6013g1, sidan visade '-'
+    eftersom drivrutinen bara läste entities.climate."""
+    from drivers import spa_balboa
+    from drivers.host import homeassistant
+    orig_attr, orig_raw = homeassistant._get_numeric_attribute, homeassistant._get_raw_state
+    homeassistant._get_numeric_attribute = lambda e, a: {"current_temperature": 10.0, "temperature": 10.0}[a]
+    homeassistant._get_raw_state = lambda e: "heat"
+    homeassistant.get_attribute = lambda e, a: "off"
+    try:
+        st = spa_balboa.BalboaSpaDriver({"current_temp": "climate.bp6013g1"}).read_state()
+    finally:
+        homeassistant._get_numeric_attribute, homeassistant._get_raw_state = orig_attr, orig_raw
+    assert st["current_temp"] == 10.0 and st["target_temp"] == 10.0 and st["heater_state"] == "off"

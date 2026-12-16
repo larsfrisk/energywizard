@@ -4069,7 +4069,7 @@ def _build_house_config_yaml(sel: dict) -> str:
                 if _v and _eid_ok(_v) and (_k != "current_temp" or _v.startswith("sensor.")):
                     lines.append(f"    {_k}: {_v}")
         elif spa.get("current_temp_entity"):
-            lines.append(f"    current_temp: {spa['current_temp_entity']}")
+            lines.append(f"    climate: {spa['current_temp_entity']}")
         if spa.get("power_entity") and not str(spa["power_entity"]).split(".", 1)[-1].startswith(("smartbox_", "energywizard_")):
             lines.append(f"    power_w: {spa['power_entity']}")
     else:

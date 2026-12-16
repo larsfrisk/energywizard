@@ -19,7 +19,11 @@ from drivers.spa import SpaDriver
 
 class BalboaSpaDriver(SpaDriver):
     def __init__(self, entities: dict | None = None):
-        self._e = entities or {}
+        self._e = dict(entities or {})
+        # Installationen skriver current_temp/target_temp (odlan 2026-12-16:
+        # spasidan visade "-" trots climate.bp6013g1 10,0/10,0 i HA).
+        if not self._e.get("climate"):
+            self._e["climate"] = self._e.get("current_temp") or self._e.get("target_temp")
 
     def read_state(self) -> dict:
         climate_e = self._e.get("climate")
@@ -27,7 +31,7 @@ class BalboaSpaDriver(SpaDriver):
         return {
             "current_temp": homeassistant._get_numeric_attribute(climate_e, "current_temperature") if climate_e else None,
             "target_temp": homeassistant._get_numeric_attribute(climate_e, "temperature") if climate_e else None,
-            "heater_state": homeassistant._get_raw_state(climate_e) if climate_e else None,
+            "heater_state": homeassistant.get_attribute(climate_e, "hvac_action") or (homeassistant._get_raw_state(climate_e) if climate_e else None),
             "economy_mode": homeassistant._get_raw_state(range_e) if range_e else None,
         }
 
