@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.300 (2026-12-16)
+- **Android-appen loggar in bakom reverse proxy med eget prefix.** Sessionkakan vid appens bootstrap får inte längre en fast Path som aldrig matchar när dashboarden nås under t.ex. /wd/mobile, så appen slipper fastna på "Inte inloggad" trots lyckad parning.
+
 ## 1.2.299 (2026-12-16)
 - **App-parningen ger inte längre rå JSON.** Sessionkakan under /mobile sätts nu med en sökväg Android-appens WebView accepterar, och en navigering utan session visar en begriplig "Inte inloggad"-sida med instruktion i stället för {"detail": ...}.
 

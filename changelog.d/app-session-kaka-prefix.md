@@ -1,1 +1,0 @@
-- **Android-appen loggar in bakom reverse proxy med eget prefix.** Sessionkakan vid appens bootstrap får inte längre en fast Path som aldrig matchar när dashboarden nås under t.ex. /wd/mobile, så appen slipper fastna på "Inte inloggad" trots lyckad parning.
