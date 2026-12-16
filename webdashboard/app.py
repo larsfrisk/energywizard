@@ -3560,11 +3560,18 @@ async def api_meter_editor_entities(request: Request):
         return bad
     ents = await asyncio.to_thread(discovery.read_all_entities)
     out = [{"entity": e["e"], "name": e.get("n") or e["e"], "area": e.get("a"),
-            "state": e.get("st"), "unit": e.get("u")}
+            "state": e.get("st"), "unit": e.get("u"), "state_class": e.get("sc")}
            for e in ents if str(e.get("e", "")).startswith("sensor.")
            and (e.get("dc") == "power" or e.get("u") in ("W", "kW"))]
-    out.sort(key=lambda e: e["name"].lower())
-    return {"ok": True, "entities": out}
+    # #974 variant A: förslaget räknas ut här (momentan effekt = huvudmätare,
+    # Max/Min/Genomsnittlig/Produktion = fel val) så webben kan förvälja det
+    # och stoppa fel val med varning i stället för att användaren gissar.
+    import meter_choice
+    out = meter_choice.annotate(out)
+    rec = meter_choice.recommend_main(out)
+    return {"ok": True, "entities": out,
+            "recommended_main": rec["entity"] if rec else None,
+            "recommended_reason": rec["reason"] if rec else ""}
 
 
 @app.post("/api/meter-editor")

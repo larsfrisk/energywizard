@@ -233,3 +233,28 @@ input[type=range] { accent-color:var(--acc); }
 /* #955: aldrig sidscroll, kompakt mobil */
 html,body{max-width:100%;overflow-x:clip} img,svg,canvas{max-width:100%} .card,.stat{min-width:0;overflow-wrap:anywhere}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* #975/#974 variant A "Bekräfta förslaget": frågetecken-hjälp vid varje val,
+   rekommenderat val märkt, fel val stoppas med varning. Platt Nordisk blå. */
+.helpbtn { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px;
+  min-width:28px; border-radius:50%; border:1px solid var(--line); background:var(--soft);
+  color:var(--deep); font-weight:800; font-size:.9rem; cursor:pointer; vertical-align:middle;
+  margin-left:6px; padding:0; font-family:inherit; }
+.helpbtn:hover, .helpbtn:focus-visible { border-color:var(--primary); outline:2px solid var(--primary); outline-offset:1px; }
+.helpbackdrop { position:fixed; inset:0; background:rgba(12,27,41,.45); z-index:60;
+  display:flex; align-items:flex-end; justify-content:center; }
+.helpsheet { background:var(--card); color:var(--txt); width:min(560px,100%); max-height:86dvh;
+  overflow-y:auto; border-radius:16px 16px 0 0; padding:20px 20px 28px; border:1px solid var(--line); }
+@media (min-width:640px) { .helpbackdrop { align-items:center; } .helpsheet { border-radius:16px; } }
+.helpsheet h3 { margin:0 36px 10px 0; font-size:1.05rem; }
+.helpsheet .helprow { margin-top:12px; line-height:1.55; font-size:.92rem; }
+.helpsheet .helprow b { color:var(--deep); }
+.helpclose { float:right; }
+.meterproposal { margin-top:12px; padding:12px 14px; border:1px solid var(--primary);
+  background:var(--soft); border-radius:var(--r-sm); line-height:1.5; }
+.meterproposal .tag { background:var(--primary); color:#fff; }
+.meterwarn { margin-top:10px; padding:12px 14px; border:1px solid var(--bad);
+  border-radius:var(--r-sm); color:var(--bad); font-weight:600; line-height:1.5; }
+.meterwarn[hidden] { display:none; }
+select.meterpick { width:100%; max-width:100%; }
+select.meterpick option { white-space:normal; overflow-wrap:anywhere; }
