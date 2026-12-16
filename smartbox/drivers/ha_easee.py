@@ -136,10 +136,7 @@ def set_dynamic_limit(charger_id: str, ampere: int, reason: str = None):
     else:
         ampere = 0
     try:
-        r = ha.post_service("easee/set_charger_dynamic_limit", {"charger_id": charger_id, "current": ampere}, 5)
-        if getattr(r, "shadow_blocked", False):
-            print(f"🕶️ Easee: skuggläge, dynamisk gräns {ampere} A skickades INTE")
-            return False
+        ha.post_service("easee/set_charger_dynamic_limit", {"charger_id": charger_id, "current": ampere}, 5)
         if ampere == 0 and reason:
             print(f"⚡ Easee: Dynamisk gräns satt till 0 A. Anledning: {reason}")
         else:

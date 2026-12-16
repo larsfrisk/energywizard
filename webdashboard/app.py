@@ -2822,7 +2822,7 @@ async def sign_settings_get(request: Request):
     bat, pm = (hc.get("battery") or {}), (hc.get("power_meter") or {})
     pm_e = pm.get("entities") if isinstance(pm.get("entities"), dict) else pm
     return {"ok": True, "has_battery": bool(bat.get("enabled")) and bool(
-                bat.get("driver") or bat.get("capacity_kwh") or bat.get("entities") or bat.get("host")),
+                bat.get("driver") or bat.get("capacity_kwh") or bat.get("entities") or bat.get("host") or bat.get("control")),
             "battery": bool(ew_settings.get("battery_power_invert", False)), "battery_locked": "power_invert" in bat,
             "grid": bool(ew_settings.get("grid_power_invert", False)), "grid_locked": "power_w_invert" in (pm_e or {})}
 

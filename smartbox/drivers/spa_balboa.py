@@ -17,6 +17,13 @@ from drivers.host import homeassistant
 from drivers.spa import SpaDriver
 
 
+def _heater_state(ha, climate_e):
+    if not climate_e:
+        return None
+    action = ha.get_attribute(climate_e, "hvac_action")
+    return action if isinstance(action, str) and action else ha._get_raw_state(climate_e)
+
+
 class BalboaSpaDriver(SpaDriver):
     def __init__(self, entities: dict | None = None):
         self._e = dict(entities or {})
@@ -31,7 +38,7 @@ class BalboaSpaDriver(SpaDriver):
         return {
             "current_temp": homeassistant._get_numeric_attribute(climate_e, "current_temperature") if climate_e else None,
             "target_temp": homeassistant._get_numeric_attribute(climate_e, "temperature") if climate_e else None,
-            "heater_state": homeassistant.get_attribute(climate_e, "hvac_action") or (homeassistant._get_raw_state(climate_e) if climate_e else None),
+            "heater_state": _heater_state(homeassistant, climate_e),
             "economy_mode": homeassistant._get_raw_state(range_e) if range_e else None,
         }
 

@@ -40,10 +40,7 @@ class EaseeChargerDriver(ChargerDriver):
         if not self.enable_switch:                    # utan påslagsbrytare i installationen går det inte
             return bool((ha_easee.turn_on if on else ha_easee.turn_off)(self.id, None))
         try:
-            r = homeassistant.post_service(f"switch/turn_{'on' if on else 'off'}", {"entity_id": self.enable_switch}, 5)
-            if getattr(r, "shadow_blocked", False):
-                print(f"🕶️ Easee ({self.id}): skuggläge, 'turn_{'on' if on else 'off'}' skickades INTE")
-                return False
+            homeassistant.post_service(f"switch/turn_{'on' if on else 'off'}", {"entity_id": self.enable_switch}, 5)
             print(f"⚡ Easee ({self.id}): skickade 'turn_{'on' if on else 'off'}'.")
             return True
         except Exception as e:

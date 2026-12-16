@@ -416,7 +416,7 @@ def battery_settings(cfg: dict) -> dict:
     # #984: bara enabled:true utan drivrutin/kapacitet/entiteter är ett tomt
     # skal (Growatts tomma batterifält) — inget batteri, inga inställningar.
     has_battery = bool(bat.get("enabled")) and bool(
-        bat.get("driver") or bat.get("capacity_kwh") or bat.get("entities") or bat.get("host"))
+        bat.get("driver") or bat.get("capacity_kwh") or bat.get("entities") or bat.get("host") or bat.get("control"))
     return {**directional, "control": control if has_battery else "av", "reserve_soc": f("reserve_soc", 20.0),
             "priority_soc": f("priority_soc", 50.0), "max_soc": f("max_soc", 100.0, True),
             "normal_max_soc": bat.get("normal_max_soc"),
