@@ -95,3 +95,12 @@ def test_inkopplad_bil_raknas_hemma_utan_tracker():
     src = open(os.path.join(os.path.dirname(__file__), "..", "ewapp", "app.py"), encoding="utf-8").read()
     assert 'home = tracker == "home" or plugged or power_kw > 0.3' in src
     assert '"plugged_in": ev.get("plugged_in")' in src
+
+
+def test_tomt_batteriskal_och_husdata_varmvatten_i_verifieringen():
+    import verification
+    cfg = {"battery": {"enabled": True},
+           "heat_pump": {"enabled": True, "driver": "thermia_husdata"}}
+    items = {i["id"]: i for i in verification.build_items(cfg, {})}
+    assert "inget" in items["batteri"]["title"]
+    assert "via värmepumpen" in items["varmvatten"]["title"]

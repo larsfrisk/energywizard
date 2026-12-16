@@ -242,7 +242,11 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None, facts
             fix="Lägg till laddboxen först, så bilen kan laddas skarpt."))
 
     battery = _d(cfg.get("battery"))
-    if _enabled(battery):
+    # Bara enabled:true utan drivrutin/kapacitet/entiteter är ett tomt skal
+    # (Growatts tomma batterifält på odlan 2026-12-16) — inget batteri.
+    has_battery = _enabled(battery) and bool(
+        battery.get("driver") or battery.get("capacity_kwh") or battery.get("entities"))
+    if has_battery:
         ctrl = str(battery.get("control") or "").strip()
         who = "EnergyWizard bestämmer när det laddar och laddar ur." if ctrl == "styr" else \
             "EnergyWizard läser batteriet; styrningen sker " + \
@@ -286,8 +290,13 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None, facts
                 fix="Lägg till värmepumpen först, så värmen kan styras."))
 
     hw = _d(hp.get("hot_water_control"))
+    # Pump med egen varmvattenstyrning via drivrutinen (Husdata/Thermia, Nibe ...)
+    # räknas även utan HA-entiteter: varmvattnet läses/styrs via pumpen.
+    pump_hw = _enabled(hp) and str(hp.get("driver") or "") in (
+        "thermia_husdata", "nibe_local", "nibe_myuplink", "heishamon", "daikin")
     has_hw = bool(hp_entities.get("water_temp") or hp_entities.get("water_temp_top") or hp_entities.get("water_temp_mid")
-              or hp_entities.get("water_temp_start") or hp_entities.get("water_start") or hw.get("enabled"))
+              or hp_entities.get("water_temp_start") or hp_entities.get("water_start") or hw.get("enabled")
+              or pump_hw)
     if has_hw:
         items.append(_item(
             "varmvatten", "Styr", "Varmvatten via värmepumpen",
