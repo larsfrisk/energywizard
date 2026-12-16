@@ -952,6 +952,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                  and not _NOT_PV.search(_measurement_name(e))
                  and (_has(e.get("n"), SOLAR) or _PV_INPUT.search(_measurement_name(e))
                       or _has(_candidate(e), INVERTER_MAKERS))]
+    # En egen summasensor (sensor.solceller_total_effekt på odlan) plus varje
+    # växelriktares total dubbelräknar om förslaget sparas — summasensorn ensam räcker.
+    _sum_sensors = [e for e in power_sol if re.search(r"solceller.*(total|summa)|total.*solceller", e.get("e") or "", re.I)]
+    if _sum_sensors and len(power_sol) > len(_sum_sensors):
+        power_sol = _sum_sensors[:1]
     solar_e = max(power_sol, key=_solar_rank, default=None)
     solar = None
     if solar_e:
