@@ -50,7 +50,7 @@ FORECAST_SERVICES = re.compile(r"forecast\.?solar|solcast|open.?meteo|met\.no|we
 # ensam räcker inte: telefoner och plattor med HA-appen, hundhalsband och gräsklippare har också en.
 CAR_EVIDENCE = re.compile(r"range|räckvidd|odometer|mätarställning|plugged|plug\b|laddkabel|laddlucka|charge ?port|"
                           r"charge ?limit|charging ?(rate|power|current)|laddgräns|laddström|tire|däck|fuel|bränsle", re.I)
-SOLAR = re.compile(r"solar|sol(el|ar)?\b|pv\b|photovolt|inverter|växelriktare|produktion|production|yield", re.I)
+SOLAR = re.compile(r"solar|solcell\w*|solpanel\w*|sol(el|ar)?\b|pv\b|photovolt|inverter|växelriktare|produktion|production|yield", re.I)
 INVERTER_MAKERS = re.compile(r"solaredge|huawei|fronius|sma\b|growatt|enphase|goodwe|solis|sungrow|deye|victron|ferroamp|solax|kostal|apsystems", re.I)
 HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|ivt|ctc|bosch|daikin|mitsubishi|panasonic|vaillant|viessmann|heat ?pump|värmepump|bergvärme|luft.?vatten|ecoforest|qvantum|nordic", re.I)
 SPA = re.compile(r"balboa|gecko|spa\b|spabad|jacuzzi|hot ?tub|bubbelpool|lay-?z|intex|softub|arctic spa|bwa", re.I)
@@ -363,7 +363,7 @@ def _find(ents, domain, rx):
 # Use measurement names, not the device's shared "inverter" label: hybrid
 # inverters expose grid, battery and load sensors on the very same device.
 _NOT_PV = re.compile(r"\b(grid|import|export|feed|battery|batteri|storage|charge|charging|discharge|discharging|load|consumption|reactive|apparent)\b", re.I)
-_PV_INPUT = re.compile(r"\b(pv|solar|sol|solel|photovolt\w*|mppt|dc|string)\b", re.I)
+_PV_INPUT = re.compile(r"\b(pv|solar|solcell\w*|solpanel\w*|sol|solel|photovolt\w*|mppt|dc|string)\b", re.I)
 _PV_TOTAL = re.compile(r"\b(total|combined|sum)\b", re.I)
 
 
