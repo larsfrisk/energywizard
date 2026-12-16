@@ -225,7 +225,7 @@ def test_planen_drar_av_elstodet_fran_kopet_och_lamnar_forsaljningen(monkeypatch
     monkeypatch.setattr(battery_plan, "optimize", optimize_seen)
     monkeypatch.setattr(electricity_support, "discount_kr_per_kwh", lambda conn, moment: 0.30)
     monkeypatch.setattr(nordpool, "full_buy_cost", lambda price, at=None: float(price) + 1.0)
-    monkeypatch.setattr(nordpool, "full_sell_income", lambda price: float(price))
+    monkeypatch.setattr(nordpool, "full_sell_income", lambda price, t=None: float(price))
     monkeypatch.setattr(learning, "predict_base_load", lambda *args, **kwargs: 0.0)
     monkeypatch.setattr(ha_solar_forecast, "power_at", lambda *args, **kwargs: None)
     monkeypatch.setattr(weather, "get_weather_at", lambda *args, **kwargs: (0, 0, 0, 0))

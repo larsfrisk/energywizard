@@ -365,5 +365,8 @@ def learn_from_db(engine, configured, days=21, *, as_of=None):
         model["learned"][f"{kind}_outcome_ratio"], model["learned"][f"{kind}_outcome_n"] = ratio, n
         if use_v is not None:
             model["use"][f"{kind}_bias"] = use_v
-    model["saving_yesterday_kr"] = realized_saving(yrows, nordpool.full_buy_cost, nordpool.full_sell_income) if yrows else None
+    # Igårs rader hör till samma dygn: nätnyttan räknas med det dygnets värde, inte dagens (#965).
+    _yday = datetime.fromtimestamp(float(y[0][0]), nordpool.price_timezone()) if y else None
+    model["saving_yesterday_kr"] = realized_saving(
+        yrows, nordpool.full_buy_cost, lambda spot: nordpool.full_sell_income(spot, _yday)) if yrows else None
     return model

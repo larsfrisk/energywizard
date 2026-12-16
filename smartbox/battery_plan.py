@@ -743,7 +743,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         raw_load = _prof or learning.predict_base_load(t, base_profile)
         raw_solar = solar_at(t)
         forecast.append((t, raw_load, raw_solar))          # prognosen som den är, före stil och utfallsrättning
-        buy, sell = comparison_tariff.prices(tariff_model, p) if tariff_model is not None else (nordpool.full_buy_cost(p, t), nordpool.full_sell_income(p))
+        buy, sell = comparison_tariff.prices(tariff_model, p) if tariff_model is not None else (nordpool.full_buy_cost(p, t), nordpool.full_sell_income(p, t))
         slots.append({"t": t, "buy": buy, "sell": sell, "spot": p,
                       "load_kw": raw_load * load_bias * load_mult, "solar_kw": raw_solar * solar_bias * solar_mult,
                       "ev_kw": ev_kw.get(t, 0.0)})

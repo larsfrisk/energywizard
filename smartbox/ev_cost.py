@@ -56,7 +56,7 @@ def summary(conn, now: datetime | None = None) -> dict:
     now = now or datetime.now(SWE)
     b = bounds(now)
     t0 = min(b.values())
-    sql = _SQL.format(buy=nordpool.sql_buy_cost_expr("price", "timestamp"), sell=nordpool.sql_sell_income_expr("price"),
+    sql = _SQL.format(buy=nordpool.sql_buy_cost_expr("price", "timestamp"), sell=nordpool.sql_sell_income_expr("price", "timestamp"),
                       step_max=float(SESSION_STEP_MAX_KWH))
     try:
         rows = {r[0]: r for r in conn.execute(text(sql), {"t0": t0, "td": b["today"], "tw": b["week"], "tm": b["month"]}).all()}

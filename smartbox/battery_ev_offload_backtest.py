@@ -39,7 +39,7 @@ def load_slots():
         loc = q.astimezone(nordpool.SWE_TZ)
         days.setdefault(loc.date(), []).append({"t": q, "load_kw": house, "solar_kw": solar, "ev_kw": ev,
                                                 "buy": nordpool.full_buy_cost(float(spot), q),
-                                                "sell": nordpool.full_sell_income(float(spot))})
+                                                "sell": nordpool.full_sell_income(float(spot), q)})
     return {d: s for d, s in days.items() if len(s) >= 88}           # bara nästan hela dygn
 
 
