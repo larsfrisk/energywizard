@@ -344,9 +344,9 @@ html[data-glass] .card.qt, html[data-glass] .card.cr { border-color:rgba(255,255
    Lugna ytor, en accent, inga gradienter/glöd/glas, inga versaler med spärrning, vikt 500-600. Flödet "Just nu" är
    skärmens enda färgstarka del. Glas och dygnsfärger finns kvar som val i Inställningar men är av som standard.
    unslop av Damir Sokolovsky (@heydamir), CC BY 4.0 */
-:root:not([data-classic]), :root:not([data-classic])[data-theme=dark] { --bg:#0d1117; --card:#141a22; --card2:#1a212b; --line:rgba(230,237,243,.08); --txt:#e6edf3; --mut:#7d8a97; --acc:#2dd4a7; --acc2:#5aa9e6; --warn:#f0a04b; --bad:#ef6b6b; --r:16px; }
-:root:not([data-classic])[data-theme=light] { --bg:#f5f6f8; --card:#ffffff; --card2:#f0f2f5; --line:rgba(15,23,42,.10); --txt:#111827; --mut:#5b6573; --acc:#0e9f7a; --acc2:#2f7fc1; }
-@media (prefers-color-scheme: light) { :root:not([data-classic]):not([data-theme]) { --bg:#f5f6f8; --card:#ffffff; --card2:#f0f2f5; --line:rgba(15,23,42,.10); --txt:#111827; --mut:#5b6573; --acc:#0e9f7a; --acc2:#2f7fc1; } }
+:root:not([data-classic]), :root:not([data-classic])[data-theme=dark] { --bg:#0F2233; --card:#142433; --card2:#1B3042; --line:rgba(214,226,236,.16); --txt:#F4F7FA; --mut:#A9BCCB; --acc:#5EA9DD; --acc2:#1D6FB8; --warn:#E8A33D; --bad:#F08A80; --r:14px; }
+:root:not([data-classic])[data-theme=light] { --bg:#F4F7FA; --card:#FFFFFF; --card2:#E3EEF7; --line:#D6E2EC; --txt:#142433; --mut:#51677A; --acc:#1D6FB8; --acc2:#0F4C81; }
+@media (prefers-color-scheme: light) { :root:not([data-classic]):not([data-theme]) { --bg:#F4F7FA; --card:#FFFFFF; --card2:#E3EEF7; --line:#D6E2EC; --txt:#142433; --mut:#51677A; --acc:#1D6FB8; --acc2:#0F4C81; } }
 html:not([data-classic]):not([data-ambient]) body { background:var(--bg); }
 html:not([data-classic]) .card { backdrop-filter:none; -webkit-backdrop-filter:none; }
 html:not([data-classic]) .dot { box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 18%, transparent); }
@@ -356,7 +356,7 @@ html:not([data-classic]) .ring .pct b { font-weight:600; letter-spacing:-.01em; 
 html:not([data-classic]) .qt .qv, html:not([data-classic]) .svline .v { font-weight:500; }
 html:not([data-classic]) .qt .qv small { font-weight:400; }
 html:not([data-classic]) .qt h4, html:not([data-classic]) .pnl, html:not([data-classic]) .pnrow .pnl-t { text-transform:none; letter-spacing:0; font-size:.78rem; font-weight:500; }
-html:not([data-classic]) .big { background:var(--acc); color:#06231b; box-shadow:none; font-weight:600; border-radius:12px; }
+html:not([data-classic]) .big { background:var(--acc); color:#FFFFFF; box-shadow:none; font-weight:600; border-radius:12px; }
 html:not([data-classic]) .big.stop { background:var(--bad); color:#2a0b0b; box-shadow:none; }
 html:not([data-classic]) .mini, html:not([data-classic]) .icobtn, html:not([data-classic]) .tm, html:not([data-classic]) .step button { border-radius:10px; font-weight:500; }
 html:not([data-classic]) .lbig { border-radius:12px; font-weight:500; }
@@ -368,7 +368,7 @@ html:not([data-classic]) .plist .pb.early .pbbar i { background:var(--warn); }
 html:not([data-classic]) .chip { border-radius:8px; }
 html:not([data-classic]) .chip.heat { font-weight:500; }
 html:not([data-classic]) .card.heating { background-image:none; border-color:color-mix(in srgb, #ff8a4c 45%, transparent); box-shadow:none; }
-html:not([data-classic]) .instbox .btn { background:var(--acc); color:#06231b; font-weight:600; border-radius:12px; }
+html:not([data-classic]) .instbox .btn { background:var(--acc); color:#FFFFFF; font-weight:600; border-radius:12px; }
 html:not([data-classic]) .tabs { backdrop-filter:none; -webkit-backdrop-filter:none; background:var(--bg); }
 html:not([data-classic]) .qt .qn, html:not([data-classic]) .cr .crn, html:not([data-classic]) .plan .pt, html:not([data-classic]) .planrow .pt { white-space:normal; overflow:visible; text-overflow:clip; }
 html:not([data-classic]) .alertdot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:8px; vertical-align:1px; background:var(--warn); }

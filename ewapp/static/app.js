@@ -1146,7 +1146,7 @@ function askPassword(what) {
 let nativeTheme = null;
 function applyThemeAttr(n) {
   document.documentElement.setAttribute("data-theme", n);
-  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = n === "dark" ? "#0b1220" : "#f2f5fa";
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = n === "dark" ? "#0F2233" : "#F4F7FA";
 }
 window.__ewSetTheme = (n) => {
   if (!isNativeApp() || (n !== "light" && n !== "dark") || n === nativeTheme) return;
@@ -1174,7 +1174,7 @@ function cycleTheme() {
   try { n === "auto" ? localStorage.removeItem("ew_theme") : localStorage.setItem("ew_theme", n); } catch {}
   if (n === "auto") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", n);
   const dark = n === "dark" || (n === "auto" && !matchMedia("(prefers-color-scheme: light)").matches);
-  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = dark ? "#0b1220" : "#f2f5fa";
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = dark ? "#0F2233" : "#F4F7FA";
   toast(n === "auto" ? "Tema: följer telefonen" : n === "light" ? "Tema: ljust" : "Tema: mörkt");
   render();
 }
