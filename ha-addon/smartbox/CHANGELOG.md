@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.313 (2026-12-16)
+- **Mobilvyn i nya temat tätare och utan klippning (#955).** Sidtiteln klipps inte längre i toppbaren, spabadet ryms helt i husbilden, husbildsvalet ligger på en rad under bilden och bilkorten staplas i en kolumn på telefon.
+
 ## 1.2.312 (2026-12-16)
 - **Tibber Grid Rewards: säkringstak vid överlämning och värme/spabad flyttas runt blocket (#930).** När bilen lämnas till Tibber eller tas tillbaka sätts ett säkringstak hos laddboxen en gång (säkringen minus marginal och huslast); under Tibber-fönstret skrivs inget mot enheten. Med registrering skjuts spabadets uppvärmning och värmen undan inom dina komfortgränser under ett Grid Rewards-block. Grid Rewards finns nu också i mobilappen (status, på/av, vem som styr) utan Avancerat-rubrik.
 - **Skuggläget kan inte kringgås (#953).** Att stänga av skuggläget via Home Assistant/MQTT eller mobilappen kräver samma verifieringskvitto som webben, med tydligt fel på svenska, engelska eller tjeckiska.
