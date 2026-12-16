@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.304 (2026-12-16)
+- **Grid Rewards-ersättning kan bokföras automatiskt från Home Assistant-sensorn (#930).** Den kör i skuggläge som standard — räknar och visar vad som skulle bokföras utan att påverka total nytta — och bokför skarpt först när du uttryckligen slår på det. Rimlighetstak, dubbelkontroll och manuell korrigering som alltid vinner skyddar mot sensorfel.
+
 ## 1.2.303 (2026-12-16)
 - **Databasfel vid uppgradering/låskonkurrens (#868, #937, #871, #457).** Minutloggen sparas nu utan en kolumn som migreringen ännu inte fått på plats i stället för att falla varje minut, migreringar kör bara DDL för det som verkligen saknas (så de inte blockerar läsningar i databasen), pristabellens schema säkras en gång per start i stället för varje varv, och varmvatteninlärningen aggregerar i databasen med eget tidsgräns-tak. Databas-timeouts grupperas som ett samlat fel i stället för ett ärende per modul.
 
