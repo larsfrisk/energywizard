@@ -12,7 +12,8 @@ let html = context.compressorPicker({ heat_pump: pump,
   heat_pump_candidates: { temperature: [], number: [{ entity: 'number.heat_offset_s1_47011', name: 'Offset', state: '0' }] },
   power_sensors: [] });
 assert(html.includes('hp_compressor') && html.includes('Kör') && html.includes('&lt;Status>'));
-assert(html.includes('NIBE F-serie-preset') && html.includes('data-role="curve_offset"'));
+assert(html.includes('NIBE via Home Assistant') && html.includes('data-role="curve_offset"'));
+assert(html.includes('data-role="water_temp_start"') && html.includes('BT5')); // #945: BT5 var för sig
 const selected = context.selectedHeatPump(pump);
 assert.equal(selected.entities.compressor, 'sensor.status_kompressor_43427');
 assert.equal(selected.entities.curve_offset, 'number.heat_offset_s1_47011');

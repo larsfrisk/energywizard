@@ -117,7 +117,7 @@ heat_pump:
 #     power_w: sensor.momentan_anvand_effekt_22130
 #
 # NIBE F-serie (F730/F370) via Home Assistant (#900): guiden förifyller presetens
-# givare (BT1 ute, BT2 framledning, BT3 retur, BT6/BT7 varmvatten, BT50 rum,
+# givare (BT1 ute, BT2 framledning, BT3 retur, BT7/BT6/BT5 varmvatten var för sig, BT50 rum,
 # kompressorfrekvens, kurvförskjutning 47011) med sök/välj. Modellen är
 # overifierad: skuggläge som standard, aktiv styrning bekräftas i
 # Inställningar -> Styrning och faller tillbaka till skuggläge vid omstart.
@@ -131,9 +131,11 @@ heat_pump:
 #     outdoor_temp: sensor.bt1_utetemperatur
 #     forward_temp: sensor.bt2_framledning
 #     return_temp: sensor.bt3_retur
-#     water_temp: sensor.bt7_varmvatten_topp     # huvudgivare (BT7 topp, annars BT6)
-#     water_temp_top: sensor.bt7_varmvatten_topp # valfri, #938: tillgängligt varmvatten
-#     water_temp_mid: sensor.bt6_varmvatten      # valfri, #938: laddning, känslig för tappning
+#     water_temp: sensor.bt7_varmvatten_topp     # huvudgivare (valfri om BT7/BT6/BT5 väljs nedan)
+#     water_temp_top: sensor.hot_water_top_bt7_30009        # valfri, #938/#945: BT7 topp, tillgängligt varmvatten
+#     water_temp_mid: sensor.hot_water_charging_bt6_30010   # valfri, #938/#945: BT6 laddning, känslig för tappning
+#     water_temp_start: sensor.hot_water_start_bt5_32015    # valfri, #945: BT5 startgivare (S-serien, t.ex. S1256) -
+#                                                           # en temperaturgivare, INTE startbörvärdet nedan
 #     # Varmvattenstyrning (#938, valfri): start/stopp per komfortläge. Alla valda par får
 #     # samma värden (stopp = mål, start = mål - 5), så styrningen gäller i alla lägen.
 #     # Väljs bara Normal ska pumpen stå i Normal. Periodisk höjning (legionella) rörs aldrig.

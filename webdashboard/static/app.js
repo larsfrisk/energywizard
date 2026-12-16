@@ -47,6 +47,21 @@ function heatBatteryHtml(hb, compact) {
     </div>`;
 }
 
+// #945: BT5/BT6/BT7 var för sig + start/stopp-börvärdena. BT5 (startgivare) är en
+// temperaturgivare, inte startbörvärdet - laddnivån kräver börvärdenas number-entiteter.
+function hotWaterSensorsHtml(hw) {
+  if (!hw) return "";
+  const rows = [["Varmvatten topp (BT7)", hw.bt7], ["Varmvatten laddning (BT6)", hw.bt6],
+                ["Varmvatten startgivare (BT5)", hw.bt5],
+                ["Varmvatten start, börvärde", hw.start_setpoint],
+                ["Varmvatten stopp, börvärde", hw.stop_setpoint]]
+    .filter(([, v]) => v != null);
+  if (!rows.length) return "";
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px">` +
+    rows.map(([label, v]) => `<div><div class="note"><span>${label}</span></div>` +
+      `<div style="font-size:1.15rem;font-weight:700">${fmt(v, 1, "°C")}</div></div>`).join("") + `</div>`;
+}
+
 // ---------- Besparing (inspirerat av FTW:s savings-kort, egen implementation) ----------
 // Vad samma el hade kostat i ett vanligt hushåll utan styrning (toppar morgon och kväll), minus vad den kostade,
 // inklusive moms (smartbox/savings.py). Negativa dagar visas som de är.
@@ -3258,6 +3273,8 @@ async function renderVarmepump() {
     <div class="card" style="margin-bottom:16px">
       <h2>🔋 Varmvattenberedaren som värmebatteri</h2>
       <div class="note">${d.heat_battery ? `Laddas till ${d.heat_battery.ceiling.toFixed(0)}°C när elen är billig eller solen räcker - töms (kompressorn vilar) när elen är dyr.` : "Varmvattnets start- och stopptemperatur syns inte än, så laddnivån kan inte visas. Kontrollera att värmepumpens varmvattenentiteter är valda i installationen."}</div>
+      ${hotWaterSensorsHtml(d.hot_water)}
+      ${d.heat_battery ? "" : `<div class="note" style="margin-top:8px"><span>BT5, BT6 och BT7 är temperaturgivare som väljs var för sig i installationen. Laddnivån räknas mot start- och stoppbörvärdena, som är egna number-entiteter i Home Assistant - utan dem visas givarna men ingen laddnivå.</span> <a href="${hotWaterHelpUrl()}" target="_blank" rel="noopener"><span>Hjälp: varmvatten och givare</span></a></div>`}
       <div style="margin-top:18px">${heatBatteryHtml(d.heat_battery, false)}</div>
     </div>
     <div class="grid" style="margin-bottom:16px">
@@ -4798,9 +4815,10 @@ const HP_ROLES = [
   ["outdoor_temp", "Utetemperatur (BT1)", "temperature"],
   ["forward_temp", "Framledning (BT2)", "temperature"],
   ["return_temp", "Retur (BT3)", "temperature"],
-  ["water_temp", "Varmvatten, huvudgivare (BT7/BT6)", "temperature"],
+  ["water_temp", "Varmvatten, huvudgivare (valfri om BT7/BT6/BT5 väljs)", "temperature"],
   ["water_temp_top", "Varmvatten topp (BT7, valfri)", "temperature"],
   ["water_temp_mid", "Varmvatten laddning (BT6, valfri)", "temperature"],
+  ["water_temp_start", "Varmvatten startgivare (BT5, valfri)", "temperature"],
   ["water_start", "Varmvatten start Normal (47044, valfri)", "number"],
   ["water_stop", "Varmvatten stopp Normal (47048, valfri)", "number"],
   ["water_start_economy", "Varmvatten start Economy (47045, valfri)", "number"],
@@ -4812,6 +4830,12 @@ const HP_ROLES = [
   ["curve_offset", "Kurvförskjutning (47011)", "number"],
   ["power_w", "Pumpens elmätare (valfri)", "power"],
 ];
+// #945: hjälplänk till varmvatten/givare (sv/en; tjeckiska sidan finns inte än).
+function hotWaterHelpUrl() {
+  return (typeof window !== "undefined" && window.I18N && I18N.lang === "en")
+    ? "https://murre87.github.io/energywizard/en/kunskapsbank/controlling-a-heat-pump-by-price.html"
+    : "https://murre87.github.io/energywizard/kunskapsbank/styra-varmepump-efter-elpris.html";
+}
 function hpRoleOptions(d, kind, selected) {
   const pool = kind === "compressor" ? (d.compressor_sensors || [])
     : kind === "power" ? (d.power_sensors || [])
@@ -4828,10 +4852,10 @@ function compressorPicker(d) {
     <label style="display:block;margin-top:8px"><span>${label}</span>
       <select class="hp-role" data-role="${role}"${role === "compressor" ? ' id="hp_compressor"' : ""} style="width:100%">${hpRoleOptions(d, kind, ents[role] || "")}</select></label>`).join("");
   return `<div style="margin-top:10px">
-    <div style="font-weight:700"><span>NIBE F-serie-preset (F730/F370)</span></div>
-    <div class="note"><span>Förifyllt från pumpens givarkoder. Sök och rätta vid behov - inget är hårdkodat. Styrningen går via kurvförskjutningen och, om varmvattnets start/stopp väljs, även varmvattnet (samma värden till alla valda komfortlägen; periodisk höjning rörs aldrig). Den börjar i skuggläge: aktiv styrning kräver din bekräftelse i Inställningar.</span></div>
+    <div style="font-weight:700"><span>NIBE via Home Assistant (givare och varmvatten)</span></div>
+    <div class="note"><span>Förifyllt från pumpens givarkoder. Sök och rätta vid behov - inget är hårdkodat. Varmvattengivarna BT7 (topp), BT6 (laddning) och BT5 (startgivare) väljs var för sig nedan; BT5 är en temperaturgivare, inte startbörvärdet. Start/stopp är egna number-entiteter per komfortläge - välj dem för varmvattenstyrning och laddnivå (samma värden till alla valda komfortlägen; periodisk höjning rörs aldrig). Styrningen går via kurvförskjutningen och börjar i skuggläge: aktiv styrning kräver din bekräftelse i Inställningar.</span> <a href="${hotWaterHelpUrl()}" target="_blank" rel="noopener"><span>Hjälp: varmvatten och givare</span></a></div>
     <label style="display:block;margin-top:8px"><span>Sök entitet</span>
-      <input type="search" id="hp_search" style="width:100%" placeholder="BT50, 47011, 47044, frekvens…"></label>
+      <input type="search" id="hp_search" style="width:100%" placeholder="BT5, BT6, BT7, 30009, 47044, frekvens…"></label>
     ${rows}</div>`;
 }
 function wireHeatPumpPicker() {
