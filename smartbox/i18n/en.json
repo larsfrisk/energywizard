@@ -4097,5 +4097,9 @@
   "Vad ska väljas:": "What to choose:",
   "Varifrån spotpriset hämtas, så planeringen vet vilka timmar som är billiga. Moms och avgifter ställs in separat under Elpris och avgifter.": "Where the spot price is fetched from, so planning knows which hours are cheap. VAT and fees are set separately under Electricity price and fees.",
   "Verifieringen kontrollerar bland annat huvudmätare, innetemperatur och att ingen annan styr samma enhet.": "The verification checks, among other things, the main meter, indoor temperature and that nobody else controls the same device.",
-  "Växelriktarens momentana effekt i W och dagsenergi i kWh.": "The inverter instantaneous power in W and daily energy in kWh."
+  "Växelriktarens momentana effekt i W och dagsenergi i kWh.": "The inverter instantaneous power in W and daily energy in kWh.",
+ "Bara ägaren kan bekräfta verifieringen": "Only the owner can confirm the verification",
+ "Lägsta innetemperatur": "Lowest indoor temperature",
+ "Högsta innetemperatur": "Highest indoor temperature",
+ "Spara gränser": "Save limits"
 }

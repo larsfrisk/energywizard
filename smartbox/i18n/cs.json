@@ -4097,5 +4097,9 @@
   "Vad ska väljas:": "Co vybrat:",
   "Varifrån spotpriset hämtas, så planeringen vet vilka timmar som är billiga. Moms och avgifter ställs in separat under Elpris och avgifter.": "Odkud se načítá spotová cena, aby plánování vědělo, které hodiny jsou levné. DPH a poplatky se nastavují zvlášť v Ceně elektřiny a poplatcích.",
   "Verifieringen kontrollerar bland annat huvudmätare, innetemperatur och att ingen annan styr samma enhet.": "Ověření kontroluje mimo jiné hlavní měřič, vnitřní teplotu a že stejné zařízení neřídí nikdo jiný.",
-  "Växelriktarens momentana effekt i W och dagsenergi i kWh.": "Okamžitý výkon střídače ve W a denní energie v kWh."
+  "Växelriktarens momentana effekt i W och dagsenergi i kWh.": "Okamžitý výkon střídače ve W a denní energie v kWh.",
+ "Bara ägaren kan bekräfta verifieringen": "Verifikaci může potvrdit jen vlastník",
+ "Lägsta innetemperatur": "Nejnižší vnitřní teplota",
+ "Högsta innetemperatur": "Nejvyšší vnitřní teplota",
+ "Spara gränser": "Uložit limity"
 }
