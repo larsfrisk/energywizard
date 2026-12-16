@@ -97,3 +97,36 @@ def test_delbekraftelser_kommas_ihag():
     changed = v.build_items({**FULL, "fuse": {"main_fuse_a": 25}}, {}, indoor_labels=["Hall"])
     assert v.draft_answers(draft, changed) == []
     assert v.draft_answers(None, items) == []
+
+
+def test_skanning_skriver_aldrig_over_konfigurerad_bil():
+    """#983: generisk 60 kWh-skanning över kia_optima 11,26 på odlan."""
+    import house_config
+    existing = {"evs": [{"id": "kia_optima", "driver": "generic_ev", "battery_kwh": 11.26,
+                         "name": "Kia Optima SW PHEV 2019", "max_charge_kw": 3.3,
+                         "entities": {"plugged_in": "binary_sensor.carport_kontakt"},
+                         "charger": {"id": "EHZZS4RF", "driver": "easee"}}]}
+    generated = {"evs": [{"id": "generic_ev", "driver": "generic_ev", "battery_kwh": 60,
+                          "entities": {"soc": "sensor.optima_sw_phev_laddningsniva_soc",
+                                       "plugged_in": "binary_sensor.optima_sw_phev_kontakt"}}]}
+    car = house_config.merge_setup_config(existing, generated)["evs"][0]
+    assert car["id"] == "kia_optima" and car["battery_kwh"] == 11.26
+    assert car["entities"] == {"plugged_in": "binary_sensor.carport_kontakt"}
+    assert car["charger"]["id"] == "EHZZS4RF" and car["max_charge_kw"] == 3.3
+
+
+def test_tomt_batteriskal_ingen_styrning():
+    """#984: enabled:true utan innehåll = inget batteri, inga inställningar."""
+    import house_config
+    assert house_config.battery_settings({"battery": {"enabled": True}})["control"] == "av"
+    assert house_config.battery_settings(
+        {"battery": {"enabled": True, "driver": "generic", "capacity_kwh": 10}})["control"] != "av"
+
+
+def test_lamp_registrering_via_planner_token(monkeypatch):
+    """Anton registrerad via planner-aktivering ska se lampmenyn direkt."""
+    import ew_settings, portal_signup
+    monkeypatch.setattr(ew_settings, "get",
+                        lambda k, d=None: "tok" if k == "planner_token" else d)
+    assert portal_signup.entitled() is True
+    assert portal_signup.state()["registered"] is True

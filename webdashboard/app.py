@@ -2425,6 +2425,17 @@ async def api_solar():
         pv_today = c.execute(text(local_sql("SELECT sum(pv_power_w) / 60000.0 FROM sensor_log WHERE pv_power_w > 0 AND "
                                   "timestamp >= date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__"))).scalar()
     auto = str(ov.get("solar_auto_export", "true")).lower() != "false"
+    # #982/#984: exportgräns visas bara aktiv när växelriktaren faktiskt kan
+    # styras (export_limit-entitet eller drivrutin med styrning). Growatt via
+    # moln (generic_number, bara läsning) kan det inte.
+    try:
+        _solar_cfg = house_config.load_house_config(HOUSE_CONFIG_FILE).get("solar") or {}
+    except Exception:
+        _solar_cfg = {}
+    _solar_ents = _solar_cfg.get("entities") if isinstance(_solar_cfg.get("entities"), dict) else _solar_cfg
+    can_limit = bool(_solar_cfg.get("enabled")) and (
+        bool((_solar_ents or {}).get("export_limit_pct") or (_solar_ents or {}).get("export_limit_w"))
+        or _solar_cfg.get("driver") in ("solaredge", "huawei", "sungrow", "ferroamp", "fronius"))
     price_now = _n(row.get("price"))
     return {"ok": True, "pv_power_w": _n(row.get("pv_power_w")),
             "solar_today_kwh": _n(row.get("solar_today_kwh")) if row.get("solar_today_kwh") is not None else _n(pv_today),
@@ -2435,7 +2446,8 @@ async def api_solar():
             "battery_power_w": _n(row.get("battery_power_w")), "net_power_w": _n(row.get("net_power")),
             "price": _n(row.get("price")), "price_24h": price_24h,
             "auto_export": auto, "ai_limit": auto and price_now is not None and price_now < 0,
-            "notify": ov.get("notify_solar_limit", "true") == "true"}
+            "notify": ov.get("notify_solar_limit", "true") == "true",
+            "can_limit_export": can_limit}
 
 
 @app.get("/api/economy")
@@ -2809,7 +2821,8 @@ async def sign_settings_get(request: Request):
         hc = {}
     bat, pm = (hc.get("battery") or {}), (hc.get("power_meter") or {})
     pm_e = pm.get("entities") if isinstance(pm.get("entities"), dict) else pm
-    return {"ok": True, "has_battery": bool(bat.get("enabled")),
+    return {"ok": True, "has_battery": bool(bat.get("enabled")) and bool(
+                bat.get("driver") or bat.get("capacity_kwh") or bat.get("entities") or bat.get("host")),
             "battery": bool(ew_settings.get("battery_power_invert", False)), "battery_locked": "power_invert" in bat,
             "grid": bool(ew_settings.get("grid_power_invert", False)), "grid_locked": "power_w_invert" in (pm_e or {})}
 

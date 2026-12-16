@@ -51,14 +51,16 @@ def admin() -> bool:
 
 
 def entitled() -> bool:
-    """Premiumrättighet: registrerad hos plannern eller adminflagga i konfigfilen."""
-    return bool(_saved().get("api_key")) or admin()
+    """Premiumrättighet: registrerad hos plannern eller adminflagga i konfigfilen.
+    Registrering via planner-aktiveringen (planner_token, odlan 2026-12-16)
+    räknas också — annars frågar Lampor efter e-post trots registrering."""
+    return bool(_saved().get("api_key")) or bool(ew_settings.get("planner_token")) or admin()
 
 
 def state() -> dict:
     """{registered, admin, entitled, email, plan, dismissed}. API-nyckeln ingår aldrig."""
     d = _saved()
-    registered = bool(d.get("api_key"))
+    registered = bool(d.get("api_key")) or bool(ew_settings.get("planner_token"))
     is_admin = admin()
     return {"registered": registered,
             "admin": is_admin,
