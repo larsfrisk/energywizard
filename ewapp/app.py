@@ -87,7 +87,7 @@ def _load_cars():
         cars[cid] = {
             "name": ev.get("name") or cid.capitalize(), "charger": getattr(drivers.get(cid), "id", "") or "",
             "status": ce.get("status"), "power": ce.get("power_kw") or ce.get("power"), "online": ce.get("online"),
-            "soc": e.get("soc"), "tracker": e.get("tracker"), "cap_kwh": float(ev.get("battery_kwh") or 60),
+            "soc": e.get("soc"), "tracker": e.get("tracker"), "plugged_in": ev.get("plugged_in") or e.get("plugged_in"), "cap_kwh": float(ev.get("battery_kwh") or 60),
             "phases": 1 if specs.get(cid, {}).get("phases") == "1" else 3, "fixed_phases": specs.get(cid, {}).get("phases") == "1",
             "max_a": int(ch["max_a"]) if ch.get("max_a") else None,      # installationens maxström (#182), annars inlärd/16
             "arrival": e.get("arrival_time"), "dist": e.get("distance_to_arrival"), "destination": e.get("destination_tracker"),
@@ -766,10 +766,14 @@ def car_state(key: str, st: dict, ov: dict) -> dict:
     c = CARS[key]
     status = (val(st, c["status"]) or "unknown").lower()
     plugged = status not in ("disconnected", "offline", "unknown")
+    if (val(st, c.get("plugged_in")) or "").lower() == "on":
+        plugged = True
     tracker = (val(st, c["tracker"]) or "unknown").lower()
-    home = tracker == "home"
     p = num(st, c["power"]) or 0.0
     power_kw = p / 1000.0 if p > 100 else p
+    # Inkopplad i hemmaladdboxen (eller laddande) = hemma, även utan GPS-tracker
+    # (Kia Optima på odlan 2026-12-16: appen sa "Inte hemma" under laddning).
+    home = tracker == "home" or plugged or power_kw > 0.3
     soc = num(st, c["soc"])
     # En sovande bil eller en HA-omstart ger "unknown": visa då senast kända värden i stället för "–" och "borta" (högst 48 h gamla).
     _car_mem_load()

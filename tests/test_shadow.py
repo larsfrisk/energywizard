@@ -89,3 +89,9 @@ def test_komfortgranser_oppnar_formular():
     src = open(os.path.join(os.path.dirname(__file__), "..", "webdashboard", "static",
                             "verification.js"), encoding="utf-8").read()
     assert "comfort-save" in src and "vcomfortmin" in src
+
+
+def test_inkopplad_bil_raknas_hemma_utan_tracker():
+    src = open(os.path.join(os.path.dirname(__file__), "..", "ewapp", "app.py"), encoding="utf-8").read()
+    assert 'home = tracker == "home" or plugged or power_kw > 0.3' in src
+    assert '"plugged_in": ev.get("plugged_in")' in src
