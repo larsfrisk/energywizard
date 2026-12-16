@@ -4030,5 +4030,7 @@
   "Gäller från": "Platí od",
   "Öre per kWh": "Öre za kWh",
   "Ta bort": "Odebrat",
-  "Lägg till datum": "Přidat datum"
+  "Lägg till datum": "Přidat datum",
+  "Logga in först": "Nejprve se přihlaste",
+  "house_variant ska vara a, b, c eller d": "house_variant musí být a, b, c nebo d"
 }

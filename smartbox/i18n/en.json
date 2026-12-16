@@ -4030,5 +4030,7 @@
   "Gäller från": "Applies from",
   "Öre per kWh": "Öre per kWh",
   "Ta bort": "Remove",
-  "Lägg till datum": "Add date"
+  "Lägg till datum": "Add date",
+  "Logga in först": "Log in first",
+  "house_variant ska vara a, b, c eller d": "house_variant must be a, b, c or d"
 }
