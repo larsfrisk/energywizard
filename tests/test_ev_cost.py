@@ -63,7 +63,7 @@ def _summary_from_rows(monkeypatch, db, rows, now):
     from sqlalchemy import text
     import nordpool
     monkeypatch.setattr(nordpool, "sql_buy_cost_expr", lambda p, t: p)
-    monkeypatch.setattr(nordpool, "sql_sell_income_expr", lambda p: f"({p} * 0.5)")
+    monkeypatch.setattr(nordpool, "sql_sell_income_expr", lambda p, tcol=None: f"({p} * 0.5)")
     eng = _pg_engine()
     with eng.connect() as c:
         c.execute(text("DROP SCHEMA IF EXISTS ev578 CASCADE; CREATE SCHEMA ev578; SET search_path TO ev578;"

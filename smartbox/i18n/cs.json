@@ -3971,5 +3971,14 @@
   "ser vi rätt?": "vidíme správně?",
   "allt som drar mycket": "vše, co hodně odebírá",
   "ramarna styrningen aldrig får bryta": "hranice, které řízení nikdy nesmí překročit",
-  "Skuggläget är påslaget med SHADOW_MODE i miljön och kan inte stängas av härifrån": "Režim stínu je zapnutý proměnnou SHADOW_MODE v prostředí a odsud jej nelze vypnout"
+  "Skuggläget är påslaget med SHADOW_MODE i miljön och kan inte stängas av härifrån": "Režim stínu je zapnutý proměnnou SHADOW_MODE v prostředí a odsud jej nelze vypnout",
+  "Nätnytta från ett datum": "Přínos pro síť od data",
+  "(förinställ en aviserad ändring)": "(přednastavte oznámenou změnu)",
+  "Gäller nu:": "Platí nyní:",
+  "Kommande:": "Nadcházející:",
+  "Förinställ en ändring som nätbolaget aviserat, så byter EnergyWizard värde automatiskt den dagen. Historik, månadsrapport och besparing räknar med värdet som gällde då.": "Přednastavte změnu, kterou oznámil váš provozovatel sítě, a EnergyWizard v daný den hodnotu automaticky přepne. Historie, měsíční zpráva i úspory počítají s hodnotou platnou v dané době.",
+  "Gäller från": "Platí od",
+  "Öre per kWh": "Öre za kWh",
+  "Ta bort": "Odebrat",
+  "Lägg till datum": "Přidat datum"
 }

@@ -1185,7 +1185,7 @@ async def planner_portal(request: Request):
 _PRICE_KEYS = ("price_country", "price_area", "price_vat_pct", "price_buy_extra", "price_sell_extra", "price_sell_vat",
                "price_sell_factor", "price_sell_negative_factor",
                "price_currency", "price_timezone", "price_final", "price_current_entity", "price_ha_entity", "price_tou_extra", "price_tou_hours", "price_tou_months", "price_tou_weekdays",
-               "price_buy_mode", "price_buy_fixed", "price_sell_mode", "price_sell_fixed",
+               "price_buy_mode", "price_buy_fixed", "price_sell_mode", "price_sell_fixed", "price_sell_extra_schedule",
                "price_hdo_entity", "price_distribution_nt", "price_distribution_vt",
                "price_buy_nt", "price_buy_vt", "price_hdo_price_source")
 
@@ -1813,6 +1813,12 @@ async def price_settings_set(request: Request):
         except (TypeError, ValueError):
             return JSONResponse({"error": "Ogiltig faktor för såld el"}, status_code=400)
         upd["price_" + field] = value
+    if "sell_extra_schedule" in body:    # datumstyrd nätnytta (#965); äldre klienter rör den inte
+        try:
+            sched = nordpool.parse_sell_extra_schedule(body.get("sell_extra_schedule"), strict=True)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        upd["price_sell_extra_schedule"] = sched or None
     upd["price_sell_vat"] = bool(body.get("sell_vat"))
     # Tidstariff (issue #98): tillägg under höglasttid. Tomt/0 = ingen.
     if "tou_extra" in body:
@@ -2457,7 +2463,7 @@ def api_arbitrage_preview(request: Request):
     elif mode == "support":
         result["credit_status"] = "outside_period"
     vat = nordpool._vat_factor() if nordpool.prices_include_vat() else 1
-    slots = [(t, end_t, spot / vat, nordpool.full_buy_cost(spot, t), nordpool.full_sell_income(spot))
+    slots = [(t, end_t, spot / vat, nordpool.full_buy_cost(spot, t), nordpool.full_sell_income(spot, t))
              for t, end_t, spot in ((t, end_t, float(value)) for t, end_t, value in prices)]
     result["pair"] = support_arbitrage.best_pair(slots, bs, credit, credit_before)
     return result

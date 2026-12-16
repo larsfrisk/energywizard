@@ -3971,5 +3971,14 @@
   "ser vi rätt?": "are we seeing correctly?",
   "allt som drar mycket": "everything that draws a lot",
   "ramarna styrningen aldrig får bryta": "the limits control must never break",
-  "Skuggläget är påslaget med SHADOW_MODE i miljön och kan inte stängas av härifrån": "Shadow mode is enabled with SHADOW_MODE in the environment and cannot be turned off here"
+  "Skuggläget är påslaget med SHADOW_MODE i miljön och kan inte stängas av härifrån": "Shadow mode is enabled with SHADOW_MODE in the environment and cannot be turned off here",
+  "Nätnytta från ett datum": "Grid benefit from a date",
+  "(förinställ en aviserad ändring)": "(preset an announced change)",
+  "Gäller nu:": "Applies now:",
+  "Kommande:": "Upcoming:",
+  "Förinställ en ändring som nätbolaget aviserat, så byter EnergyWizard värde automatiskt den dagen. Historik, månadsrapport och besparing räknar med värdet som gällde då.": "Preset a change your grid operator has announced, and EnergyWizard switches value automatically on that day. History, the monthly report and savings use the value that applied at the time.",
+  "Gäller från": "Applies from",
+  "Öre per kWh": "Öre per kWh",
+  "Ta bort": "Remove",
+  "Lägg till datum": "Add date"
 }

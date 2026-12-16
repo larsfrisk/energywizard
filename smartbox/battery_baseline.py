@@ -56,7 +56,7 @@ def day_slots(conn, day, tz):
         spot = float(price)
         slots.append({"t": q, "grid_kw": float(net_w) / 1000.0, "solar_kw": max(0.0, float(pv_w) / 1000.0),
                       "battery_kw": float(bat_w) / 1000.0, "buy": nordpool.full_buy_cost(spot, q),
-                      "sell": nordpool.full_sell_income(spot)})
+                      "sell": nordpool.full_sell_income(spot, q)})
     return slots, soc0
 
 

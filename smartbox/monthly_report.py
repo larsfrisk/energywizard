@@ -360,7 +360,7 @@ def generate(conn, month, now=None):
 
     # Pengar (köpt/sålt/netto) med samma formel som Ekonomi-sidan.
     buy = nordpool.sql_buy_cost_expr("price", "timestamp")
-    sell = nordpool.sql_sell_income_expr("price")
+    sell = nordpool.sql_sell_income_expr("price", "timestamp")
     mrow = conn.execute(text(local_sql(f"""
         SELECT sum(GREATEST(net_power, 0)) / 60000.0,
                sum(GREATEST(net_power, 0) * {buy}) / 60000.0,
@@ -407,7 +407,7 @@ def generate(conn, month, now=None):
             solar_kwh += float(k)
         good = [d for d in counted if d not in bad]
         sold = conn.execute(text(local_sql(f"""
-            SELECT sum(GREATEST(-net_power, 0) * {nordpool.sql_sell_income_expr('price')}) / 60000.0,
+            SELECT sum(GREATEST(-net_power, 0) * {nordpool.sql_sell_income_expr('price', 'timestamp')}) / 60000.0,
                    sum(GREATEST(-net_power, 0)) / 60000.0
             FROM sensor_log WHERE net_power IS NOT NULL AND price IS NOT NULL
               AND net_power >= -60000

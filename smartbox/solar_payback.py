@@ -166,6 +166,15 @@ def validate_settings(body):
         errors.append("Nätnyttan ska vara 0 till 100 öre per kWh")
     else:
         out["natnytta_ore"] = round(nn, 2)
+    if "natnytta_schedule" in body:      # datumstyrd nätnytta (#965), samma format som prisinställningarna
+        import nordpool
+        try:
+            sched = nordpool.parse_sell_extra_schedule(body.get("natnytta_schedule"), strict=True)
+            if any(not 0 <= r["ore"] <= 100 for r in sched):
+                raise ValueError
+            out["natnytta_schedule"] = sched
+        except ValueError:
+            errors.append("Nätnyttans datumrader behöver ett datum (ÅÅÅÅ-MM-DD) och 0 till 100 öre per kWh")
     last = str(body.get("tax_credit_last_date") or "")[:10]
     if last:
         try:
@@ -291,7 +300,7 @@ def _ew_query():
     from local_sql import local_sql
     from sqlalchemy import text
     buy = nordpool.sql_buy_cost_expr("price", "timestamp")
-    sell = nordpool.sql_sell_income_expr("price")
+    sell = nordpool.sql_sell_income_expr("price", "timestamp")
     return text(local_sql(_EW_SQL.format(buy=buy, sell=sell)))
 
 
@@ -340,13 +349,32 @@ def calibrate(raws, history_rows):
     return (kp, ks, n) if lo <= kp <= hi and lo <= ks <= hi else (1.0, 1.0, n)
 
 
+def natnytta_ore_for_month(month, base_ore, schedule):
+    """Månadens nätnytta (öre/kWh): förinställda datumrader (#965) viktade med dagarna i månaden, så ett byte
+    mitt i månaden räknas rätt i stället för att hela månaden får det gamla eller nya värdet."""
+    if not schedule:
+        return base_ore
+    year, mon = int(month[:4]), int(month[5:7])
+    days = calendar.monthrange(year, mon)[1]
+    total = 0.0
+    for d in range(1, days + 1):
+        day = date(year, mon, d).isoformat()
+        value = base_ore
+        for row in schedule:
+            if row["from"] <= day:
+                value = row["ore"]
+        total += value
+    return total / days
+
+
 def estimate(raw, kp, ks, nn_ore, tax_ore, tax_last_date):
     """Månadsraden ur råvärden. Egenanvänd el = (kalibrerat) producerat - sålt, värderad med de viktade priserna."""
     p, s_, b, k = _full(raw)
     p, s_ = p * kp, s_ * ks
     own = max(0.0, p - s_)
     saving = own * raw["buy_kr_kwh"]
-    income = s_ * (raw["sell_kr_kwh"] + nn_ore / 100)
+    nn = nn_ore(raw["month"]) if callable(nn_ore) else nn_ore
+    income = s_ * (raw["sell_kr_kwh"] + nn / 100)
     credit = s_ * tax_ore / 100 if tax_credit_applies(raw["month"], tax_last_date) else 0.0
     return {"month": raw["month"], "produced_kwh": p, "sold_kwh": s_, "bought_kwh": b, "own_kwh": own,
             "saving_kr": saving, "income_kr": income, "tax_credit_kr": credit, "benefit_kr": saving + income + credit,
@@ -413,7 +441,11 @@ def build(conn, settings, today, freeze_months=True):
     frozen = load_frozen(conn)
     hist_rows = [r for r in (st.get("history") or []) if isinstance(r, dict) and "manad" in r]
     hist_cmp = [{"month": r["manad"], "produced_kwh": r.get("producerat_kwh", 0), "sold_kwh": r.get("salt_kwh", 0)} for r in hist_rows]
-    live, cal = ew_months(conn, since, today_month, tax_ore, last, _num(st.get("natnytta_ore"), 0.0) or 0.0, hist_cmp)
+    import nordpool
+    nn_base = _num(st.get("natnytta_ore"), 0.0) or 0.0
+    nn_sched = nordpool.parse_sell_extra_schedule(st.get("natnytta_schedule"))
+    nn_for = (lambda m: natnytta_ore_for_month(m, nn_base, nn_sched)) if nn_sched else nn_base
+    live, cal = ew_months(conn, since, today_month, tax_ore, last, nn_for, hist_cmp)
     if freeze_months:
         freeze(conn, [r for r in live if r["month"] not in history])
     merged = {}
@@ -430,4 +462,4 @@ def build(conn, settings, today, freeze_months=True):
             "calibration": {"months": cal[2], "produced_factor": round(cal[0], 4), "sold_factor": round(cal[1], 4),
                             "active": (cal[0], cal[1]) != (1.0, 1.0)},
             "investment_kr": st.get("investment_kr"), "start_date": start, "history_months": len(history),
-            "natnytta_ore": _num(st.get("natnytta_ore"), 0.0) or 0.0}
+            "natnytta_ore": nn_base, "natnytta_schedule": nn_sched}

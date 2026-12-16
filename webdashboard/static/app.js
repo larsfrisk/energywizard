@@ -1153,6 +1153,48 @@ async function renderSolceller() {
   }
 }
 
+// #965: datumstyrd nätnytta - förinställda gäller-från-rader (öre/kWh), delad av prisinställningarna och
+// solcellernas återbetalning. Visar värdet som gäller nu och kommande ändringar.
+function natnyttaScheduleHtml(prefix, baseOre, schedule) {
+  const rows = Array.isArray(schedule) ? schedule : [];
+  const today = new Date().toISOString().slice(0, 10);
+  let current = baseOre;
+  const future = [];
+  for (const r of rows) { if (r.from <= today) current = r.ore; else future.push(r); }
+  const fmt = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
+  const row = (r) => `<div class="nnrow" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:8px">
+      <label style="display:flex;flex-direction:column;gap:4px"><span class="note">Gäller från</span>
+        <input type="date" class="nnfrom" value="${esc((r && r.from) || "")}"></label>
+      <label style="display:flex;flex-direction:column;gap:4px"><span class="note">Öre per kWh</span>
+        <input class="nnore" inputmode="decimal" style="width:110px" value="${esc(r && r.ore != null ? String(r.ore).replace(".", ",") : "")}" placeholder="2,7"></label>
+      <button type="button" class="icobtn nnremove">Ta bort</button></div>`;
+  return `<details id="${prefix}details" style="margin-top:12px"${rows.length ? " open" : ""}>
+    <summary><b>Nätnytta från ett datum</b> <span class="note">(förinställ en aviserad ändring)</span></summary>
+    <div class="note" style="margin-top:8px;line-height:1.5">Gäller nu: <b data-noi18n>${fmt(current)} öre/kWh</b>${future.length ? ` · <span>Kommande:</span> <span data-noi18n>${future.map((r) => `${esc(r.from)}: ${fmt(r.ore)} öre/kWh`).join(" · ")}</span>` : ""}</div>
+    <div class="note" style="margin-top:4px;line-height:1.5">Förinställ en ändring som nätbolaget aviserat, så byter EnergyWizard värde automatiskt den dagen. Historik, månadsrapport och besparing räknar med värdet som gällde då.</div>
+    <div id="${prefix}rows">${(rows.length ? rows : [null]).map(row).join("")}</div>
+    <button type="button" class="icobtn" id="${prefix}add" style="margin-top:10px">Lägg till datum</button>
+  </details>`;
+}
+function natnyttaScheduleCollect(root, prefix) {
+  return [...root.querySelectorAll(`#${prefix}rows .nnrow`)].map((r) => ({
+    from: r.querySelector(".nnfrom").value, ore: r.querySelector(".nnore").value,
+  })).filter((r) => r.from || String(r.ore).trim());
+}
+function natnyttaScheduleWire(root, prefix) {
+  const box = root.querySelector(`#${prefix}rows`);
+  if (!box) return;
+  const wireRemove = () => box.querySelectorAll(".nnremove").forEach((b) => b.onclick = () => b.closest(".nnrow").remove());
+  wireRemove();
+  const add = root.querySelector(`#${prefix}add`);
+  if (add) add.onclick = () => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = natnyttaScheduleHtml(prefix, 0, [null]);
+    box.appendChild(tmp.querySelector(".nnrow"));
+    wireRemove();
+  };
+}
+
 // #599, #602: solcellernas nytta och återbetalning, månad för månad, år för år och totalt (smartbox/solar_payback.py)
 const SPB_KR = (v) => v == null ? "–" : Math.round(v).toLocaleString("sv-SE") + " kr";
 const SPB_N = (v, d) => v == null ? "–" : v.toLocaleString("sv-SE", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
@@ -1167,6 +1209,7 @@ async function renderSolarPayback() {
       ${inp("spbinv", "Anläggningens kostnad (kr)", d.investment_kr, 'inputmode="decimal"')}
       ${inp("spbstart", "Startdatum (ÅÅÅÅ-MM-DD)", d.start_date, 'placeholder="2023-02-14"')}
       ${inp("spbnn", "Nätnytta för såld el (öre per kWh)", d.natnytta_ore != null ? d.natnytta_ore : 0, 'inputmode="decimal"')}
+      ${natnyttaScheduleHtml("spbnn", d.natnytta_ore || 0, d.natnytta_schedule)}
       ${inp("spbtax", "Skattereduktion (öre per kWh)", d.tax_credit_ore, 'inputmode="decimal"')}
       ${inp("spblast", "Skattereduktion t.o.m. (ÅÅÅÅ-MM-DD)", d.tax_credit_last_date, 'placeholder="2025-12-31"')}
       <button class="icobtn" id="spbsave" style="margin-top:12px">Spara uppgifter</button></details>
@@ -1229,9 +1272,10 @@ async function renderSolarPayback() {
   }
   if (!d.owner) return;
   const val = (id) => box.querySelector("#" + id).value;
+  natnyttaScheduleWire(box, "spbnn");
   const save = box.querySelector("#spbsave");
   if (save) save.onclick = async () => {
-    try { await postJSON("api/solar-payback/settings", { investment_kr: val("spbinv"), start_date: val("spbstart"), natnytta_ore: val("spbnn"), tax_credit_ore: val("spbtax"), tax_credit_last_date: val("spblast") });
+    try { await postJSON("api/solar-payback/settings", { investment_kr: val("spbinv"), start_date: val("spbstart"), natnytta_ore: val("spbnn"), natnytta_schedule: natnyttaScheduleCollect(box, "spbnn"), tax_credit_ore: val("spbtax"), tax_credit_last_date: val("spblast") });
       toast("Sparat"); renderSolarPayback(); } catch (e) { toast(e.message); }
   };
   const msg = box.querySelector("#spbmsg");
@@ -2847,7 +2891,7 @@ async function mountPriceSettings() {
         ${field("ptimezone", "Price timezone", d.timezone, "E.g. Australia/Sydney, Australia/Brisbane or Australia/Adelaide", "text")}
         ${field("pvat", "Moms (%)", d.vat_pct, `Standard för ${esc(c.name)}: ${String(c.vat_pct).replace(".", ",")} %`)}
         ${field("pbuy", `<span>Avgifter vid köp</span> (${esc(sym)}/kWh, <span>inkl. moms</span>)`, d.buy_extra, "Nätöverföring + energiskatt + elhandlarens påslag")}
-        ${field("psell", `<span>Ersättning vid försäljning</span> (${esc(sym)}/kWh)`, d.sell_extra, "Utöver spotpriset, t.ex. nätnytta")}
+        ${field("psell", `<span>Ersättning vid försäljning</span> (${esc(sym)}/kWh)`, d.sell_extra_base ?? d.sell_extra, "Utöver spotpriset, t.ex. nätnytta")}
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:0"><span class="note">Köpavtal</span><select id="pbuymode"><option value="spot"${!["fixed", "hdo"].includes(d.buy_mode) ? " selected" : ""}>Spotpris</option><option value="fixed"${d.buy_mode === "fixed" ? " selected" : ""}>Fast pris</option>${d.country === "CZ" ? `<option value="hdo"${d.buy_mode === "hdo" ? " selected" : ""}>NT/VT enligt HDO</option>` : ""}</select></label>
@@ -2898,6 +2942,7 @@ async function mountPriceSettings() {
         ${field("psellnegativefactor", "Faktor vid negativt spotpris", d.sell_negative_factor ?? 1, "")}
       </div>
       <div class="note">Faktorerna gäller spotdelen. Tillägget läggs på efteråt. Fast säljpris påverkas inte.</div>
+      ${natnyttaScheduleHtml("psell", (d.sell_extra_base ?? d.sell_extra ?? 0) * 100, d.sell_extra_schedule)}
       <details id="ptoudetails" style="margin-top:12px"${d.tou_extra ? " open" : ""}><summary><b>Tidstariff</b> <span class="note">(dyrare nätavgift under höglasttid)</span></summary>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
           ${field("ptou", `Tillägg under höglast (${sym}/kWh, inkl. moms)`, d.tou_extra || "", "0 eller tomt = ingen tidstariff")}
@@ -2980,10 +3025,12 @@ async function mountPriceSettings() {
       const k = e.target.value, cc = d.countries[k];
       Object.assign(d, { country: k, area: cc.areas[0], vat_pct: cc.vat_pct, currency: cc.currency, symbol: cc.symbol, timezone: cc.timezone,
         buy_mode: k !== "CZ" && d.buy_mode === "hdo" ? "spot" : d.buy_mode,
-        buy_extra: k === "SE" ? 0.62675 : 0, sell_extra: k === "SE" ? 0.02125 : 0 });
+        buy_extra: k === "SE" ? 0.62675 : 0, sell_extra: k === "SE" ? 0.02125 : 0,
+        sell_extra_base: k === "SE" ? 0.02125 : 0, sell_extra_schedule: [] });
       draw();
       mountPriceSource("pricesrc", d.country);
     };
+    natnyttaScheduleWire(body, "psell");
     document.getElementById("phchoice").onchange = (e) => { document.getElementById("phown").style.display = e.target.value === "egen" ? "block" : "none"; };
     document.getElementById("psave").onclick = async () => {
       const v = (id) => (document.getElementById(id) || {}).value;
@@ -2992,7 +3039,8 @@ async function mountPriceSettings() {
           buy_mode: v("pbuymode"), buy_fixed: v("pbuyfixed"), sell_mode: v("psellmode"), sell_fixed: v("psellfixed"),
           hdo_entity: v("phdo"), distribution_nt: v("pnt"), distribution_vt: v("pvt"),
           buy_nt: v("pbuynt"), buy_vt: v("pbuyvt"), hdo_price_source: v("phdopricesource"),
-          sell_extra: v("psell"), sell_vat: document.getElementById("psellvat").checked,
+          sell_extra: v("psell"), sell_extra_schedule: natnyttaScheduleCollect(body, "psell"),
+          sell_vat: document.getElementById("psellvat").checked,
           sell_factor: v("psellfactor"), sell_negative_factor: v("psellnegativefactor"),
           tou_extra: v("ptou"), tou_hours: v("ptouh"), tou_months: v("ptoum"), tou_weekdays: document.getElementById("ptouwd").checked,
           power_high: { choice: v("phchoice"), hours: v("phh"), months: v("phm"), weekdays: document.getElementById("phwd").checked } });
