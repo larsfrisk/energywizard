@@ -2079,11 +2079,27 @@ async function mrCardHtml() {
   const list = months.length
     ? months.map((r) => `<button class="icobtn" data-mrmonth="${r.month}" style="text-transform:capitalize;${r.month === mrOpenMonth ? "font-weight:800" : ""}">${esc(r.label)} · ${mrKr(r.total_kr)}</button>`).join(" ")
     : `<div class="note">Ingen månadsrapport ännu. Den första fryses den 2:a efter en hel månad med mätdata, och du får en notis om att den finns här.</div>`;
+  const mail = d.mail || {}, delivery = d.delivery || {};
+  const mailNote = mail.configured
+    ? `Mailtjänst kopplad (${esc(mail.host)}${mail.source === "env" ? ", via miljövariabler" : ""}).${mail.pending ? ` ${mail.pending} köade mail skickas.` : ""}`
+    : `Ingen mailtjänst kopplad: rapportmail köas ärligt och skickas när en tjänst finns.${mail.pending ? ` ${mail.pending} mail ligger i kö.` : ""} PDF kan alltid laddas ner.`;
   return `<div class="card" style="margin-bottom:16px" id="mrcard">
     <h2 style="margin-top:0">🧾 Månadsrapporter</h2>
-    <div class="note" style="margin-bottom:8px">En fryst rapport per månad – total besparing uppdelad på styrning, solel, Grid Rewards och elstöd. Du kan alltid komma tillbaka till en månad här.</div>
+    <div class="note" style="margin-bottom:8px">En fryst rapport per månad – total besparing uppdelad på styrning, solel, Grid Rewards och elstöd. Du kan alltid komma tillbaka till en månad här. ${esc(delivery.text || "")}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${list}</div>
     <div id="mrbody"></div>
+    <details style="margin-top:14px"><summary>Mailtjänst för rapporten (SMTP)</summary>
+      <div class="note" style="margin:6px 0">${mailNote} Använd din egen mailtjänst; lösenordet sparas lokalt och visas aldrig igen.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="mrsmtphost" placeholder="smtp.exempel.se" value="${esc(mail.host || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtpport" type="number" placeholder="587" value="${mail.port || 587}" style="width:80px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtpuser" placeholder="användare" value="${esc(mail.user || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtppass" type="password" placeholder="${mail.has_password ? "lösenord sparat" : "lösenord"}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtpfrom" placeholder="från@epost.se" value="${esc(mail.from || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <button class="icobtn" id="mrsmtpsave">Spara mailtjänst</button>
+      </div>
+      <div id="mrsmtpmsg" class="note" style="margin-top:6px"></div>
+    </details>
   </div>`;
 }
 async function mrWire() {
@@ -2108,6 +2124,21 @@ async function mrWire() {
         } catch (e) { msg.textContent = e.message; }
       };
     } catch (e) { body.innerHTML = `<div class="note" style="margin-top:10px">${esc(e.message)}</div>`; }
+  };
+  const smtpBtn = document.getElementById("mrsmtpsave");
+  if (smtpBtn) smtpBtn.onclick = async () => {
+    const msg = document.getElementById("mrsmtpmsg");
+    try {
+      const r = await postJSON("api/monthly-reports/mail-settings", {
+        host: document.getElementById("mrsmtphost").value,
+        port: Number(document.getElementById("mrsmtpport").value || 587),
+        user: document.getElementById("mrsmtpuser").value,
+        password: document.getElementById("mrsmtppass").value,
+        from: document.getElementById("mrsmtpfrom").value });
+      msg.textContent = r.mail.configured
+        ? `Mailtjänst kopplad.${r.drained && r.drained.sent ? ` ${r.drained.sent} köade mail skickade.` : ""}`
+        : "Mailtjänsten är bortkopplad. Rapportmail köas tills en ny kopplas.";
+    } catch (e) { msg.textContent = e.message; }
   };
   card.querySelectorAll("[data-mrmonth]").forEach((b) => b.onclick = () => open(b.dataset.mrmonth));
   if (mrOpenMonth) open(mrOpenMonth);
@@ -4603,7 +4634,7 @@ async function renderInstallningar() {
       <div id="pumpcontrolbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="gridrewardscard">
-      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Avancerat: Tibber Grid Rewards</span></div>
+      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Tibber Grid Rewards</span></div>
       <div class="note" style="margin-top:4px;line-height:1.5"><span>Detaljer för den som vill: mål, avfärdstid, ersättning och exakta siffror via Home Assistant. Det vanliga valet gör du under Vem styr vad? ovan.</span></div>
       <div id="gridrewardsbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
     </div>

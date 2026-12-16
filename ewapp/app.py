@@ -1349,6 +1349,121 @@ async def home_action(what: str, request: Request):
 SETTING_RULES_HA_BACKED = {"nordpool_vat_enabled": ("bool",)}
 
 
+# -- Tibber Grid Rewards (#930) + skuggläge (#953) i mobilen ------------------
+# Samma grindar som webben: opt-in/ägarskap är öppen grund för ägaren,
+# samordning/detektion kräver registrering, och skuggläget lämnas aldrig
+# utan giltigt verifieringskvitto — inte heller härifrån.
+def _gr_state() -> dict:
+    import grid_rewards
+    import portal_signup
+    cfg = HC.load_house_config(HOUSE_CONFIG_PATH)
+    config = grid_rewards.load_with_fallback(HC.grid_rewards_config(cfg))
+    st = portal_signup.state()
+    devices = [{"id": cid, "kind": "car", "label": c["name"]} for cid, c in CARS.items()]
+    if (cfg.get("battery") or {}).get("enabled"):
+        devices.append({"id": "battery", "kind": "battery",
+                        "label": (cfg.get("battery") or {}).get("name") or "Husbatteriet"})
+    status = grid_rewards.status(config, time.time(), st["entitled"])
+    by_id = {d["id"]: d for d in status["devices"]}
+    for d in devices:
+        row = by_id.get(d["id"]) or {}
+        d.update(owner=row.get("owner", "ew"), may_write=row.get("may_write", True),
+                 warning=row.get("warning", ""), handover_cap_a=row.get("handover_cap_a"),
+                 detection=row.get("detection"), ha=row.get("ha"))
+    shift = None
+    try:
+        raw = overrides().get("grid_rewards_status")
+        shift = (json.loads(raw) or {}).get("shift") if raw else None
+    except Exception:
+        shift = None
+    return {"ok": True, "opt_in": bool(config.get("opt_in")),
+            "entitled": st["entitled"], "registered": st["registered"],
+            "admin": st["admin"], "devices": devices, "shift": shift,
+            "info": grid_rewards.opt_in_info(config, st["entitled"]),
+            "events": grid_rewards.events()[-10:]}
+
+
+@app.get("/api/grid-rewards")
+def grid_rewards_get(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren")
+    return _gr_state()
+
+
+@app.post("/api/grid-rewards")
+async def grid_rewards_post(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren")
+    import grid_rewards
+    body = await request.json() or {}
+    cfg = HC.load_house_config(HOUSE_CONFIG_PATH)
+    config = grid_rewards.load_with_fallback(HC.grid_rewards_config(cfg))
+    try:
+        if body.get("action") == "opt_in":
+            config = grid_rewards.normalize({**config, "opt_in": body.get("opt_in") is True})
+        elif body.get("action") == "owner":
+            devices = {cid: ("car", c["name"]) for cid, c in CARS.items()}
+            if (cfg.get("battery") or {}).get("enabled"):
+                devices["battery"] = ("battery", (cfg.get("battery") or {}).get("name") or "Husbatteriet")
+            if body.get("device") not in devices:
+                raise HTTPException(404, "Okänd enhet")
+            kind, label = devices[body["device"]]
+            config = grid_rewards.set_owner(config, body["device"], kind, label,
+                                            body.get("owner"))
+        elif body.get("action") in ("takeover", "hand_back"):
+            if body["action"] == "hand_back":
+                config, event = grid_rewards.hand_back(config, body.get("device"), time.time())
+            else:
+                config, event = grid_rewards.manual_takeover(
+                    config, body.get("device"), time.time(), body.get("minutes") or 120)
+            grid_rewards.save(config)
+            grid_rewards.append_events([event])
+            logact(request, event["text"])
+            return _gr_state()
+        else:
+            raise HTTPException(400, "Okänd åtgärd")
+    except grid_rewards.GridRewardsError as e:
+        raise HTTPException(400, str(e))
+    grid_rewards.save(config)
+    logact(request, "Grid Rewards opt-in sparad" if config["opt_in"]
+           else "Grid Rewards opt-in avstängd")
+    return _gr_state()
+
+
+@app.get("/api/shadow")
+def shadow_get(request: Request):
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren")
+    import shadow
+    import verification
+    _items, _saved, valid = verification.current_state(HOUSE_CONFIG_PATH)
+    return {"ok": True, "active": shadow.active(), "verified": valid,
+            "forced_by_env": os.environ.get("SHADOW_MODE", "").lower()
+            in ("1", "true", "ja", "yes")}
+
+
+@app.post("/api/shadow")
+async def shadow_post(request: Request):
+    """Slå på skuggläge går alltid. Stänga av (skarp styrning) kräver samma
+    giltiga verifieringskvitto som webben — mobilen kan inte kringgå det."""
+    if _role(request) != "owner":
+        raise HTTPException(403, "Bara ägaren")
+    import verification
+    body = await request.json() or {}
+    active = body.get("active") is True
+    lang = str(body.get("lang") or "sv")[:2]
+    if not active:
+        if os.environ.get("SHADOW_MODE", "").lower() in ("1", "true", "ja", "yes"):
+            raise HTTPException(409, verification.LEAVE_SHADOW_ERROR.get(
+                lang, verification.LEAVE_SHADOW_ERROR["sv"]))
+        err = verification.gate_error(lang, HOUSE_CONFIG_PATH)
+        if err:
+            raise HTTPException(409, err)
+    if ew_settings is None:
+        raise HTTPException(503, "Inställningarna är inte tillgängliga i den här versionen")
+    ew_settings.update(shadow_mode=True if active else None)
+    logact(request, "Skuggläge på (mobilen)" if active else "Skarp styrning på (mobilen)")
+    return {"ok": True, "active": active}
 def _effective_indoor_max(cfg) -> float:
     """Taket motorn styr mot (#884, samma regel som smartbox/settings.effective_indoor_max):
     aldrig under billigt-temperaturen + 1 °C, annars slår överhettningsskyddet till

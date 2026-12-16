@@ -373,3 +373,67 @@ def receipt(items, user, ts) -> dict:
 
 def receipt_valid(saved, items) -> bool:
     return isinstance(saved, dict) and saved.get("fingerprint") == fingerprint(items)
+
+
+# Feltexten när någon försöker lämna skuggläget utan giltigt kvitto. Samma
+# text på varje väg (webb, MQTT/Home Assistant, ewapp/mobil) så ingen väg
+# kan kringgå verifieringen eller ge ett obegripligt fel. Svenska är nyckeln
+# i i18n-filerna; en/cs ligger här så även MQTT/ewapp, som inte går via
+# webbens översättning, svarar på användarens språk.
+LEAVE_SHADOW_ERROR = {
+    "sv": "Verifiera först: skarp styrning startas i EnergyWizard genom att "
+          "bekräfta att utrustningen stämmer (Skarp styrning uppe till höger). "
+          "Skuggläget är kvar på tills verifieringen är klar.",
+    "en": "Verify first: live control starts in EnergyWizard by confirming "
+          "that the equipment is correct (Live control at the top right). "
+          "Shadow mode stays on until the verification is done.",
+    "cs": "Nejprve ověřte: ostré řízení se spouští v EnergyWizard potvrzením, "
+          "že vybavení souhlasí (Ostré řízení vpravo nahoře). Stínový režim "
+          "zůstává zapnutý, dokud ověření není hotové.",
+}
+
+
+def leave_shadow_error(items, saved, lang="sv") -> str | None:
+    """None om skuggläget får lämnas (giltigt kvitto för exakt den
+    utrustning som visas nu), annars feltext på användarens språk."""
+    if receipt_valid(saved, items):
+        return None
+    return LEAVE_SHADOW_ERROR.get(str(lang or "sv")[:2], LEAVE_SHADOW_ERROR["sv"])
+
+
+def current_state(house_config_path=None):
+    """(poster, sparat kvitto, giltigt?) för huset som det ser ut nu — samma
+    underlag som webbens verifiering, delat av MQTT-bryggan och ewapp så
+    grinden är identisk överallt. Fel vid läsning ger tom config, vilket
+    gör kvittot ogiltigt (stängt, aldrig öppet)."""
+    import os
+
+    import ew_settings
+    try:
+        import house_config
+        cfg = house_config.load_house_config(
+            house_config_path or os.environ.get("HOUSE_CONFIG_PATH", "/house_config.yaml"))
+    except Exception:
+        cfg = {}
+    try:
+        import homeassistant
+        labels = [s.get("label") for s in homeassistant.indoor_sensors()]
+    except Exception:
+        labels = []
+    try:
+        import grid_rewards
+        import house_config
+        gr = grid_rewards.load_with_fallback(house_config.grid_rewards_config(cfg))
+    except Exception:
+        gr = None
+    items = build_items(cfg, ew_settings.load(), indoor_labels=labels,
+                        grid_rewards=gr)
+    saved = ew_settings.get("sharp_verification")
+    return items, saved, receipt_valid(saved, items)
+
+
+def gate_error(lang="sv", house_config_path=None) -> str | None:
+    """Grinden för att lämna skuggläget, för varje väg utom själva
+    verifieringsflödet: None = giltigt kvitto, annars feltext (sv/en/cs)."""
+    items, saved, _valid = current_state(house_config_path)
+    return leave_shadow_error(items, saved, lang)

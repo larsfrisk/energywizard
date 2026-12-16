@@ -314,6 +314,20 @@ def charger_set_limit(cid, amps, reason=None):
     return drv.set_limit_a(amps, reason=reason) if drv else homeassistant.set_ev_dynamic_limit(cid, amps, reason=reason)
 
 
+def charger_set_handover_cap(cid, amps):
+    """Den enda skrivningen vid ett ägarskapsbyte (#930): säkringstaket sätts
+    hos laddboxen när bilen lämnas till Tibber eller tas tillbaka, så Tibber
+    aldrig kan dra mer än säkringen minus huslast. Under Tibber-fönstret
+    skrivs inget annat mot enheten (charger_set_limit är fortsatt blockerad).
+    I skuggläge loggas skrivningen av drivrutinen/HA-lagret som vanligt och
+    anroparen markerar den inte som satt."""
+    if system_test.active():
+        return False
+    drv = physical_charger_drivers.get(cid)
+    return drv.set_limit_a(amps, reason="grid_rewards_handover") if drv else \
+        homeassistant.set_ev_dynamic_limit(cid, amps, reason="grid_rewards_handover")
+
+
 def charger_turn_on(cid):
     if _gr_charger_blocked(cid):
         return False
@@ -2996,6 +3010,8 @@ while True:
             # räknar ändå uppmätt effekt (fasströmmarna ovan ser hela huset).
             # ============================================================
             _gr_hold, _gr_force = {}, {}
+            _gr_shift = {"active": False, "reason": None}
+            _gr_shift_ctx = None
             try:
                 _gr_cfg_now = _gr_config()
                 _gr_entitled = grid_rewards.entitled()
@@ -3007,6 +3023,7 @@ while True:
                         last_sent_ev_limit[_dev["id"]] = None
                 _gr_ha = {}
                 _gr_tibber_w = 0.0
+                _gr_tibber_active = False
                 for _dev in grid_rewards.tibber_owned(_gr_cfg_now, _gr_now_ts):
                     _did = _dev["id"]
                     # Manuell överstyrning tar tillbaka enheten (Ladda nu / force_amps).
@@ -3059,6 +3076,7 @@ while True:
                                                    "text": f"{_dev['label']}: laddningen är tillbaka till det förväntade"})
                             _ents = _dev.get("entities") or grid_rewards.discover_entities(homeassistant._states_cache)
                             _gr_ha[_did] = grid_rewards.read_ha(homeassistant._states_cache, _ents)
+                            _gr_tibber_active = _gr_tibber_active or bool(_det.active or _gr_ha[_did].get("active"))
                             # Avfärdsgaranti: förbi senaste starttid / sista timmen tar EW tillbaka.
                             if _t_dt is not None:
                                 _g = grid_rewards.guarantee(
@@ -3101,6 +3119,7 @@ while True:
                                                    "text": f"{_dev['label']}: sannolikt extern styrning (Grid Rewards)"})
                             _ents = _dev.get("entities") or grid_rewards.discover_entities(homeassistant._states_cache)
                             _gr_ha[_did] = grid_rewards.read_ha(homeassistant._states_cache, _ents)
+                            _gr_tibber_active = _gr_tibber_active or bool(_det.active or _gr_ha[_did].get("active"))
                             _view = grid_rewards.external_battery_view(
                                 (_battery_early or {}).get("soc_pct"), _bat_w,
                                 _dev.get("battery_kwh") or battery_cfg.get("capacity_kwh"))
@@ -3155,6 +3174,61 @@ while True:
                                            {"tag": "grid_rewards_fuse"}, key="system")
                     elif not _coord["alarm"]:
                         _gr_alarm["on"] = False
+                # Överlämningstak (#930): exakt en skrivning per ägarskapsbyte
+                # för en bil — vid hand_back (inkl. övertagning/garanti som
+                # löper ut) och vid takeover/garanti. Säkerhet, aldrig premium.
+                # Under Tibber-fönstret skrivs inget annat mot enheten.
+                _gr_house_a = 0.0
+                try:
+                    if fuse_model.is_fresh():
+                        _gr_house_a = max(0.0, max(fuse_model.filtered_a() or [0.0])
+                                          - _gr_tibber_w / 230.0 / 3.0)
+                except Exception:
+                    _gr_house_a = 0.0
+                _gr_max_a = {c: int((CAR_SPECS.get(c) or {}).get("max_a") or 16)
+                             for c in car_ids}
+                _gr_actions, _gr_hstate = grid_rewards.handover_actions(
+                    _gr_cfg_now, _gr_now_ts, _fuse_cfg["fuse_a"],
+                    _fuse_cfg["margin_a"], _gr_house_a, _gr_max_a)
+                for _act in _gr_actions:
+                    _cid_box = car_charger_id.get(_act["device"])
+                    if not _cid_box:
+                        continue
+                    _ok = charger_set_handover_cap(_cid_box, _act["cap_a"])
+                    # I skuggläge är skrivningen bara loggad: markera inte som
+                    # satt, taket skrivs en gång när skarp styrning börjar.
+                    _gr_hstate = grid_rewards.handover_done(
+                        _gr_hstate, _act, _gr_now_ts,
+                        applied=bool(_ok) and not shadow.active())
+                    if _ok:
+                        last_sent_ev_limit[_act["device"]] = None
+                        _gr_events.append({
+                            "ts": _gr_now_ts, "device": _act["device"],
+                            "kind": "handover_cap",
+                            "text": f"{_act['label']}: säkringstak {_act['cap_a']} A satt hos "
+                                    f"laddboxen vid {'överlämning till Tibber' if _act['kind'] == 'hand_back' else 'övertagning'} "
+                                    f"(säkring {_fuse_cfg['fuse_a']:g} A minus marginal och huslast)"})
+                        print(f"🔌 Grid Rewards: {_gr_events[-1]['text']}")
+                grid_rewards.save_handover_state(_gr_hstate)
+                # Värme/spabad flyttas runt blocket (premium + opt-in): egna
+                # laster skjuts undan under Grid Rewards-block/hård Tibber-
+                # laddning, inom komfortgolven. Tibber-enheten rörs aldrig.
+                _gr_shift = grid_rewards.load_shift(
+                    _gr_cfg_now, _gr_now_ts, is_entitled=_gr_entitled,
+                    tibber_active=_gr_tibber_active, tibber_w=_gr_tibber_w,
+                    fuse_limit_w=max(0.0, float(_fuse_cfg["fuse_a"])
+                                     - float(_fuse_cfg["margin_a"])) * 230.0 * 3,
+                    heat_target_c=None, heat_floor_c=cfg.get("temp_expensive"),
+                    spa_target_c=None, spa_floor_c=cfg.get("spa_low_temp"))
+                _gr_shift_ctx = {"config": _gr_cfg_now, "entitled": _gr_entitled,
+                                 "active": _gr_tibber_active, "tibber_w": _gr_tibber_w,
+                                 "fuse_limit_w": max(0.0, float(_fuse_cfg["fuse_a"])
+                                                     - float(_fuse_cfg["margin_a"])) * 230.0 * 3}
+                if _gr_shift["active"]:
+                    ai_thoughts.append(f"🔌 {_gr_shift['reason']} "
+                                       f"(värme mot {cfg.get('temp_expensive')} °C-golvet, "
+                                       f"spabad till eco-golvet {cfg.get('spa_low_temp')} °C; "
+                                       f"planen återgår när blocket släpper).")
                 if _gr_events:
                     grid_rewards.append_events(_gr_events)
                     for _ev in _gr_events:
@@ -3164,6 +3238,8 @@ while True:
                                         for d in _gr_cfg_now.get("devices") or []})
                 _gr_status = grid_rewards.status(_gr_cfg_now, _gr_now_ts, _gr_entitled,
                                                  detectors=_gr_detectors, ha=_gr_ha)
+                _gr_status["shift"] = {"active": bool(_gr_shift.get("active")),
+                                       "reason": _gr_shift.get("reason")}
                 _gr_s = json.dumps(_gr_status, ensure_ascii=False, sort_keys=True)
                 if _gr_s != _gr_status_stored["v"]:
                     logger.set_override("grid_rewards_status", _gr_s)
@@ -3774,6 +3850,19 @@ while True:
                 ov_heat  = all_overrides.get("heat", "auto")
                 if ov_heat == "on": current_chosen_temp = int(cfg["temp_cheap"] * 10)
                 elif ov_heat == "off": current_chosen_temp = int(cfg["temp_expensive"] * 10)
+                elif _gr_shift_ctx is not None:
+                    # Grid Rewards-block: värmen flyttas undan mot komfortgolvet
+                    # (premium+opt-in grindas i load_shift; manuell Varm/Sänkt ovan vinner).
+                    _shift = grid_rewards.load_shift(
+                        _gr_shift_ctx["config"], time.time(),
+                        is_entitled=_gr_shift_ctx["entitled"],
+                        tibber_active=_gr_shift_ctx["active"],
+                        tibber_w=_gr_shift_ctx["tibber_w"],
+                        fuse_limit_w=_gr_shift_ctx["fuse_limit_w"],
+                        heat_target_c=current_chosen_temp / 10.0,
+                        heat_floor_c=cfg.get("temp_expensive"))
+                    if _shift["active"] and _shift["heat_target_c"] is not None:
+                        current_chosen_temp = int(round(_shift["heat_target_c"] * 10))
                 
                 actual_pump_setpoint = pump_data.get("room_temp_setpoint") if pump_data else None
                 needs_update = False
@@ -3852,6 +3941,20 @@ while True:
             # Spabad
             new_spa_target = gpm_actions["spa_target"]
             new_spa_eco = gpm_actions["spa_eco"]
+            if _gr_shift_ctx is not None and not cfg.get('spa_force_heat', False) \
+                    and not spa_schedule_active:
+                # Grid Rewards-block: spabadets uppvärmning skjuts till eco-golvet
+                # och hämtas upp av planen när blocket släpper. Badtid/tvångsvärme vinner.
+                _shift = grid_rewards.load_shift(
+                    _gr_shift_ctx["config"], time.time(),
+                    is_entitled=_gr_shift_ctx["entitled"],
+                    tibber_active=_gr_shift_ctx["active"],
+                    tibber_w=_gr_shift_ctx["tibber_w"],
+                    fuse_limit_w=_gr_shift_ctx["fuse_limit_w"],
+                    spa_target_c=new_spa_target, spa_floor_c=cfg.get("spa_low_temp"))
+                if _shift["active"] and _shift["spa_target_c"] is not None:
+                    new_spa_target = _shift["spa_target_c"]
+                    new_spa_eco = True
             actual_spa_target = gecko_data.get("target_temp") if gecko_data else None
             actual_spa_eco = gecko_data.get("economy_mode") == 1.0 if gecko_data else None
 

@@ -560,6 +560,123 @@ def handover_cap_a(fuse_a, margin_a, house_load_a, charger_max_a) -> int:
     return int(max(0, min(float(charger_max_a or 0), room)))
 
 
+HANDOVER_KEY = "grid_rewards_handover"
+CHARGER_MIN_A = 6            # under laddboxens minsta ström är 0 (stopp) det säkra valet
+
+
+def safe_handover_cap_a(fuse_a, margin_a, house_load_a, charger_max_a) -> int:
+    """Överlämningstaket med säkra gränser: aldrig över laddboxens max, aldrig
+    över säkringen minus marginal och huslast, och ryms inte ens minsta
+    laddström (6 A) inom säkringen sätts 0 i stället för ett tak som ändå
+    spräcker säkringen. Okänd säkring/laddbox ger 0, aldrig en gissning uppåt."""
+    cap = handover_cap_a(fuse_a, margin_a, house_load_a, charger_max_a)
+    return cap if cap >= CHARGER_MIN_A else 0
+
+
+def handover_state() -> dict:
+    saved = ew_settings.get(HANDOVER_KEY)
+    return dict(saved) if isinstance(saved, dict) else {}
+
+
+def handover_actions(config, now_ts, fuse_a, margin_a, house_load_a,
+                     charger_max_by_device, state=None) -> tuple:
+    """Vilka överlämningstak som ska skrivas nu. Ett tak skrivs exakt en gång
+    per ägarskapsbyte för en bil: när den lämnas tillbaka till Tibber
+    (hand_back, manuell övertagning som löper ut, avfärdsgarantin klar) och
+    när EnergyWizard tar tillbaka den (manuell övertagning/avfärdsgaranti —
+    taket är då den säkra startgränsen innan planens egna gränser tar över).
+    Under ett pågående Tibber-fönster skrivs aldrig något: oförändrat
+    ägarskap ger inga åtgärder, och tillståndet (ew_settings) gör att en
+    omstart mitt i fönstret inte skriver om taket. Första gången en bil ses
+    som Tibber-ägd utan känt förra ägarskap skrivs taket en gång (det är
+    överlämningen, även om den skedde via webben/appen medan motorn var nere).
+    Säkringsskydd är aldrig premium: detta gäller med och utan registrering.
+    Returnerar (åtgärder, nytt tillstånd); motorn skriver och sparar
+    tillståndet först när skrivningen lyckats (applied=True)."""
+    state = dict(handover_state() if state is None else state)
+    actions = []
+    for dev in (config or {}).get("devices") or []:
+        if dev.get("kind") != "car":
+            continue
+        did = dev["id"]
+        owner = effective_owner(config, did, now_ts)
+        prev = state.get(did) or {}
+        if prev.get("owner") == owner and prev.get("applied"):
+            continue
+        if owner not in ("tibber", "manual"):
+            # EW/ingen äger bilen: planens egna gränser gäller, inget tak här.
+            # Tillståndet följer ägaren så nästa överlämning upptäcks.
+            if prev.get("owner") != owner:
+                state[did] = {"owner": owner, "applied": True, "cap_a": None,
+                              "ts": float(now_ts)}
+            continue
+        cap = safe_handover_cap_a(fuse_a, margin_a, house_load_a,
+                                  (charger_max_by_device or {}).get(did))
+        actions.append({"device": did, "label": dev["label"], "owner": owner,
+                        "from_owner": prev.get("owner"), "cap_a": cap,
+                        "kind": "hand_back" if owner == "tibber" else "takeover"})
+    return actions, state
+
+
+def handover_done(state, action, now_ts, applied=True) -> dict:
+    """Markera ett tak som skrivet (eller försökt i skuggläge: applied=False
+    lämnar ägaren omarkerad så taket skrivs en gång när skarp styrning börjar,
+    i stället för att låtsas vara satt)."""
+    state = dict(state or {})
+    if applied:
+        state[action["device"]] = {"owner": action["owner"], "applied": True,
+                                   "cap_a": action["cap_a"], "ts": float(now_ts),
+                                   "kind": action["kind"]}
+    return state
+
+
+def save_handover_state(state) -> None:
+    ew_settings.update(**{HANDOVER_KEY: state})
+
+
+# ---------- värme/spabad flyttas runt Grid Rewards-blocket (premium) ----------
+# Tibber styr bilen/batteriet; EnergyWizard rör aldrig den enheten. Däremot
+# flyttar den sina EGNA laster: under ett pågående Grid Rewards-block (extern
+# paus upptäckt/bekräftad) eller när Tibber-enheten laddar hårt mot säkringen
+# skjuts spabadets uppvärmning upp till eco-golvet och värmen sänks mot
+# komfortgolvet, så säkringen har marginal och nätblocket inte motverkas av
+# husets egna toppar. När blocket släpper återgår planen av sig själv
+# (upphämtning till normala mål). Komfortgränserna bryts aldrig: golven är
+# användarens egna (temp_expensive / spa eco-golv), och sänkningen är takad.
+
+SHIFT_HEAT_MAX_DROP_C = 1.5
+SHIFT_TIBBER_SHARE = 0.5        # Tibber-last över halva säkringstaket = flytta egna laster
+
+
+def load_shift(config, now_ts, *, is_entitled=False, tibber_active=False,
+               tibber_w=0.0, fuse_limit_w=0.0, heat_target_c=None,
+               heat_floor_c=None, spa_target_c=None, spa_floor_c=None) -> dict:
+    """Beslutet att flytta värme/spabad runt ett Grid Rewards-block. Bara
+    premium + opt-in + deklarerad Tibber-enhet; annars exakt de planerade
+    målen (active=False). Returnerar nya mål (None = rör inte) och anledning."""
+    out = {"active": False, "reason": None, "heat_target_c": heat_target_c,
+           "spa_target_c": spa_target_c, "spa_eco": None, "write_tibber": False}
+    if not is_entitled or not (config or {}).get("opt_in"):
+        return out
+    if not tibber_owned(config, now_ts):
+        return out
+    heavy = bool(fuse_limit_w and float(tibber_w or 0) > SHIFT_TIBBER_SHARE * float(fuse_limit_w))
+    if not tibber_active and not heavy:
+        return out
+    out["active"] = True
+    out["reason"] = ("Grid Rewards-block pågår: värme och spabad flyttas undan"
+                     if tibber_active else
+                     "Tibber-enheten laddar hårt mot säkringen: egna laster flyttas undan")
+    if heat_target_c is not None and heat_floor_c is not None:
+        lowered = max(float(heat_floor_c),
+                      float(heat_target_c) - SHIFT_HEAT_MAX_DROP_C)
+        out["heat_target_c"] = round(min(float(heat_target_c), lowered), 1)
+    if spa_target_c is not None and spa_floor_c is not None:
+        out["spa_target_c"] = round(min(float(spa_target_c), float(spa_floor_c)), 1)
+        out["spa_eco"] = True
+    return out
+
+
 # ---------- externt batteri / Homevolt ----------
 
 def external_battery_view(soc, power_w, capacity_kwh=None, forecast_kwh=None) -> dict:
@@ -859,7 +976,10 @@ def status(config, now_ts, is_entitled=False, detectors=None, ha=None) -> dict:
         row = {"id": d["id"], "kind": d["kind"], "label": d["label"], "owner": owner,
                "until_ts": d.get("until_ts") if owner == d["owner"] else None,
                "may_write": owner in ("ew", "manual"),
-               "warning": homevolt_warning(d)}
+               "warning": homevolt_warning(d),
+               # Överlämningstaket som skrevs vid senaste ägarskapsbyte (säkerhet,
+               # visas även utan premium; None = inget tak skrivet än).
+               "handover_cap_a": (handover_state().get(d["id"]) or {}).get("cap_a")}
         if is_entitled and owner == "tibber":
             det = (detectors or {}).get(d["id"])
             row["detection"] = det.status(now_ts) if det else {
