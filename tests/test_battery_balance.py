@@ -323,7 +323,7 @@ def test_postgres_persists_maintenance_flags_and_defers_impossible_plan(db, monk
     monkeypatch.setattr(weather, "get_weather_at", lambda *args: (0, 0, 0, 0))
     monkeypatch.setattr(weather, "get_smart_solar_w", lambda *args, **kw: 0)
     monkeypatch.setattr(nordpool, "full_buy_cost", lambda price, at: price)
-    monkeypatch.setattr(nordpool, "full_sell_income", lambda price: 0)
+    monkeypatch.setattr(nordpool, "full_sell_income", lambda price, t=None: 0)
     now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
     now = now.replace(minute=now.minute // 15 * 15)
     db.execute("TRUNCATE elpriser")

@@ -11,16 +11,20 @@
  */
 (function () {
   "use strict";
-  const COL = { discharge: "#f59e0b", export: "#d946ef", charge: "#2dd4bf", hold: "#64748b", idle: "#475569", car: ["#a78bfa", "#f472b6", "#60a5fa", "#34d399"],
-                cheap: "#3fb68b", mid: "#7c8aa0", dear: "#e0675e", sun: "#facc15" };
+  const COL = { discharge: "#B45309", export: "#0F4C81", charge: "#1D6FB8", hold: "#52697D", idle: "#94A9BB", car: ["#1D6FB8", "#0F4C81", "#4C9BDD", "#52697D"],
+                cheap: "#1E7A4C", mid: "#1D6FB8", dear: "#D97706", sun: "#D97706", heat: "#D97706", hw: "#4C9BDD", spa: "#52697D", disk: "#7DB8EC" };   // #955 Nordisk blå
   const T = {
     sv: { next12: "Hela planen · totalpris", now: "Nu", today: "Idag", tomorrow: "Imorgon", until: "till", discharge: "Laddar ur", export: "Laddar ur · säljer", charge: "Laddar", hold: "Sparas",
           idle: "Vilar", auto: "Självförbrukning", balance: "Balansering", charges: "laddar", sun: "Sol", nothing: "Inget planerat",
           heat: { CHEAP: "Värmer på huset", EXPENSIVE: "Värmen sänkt" }, drag: "Dra visaren för att se planen",
+          pump: "Värmepump", hw: "Varmvatten", spa: "Spabad", disk: "Disk", play: "Spela upp dygnet", pause: "Pausa",
+          runs: "Körs", next: "Härnäst", cheapWhy: "Billigt – därför körs det nu", dearWhy: "Dyrt – därför vilar det mesta", midWhy: "Mellanpris",
           legend: ["Laddar ur", "Laddar", "Bil", "Solprognos"], legExport: "Laddar ur · säljer", cheap: "Billigt", dear: "Dyrt" },
     en: { next12: "Whole plan · total price", now: "Now", today: "Today", tomorrow: "Tomorrow", until: "until", discharge: "Discharging", export: "Discharging · selling", charge: "Charging", hold: "Holding",
           idle: "Idle", auto: "Self-consumption", balance: "Balancing", charges: "charges", sun: "Sun", nothing: "Nothing planned",
           heat: { CHEAP: "Pre-heating", EXPENSIVE: "Heat lowered" }, drag: "Drag the hand to explore the plan",
+          pump: "Heat pump", hw: "Hot water", spa: "Spa", disk: "Dishwasher", play: "Play the day", pause: "Pause",
+          runs: "Running", next: "Next", cheapWhy: "Cheap – that is why it runs now", dearWhy: "Expensive – most things rest", midWhy: "Mid price",
           legend: ["Discharging", "Charging", "Car", "Sun forecast"], legExport: "Discharging · selling", cheap: "Cheap", dear: "Expensive" },
   };
   // Additional languages use the same catalog as the rest of the interface.
@@ -56,7 +60,11 @@
 .ewpc-strip .h b{opacity:1;font-weight:700;letter-spacing:.06em}
 .ewpc-strip svg{width:100%;height:auto;display:block;cursor:pointer;touch-action:pan-y}
 .ewpc-legend{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;font-size:.6rem;letter-spacing:.12em;text-transform:uppercase;opacity:.65;margin-top:10px}
-.ewpc-legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:2px}`;
+.ewpc-legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:2px}
+.ewpc .ewpc-why{font-size:clamp(.54rem,2.4cqw,.68rem);margin-top:5px;line-height:1.4;opacity:.75}
+.ewpc-play{position:absolute;right:0;top:0;min-height:44px;border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:3px 12px;font:inherit;font-size:.7rem;cursor:pointer}
+.ewpc-panel{max-width:520px;margin:10px auto 0;padding:10px 14px;border:1px solid var(--line,#D6E2EC);border-radius:14px;background:var(--soft,#E3EEF7);font-size:.86rem;line-height:1.55;text-align:left;overflow-wrap:anywhere}
+.ewpc-panel b{font-variant-numeric:tabular-nums}`;
     document.head.appendChild(css);
   }
 
@@ -109,6 +117,30 @@
       const [x1, y1] = pt(a, R0), [x2, y2] = pt(a, R0 + len), on = !!act(s);
       svg += `<line data-i="${i}" x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${slotCol(s)}" stroke-width="${on ? 2.6 : 2}" stroke-linecap="round" opacity="${on ? 1 : 0.28}"/>`;
     });
+    // #955 bågar innanför prisringen: bil, värmepump, varmvatten, spa, disk (+ batteri).
+    // Bara bågar det finns plan för - spa/disk/varmvatten hittas aldrig på.
+    const arcRuns = (test, r, col, title) => {
+      let out = "", k = 0;
+      svg += `<circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".08" stroke-width="7"/>`;
+      while (k < slots.length) {
+        if (!test(slots[k])) { k++; continue; }
+        let j = k; while (j + 1 < slots.length && test(slots[j + 1])) j++;
+        const a0 = angOf(new Date(slots[k].t)), a1 = angOf(new Date(slots[j].t)) + Math.PI / 48;
+        const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r), large = a1 - a0 > Math.PI ? 1 : 0;
+        out += `<path d="M${f1(x0)} ${f1(y0)} A${r} ${r} 0 ${large} 1 ${f1(x1)} ${f1(y1)}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round"><title>${esc(title)}</title></path>`;
+        k = j + 1;
+      }
+      return out;
+    };
+    const ringDefs = [];
+    cars.forEach((c) => { if (slots.some((x) => (x.ev || {})[c.id] > 0.05)) ringDefs.push([(x) => (x.ev || {})[c.id] > 0.05, c.col, c.name]); });
+    if (slots.some((x) => x.heat === "CHEAP")) ringDefs.push([(x) => x.heat === "CHEAP", COL.heat, L.pump]);
+    if (slots.some((x) => x.hw)) ringDefs.push([(x) => !!x.hw, COL.hw, L.hw]);
+    if (slots.some((x) => x.spa)) ringDefs.push([(x) => !!x.spa, COL.spa, L.spa]);
+    if (slots.some((x) => x.disk)) ringDefs.push([(x) => !!x.disk, COL.disk, L.disk]);
+    if (slots.some((x) => x.bat === "charge" || x.bat === "discharge" || x.bat === "export"))
+      ringDefs.push([(x) => ["charge", "discharge", "export"].includes(x.bat), COL.charge, L.legend[1] + "/" + L.legend[0]]);
+    ringDefs.slice(0, 5).forEach(([test, col, title], k) => { svg += arcRuns(test, 118 - k * 11, col, title); });
     // Timmarna: siffror var sjätte timme, prickar däremellan
     for (let h = 0; h < 24; h++) {
       const a = (h / 24) * 2 * Math.PI - Math.PI / 2;
@@ -142,16 +174,18 @@
       strip += `<text x="${f1(i * bw + 1)}" y="${BH + 26}" font-size="10" letter-spacing="1" fill="currentColor" opacity=".5">${i === 0 ? esc(L.now.toUpperCase()) : String(d.getHours()).padStart(2, "0")}</text>`;
     }
     strip += `<rect class="ewpc-sel" y="10" width="${f1(bw)}" height="${BH + 4}" fill="none" stroke="currentColor" stroke-width="1" rx="2"/></svg>`;
-    const legend = [].concat(data.has_battery ? [[COL.charge, L.legend[1]], [COL.discharge, L.legend[0]]] : [])
+    const legend = ringDefs.slice(0, 5).map(([, col, title]) => [col, title])
+      .concat(data.has_battery ? [[COL.charge, L.legend[1]], [COL.discharge, L.legend[0]]] : [])
       .concat(slots.some((s) => s.bat === "export") ? [[COL.export, L.legExport]] : [])
       .concat(cars.filter((c) => slots.some((s) => (s.ev || {})[c.id] > 0.05)).map((c) => [c.col, c.name]))
       .concat(slots.some((s) => s.sun_w) ? [[COL.sun, L.legend[3]]] : []);
-    el.innerHTML = `<div class="ewpc">${svg}<div class="ewpc-mid"><div class="ewpc-day"></div><div class="ewpc-time"></div><div class="ewpc-price"></div><div class="ewpc-act"></div></div>
-      <button class="ewpc-now" type="button" hidden>${esc(L.now)}</button></div>
+    el.innerHTML = `<div class="ewpc">${svg}<div class="ewpc-mid"><div class="ewpc-day"></div><div class="ewpc-time"></div><div class="ewpc-price"></div><div class="ewpc-act"></div><div class="ewpc-why"></div></div>
+      <button class="ewpc-now" type="button" hidden>${esc(L.now)}</button><button class="ewpc-play" type="button" aria-pressed="false">▶ ${esc(L.play)}</button></div><div class="ewpc-panel" aria-live="polite"></div>
       <div class="ewpc-strip"><div class="h"><span>${esc(L.next12)}</span><b class="ewpc-pnow"></b></div>${strip}</div>
-      <div class="ewpc-legend">${legend.map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join("")}</div>`;
+      <div class="ewpc-legend">${legend.filter((x, i) => legend.findIndex((y) => y[1] === x[1]) === i).map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join("")}</div>`;
     const root = el.querySelector(".ewpc"), svgEl = root.querySelector("svg"), hl = root.querySelector(".ewpc-hl"), hk = root.querySelector(".ewpc-hk");
-    const mid = { day: root.querySelector(".ewpc-day"), time: root.querySelector(".ewpc-time"), price: root.querySelector(".ewpc-price"), act: root.querySelector(".ewpc-act") };
+    const mid = { day: root.querySelector(".ewpc-day"), time: root.querySelector(".ewpc-time"), price: root.querySelector(".ewpc-price"), act: root.querySelector(".ewpc-act"), why: root.querySelector(".ewpc-why") };
+    const panel = el.querySelector(".ewpc-panel"), playBtn = root.querySelector(".ewpc-play");
     const nowBtn = root.querySelector(".ewpc-now"), hd = root.querySelector(".ewpc-hd");
     const stripEl = el.querySelector(".ewpc-sv"), sel = el.querySelector(".ewpc-sel");
     const pnow = el.querySelector(".ewpc-pnow");
@@ -185,8 +219,23 @@
       Object.entries(s.ev || {}).filter(([, kw]) => kw > 0.05).forEach(([car, kw]) =>
         acts.push(`<span style="color:${carCol(car)}">${esc(carName(car))} ${esc(L.charges)} · ${kw.toFixed(1)} kW</span>`));
       if (s.heat && L.heat[s.heat]) acts.push(`<span style="opacity:.8">${esc(L.heat[s.heat])}</span>`);
+      if (s.hw) acts.push(`<span style="color:${COL.hw}">${esc(L.hw)}</span>`);
+      if (s.spa) acts.push(`<span style="color:${COL.spa}">${esc(L.spa)}</span>`);
+      if (s.disk) acts.push(`<span style="color:${COL.disk}">${esc(L.disk)}</span>`);
       if (s.sun_w > 50) acts.push(`<span style="color:${COL.sun}">☀ ${(s.sun_w / 1000).toFixed(1)} kW</span>`);
       mid.act.innerHTML = acts.length ? acts.join("<br>") : `<span style="opacity:.55">${esc(L.nothing)}</span>`;
+      const lev = s.price == null ? null : level(s.price);
+      mid.why.textContent = lev == null ? "" : lev < 0.33 ? L.cheapWhy : lev > 0.66 ? L.dearWhy : L.midWhy;
+      if (panel) {
+        const runsNow = acts.map((a) => a.replace(/<[^>]+>/g, "")).join(", ") || L.nothing;
+        let nxt = "";
+        for (let j = i + 1; j < slots.length; j++) {
+          const a = slots[j], changed = a.bat !== s.bat || a.heat !== s.heat || !!a.hw !== !!s.hw || !!a.spa !== !!s.spa || !!a.disk !== !!s.disk
+            || Object.keys(a.ev || {}).some((c) => ((a.ev[c] || 0) > 0.05) !== (((s.ev || {})[c] || 0) > 0.05));
+          if (changed) { nxt = `${L.next} ${new Date(a.t).toTimeString().slice(0, 5)}`; break; }
+        }
+        panel.innerHTML = `<b>${esc(mid.time.textContent)}</b> · ${esc(fmtPrice(s.price))}${s.sun_w > 50 ? ` · ☀ ${(s.sun_w / 1000).toFixed(1)} kW` : ""}<br>${esc(L.runs)}: ${esc(runsNow)}${nxt ? `<br>${esc(nxt)}` : ""}`;
+      }
       nowBtn.hidden = i === 0;
       if (fromUser && navigator.vibrate && i % 4 === 0) { try { navigator.vibrate(4); } catch (e) { /* inte alla webbläsare */ } }
     }
@@ -223,6 +272,13 @@
       if (step) { show(idx + step, true); ev.preventDefault(); } else if (ev.key === "Home") { show(0, true); ev.preventDefault(); }
     });
     nowBtn.addEventListener("click", () => show(0, true));
+    let playTimer = null;
+    const stopPlay = () => { if (playTimer) clearInterval(playTimer); playTimer = null; if (playBtn) { playBtn.textContent = "▶ " + L.play; playBtn.setAttribute("aria-pressed", "false"); } };
+    if (playBtn) playBtn.addEventListener("click", () => {
+      if (playTimer) { stopPlay(); return; }
+      playBtn.textContent = "⏸ " + L.pause; playBtn.setAttribute("aria-pressed", "true");
+      playTimer = setInterval(() => { if (idx >= slots.length - 1) { stopPlay(); show(0, true); } else show(idx + 1, true); }, 450);
+    });
     if (stripEl) {                                        // tryck/dra i remsan flyttar visaren till den kvarten
       const pick = (ev) => { const r = stripEl.getBoundingClientRect(); show(Math.floor((ev.clientX - r.left) / r.width * N), true); };
       let sDrag = false;

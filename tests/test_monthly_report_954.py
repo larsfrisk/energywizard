@@ -152,7 +152,8 @@ def test_mail_via_smtp_med_pdf_bilaga(monkeypatch):
 
 def test_notis_den_andra_bar_ratt_manad_och_skickas_en_gang():
     mr.freeze(november())
-    ew_settings.update(**{mr.EMAIL_KEY: "emil@example.se"})
+    # Automatisk leverans är premium/registrerad; admin har allt.
+    ew_settings.update(**{mr.EMAIL_KEY: "emil@example.se", "premium_admin": True})
     calls = []
     den_andra = datetime(2026, 12, 2, 9, 0)
     out = mr.maybe_send_due(now=den_andra,

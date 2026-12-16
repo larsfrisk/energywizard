@@ -1,9 +1,10 @@
 import os
+import json
 import math
 import time
 import requests
 import psycopg
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from contextlib import contextmanager
 import zoneinfo
 
@@ -90,18 +91,108 @@ def _num(v, default):
         return default
 
 
+# ---- Datumstyrd ersättning vid försäljning / nätnytta (#965) -------------------------------------------------------
+# Nätbolag ändrar nätnyttan från ett datum (t.ex. Jönköping Energi 1,7 -> 2,7 öre/kWh 2027-01-01). I stället för att
+# användaren ska komma ihåg att ändra värdet den dagen kan ändringen förinställas: en lista med gäller-från-datum och
+# öre/kWh (price_sell_extra_schedule i inställningarna, eller PRICE_SELL_EXTRA_SCHEDULE som JSON i miljön).
+# Före första datumet gäller det vanliga värdet (price_sell_extra). Utan lista är allt exakt som förut.
+SELL_EXTRA_SCHEDULE_MAX = 24
+
+
+def parse_sell_extra_schedule(raw, strict=False):
+    """[{"from": "2027-01-01", "ore": 2.7}, ...] -> normaliserad, sorterad lista (sista värdet för ett datum gäller).
+
+    Ogiltiga rader kastas tyst (en trasig inställning får aldrig stoppa motorn), utom med strict=True som höjer
+    ValueError - det använder webbens sparande så att användaren ser felet i stället för att raden försvinner."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw) if raw.strip() else []
+        except ValueError:
+            if strict:
+                raise ValueError("Ogiltig lista för datumstyrd nätnytta")
+            return []
+    if raw in (None, ""):
+        return []
+    if not isinstance(raw, list) or len(raw) > SELL_EXTRA_SCHEDULE_MAX:
+        if strict:
+            raise ValueError("Ogiltig lista för datumstyrd nätnytta")
+        return []
+    out = {}
+    for row in raw:
+        try:
+            if not isinstance(row, dict):
+                raise ValueError
+            day = date.fromisoformat(str(row.get("from") or "")[:10])
+            ore = row.get("ore")
+            if isinstance(ore, bool):
+                raise ValueError
+            ore = float(str(ore).replace(",", "."))
+            if not math.isfinite(ore) or not -500 <= ore <= 5000 or not 2000 <= day.year <= 2100:
+                raise ValueError
+        except (TypeError, ValueError):
+            if strict:
+                raise ValueError("Varje rad för datumstyrd nätnytta behöver ett datum (ÅÅÅÅ-MM-DD) och öre per kWh")
+            continue
+        out[day.isoformat()] = round(ore, 4)
+    return [{"from": d, "ore": out[d]} for d in sorted(out)]
+
+
+def _sell_extra_schedule():
+    return parse_sell_extra_schedule(_setting("price_sell_extra_schedule", "PRICE_SELL_EXTRA_SCHEDULE"))
+
+
+def _schedule_date(t, c):
+    """Datumet (installationens tidszon) som t hör till; None = idag."""
+    tz = zoneinfo.ZoneInfo((c or {}).get("timezone") or "Europe/Stockholm")
+    if t is None:
+        return datetime.now(tz).date()
+    if isinstance(t, datetime):
+        return t.astimezone(tz).date() if t.tzinfo else t.date()
+    if isinstance(t, date):
+        return t
+    try:
+        return date.fromisoformat(str(t)[:10])
+    except ValueError:
+        return datetime.now(tz).date()
+
+
+def sell_extra_at(t=None, c=None) -> float:
+    """Ersättningen vid försäljning (valuta/kWh) som gäller vid t: senaste förinställda värdet vars datum passerats,
+    annars det vanliga värdet. Historik räknas alltså med periodens värde, framtida planer med det kommande."""
+    c = c or cost_settings()
+    base = c.get("sell_extra_base", c.get("sell_extra", 0.0))
+    schedule = c.get("sell_extra_schedule") or []
+    if not schedule:
+        return base
+    day = _schedule_date(t, c).isoformat()
+    value = base
+    for row in schedule:                     # sorterad: sista raden med from <= dag gäller
+        if row["from"] <= day:
+            value = round(row["ore"] / 100.0, 6)
+    return value
+
+
 def cost_settings() -> dict:
     """Gällande land, elområde, moms och avgifter. Utan inställningar: Sverige SE3 med dagens värden."""
     country = str(_setting("price_country", "PRICE_COUNTRY", "SE")).upper()
     preset = COUNTRIES.get(country, COUNTRIES["SE"] if country == "SE" else {"vat_pct": 0.0, "currency": "EUR", "areas": []})
     area = str(_setting("price_area", "PRICE_AREA", "SE3" if country == "SE" else (preset.get("areas") or [""])[0])).upper()
     currency = str(_setting("price_currency", "PRICE_CURRENCY", preset.get("currency", "EUR"))).upper()
+    sell_base = _num(_setting("price_sell_extra", "PRICE_SELL_EXTRA"), preset.get("sell_extra", 0.0))
+    sell_schedule = _sell_extra_schedule()
+    tz_name = price_timezone_name(country)
+    # sell_extra = värdet som gäller idag (alla befintliga läsare byter automatiskt på rätt datum);
+    # sell_extra_base = det inskrivna värdet före första förinställda datumet (det inställningssidan visar).
+    sell_today = sell_extra_at(None, {"sell_extra_base": sell_base, "sell_extra_schedule": sell_schedule,
+                                      "timezone": tz_name})
     return {
         "country": country, "area": area, "currency": currency, "symbol": CURRENCY_SYMBOL.get(currency, currency),
-        "timezone": price_timezone_name(country),
+        "timezone": tz_name,
         "vat_pct": _num(_setting("price_vat_pct", "PRICE_VAT_PCT"), preset.get("vat_pct", 0.0)),
         "buy_extra": _num(_setting("price_buy_extra", "PRICE_BUY_EXTRA"), preset.get("buy_extra", 0.0)),
-        "sell_extra": _num(_setting("price_sell_extra", "PRICE_SELL_EXTRA"), preset.get("sell_extra", 0.0)),
+        "sell_extra": sell_today,
+        "sell_extra_base": sell_base,
+        "sell_extra_schedule": sell_schedule,
         "sell_factor": _sell_factor("price_sell_factor", "PRICE_SELL_FACTOR"),
         "sell_negative_factor": _sell_factor("price_sell_negative_factor", "PRICE_SELL_NEGATIVE_FACTOR"),
         "buy_mode": str(_setting("price_buy_mode", "PRICE_BUY_MODE", "spot")),
@@ -317,15 +408,17 @@ def _sell_factor(key, env):
     return value if 0 <= value <= 10 else 1.0
 
 
-def full_sell_income(spot: float) -> float:
-    """Verklig försäljningsintäkt per kWh vid export. Sverige: ingen moms på sålt överskott (mikroproduktion)."""
+def full_sell_income(spot: float, t=None) -> float:
+    """Verklig försäljningsintäkt per kWh vid export. Sverige: ingen moms på sålt överskott (mikroproduktion).
+    t = timmens start: nätnyttan räknas med värdet som gäller då (#965); utan t gäller dagens värde."""
     c = cost_settings()
+    extra = sell_extra_at(t, c)
     if c["sell_mode"] == "fixed":
-        return c["sell_fixed"] + c["sell_extra"]
+        return c["sell_fixed"] + extra
     f = _vat_factor()
     base = spot / f if prices_include_vat() else spot
     factor = c["sell_factor"] if base >= 0 else c["sell_negative_factor"]
-    return (base * f if c["sell_vat"] else base) * factor + c["sell_extra"]
+    return (base * f if c["sell_vat"] else base) * factor + extra
 
 
 def _sql_tou(c, tcol):
@@ -358,16 +451,30 @@ def sql_buy_cost_expr(col: str, tcol: str | None = None) -> str:
     return f"({col} * {_vat_factor()} + {c['buy_extra']}{tou})"
 
 
-def sql_sell_income_expr(col: str) -> str:
+def _sql_sell_extra(c, tcol):
+    """Ersättningen som SQL: med tidskolumn väljs periodens förinställda värde rad för rad (#965), så historik,
+    månadsrapport och besparing räknar rätt på båda sidor om ett datumbyte. Utan tidskolumn: dagens värde."""
+    schedule = c.get("sell_extra_schedule") or []
+    if not schedule or not tcol:
+        return repr(c["sell_extra"])
+    tz = str(c.get("timezone", "Europe/Stockholm")).replace("'", "''")
+    day = f"({tcol} AT TIME ZONE '{tz}')::date"
+    cases = " ".join(f"WHEN {day} >= DATE '{row['from']}' THEN {round(row['ore'] / 100.0, 6)!r}"
+                     for row in reversed(schedule))
+    return f"(CASE {cases} ELSE {c.get('sell_extra_base', c['sell_extra'])!r} END)"
+
+
+def sql_sell_income_expr(col: str, tcol: str | None = None) -> str:
     c = cost_settings()
+    extra = _sql_sell_extra(c, tcol)
     if c["sell_mode"] == "fixed":
-        return f"({c['sell_fixed']} + {c['sell_extra']})"
+        return f"({c['sell_fixed']} + {extra})"
     f = _vat_factor()
     base = f"({col} / {f})" if prices_include_vat() else f"{col}"
     scaled = f"{base}{f' * {f}' if c['sell_vat'] else ''}"
     if c["sell_factor"] != 1 or c["sell_negative_factor"] != 1:
         scaled = f"({scaled}) * (CASE WHEN {base} >= 0 THEN {c['sell_factor']} ELSE {c['sell_negative_factor']} END)"
-    return f"({scaled} + {c['sell_extra']})"
+    return f"({scaled} + {extra})"
 
 _INSERT_MISSING_PRICE_INTERVALS = """
     INSERT INTO elpriser (time_start, time_end, sek_per_kwh)

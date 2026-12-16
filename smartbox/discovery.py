@@ -194,35 +194,54 @@ def _candidate(e: dict) -> str:
 
 
 # NIBE:s givarkoder i entiteternas namn - samma på alla språk (myUplink- och nibe_heatpump-integrationerna i HA).
-# \b efter siffran: BT1 får inte matcha BT10/BT11.
+# Koden får stå mellan understreck i entity-id:t (sensor.hot_water_top_bt7_30009, #945 S1256), så
+# gränsen är "ingen bokstav/siffra före, ingen siffra efter": BT1 matchar aldrig BT10/BT11.
 # #162: myUplink-entiteter saknar ibland BT-koden men har pumpens parameternummer i namnet ("F750 Cu Utomhustemperatur
-# (40004)"). Samma nummer på alla NIBE-modeller med myUplink (40004 ute, 40008 framledning, 40012 retur, 40013/40014
-# varmvatten, 40033 rum).
-_NIBE_BT = {"outdoor_temp": [r"\bBT1\b", r"[(_]40004\b"], "forward_temp": [r"\bBT2\b", r"[(_]40008\b"],
-            "return_temp": [r"\bBT3\b", r"[(_]40012\b"],
-            # #938: BT7 (topp, tillgängligt varmvatten) och BT6 (laddning, tappningskänslig) var för sig
-            "water_temp_top": [r"\bBT7\b", r"[(_]40013\b"], "water_temp_mid": [r"\bBT6\b", r"[(_]40014\b"],
-            "indoor_temp": [r"\bBT50\b", r"[(_]40033\b"]}
+# (40004)"). F-serien: 40004 ute, 40008 framledning, 40012 retur, 40013/40014 varmvatten, 40033 rum.
+# S-serien (#945, S1256): BT7 topp 30009, BT6 laddning 30010, BT5 startgivare 32015.
+
+
+def _bt(code):
+    return rf"(?<![a-z0-9])BT{code}(?![0-9])"
+
+
+_NIBE_BT = {"outdoor_temp": [_bt(1), r"[(_]40004\b"], "forward_temp": [_bt(2), r"[(_]40008\b"],
+            "return_temp": [_bt(3), r"[(_]40012\b"],
+            # #938/#945: BT7 (topp, tillgängligt varmvatten), BT6 (laddning, tappningskänslig) och
+            # BT5 (startgivare - en temperaturgivare, inte startbörvärdet) var för sig.
+            "water_temp_top": [_bt(7), r"[(_](40013|30009)\b"],
+            "water_temp_mid": [_bt(6), r"[(_](40014|30010)\b"],
+            "water_temp_start": [_bt(5), r"[(_]32015\b"],
+            "indoor_temp": [_bt(50), r"[(_]40033\b"]}
 # #938: varmvattnets start/stopp per komfortläge (NIBE F-serien, nibe_heatpump/myUplink i HA).
 # Registernumret i entitetens namn/id är samma på alla språk. 47046 (stopp periodisk höjning,
 # legionella) kopplas med flit aldrig - den rör EnergyWizard inte.
 _NIBE_WATER = {"water_start_luxury": "47043", "water_start": "47044", "water_start_economy": "47045",
                "water_stop_luxury": "47047", "water_stop": "47048", "water_stop_economy": "47049"}
+
+
+def _water_name(kind, mode):
+    # Båda ordningarna: "Start temperature HW Normal" och "Hot water start temperature Normal" (#945).
+    hw = r"(hw|hot.?water|varmvatten)"
+    return (rf"({kind}.{{0,24}}{hw}|{hw}.{{0,24}}{kind}).{{0,20}}{mode}|{mode}.{{0,16}}{kind}")
+
+
 _NIBE_WATER_NAME = {  # reserv när registernumret saknas i namnet (engelska/svenska registernamn)
-    "water_start": r"start.{0,24}(hw|hot.?water|varmvatten).{0,16}normal|normal.{0,16}start",
-    "water_stop": r"stop.{0,24}(hw|hot.?water|varmvatten).{0,16}normal|normal.{0,16}stop",
-    "water_start_economy": r"start.{0,24}(hw|hot.?water|varmvatten).{0,16}(economy|ekonomi)|(economy|ekonomi).{0,16}start",
-    "water_stop_economy": r"stop.{0,24}(hw|hot.?water|varmvatten).{0,16}(economy|ekonomi)|(economy|ekonomi).{0,16}stop",
-    "water_start_luxury": r"start.{0,24}(hw|hot.?water|varmvatten).{0,16}(luxury|lyx)|(luxury|lyx).{0,16}start",
-    "water_stop_luxury": r"stop.{0,24}(hw|hot.?water|varmvatten).{0,16}(luxury|lyx)|(luxury|lyx).{0,16}stop",
+    "water_start": _water_name("start", "normal"),
+    "water_stop": _water_name("stop", "normal"),
+    "water_start_economy": _water_name("start", "(economy|ekonomi)"),
+    "water_stop_economy": _water_name("stop", "(economy|ekonomi)"),
+    "water_start_luxury": _water_name("start", "(luxury|lyx)"),
+    "water_stop_luxury": _water_name("stop", "(luxury|lyx)"),
 }
 _DEGREE_MIN = re.compile(r"degree.?minutes|gradminuter|gradminutter|astemin|[(_](40940|43005)\b", re.I)
 
 
 def _nibe_bt_entities(ents) -> dict:
-    """#158: värmepumpens entiteter ur NIBE:s givarkoder (BT1 ute, BT2 framledning, BT3 retur, BT7/BT6 varmvatten,
-    BT50 rum) och gradminuter. #938: BT7/BT6 var för sig (topp/laddning) plus varmvattnets start/stopp
-    per komfortläge och komfortlägesväljaren. Bara sensor-entiteter för temperaturerna.
+    """#158: värmepumpens entiteter ur NIBE:s givarkoder (BT1 ute, BT2 framledning, BT3 retur, BT7/BT6/BT5
+    varmvatten, BT50 rum) och gradminuter. #938/#945: BT7/BT6/BT5 var för sig (topp/laddning/startgivare)
+    plus varmvattnets start/stopp per komfortläge och komfortlägesväljaren. Bara sensor-entiteter för
+    temperaturerna - BT5 är en givare, aldrig startbörvärdet (det är en number-entitet).
     Tom dict om färre än två temperaturgivare hittas."""
     out = {}
     for key, pats in _NIBE_BT.items():
@@ -232,8 +251,9 @@ def _nibe_bt_entities(ents) -> dict:
             if hit:
                 out[key] = hit
                 break
-    if out.get("water_temp_top") or out.get("water_temp_mid"):
-        out["water_temp"] = out.get("water_temp_top") or out["water_temp_mid"]   # huvudgivare: topp före laddning
+    if out.get("water_temp_top") or out.get("water_temp_mid") or out.get("water_temp_start"):
+        # Huvudgivare: topp före laddning före startgivare (som förut, BT5 sist - #945).
+        out["water_temp"] = out.get("water_temp_top") or out.get("water_temp_mid") or out["water_temp_start"]
     dm = next((x["e"] for x in ents if x["e"].split(".")[0] in ("sensor", "number")
                and _DEGREE_MIN.search(f"{x.get('n') or ''} {x['e']}")), None)
     if dm:
@@ -269,7 +289,9 @@ def _nibe_bt_entities(ents) -> dict:
         if not hit:
             hit = next((x["e"] for x in ents if x["e"].startswith("number.")
                         and re.search(_NIBE_WATER_NAME[key], f"{x.get('n') or ''} {x['e']}", re.I)
-                        and not re.search(r"periodic|periodisk|47046", f"{x.get('n') or ''} {x['e']}", re.I)), None)
+                        # BT5/BT6/BT7 är temperaturgivare (#945), periodisk höjning rörs aldrig.
+                        and not re.search(r"periodic|periodisk|47046|(?<![a-z0-9])bt[567](?![0-9])|[(_](30009|30010|32015)\b",
+                                          f"{x.get('n') or ''} {x['e']}", re.I)), None)
         if hit:
             out[key] = hit
     comfort = next((x["e"] for x in ents if x["e"].startswith("select.")
@@ -1119,7 +1141,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                 heat_pump.update({"driver": "ha_entities", "driver_known": True, "entities": bt,
                                   "preset": "nibe_f730", "unverified": True,
                                   "note": f"{heat_pump['device_name']} via Home Assistant ({len(ents)} entiteter). Läser "
-                                          f"{', '.join(sorted(bt))}. NIBE F-serie-preset (F730/F370): styr via "
+                                          f"{', '.join(sorted(bt))}. NIBE-preset: styr via "
                                           "kurvförskjutning, skuggläge tills du bekräftar aktiv styrning."})
             elif driver is None:
                 # Känt märke saknas, men finns en climate-entitet kan grundläggande
@@ -1138,8 +1160,8 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             heat_pump = {"device_name": "NIBE (Home Assistant)", "maker": "NIBE", "driver": "ha_entities",
                          "driver_known": True, "entities": bt, "entity_count": len(bt),
                          "preset": "nibe_f730", "unverified": True,
-                         "note": f"NIBE via Home Assistant. Läser {', '.join(sorted(bt))}. NIBE F-serie-preset "
-                                 "(F730/F370): styr via kurvförskjutning, skuggläge tills du bekräftar aktiv styrning."}
+                         "note": f"NIBE via Home Assistant. Läser {', '.join(sorted(bt))}. NIBE-preset: "
+                                 "styr via kurvförskjutning, skuggläge tills du bekräftar aktiv styrning."}
     if heat_pump is None:
         # #600: Ohmigo / OhmOnWiFi / falsk utetemperatur i Home Assistant (number.* eller input_number.*)
         ohm_re = re.compile(r"ohmigo|ohmonwifi|fake[ _-]?outdoor", re.I)

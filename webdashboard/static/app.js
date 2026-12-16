@@ -5,17 +5,10 @@ const moneyUnit = () => moneySymbol;
 let PAGES = [];
 let currentPage = null;
 
-// Glas + dygnsfärger på som standard - samma designspråk som ewapp (html[data-glass]/
-// html[data-ambient][data-tod]), inte en egen plattare stil. localStorage-nycklarna är
-// delade namn med ewapp men EGEN lagring (skild origin) - "0" = avstängt av användaren.
-(function applyAmbientTheme() {
-  if (typeof window !== "undefined" && window.EWCommon && window.EWCommon.applyAmbientTheme) { window.EWCommon.applyAmbientTheme(document); return; }
+// #955 Nordisk blå: platt tema, ingen glass/dygnsgradient (tidigare glasläge avstängt).
+(function applyFlatTheme() {
   const de = document.documentElement;
-  const todOf = (h) => (h >= 5 && h < 10 ? "morning" : h >= 10 && h < 16 ? "day" : h >= 16 && h < 21 ? "evening" : "night");
-  let glass = "1", amb = "1";
-  try { glass = localStorage.getItem("ew_glass") ?? "1"; amb = localStorage.getItem("ew_ambient") ?? "1"; } catch (e) { /* privat läge etc - kör med standard */ }
-  if (glass !== "0") de.setAttribute("data-glass", "1"); else de.removeAttribute("data-glass");
-  if (amb !== "0") { de.setAttribute("data-ambient", "1"); de.setAttribute("data-tod", todOf(new Date().getHours())); } else { de.removeAttribute("data-ambient"); de.removeAttribute("data-tod"); }
+  de.removeAttribute("data-glass"); de.removeAttribute("data-ambient"); de.removeAttribute("data-tod");
 })();
 
 // #774: pris är alltid två decimaler och valutatecknet, aldrig öre. Anroparen lägger till /kWh.
@@ -45,6 +38,21 @@ function heatBatteryHtml(hb, compact) {
         <div class="note">${hb.water_temp.toFixed(0)}°C (${hb.floor.toFixed(0)}–${hb.ceiling.toFixed(0)}°C)</div>
       </div>
     </div>`;
+}
+
+// #945: BT5/BT6/BT7 var för sig + start/stopp-börvärdena. BT5 (startgivare) är en
+// temperaturgivare, inte startbörvärdet - laddnivån kräver börvärdenas number-entiteter.
+function hotWaterSensorsHtml(hw) {
+  if (!hw) return "";
+  const rows = [["Varmvatten topp (BT7)", hw.bt7], ["Varmvatten laddning (BT6)", hw.bt6],
+                ["Varmvatten startgivare (BT5)", hw.bt5],
+                ["Varmvatten start, börvärde", hw.start_setpoint],
+                ["Varmvatten stopp, börvärde", hw.stop_setpoint]]
+    .filter(([, v]) => v != null);
+  if (!rows.length) return "";
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px">` +
+    rows.map(([label, v]) => `<div><div class="note"><span>${label}</span></div>` +
+      `<div style="font-size:1.15rem;font-weight:700">${fmt(v, 1, "°C")}</div></div>`).join("") + `</div>`;
 }
 
 // ---------- Besparing (inspirerat av FTW:s savings-kort, egen implementation) ----------
@@ -229,9 +237,9 @@ function sunDaysHtml(sd) {
 // Under: en remsa för de närmaste 12 timmarna och bilarnas mål. Spot/totalt växlar priset (totalt = inkl.
 // moms, nätavgift och skatt, samma som motorn räknar med). Bara visning - inga nya beslut fattas här.
 let clockPriceMode = localStorage.getItem("ew_clock_price") || "total";
-const CLOCK_COL = { cheap: "#22d3a0", mid: "#38bdf8", dear: "#f87171", heat: "#fb923c", charge: "#22d3a0", discharge: "#fbbf24",
-  hold: "#38bdf8", idle: "#94a3b8", standby: "#94a3b8", export: "#d946ef" };   // export = laddar ur och säljer överskottet (egen färg, Anders på Discord)
-const CAR_COL = ["#38bdf8", "#a78bfa", "#f472b6", "#22d3a0"];
+const CLOCK_COL = { cheap: "#1E7A4C", mid: "#1D6FB8", dear: "#D97706", heat: "#D97706", charge: "#1D6FB8", discharge: "#B45309",
+  hold: "#52697D", idle: "#94A9BB", standby: "#94A9BB", export: "#0F4C81" };   // #955 Nordisk blå, amber varning, grönt bara status/billigt   // export = laddar ur och säljer överskottet (egen färg, Anders på Discord)
+const CAR_COL = ["#1D6FB8", "#0F4C81", "#4C9BDD", "#52697D"];
 const kr = (v) => v == null ? "–" : v.toFixed(2).replace(".", ",");
 // Legionella: när varmvattnet senast nådde temperaturen (värmepumpssidan)
 function legLast(iso) {
@@ -399,7 +407,7 @@ async function mountPlan(slotId) {
     const d = await api("api/plan");
     slot.innerHTML = d.ok ? planCardHtml(d) : "";
     const pcs = slot.querySelector(".ewpcslot");
-    if (pcs) api("api/planclock").then((pc) => { if (pc && pc.ok) EWPlanView.mount(pcs, pc, { lang: (window.I18N && I18N.lang) || "sv", unit: moneyUnit() }); }).catch(() => {});
+    if (pcs) api("api/planclock").then((pc) => { if (pc && pc.ok) EWPlanView.mount(pcs, pc, { lang: (window.I18N && I18N.lang) || "sv", unit: moneyUnit(), defaultMode: "clock" }); }).catch(() => {});
     slot.querySelectorAll("[data-clockprice]").forEach((b) => b.onclick = () => {
       clockPriceMode = b.dataset.clockprice; localStorage.setItem("ew_clock_price", clockPriceMode); mountPlan(slotId);
     });
@@ -409,7 +417,7 @@ async function mountPlan(slotId) {
 // ---------- Just nu: levande energiflöde (bara det huset har) ----------
 // Huset i mitten, källor till vänster (sol, nät, batteri), förbrukare till höger. Prickarnas fart
 // följer effekten, riktningen visar köp/sälj. Inaktivt tonas ned. Klick öppnar enhetens sida.
-const FLOW_COL = { sol: "#fbbf24", nat: "#38bdf8", natut: "#22d3a0", batteri: "#0e7490", varmepump: "#fb923c", varmvatten: "#60a5fa", spabad: "#a78bfa", ev: "#22d3a0" };
+const FLOW_COL = { sol: "#D97706", nat: "#1D6FB8", natut: "#1E7A4C", batteri: "#0F4C81", varmepump: "#D97706", varmvatten: "#4C9BDD", spabad: "#52697D", ev: "#1D6FB8" };
 const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } };
 let flowTimer = null;
 
@@ -528,7 +536,7 @@ function timelineChart(elId, d) {
     },
     series: [
       { name: "Sol", type: "bar", color: "#fbbf24", xAxisIndex: 0, yAxisIndex: 1, data: d.solar_kw.map((v, i) => ({ value: v, itemStyle: { color: "#fbbf24", opacity: d.future[i] ? 0.35 : 0.75 } })), barWidth: "70%" },
-      { name: "Elpris", type: "line", color: "#38bdf8", step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: d.price, symbol: "none", lineStyle: { color: "#38bdf8", width: 2 },
+      { name: "Elpris", type: "line", color: "#1D6FB8", step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: d.price, symbol: "none", lineStyle: { color: "#1D6FB8", width: 2 },
         markLine: nowIdx >= 0 ? { symbol: "none", label: { formatter: "nu", color: mut, position: "insideStartTop" }, lineStyle: { color: mut, type: "dashed" }, data: [{ xAxis: nowIdx }] } : undefined,
         markArea: { silent: true, data: futArea } },
       // Uppmätt heldraget bakåt, plan streckad framåt; de möts vid "nu" (förankringen görs i timeline.py).
@@ -654,7 +662,7 @@ async function renderOversikt() {
   };
   api("api/control-alerts").then((r) => {                // en enhet som inte gör som den blir tillsagd syns i sin plats
     if (!r || !r.alerts || !r.alerts.length) return;
-    fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}">
+    fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#1D6FB8" : "#ef4444"}">
       <b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></div>`).join("")}</div>`);
   }).catch(() => {});
   api("api/update-status").then((u) => {                // en nyare version finns: säg det i sin plats (update_check.py)
@@ -680,7 +688,7 @@ async function renderOversikt() {
     if (btn) btn.onclick = () => { if (window.openVerification) window.openVerification(); };
   }).catch(() => {});
   if (localStorage.getItem("ew_android_promo_dismissed") !== "1" && !/EnergyWizardAndroid\//.test(navigator.userAgent)) {
-    if (fillBanner("androidpromoslot", `<div class="card" id="androidpromobanner" style="margin-bottom:16px;border-color:var(--acc,#22d3a0)">
+    if (fillBanner("androidpromoslot", `<div class="card" id="androidpromobanner" style="margin-bottom:16px;border-color:var(--primary,#1D6FB8)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div>
           <b>📱 EnergyWizard finns som Android-app</b>
@@ -751,7 +759,7 @@ async function renderOversikt() {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <input type="email" id="planneremail" placeholder="din@epost.se" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:190px">
-          <button class="icobtn" id="plannerregbtn" style="font-weight:700;background:var(--acc);color:#04251c;border-color:var(--acc)">Aktivera gratis</button>
+          <button class="icobtn" id="plannerregbtn" style="font-weight:700;background:var(--primary);color:#fff;border-color:var(--acc)">Aktivera gratis</button>
           <button class="icobtn" id="plannerdismiss">Visa inte igen</button>
         </div>
       </div>
@@ -819,7 +827,7 @@ function lineChart(elId, series, opts) {
     },
     xAxis: { type: "category", data: series.map(p => p.t.slice(11, 16)), axisLabel: { interval: Math.ceil(series.length / 8) }, axisLine: { lineStyle: { color: "#93a0b8" } } },
     yAxis: { type: "value", name: unit, nameTextStyle: { color: "#93a0b8" }, axisLine: { lineStyle: { color: "#93a0b8" } }, splitLine: { lineStyle: { color: "rgba(255,255,255,.08)" } }, ...(opts && opts.yAxis) || {} },
-    series: [{ type: "line", data: series.map(p => p[yKey]), step: opts && opts.step, lineStyle: { color: (opts && opts.color) || "#38bdf8", width: 2 }, areaStyle: { color: (opts && opts.areaColor) || "rgba(56,189,248,.15)" }, symbol: "none" }],
+    series: [{ type: "line", data: series.map(p => p[yKey]), step: opts && opts.step, lineStyle: { color: (opts && opts.color) || "#1D6FB8", width: 2 }, areaStyle: { color: (opts && opts.areaColor) || "rgba(29,111,184,.14)" }, symbol: "none" }],
   });
   new ResizeObserver(() => chart.resize()).observe(el);
 }
@@ -1153,6 +1161,48 @@ async function renderSolceller() {
   }
 }
 
+// #965: datumstyrd nätnytta - förinställda gäller-från-rader (öre/kWh), delad av prisinställningarna och
+// solcellernas återbetalning. Visar värdet som gäller nu och kommande ändringar.
+function natnyttaScheduleHtml(prefix, baseOre, schedule) {
+  const rows = Array.isArray(schedule) ? schedule : [];
+  const today = new Date().toISOString().slice(0, 10);
+  let current = baseOre;
+  const future = [];
+  for (const r of rows) { if (r.from <= today) current = r.ore; else future.push(r); }
+  const fmt = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
+  const row = (r) => `<div class="nnrow" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:8px">
+      <label style="display:flex;flex-direction:column;gap:4px"><span class="note">Gäller från</span>
+        <input type="date" class="nnfrom" value="${esc((r && r.from) || "")}"></label>
+      <label style="display:flex;flex-direction:column;gap:4px"><span class="note">Öre per kWh</span>
+        <input class="nnore" inputmode="decimal" style="width:110px" value="${esc(r && r.ore != null ? String(r.ore).replace(".", ",") : "")}" placeholder="2,7"></label>
+      <button type="button" class="icobtn nnremove">Ta bort</button></div>`;
+  return `<details id="${prefix}details" style="margin-top:12px"${rows.length ? " open" : ""}>
+    <summary><b>Nätnytta från ett datum</b> <span class="note">(förinställ en aviserad ändring)</span></summary>
+    <div class="note" style="margin-top:8px;line-height:1.5">Gäller nu: <b data-noi18n>${fmt(current)} öre/kWh</b>${future.length ? ` · <span>Kommande:</span> <span data-noi18n>${future.map((r) => `${esc(r.from)}: ${fmt(r.ore)} öre/kWh`).join(" · ")}</span>` : ""}</div>
+    <div class="note" style="margin-top:4px;line-height:1.5">Förinställ en ändring som nätbolaget aviserat, så byter EnergyWizard värde automatiskt den dagen. Historik, månadsrapport och besparing räknar med värdet som gällde då.</div>
+    <div id="${prefix}rows">${(rows.length ? rows : [null]).map(row).join("")}</div>
+    <button type="button" class="icobtn" id="${prefix}add" style="margin-top:10px">Lägg till datum</button>
+  </details>`;
+}
+function natnyttaScheduleCollect(root, prefix) {
+  return [...root.querySelectorAll(`#${prefix}rows .nnrow`)].map((r) => ({
+    from: r.querySelector(".nnfrom").value, ore: r.querySelector(".nnore").value,
+  })).filter((r) => r.from || String(r.ore).trim());
+}
+function natnyttaScheduleWire(root, prefix) {
+  const box = root.querySelector(`#${prefix}rows`);
+  if (!box) return;
+  const wireRemove = () => box.querySelectorAll(".nnremove").forEach((b) => b.onclick = () => b.closest(".nnrow").remove());
+  wireRemove();
+  const add = root.querySelector(`#${prefix}add`);
+  if (add) add.onclick = () => {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = natnyttaScheduleHtml(prefix, 0, [null]);
+    box.appendChild(tmp.querySelector(".nnrow"));
+    wireRemove();
+  };
+}
+
 // #599, #602: solcellernas nytta och återbetalning, månad för månad, år för år och totalt (smartbox/solar_payback.py)
 const SPB_KR = (v) => v == null ? "–" : Math.round(v).toLocaleString("sv-SE") + " kr";
 const SPB_N = (v, d) => v == null ? "–" : v.toLocaleString("sv-SE", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
@@ -1167,6 +1217,7 @@ async function renderSolarPayback() {
       ${inp("spbinv", "Anläggningens kostnad (kr)", d.investment_kr, 'inputmode="decimal"')}
       ${inp("spbstart", "Startdatum (ÅÅÅÅ-MM-DD)", d.start_date, 'placeholder="2023-02-14"')}
       ${inp("spbnn", "Nätnytta för såld el (öre per kWh)", d.natnytta_ore != null ? d.natnytta_ore : 0, 'inputmode="decimal"')}
+      ${natnyttaScheduleHtml("spbnn", d.natnytta_ore || 0, d.natnytta_schedule)}
       ${inp("spbtax", "Skattereduktion (öre per kWh)", d.tax_credit_ore, 'inputmode="decimal"')}
       ${inp("spblast", "Skattereduktion t.o.m. (ÅÅÅÅ-MM-DD)", d.tax_credit_last_date, 'placeholder="2025-12-31"')}
       <button class="icobtn" id="spbsave" style="margin-top:12px">Spara uppgifter</button></details>
@@ -1213,7 +1264,7 @@ async function renderSolarPayback() {
     const el = document.getElementById("spbchart");
     if (el && d.months.length && window.echarts) {
       const chart = echarts.init(el, null, { renderer: "svg" });
-      const css = getComputedStyle(document.documentElement), good = css.getPropertyValue("--acc").trim() || "#22d3a0", blue = css.getPropertyValue("--acc2").trim() || "#38bdf8";
+      const css = getComputedStyle(document.documentElement), good = css.getPropertyValue("--acc").trim() || "#1D6FB8", blue = css.getPropertyValue("--acc2").trim() || "#1D6FB8";
       const closed = sm.series;
       chart.setOption({
         grid: { left: 48, right: 56, top: 28, bottom: 30 }, legend: { top: 0, textStyle: { color: "#93a0b8" }, data: ["Nytta per månad", "Hittills"] },
@@ -1229,9 +1280,10 @@ async function renderSolarPayback() {
   }
   if (!d.owner) return;
   const val = (id) => box.querySelector("#" + id).value;
+  natnyttaScheduleWire(box, "spbnn");
   const save = box.querySelector("#spbsave");
   if (save) save.onclick = async () => {
-    try { await postJSON("api/solar-payback/settings", { investment_kr: val("spbinv"), start_date: val("spbstart"), natnytta_ore: val("spbnn"), tax_credit_ore: val("spbtax"), tax_credit_last_date: val("spblast") });
+    try { await postJSON("api/solar-payback/settings", { investment_kr: val("spbinv"), start_date: val("spbstart"), natnytta_ore: val("spbnn"), natnytta_schedule: natnyttaScheduleCollect(box, "spbnn"), tax_credit_ore: val("spbtax"), tax_credit_last_date: val("spblast") });
       toast("Sparat"); renderSolarPayback(); } catch (e) { toast(e.message); }
   };
   const msg = box.querySelector("#spbmsg");
@@ -1957,7 +2009,7 @@ async function renderPrognos() {
 // Summor Idag/7 dagar/30 dagar + effekt över tid + senaste värden (smartbox/energy_history.py).
 let histPeriod = "today", histRange = "24h";
 try { histPeriod = localStorage.getItem("ew_hist_period") || "today"; histRange = localStorage.getItem("ew_hist_range") || "24h"; } catch (e) { /* privat läge */ }
-const HIST_COL = { grid: "#e11d74", solar: "#b38b00", battery: "#0e7490", house: "#64748b" };
+const HIST_COL = { grid: "#0F4C81", solar: "#D97706", battery: "#1D6FB8", house: "#52697D" };
 
 function kwhTile(label, v, sub, color) {
   return `<div class="stat" style="border-left-color:${color}"><div class="l" style="text-transform:none;font-size:.85rem">${label}</div><div class="v">${v != null ? (v >= 100 ? v.toFixed(0) : v.toFixed(1)) : "–"} <span style="font-size:.9rem;font-weight:600;color:var(--mut)">kWh</span></div><div class="l" style="text-transform:none">${sub}</div></div>`;
@@ -2079,11 +2131,27 @@ async function mrCardHtml() {
   const list = months.length
     ? months.map((r) => `<button class="icobtn" data-mrmonth="${r.month}" style="text-transform:capitalize;${r.month === mrOpenMonth ? "font-weight:800" : ""}">${esc(r.label)} · ${mrKr(r.total_kr)}</button>`).join(" ")
     : `<div class="note">Ingen månadsrapport ännu. Den första fryses den 2:a efter en hel månad med mätdata, och du får en notis om att den finns här.</div>`;
+  const mail = d.mail || {}, delivery = d.delivery || {};
+  const mailNote = mail.configured
+    ? `Mailtjänst kopplad (${esc(mail.host)}${mail.source === "env" ? ", via miljövariabler" : ""}).${mail.pending ? ` ${mail.pending} köade mail skickas.` : ""}`
+    : `Ingen mailtjänst kopplad: rapportmail köas ärligt och skickas när en tjänst finns.${mail.pending ? ` ${mail.pending} mail ligger i kö.` : ""} PDF kan alltid laddas ner.`;
   return `<div class="card" style="margin-bottom:16px" id="mrcard">
     <h2 style="margin-top:0">🧾 Månadsrapporter</h2>
-    <div class="note" style="margin-bottom:8px">En fryst rapport per månad – total besparing uppdelad på styrning, solel, Grid Rewards och elstöd. Du kan alltid komma tillbaka till en månad här.</div>
+    <div class="note" style="margin-bottom:8px">En fryst rapport per månad – total besparing uppdelad på styrning, solel, Grid Rewards och elstöd. Du kan alltid komma tillbaka till en månad här. ${esc(delivery.text || "")}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${list}</div>
     <div id="mrbody"></div>
+    <details style="margin-top:14px"><summary>Mailtjänst för rapporten (SMTP)</summary>
+      <div class="note" style="margin:6px 0">${mailNote} Använd din egen mailtjänst; lösenordet sparas lokalt och visas aldrig igen.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="mrsmtphost" placeholder="smtp.exempel.se" value="${esc(mail.host || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtpport" type="number" placeholder="587" value="${esc(mail.port || 587)}" style="width:80px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtpuser" placeholder="användare" value="${esc(mail.user || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtppass" type="password" placeholder="${mail.has_password ? "lösenord sparat" : "lösenord"}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <input id="mrsmtpfrom" placeholder="från@epost.se" value="${esc(mail.from || "")}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)">
+        <button class="icobtn" id="mrsmtpsave">Spara mailtjänst</button>
+      </div>
+      <div id="mrsmtpmsg" class="note" style="margin-top:6px"></div>
+    </details>
   </div>`;
 }
 async function mrWire() {
@@ -2108,6 +2176,21 @@ async function mrWire() {
         } catch (e) { msg.textContent = e.message; }
       };
     } catch (e) { body.innerHTML = `<div class="note" style="margin-top:10px">${esc(e.message)}</div>`; }
+  };
+  const smtpBtn = document.getElementById("mrsmtpsave");
+  if (smtpBtn) smtpBtn.onclick = async () => {
+    const msg = document.getElementById("mrsmtpmsg");
+    try {
+      const r = await postJSON("api/monthly-reports/mail-settings", {
+        host: document.getElementById("mrsmtphost").value,
+        port: Number(document.getElementById("mrsmtpport").value || 587),
+        user: document.getElementById("mrsmtpuser").value,
+        password: document.getElementById("mrsmtppass").value,
+        from: document.getElementById("mrsmtpfrom").value });
+      msg.textContent = r.mail.configured
+        ? `Mailtjänst kopplad.${r.drained && r.drained.sent ? ` ${r.drained.sent} köade mail skickade.` : ""}`
+        : "Mailtjänsten är bortkopplad. Rapportmail köas tills en ny kopplas.";
+    } catch (e) { msg.textContent = e.message; }
   };
   card.querySelectorAll("[data-mrmonth]").forEach((b) => b.onclick = () => open(b.dataset.mrmonth));
   if (mrOpenMonth) open(mrOpenMonth);
@@ -2847,7 +2930,7 @@ async function mountPriceSettings() {
         ${field("ptimezone", "Price timezone", d.timezone, "E.g. Australia/Sydney, Australia/Brisbane or Australia/Adelaide", "text")}
         ${field("pvat", "Moms (%)", d.vat_pct, `Standard för ${esc(c.name)}: ${String(c.vat_pct).replace(".", ",")} %`)}
         ${field("pbuy", `<span>Avgifter vid köp</span> (${esc(sym)}/kWh, <span>inkl. moms</span>)`, d.buy_extra, "Nätöverföring + energiskatt + elhandlarens påslag")}
-        ${field("psell", `<span>Ersättning vid försäljning</span> (${esc(sym)}/kWh)`, d.sell_extra, "Utöver spotpriset, t.ex. nätnytta")}
+        ${field("psell", `<span>Ersättning vid försäljning</span> (${esc(sym)}/kWh)`, d.sell_extra_base ?? d.sell_extra, "Utöver spotpriset, t.ex. nätnytta")}
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:0"><span class="note">Köpavtal</span><select id="pbuymode"><option value="spot"${!["fixed", "hdo"].includes(d.buy_mode) ? " selected" : ""}>Spotpris</option><option value="fixed"${d.buy_mode === "fixed" ? " selected" : ""}>Fast pris</option>${d.country === "CZ" ? `<option value="hdo"${d.buy_mode === "hdo" ? " selected" : ""}>NT/VT enligt HDO</option>` : ""}</select></label>
@@ -2898,6 +2981,7 @@ async function mountPriceSettings() {
         ${field("psellnegativefactor", "Faktor vid negativt spotpris", d.sell_negative_factor ?? 1, "")}
       </div>
       <div class="note">Faktorerna gäller spotdelen. Tillägget läggs på efteråt. Fast säljpris påverkas inte.</div>
+      ${natnyttaScheduleHtml("psell", (d.sell_extra_base ?? d.sell_extra ?? 0) * 100, d.sell_extra_schedule)}
       <details id="ptoudetails" style="margin-top:12px"${d.tou_extra ? " open" : ""}><summary><b>Tidstariff</b> <span class="note">(dyrare nätavgift under höglasttid)</span></summary>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
           ${field("ptou", `Tillägg under höglast (${sym}/kWh, inkl. moms)`, d.tou_extra || "", "0 eller tomt = ingen tidstariff")}
@@ -2980,10 +3064,12 @@ async function mountPriceSettings() {
       const k = e.target.value, cc = d.countries[k];
       Object.assign(d, { country: k, area: cc.areas[0], vat_pct: cc.vat_pct, currency: cc.currency, symbol: cc.symbol, timezone: cc.timezone,
         buy_mode: k !== "CZ" && d.buy_mode === "hdo" ? "spot" : d.buy_mode,
-        buy_extra: k === "SE" ? 0.62675 : 0, sell_extra: k === "SE" ? 0.02125 : 0 });
+        buy_extra: k === "SE" ? 0.62675 : 0, sell_extra: k === "SE" ? 0.02125 : 0,
+        sell_extra_base: k === "SE" ? 0.02125 : 0, sell_extra_schedule: [] });
       draw();
       mountPriceSource("pricesrc", d.country);
     };
+    natnyttaScheduleWire(body, "psell");
     document.getElementById("phchoice").onchange = (e) => { document.getElementById("phown").style.display = e.target.value === "egen" ? "block" : "none"; };
     document.getElementById("psave").onclick = async () => {
       const v = (id) => (document.getElementById(id) || {}).value;
@@ -2992,7 +3078,8 @@ async function mountPriceSettings() {
           buy_mode: v("pbuymode"), buy_fixed: v("pbuyfixed"), sell_mode: v("psellmode"), sell_fixed: v("psellfixed"),
           hdo_entity: v("phdo"), distribution_nt: v("pnt"), distribution_vt: v("pvt"),
           buy_nt: v("pbuynt"), buy_vt: v("pbuyvt"), hdo_price_source: v("phdopricesource"),
-          sell_extra: v("psell"), sell_vat: document.getElementById("psellvat").checked,
+          sell_extra: v("psell"), sell_extra_schedule: natnyttaScheduleCollect(body, "psell"),
+          sell_vat: document.getElementById("psellvat").checked,
           sell_factor: v("psellfactor"), sell_negative_factor: v("psellnegativefactor"),
           tou_extra: v("ptou"), tou_hours: v("ptouh"), tou_months: v("ptoum"), tou_weekdays: document.getElementById("ptouwd").checked,
           power_high: { choice: v("phchoice"), hours: v("phh"), months: v("phm"), weekdays: document.getElementById("phwd").checked } });
@@ -3258,6 +3345,8 @@ async function renderVarmepump() {
     <div class="card" style="margin-bottom:16px">
       <h2>🔋 Varmvattenberedaren som värmebatteri</h2>
       <div class="note">${d.heat_battery ? `Laddas till ${d.heat_battery.ceiling.toFixed(0)}°C när elen är billig eller solen räcker - töms (kompressorn vilar) när elen är dyr.` : "Varmvattnets start- och stopptemperatur syns inte än, så laddnivån kan inte visas. Kontrollera att värmepumpens varmvattenentiteter är valda i installationen."}</div>
+      ${hotWaterSensorsHtml(d.hot_water)}
+      ${d.heat_battery ? "" : `<div class="note" style="margin-top:8px"><span>BT5, BT6 och BT7 är temperaturgivare som väljs var för sig i installationen. Laddnivån räknas mot start- och stoppbörvärdena, som är egna number-entiteter i Home Assistant - utan dem visas givarna men ingen laddnivå.</span> <a href="${hotWaterHelpUrl()}" target="_blank" rel="noopener"><span>Hjälp: varmvatten och givare</span></a></div>`}
       <div style="margin-top:18px">${heatBatteryHtml(d.heat_battery, false)}</div>
     </div>
     <div class="grid" style="margin-bottom:16px">
@@ -4603,7 +4692,7 @@ async function renderInstallningar() {
       <div id="pumpcontrolbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="gridrewardscard">
-      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Avancerat: Tibber Grid Rewards</span></div>
+      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Tibber Grid Rewards</span></div>
       <div class="note" style="margin-top:4px;line-height:1.5"><span>Detaljer för den som vill: mål, avfärdstid, ersättning och exakta siffror via Home Assistant. Det vanliga valet gör du under Vem styr vad? ovan.</span></div>
       <div id="gridrewardsbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
     </div>
@@ -4798,9 +4887,10 @@ const HP_ROLES = [
   ["outdoor_temp", "Utetemperatur (BT1)", "temperature"],
   ["forward_temp", "Framledning (BT2)", "temperature"],
   ["return_temp", "Retur (BT3)", "temperature"],
-  ["water_temp", "Varmvatten, huvudgivare (BT7/BT6)", "temperature"],
+  ["water_temp", "Varmvatten, huvudgivare (valfri om BT7/BT6/BT5 väljs)", "temperature"],
   ["water_temp_top", "Varmvatten topp (BT7, valfri)", "temperature"],
   ["water_temp_mid", "Varmvatten laddning (BT6, valfri)", "temperature"],
+  ["water_temp_start", "Varmvatten startgivare (BT5, valfri)", "temperature"],
   ["water_start", "Varmvatten start Normal (47044, valfri)", "number"],
   ["water_stop", "Varmvatten stopp Normal (47048, valfri)", "number"],
   ["water_start_economy", "Varmvatten start Economy (47045, valfri)", "number"],
@@ -4812,6 +4902,12 @@ const HP_ROLES = [
   ["curve_offset", "Kurvförskjutning (47011)", "number"],
   ["power_w", "Pumpens elmätare (valfri)", "power"],
 ];
+// #945: hjälplänk till varmvatten/givare (sv/en; tjeckiska sidan finns inte än).
+function hotWaterHelpUrl() {
+  return (typeof window !== "undefined" && window.I18N && I18N.lang === "en")
+    ? "https://murre87.github.io/energywizard/en/kunskapsbank/controlling-a-heat-pump-by-price.html"
+    : "https://murre87.github.io/energywizard/kunskapsbank/styra-varmepump-efter-elpris.html";
+}
 function hpRoleOptions(d, kind, selected) {
   const pool = kind === "compressor" ? (d.compressor_sensors || [])
     : kind === "power" ? (d.power_sensors || [])
@@ -4828,10 +4924,10 @@ function compressorPicker(d) {
     <label style="display:block;margin-top:8px"><span>${label}</span>
       <select class="hp-role" data-role="${role}"${role === "compressor" ? ' id="hp_compressor"' : ""} style="width:100%">${hpRoleOptions(d, kind, ents[role] || "")}</select></label>`).join("");
   return `<div style="margin-top:10px">
-    <div style="font-weight:700"><span>NIBE F-serie-preset (F730/F370)</span></div>
-    <div class="note"><span>Förifyllt från pumpens givarkoder. Sök och rätta vid behov - inget är hårdkodat. Styrningen går via kurvförskjutningen och, om varmvattnets start/stopp väljs, även varmvattnet (samma värden till alla valda komfortlägen; periodisk höjning rörs aldrig). Den börjar i skuggläge: aktiv styrning kräver din bekräftelse i Inställningar.</span></div>
+    <div style="font-weight:700"><span>NIBE via Home Assistant (givare och varmvatten)</span></div>
+    <div class="note"><span>Förifyllt från pumpens givarkoder. Sök och rätta vid behov - inget är hårdkodat. Varmvattengivarna BT7 (topp), BT6 (laddning) och BT5 (startgivare) väljs var för sig nedan; BT5 är en temperaturgivare, inte startbörvärdet. Start/stopp är egna number-entiteter per komfortläge - välj dem för varmvattenstyrning och laddnivå (samma värden till alla valda komfortlägen; periodisk höjning rörs aldrig). Styrningen går via kurvförskjutningen och börjar i skuggläge: aktiv styrning kräver din bekräftelse i Inställningar.</span> <a href="${hotWaterHelpUrl()}" target="_blank" rel="noopener"><span>Hjälp: varmvatten och givare</span></a></div>
     <label style="display:block;margin-top:8px"><span>Sök entitet</span>
-      <input type="search" id="hp_search" style="width:100%" placeholder="BT50, 47011, 47044, frekvens…"></label>
+      <input type="search" id="hp_search" style="width:100%" placeholder="BT5, BT6, BT7, 30009, 47044, frekvens…"></label>
     ${rows}</div>`;
 }
 function wireHeatPumpPicker() {
@@ -5251,7 +5347,7 @@ async function renderOm() {
         <b>✨ Aktivera molnoptimeraren gratis (öppen beta)</b>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
           <input type="email" id="omplanneremail" placeholder="din@epost.se" style="padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:200px">
-          <button class="icobtn" id="omplannerbtn" style="font-weight:700;background:var(--acc);color:#04251c;border-color:var(--acc)">Aktivera gratis</button>
+          <button class="icobtn" id="omplannerbtn" style="font-weight:700;background:var(--primary);color:#fff;border-color:var(--acc)">Aktivera gratis</button>
         </div>
         <div id="omplannermsg" class="note" style="margin-top:6px"></div>
       </div>`;

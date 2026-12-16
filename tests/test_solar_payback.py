@@ -233,7 +233,7 @@ def sl_conn(db):
 def flat_prices(monkeypatch):
     import nordpool
     monkeypatch.setattr(nordpool, "sql_buy_cost_expr", lambda col, tcol=None: f"({col} * 2.0)")
-    monkeypatch.setattr(nordpool, "sql_sell_income_expr", lambda col: f"({col} * 0.5)")
+    monkeypatch.setattr(nordpool, "sql_sell_income_expr", lambda col, tcol=None: f"({col} * 0.5)")
     monkeypatch.setattr(nordpool, "price_timezone", lambda country=None: __import__("zoneinfo").ZoneInfo("Europe/Stockholm"))
 
 

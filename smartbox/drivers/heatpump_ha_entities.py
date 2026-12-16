@@ -6,9 +6,11 @@ direkt med molnet (eget OAuth-konto), så den kunde inte använda integrationen 
 läser i stället de entiteter installationsguiden kopplat (heat_pump.entities i house_config.yaml):
 
   indoor_temp, outdoor_temp, forward_temp, return_temp, water_temp, degree_minutes  (sensor-/number-entiteter)
-  water_temp_top (valfri, #938: BT7 varmvatten topp - det tillgängliga varmvattnet) och water_temp_mid
+  water_temp_top (valfri, #938: BT7 varmvatten topp - det tillgängliga varmvattnet), water_temp_mid
                (valfri, #938: BT6 varmvatten laddning - känsligast för tappning, loggas separat för
-               tappningsinlärning). water_temp är fortsatt huvudgivaren; saknas den används topp, annars laddning.
+               tappningsinlärning) och water_temp_start (valfri, #945: BT5 startgivare på S-serien,
+               t.ex. S1256 sensor.hot_water_start_bt5_32015 - en temperaturgivare, INTE startbörvärdet).
+               water_temp är fortsatt huvudgivaren; saknas den används topp, annars laddning, annars BT5.
   water_start / water_stop (valfria, #938: number-entiteter för varmvattnets start-/stopptemperatur,
                NIBE F-serien Normal 47044/47048). Med dem styr EnergyWizard varmvattnet som på andra
                pumpar (water_setpoints: stopp = mål, start = mål - 5). Utan dem skrivs ingenting.
@@ -39,7 +41,7 @@ bara komplett, uppmätta 0 W är giltiga, och källan märks ut. Overifierade pu
 (unverified/preset) styrs skarpt först efter uttrycklig bekräftelse (pump_shadow);
 skuggjournalen visar exakt samma omräknade kommando som hade skickats.
 
-Guiden kopplar NIBE:s givarkoder i entiteternas namn (BT1 ute, BT2 framledning, BT3 retur, BT7/BT6 varmvatten, BT50
+Guiden kopplar NIBE:s givarkoder i entiteternas namn/id (BT1 ute, BT2 framledning, BT3 retur, BT7/BT6/BT5 varmvatten, BT50
 rum), som är desamma på alla språk (discovery.py, _nibe_bt_entities). room_target kopplas aldrig automatiskt: vilket
 börvärde som är rätt skiljer mellan modeller, och myUplink kräver premiumabonnemang för att skriva. Utan den läser
 drivrutinen bara, och styrningen svarar ärligt False.
@@ -53,7 +55,7 @@ from drivers import pump_duty
 from drivers.heatpump import HeatPumpDriver
 
 _READ = ("indoor_temp", "outdoor_temp", "forward_temp", "return_temp", "water_temp", "degree_minutes",
-         "water_temp_top", "water_temp_mid")
+         "water_temp_top", "water_temp_mid", "water_temp_start")
 # #938: ett start/stopp-par per komfortläge på NIBE F-serien. Tomt suffix = Normal (47044/47048),
 # _economy = 47045/47049, _luxury = 47043/47047. Alla mappade par får samma värden.
 _WATER_PAIRS = ("", "_economy", "_luxury")
@@ -100,16 +102,17 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
         out["compressor_power_w"] = self._power_w()
         out["compressor_power_source"] = "elmätare" if out["compressor_power_w"] is not None else "okänd"
         out["pump_duty"] = self._duty(out["compressor_power_w"])
-        # #938: BT7 (topp) är det tillgängliga varmvattnet, BT6 (laddning) tappningskänsligast.
-        # Huvudgivaren water_temp faller tillbaka på topp, annars laddning, om den inte mappats separat.
+        # #938/#945: BT7 (topp) är det tillgängliga varmvattnet, BT6 (laddning) tappningskänsligast,
+        # BT5 startgivare. Huvudgivaren water_temp faller tillbaka på topp, annars laddning, annars
+        # BT5, om den inte mappats separat (gamla konfigurationer med bara water_temp rörs inte).
         if out.get("water_temp") is None:
-            out["water_temp"] = out.get("water_temp_top") if out.get("water_temp_top") is not None \
-                else out.get("water_temp_mid")
+            out["water_temp"] = next((out.get(k) for k in ("water_temp_top", "water_temp_mid", "water_temp_start")
+                                      if out.get(k) is not None), None)
         out["water_start_temp"] = self._num("water_start")     # loggens kolumner (#938)
         out["water_setpoint"] = self._num("water_stop")
         out["water_comfort_mode"] = self._comfort_mode()
         from drivers.host import temperature
-        obs_ent = next((self._e[k] for k in ("water_temp", "water_temp_top", "water_temp_mid") if self._e.get(k)), None)
+        obs_ent = next((self._e[k] for k in ("water_temp", "water_temp_top", "water_temp_mid", "water_temp_start") if self._e.get(k)), None)
         raw = homeassistant._states_cache.get(obs_ent) or {}
         out["water_temp_observation"] = temperature(
             out.get("water_temp"), raw.get("last_reported") or raw.get("last_updated"), "ha_report")

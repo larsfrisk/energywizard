@@ -287,7 +287,7 @@ def total_benefit(conn, today):
         if kwh > 1:
             items.append({"key": "solar_self", "kr": round(kr, 0), "kwh": round(kwh, 0)})
         sold = conn.execute(text(local_sql(f"""
-            SELECT sum(GREATEST(-net_power, 0) * {nordpool.sql_sell_income_expr('price')}) / 60000.0,
+            SELECT sum(GREATEST(-net_power, 0) * {nordpool.sql_sell_income_expr('price', 'timestamp')}) / 60000.0,
                    sum(GREATEST(-net_power, 0)) / 60000.0
             FROM sensor_log WHERE net_power IS NOT NULL AND price IS NOT NULL AND net_power >= -60000{day_clause}""")), day_params).fetchone()
         if sold and sold[1] and float(sold[1]) > 1:
@@ -420,7 +420,7 @@ def summarize_periods(rows, today, all_rows=None):
 # motorn (nordpool.sql_buy_cost_expr/sql_sell_income_expr: moms, nätavgift, skatt och påslag enligt inställningarna).
 def _money_sql():
     import nordpool
-    buy, sell = nordpool.sql_buy_cost_expr("price", "timestamp"), nordpool.sql_sell_income_expr("price")
+    buy, sell = nordpool.sql_buy_cost_expr("price", "timestamp"), nordpool.sql_sell_income_expr("price", "timestamp")
     return text(local_sql(f"""
         SELECT (timestamp AT TIME ZONE __EW_TIMEZONE__)::date AS d,
                sum(GREATEST(net_power, 0)) / 60000.0 AS bought_kwh,

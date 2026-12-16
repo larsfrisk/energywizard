@@ -116,6 +116,21 @@ def _switch_state(key: str) -> bool:
 
 
 def _set_switch(key: str, on: bool, journal=None):
+    if key == "shadow_mode" and not on:
+        # #953: skuggläget lämnas aldrig via MQTT utan giltigt
+        # verifieringskvitto — samma grind som webben och ewapp. Avvisat
+        # kommando journalförs med orsaken och brytaren hoppar tillbaka.
+        import verification
+        try:
+            import i18n_py
+            lang = i18n_py.language()
+        except Exception:
+            lang = "sv"
+        err = verification.gate_error(lang)
+        if err:
+            print(f"📡 MQTT: avvisade att stänga av skuggläget: {err}")
+            _journal(journal, SWITCHES[key][1], "av", accepted=False, reason=err)
+            return False
     if key == "shadow_mode":
         import ew_settings
         ew_settings.update(shadow_mode=True if on else None)

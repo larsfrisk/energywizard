@@ -319,7 +319,7 @@ def collect_reads(ctx, now=None):
             st = dict(hp.read_state() or {})
             if st.get("dhw_temp") is None:                       # Thermia (Husdata) kallar varmvattentemperaturen water_temp_top
                 sens = (hp.read_sensors() if hasattr(hp, "read_sensors") else None) or {}
-                st["dhw_temp"] = next((sens[k] for k in ("water_temp", "water_temp_top", "water_temp_mid") if sens.get(k) is not None), None)
+                st["dhw_temp"] = next((sens[k] for k in ("water_temp", "water_temp_top", "water_temp_mid", "water_temp_start") if sens.get(k) is not None), None)
             return st
         probes.append(("Värmepump, drivrutinens läsning", hp_state, [("indoor_temp", "Innetemperatur"), ("outdoor_temp", "Utetemperatur"),
                        ("forward_temp", "Framledning"), ("return_temp", "Retur"), ("dhw_temp", "Varmvatten")]))

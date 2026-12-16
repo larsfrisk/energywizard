@@ -11,6 +11,9 @@ updates:
       # Taket <1.46 i requirements.txt är medvetet tills fastapi är kompatibel.
       - dependency-name: opentelemetry-api
         versions: [">=1.46"]
+      # 1.10 bryter legacy-CPU/native-stack (PR #942); behåll 1.9.1 tills verifierat.
+      - dependency-name: scikit-learn
+        versions: [">=1.10"]
   - package-ecosystem: docker
     directories: [/smartbox, /webdashboard, /ewapp, /telemetry-collector, /ha-addon/smartbox]
     schedule: {interval: weekly}

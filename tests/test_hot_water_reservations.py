@@ -59,7 +59,7 @@ def test_fresh_boost_state_is_independent_of_temperature_and_unknown_is_not_off(
         p['value']['integerValue']=raw
         r=R.boost_fields({}, {'hot_water_boost':b},resolve,lambda p:p['value']['integerValue'],T.isoformat())
         assert r['hot_water_boost_active'] is expected
-    assert R.boost_fields({}, {},resolve,lambda p:0,T.isoformat())['hot_water_boost_active'] is None
+    assert R.boost_fields({}, {},resolve,lambda p,t=None:0,T.isoformat())['hot_water_boost_active'] is None
 
 
 def test_actual_history_query_excludes_unknown_stale_active_and_future_samples(db,smartbox):
@@ -95,7 +95,7 @@ def test_active_database_plan_stores_reservation_and_replays_effective_limits(db
     monkeypatch.setattr(weather,'get_weather_at',lambda *a:(0,0,0,0))
     monkeypatch.setattr(weather,'get_smart_solar_w',lambda *a,**k:0)
     monkeypatch.setattr(nordpool,'full_buy_cost',lambda p,t:p)
-    monkeypatch.setattr(nordpool,'full_sell_income',lambda p:0)
+    monkeypatch.setattr(nordpool,'full_sell_income',lambda p,t=None:0)
     snapshots=[]
     def capture(slots,params,result,made_at,quality=None):
         snapshots.append(plan_snapshot.build(slots,params,result,made_at,quality=quality))

@@ -74,10 +74,27 @@
   på GitHub</a>.</p>
 
   <h3>NIBE via nibegw eller myUplink</h3>
-  <p>Installationsguiden hittar NIBE:s givare via givarkoderna (BT1 ute, BT2 framledning, BT3 retur, BT7/BT6
+  <p>Installationsguiden hittar NIBE:s givare via givarkoderna (BT1 ute, BT2 framledning, BT3 retur, BT7/BT6/BT5
   varmvatten, BT50 rum) och kompressorns frekvens, oavsett språk. Med integrationen Nibe Heat Pump (t.ex. via en
   nibegw-modul) styr EnergyWizard pumpen med värmekurvans förskjutning (47011) när det inte finns något rumsbörvärde.
   Via myUplink läses pumpen. Att styra den kräver myUplinks premiumabonnemang.</p>
+
+  <h3>Varmvatten: BT5, BT6 och BT7 var för sig</h3>
+  <p>På pumpar med integrerad varmvattenberedare (t.ex. NIBE S1256) finns tre varmvattengivare, och de väljs
+  <strong>var för sig</strong> i installationen - inte en av dem:</p>
+  <ul>
+    <li><strong>BT7 topp</strong> (t.ex. <code>sensor.hot_water_top_bt7_30009</code>) - det tillgängliga varmvattnet.</li>
+    <li><strong>BT6 laddning</strong> (t.ex. <code>sensor.hot_water_charging_bt6_30010</code>) - känsligast för tappning.</li>
+    <li><strong>BT5 startgivare</strong> (t.ex. <code>sensor.hot_water_start_bt5_32015</code>) - en temperaturgivare.
+    Den är <em>inte</em> startbörvärdet, trots namnet.</li>
+  </ul>
+  <p>Saknas givarna i Home Assistant behöver de först aktiveras på pumpenheten i Home Assistant
+  (Inställningar → Enheter och tjänster → din NIBE-enhet → entiteter), och sedan körs installationen igen.
+  Guiden förifyller dem från givarkoderna och parameternumren.</p>
+  <p>Varmvattenberedarens <strong>laddnivå</strong> på värmepumpssidan räknas mot pumpens start- och
+  stoppbörvärden. De är egna <code>number</code>-entiteter per komfortläge (Normal/Economy/Luxury), skilda från
+  givarna ovan. Väljs de i installationen kan EnergyWizard också styra varmvattnet efter elpriset; utan dem visas
+  BT5/BT6/BT7 men ingen laddnivå, och varmvattnet lämnas i fred. Periodisk temperaturhöjning (legionella) rörs aldrig.</p>
 
   <h3>Tidstariff</h3>
   <p>Har du en tidstariff (dyrare nätavgift dagtid) rangordnar och jämför värmepumpen kvartarna på spotpris plus

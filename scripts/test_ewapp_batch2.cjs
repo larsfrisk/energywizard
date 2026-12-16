@@ -47,12 +47,12 @@ let r = makeCtx(NATIVE_UA, '?ew_theme=light', 'dark');
 assert.equal(r.root.getAttribute('data-theme'), 'light', 'native: start-URL:ens tema sätts före första render');
 assert.equal(r.root.dataset.native, '1');
 assert.equal(vm.runInContext('themeMode()', r.ctx), 'light');
-assert.equal(r.meta.content, '#f2f5fa', 'theme-color följer ljust tema');
+assert.equal(r.meta.content, '#F4F7FA', 'theme-color följer ljust tema');
 
 // --- native: live-byte via bryggan, ogiltiga värden ignoreras ---
 vm.runInContext('window.__ewSetTheme("dark")', r.ctx);
 assert.equal(r.root.getAttribute('data-theme'), 'dark');
-assert.equal(r.meta.content, '#0b1220');
+assert.equal(r.meta.content, '#0F2233');
 vm.runInContext('window.__ewSetTheme("auto"); window.__ewSetTheme(""); window.__ewSetTheme(null)', r.ctx);
 assert.equal(r.root.getAttribute('data-theme'), 'dark', 'ogiltigt tema ändrar ingenting');
 

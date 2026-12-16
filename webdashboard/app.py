@@ -1012,7 +1012,28 @@ async def monthly_reports_list():
     import monthly_report
     return {"ok": True, "reports": monthly_report.archive_list(),
             "email": monthly_report.saved_email(),
-            "mail_configured": monthly_report.mail_configured()}
+            "mail_configured": monthly_report.mail_configured(),
+            "mail": monthly_report.public_mail_settings(),
+            "delivery": monthly_report.delivery_info()}
+
+
+@app.post("/api/monthly-reports/mail-settings")
+async def monthly_report_mail_settings(request: Request):
+    """Koppla en egen mailtjänst (SMTP) för månadsrapporten. Bara ägaren;
+    lösenordet sparas men visas aldrig tillbaka. När tjänsten finns töms
+    mailkön direkt, så köade rapporter skickas på riktigt."""
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren kan koppla en mailtjänst"}, status_code=403)
+    import monthly_report
+    body = await request.json() or {}
+    try:
+        mail = monthly_report.save_mail_settings(body)
+    except monthly_report.MonthlyReportError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    drained = monthly_report.drain_pending_mail()
+    return {"ok": True, "mail": monthly_report.public_mail_settings(),
+            "drained": drained}
 
 
 @app.get("/api/monthly-reports/{month}")
@@ -1075,11 +1096,17 @@ async def shadow_set(request: Request):
     new_active = bool((await request.json()).get("active"))
     if was_active and not new_active:
         # #953: skarp styrning startas via verifieringen, aldrig direkt härifrån,
-        # så länge kvittot inte gäller för utrustningen som visas nu.
+        # så länge kvittot inte gäller för utrustningen som visas nu. Samma
+        # grind och feltext (sv/en/cs) som MQTT och ewapp.
+        import verification
+        try:
+            import i18n_py
+            lang = i18n_py.language()
+        except Exception:
+            lang = "sv"
         _items, _saved, valid = _verification_state()
         if not valid:
-            return JSONResponse({"error": "Verifiera först: tryck på Skarp styrning "
-                                          "uppe till höger och bekräfta att allt stämmer.",
+            return JSONResponse({"error": verification.leave_shadow_error(_items, _saved, lang),
                                  "needs_verification": True}, status_code=409)
     ew_settings.update(shadow_mode=new_active or None)
     if was_active and not new_active:
@@ -1185,7 +1212,7 @@ async def planner_portal(request: Request):
 _PRICE_KEYS = ("price_country", "price_area", "price_vat_pct", "price_buy_extra", "price_sell_extra", "price_sell_vat",
                "price_sell_factor", "price_sell_negative_factor",
                "price_currency", "price_timezone", "price_final", "price_current_entity", "price_ha_entity", "price_tou_extra", "price_tou_hours", "price_tou_months", "price_tou_weekdays",
-               "price_buy_mode", "price_buy_fixed", "price_sell_mode", "price_sell_fixed",
+               "price_buy_mode", "price_buy_fixed", "price_sell_mode", "price_sell_fixed", "price_sell_extra_schedule",
                "price_hdo_entity", "price_distribution_nt", "price_distribution_vt",
                "price_buy_nt", "price_buy_vt", "price_hdo_price_source")
 
@@ -1813,6 +1840,12 @@ async def price_settings_set(request: Request):
         except (TypeError, ValueError):
             return JSONResponse({"error": "Ogiltig faktor för såld el"}, status_code=400)
         upd["price_" + field] = value
+    if "sell_extra_schedule" in body:    # datumstyrd nätnytta (#965); äldre klienter rör den inte
+        try:
+            sched = nordpool.parse_sell_extra_schedule(body.get("sell_extra_schedule"), strict=True)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+        upd["price_sell_extra_schedule"] = sched or None
     upd["price_sell_vat"] = bool(body.get("sell_vat"))
     # Tidstariff (issue #98): tillägg under höglasttid. Tomt/0 = ingen.
     if "tou_extra" in body:
@@ -1900,6 +1933,39 @@ async def me(request: Request):
             "currency": c["currency"], "currency_symbol": c["symbol"]}
 
 
+# #956: husbildens variant (A-D) + paus sparas per användare i config (ew_settings),
+# så valet följer användaren mellan webbläsare. Okänt/ogiltigt värde = A (tvärsnitt, rekommenderas).
+HOUSE_VARIANTS = ("a", "b", "c", "d")
+
+
+def _ui_pref_key(request: Request) -> str:
+    role, user = AUTH.session(request)
+    return str(user or role or "owner")
+
+
+@app.get("/api/ui-prefs")
+async def api_ui_prefs(request: Request):
+    prefs = ew_settings.get("ui_prefs") or {}
+    mine = prefs.get(_ui_pref_key(request)) or {}
+    variant = mine.get("house_variant") if mine.get("house_variant") in HOUSE_VARIANTS else "a"
+    return {"ok": True, "house_variant": variant, "house_paused": bool(mine.get("house_paused"))}
+
+
+@app.post("/api/ui-prefs")
+async def api_ui_prefs_save(request: Request):
+    role, _user = AUTH.session(request)
+    if not role:
+        return JSONResponse({"detail": "Logga in först"}, status_code=401)
+    body = await request.json()
+    variant = body.get("house_variant")
+    if variant not in HOUSE_VARIANTS:
+        return JSONResponse({"detail": "house_variant ska vara a, b, c eller d"}, status_code=400)
+    prefs = dict(ew_settings.get("ui_prefs") or {})
+    prefs[_ui_pref_key(request)] = {"house_variant": variant, "house_paused": bool(body.get("house_paused"))}
+    ew_settings.update(ui_prefs=prefs)
+    return {"ok": True, "house_variant": variant, "house_paused": bool(body.get("house_paused"))}
+
+
 @app.get("/api/ping")
 async def ping():
     """Bevisar att databaskopplingen fungerar - samma ENGINE-mönster som ewapp/smartbox."""
@@ -1967,6 +2033,15 @@ def _heat_battery(row) -> dict | None:
     return {"charge_pct": round(charge_pct, 0), "status": status, "water_temp": water_temp, "floor": floor, "ceiling": ceiling}
 
 
+def _hot_water(row) -> dict:
+    """#945: varmvattengivarna var för sig (BT5 startgivare, BT6 laddning, BT7 topp) och
+    start/stopp-BÖRVÄRDENA var för sig. BT5 är en temperaturgivare, aldrig startbörvärdet -
+    laddnivån (_heat_battery) räknas bara när riktiga börvärden loggats."""
+    return {"bt5": _n(row.get("water_temp_start_sensor")), "bt6": _n(row.get("water_temp_mid")),
+            "bt7": _n(row.get("water_temp_top")), "start_setpoint": _n(row.get("water_start_temp")),
+            "stop_setpoint": _n(row.get("water_setpoint"))}
+
+
 @app.get("/api/overview")
 async def overview(request: Request):
     """Fas B, sida 1 (Översikt): beslutsbanner + de åtta nyckeltalen, portade från
@@ -2028,6 +2103,7 @@ async def overview(request: Request):
         "sthlm_time": str(row["sthlm_time"]),
         "price_24h": [{"t": r[0].isoformat(), "p": float(r[1])} for r in price_hist],
         "heat_battery": _heat_battery(row),
+        "hot_water": _hot_water(row),
         "pump": _pump_block(row, duty_today),
     }
 
@@ -2466,7 +2542,7 @@ def api_arbitrage_preview(request: Request):
     elif mode == "support":
         result["credit_status"] = "outside_period"
     vat = nordpool._vat_factor() if nordpool.prices_include_vat() else 1
-    slots = [(t, end_t, spot / vat, nordpool.full_buy_cost(spot, t), nordpool.full_sell_income(spot))
+    slots = [(t, end_t, spot / vat, nordpool.full_buy_cost(spot, t), nordpool.full_sell_income(spot, t))
              for t, end_t, spot in ((t, end_t, float(value)) for t, end_t, value in prices)]
     result["pair"] = support_arbitrage.best_pair(slots, bs, credit, credit_before)
     return result

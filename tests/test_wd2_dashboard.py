@@ -31,15 +31,16 @@ def test_design_1_2_3_header_hem_kontrast_tryckytor():
     assert "w2-morebtn" in js and "Fler åtgärder" in js
     assert "w2-sub-mobile" in js and "Växla tema" in js and "Logga ut" in js
     assert 'html.w2m #themebtn, html.w2m #logoutbtn { display:none; }' in css
-    # 2: promo-banners efter hus/följsamhet, besparing efter KPI, husbild dold på mobil
+    # 2: promo-banners efter hus/följsamhet, besparing efter KPI, husbild kompakt synlig på mobil (#956)
     assert "androidpromoslot" in js and "plannerslot" in js and ".w2-two" in js
-    assert "html.w2m .w2-house { display:none; }" in css
+    assert "html.w2m .w2-house { display:block; }" in css
     assert "html.w2m .grid { grid-template-columns:repeat(2,1fr);" in css
-    # 3: ljust tema AA-färger + tryckytor minst 44 px
-    assert "--acc:#067a5c" in style and "--warn:#b45309" in style and "--bad:#b91c1c" in style
+    # 3: Nordisk blå (#955) + tryckytor minst 44 px
+    assert "--bg:#F4F7FA" in style and "--primary:#1D6FB8" in style and "--deep:#0F4C81" in style
+    assert "--warn:#B45309" in style and "--bad:#B91C1C" in style and "--r:14px" in style
     assert "min-height:44px; height:44px" in style  # .icobtn
     assert ".seg button { min-height:44px;" in style
-    assert "background:var(--acc);color:#04251c" in app  # Aktivera gratis, mörk text på grönt
+    assert "background:var(--primary);color:#fff" in app  # Aktivera gratis, vit text på Nordisk blå
 
 
 def test_toast_syns_ovanfor_bottennavigeringen_pa_mobil():
