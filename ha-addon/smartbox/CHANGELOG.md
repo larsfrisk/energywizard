@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.307 (2026-12-16)
+- **Planen räknar inte längre med energi batteriet aldrig levererar (#927).** Om växelriktaren har en egen minsta laddnivå över din reserv (t.ex. Ferroamp som själv stoppar urladdningen vid 15 % trots reserv 0) gäller den högre gränsen i planen och styrningen. Drivrutiner som kan läsa gränsen rapporterar den automatiskt; annars kan den anges som `device_min_soc` under `battery:` i house_config.yaml. Under Inställningar → Batteriets planering syns vilken gräns som faktiskt gäller och varifrån den kommer.
+
 ## 1.2.306 (2026-12-16)
 - **Vem styr vad?** Ny enkel meny överst under Inställningar → Styrning: en rad per sak med riktiga namn och stora val som sparas direkt. Bil och husbatteri kan styras av EnergyWizard, Tibber (Grid Rewards) eller ingen; värmepumpen kan lämnas att sköta sig själv med pumpens egna inställningar; varmvatten, spabad och lampor kan stängas av. Säkringsskyddet är alltid på.
 
