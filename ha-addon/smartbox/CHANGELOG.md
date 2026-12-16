@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.306 (2026-12-16)
+- **Vem styr vad?** Ny enkel meny överst under Inställningar → Styrning: en rad per sak med riktiga namn och stora val som sparas direkt. Bil och husbatteri kan styras av EnergyWizard, Tibber (Grid Rewards) eller ingen; värmepumpen kan lämnas att sköta sig själv med pumpens egna inställningar; varmvatten, spabad och lampor kan stängas av. Säkringsskyddet är alltid på.
+
 ## 1.2.305 (2026-12-16)
 - **Varmvattenstyrning via Home Assistant-entiteter (#938).** NIBE F-serien (t.ex. F1245 via nibe_heatpump) kan nu styra varmvattnets start- och stopptemperatur per komfortläge (Normal/Economy/Luxury) genom ha_entities, med BT7 (topp) och BT6 (laddning) som separata givare. Guiden förifyller entiteterna, periodisk temperaturhöjning (legionella) rörs aldrig, och overifierade pumpar börjar som förut i skuggläge.
 
