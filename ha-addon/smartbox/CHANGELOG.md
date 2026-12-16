@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.299 (2026-12-16)
+- **App-parningen ger inte längre rå JSON.** Sessionkakan under /mobile sätts nu med en sökväg Android-appens WebView accepterar, och en navigering utan session visar en begriplig "Inte inloggad"-sida med instruktion i stället för {"detail": ...}.
+
 ## 1.2.298 (2026-12-15)
 - **Elmätarvalet kan inte längre tyst ta bort fasdata (#888).** Installationsguiden visar om ström per fas hittades eller saknas, guidar till att aktivera Tibber Pulse-entiteterna i Home Assistant när de är avstängda, och stoppar ett aggregerat sensorval som skulle skriva över L1–L3.
 
