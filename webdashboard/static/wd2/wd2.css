@@ -253,3 +253,13 @@ html.w2m .w2-housechoice .vlet { font-size:.95rem; font-weight:800; }
 
 /* Just nu-text A 18px semibold, 17 mobil (Emil 2026-12-17) */
 @media (max-width:640px){ .dhead{font-size:17px !important} }
+
+/* Vy A: tomten på julafton, kompakt val A–D (inga dubblettchips under) */
+.w2-house .w2sleigh { animation:w2glide 7s ease-in-out infinite; }
+@keyframes w2glide { 0%,100% { transform:translate(0,6px); } 50% { transform:translate(-26px,-6px); } }
+@media (prefers-reduced-motion: reduce) { .w2-house .w2sleigh { animation:none; } }
+.w2-housechoice { gap:4px; margin-top:6px; justify-content:flex-end; }
+.w2-housechoice button { min-height:30px; padding:0 10px; font-size:.78rem; border-radius:8px; }
+html.w2m .w2-housechoice { flex-wrap:nowrap; }
+html.w2m .w2-housechoice button { flex:0 0 auto; min-width:34px; min-height:30px; padding:0 9px; font-size:.78rem; }
+html.w2m .w2-chips, .w2-chips { display:none; }
