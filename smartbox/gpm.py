@@ -520,7 +520,7 @@ class GlobalPriorityManager:
         
         symbol = nordpool.cost_settings().get("symbol", "kr")
         _pt = f"{price_cmp:.2f} {symbol}" + (f" inkl. tidstariff {tou_now:.2f}" if tou_now else "")
-        if base_pump_mode == "CHEAP":
+        if base_pump_mode == "CHEAP" and price_cmp <= dyn_limit - hysteresis:
             actions["log"].append(f"🟢 Grundläge: Billig el ({_pt} <= {dyn_limit - hysteresis:.2f} {symbol}). Värmepump och Varmvatten i normaldrift.")
         elif price_cmp < (dyn_limit + hysteresis):
             actions["log"].append(f"⏸️ Grundläge: Gråzon ({_pt}). Ligger kvar i läge '{base_pump_mode}'.")
