@@ -68,10 +68,28 @@
   indoor_from_z1: false    # true if zone 1 has a room sensor</code></pre>
 
   <h3>NIBE via nibegw or myUplink</h3>
-  <p>The setup wizard finds NIBE's sensors by their codes (BT1 outdoor, BT2 supply, BT3 return, BT7/BT6 hot water, BT50
+  <p>The setup wizard finds NIBE's sensors by their codes (BT1 outdoor, BT2 supply, BT3 return, BT7/BT6/BT5 hot water, BT50
   room) and the compressor frequency, in any language. With the Nibe Heat Pump integration (e.g. through a nibegw
   module) EnergyWizard controls the pump with the heating curve offset (47011) when there is no room setpoint. Through
   myUplink the pump is read; controlling it requires myUplink's premium subscription.</p>
+
+  <h3>Hot water: BT5, BT6 and BT7 separately</h3>
+  <p>Pumps with an integrated hot water tank (e.g. NIBE S1256) have three hot water sensors, and they are selected
+  <strong>separately</strong> in the installation - not one of them:</p>
+  <ul>
+    <li><strong>BT7 top</strong> (e.g. <code>sensor.hot_water_top_bt7_30009</code>) - the available hot water.</li>
+    <li><strong>BT6 charging</strong> (e.g. <code>sensor.hot_water_charging_bt6_30010</code>) - most sensitive to draw-off.</li>
+    <li><strong>BT5 start sensor</strong> (e.g. <code>sensor.hot_water_start_bt5_32015</code>) - a temperature sensor.
+    Despite the name it is <em>not</em> the start setpoint.</li>
+  </ul>
+  <p>If the sensors are missing in Home Assistant they first need to be enabled on the pump device in Home Assistant
+  (Settings → Devices &amp; services → your NIBE device → entities), and then the installation is run again.
+  The wizard pre-fills them from the sensor codes and parameter numbers.</p>
+  <p>The tank <strong>charge level</strong> on the heat pump page is calculated against the pump's start and stop
+  setpoints. Those are separate <code>number</code> entities per comfort mode (Normal/Economy/Luxury), distinct from
+  the sensors above. Selecting them in the installation also lets EnergyWizard control hot water by electricity price;
+  without them BT5/BT6/BT7 are shown but no charge level, and the hot water is left alone. Periodic temperature
+  boosting (legionella) is never touched.</p>
 
   <h3>Time-of-use tariff</h3>
   <p>With a time-of-use grid tariff (higher fee in the daytime), the heat pump ranks and compares quarters on spot price

@@ -239,7 +239,8 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None) -> li
                 fix="Lägg till värmepumpen först, så värmen kan styras."))
 
     hw = _d(hp.get("hot_water_control"))
-    has_hw = bool(hp_entities.get("water_temp") or hp_entities.get("water_start") or hw.get("enabled"))
+    has_hw = bool(hp_entities.get("water_temp") or hp_entities.get("water_temp_top") or hp_entities.get("water_temp_mid")
+              or hp_entities.get("water_temp_start") or hp_entities.get("water_start") or hw.get("enabled"))
     if has_hw:
         items.append(_item(
             "varmvatten", "Styr", "Varmvatten via värmepumpen",

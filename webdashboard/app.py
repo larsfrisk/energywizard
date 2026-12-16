@@ -1958,6 +1958,15 @@ def _heat_battery(row) -> dict | None:
     return {"charge_pct": round(charge_pct, 0), "status": status, "water_temp": water_temp, "floor": floor, "ceiling": ceiling}
 
 
+def _hot_water(row) -> dict:
+    """#945: varmvattengivarna var för sig (BT5 startgivare, BT6 laddning, BT7 topp) och
+    start/stopp-BÖRVÄRDENA var för sig. BT5 är en temperaturgivare, aldrig startbörvärdet -
+    laddnivån (_heat_battery) räknas bara när riktiga börvärden loggats."""
+    return {"bt5": _n(row.get("water_temp_start_sensor")), "bt6": _n(row.get("water_temp_mid")),
+            "bt7": _n(row.get("water_temp_top")), "start_setpoint": _n(row.get("water_start_temp")),
+            "stop_setpoint": _n(row.get("water_setpoint"))}
+
+
 @app.get("/api/overview")
 async def overview(request: Request):
     """Fas B, sida 1 (Översikt): beslutsbanner + de åtta nyckeltalen, portade från
@@ -2018,6 +2027,7 @@ async def overview(request: Request):
         "sthlm_time": str(row["sthlm_time"]),
         "price_24h": [{"t": r[0].isoformat(), "p": float(r[1])} for r in price_hist],
         "heat_battery": _heat_battery(row),
+        "hot_water": _hot_water(row),
         "pump": _pump_block(row, duty_today),
     }
 

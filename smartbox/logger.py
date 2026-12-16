@@ -127,7 +127,7 @@ _SENSOR_LOG_COLUMNS = (
     ("avg_w_l1", "NUMERIC"), ("avg_w_l2", "NUMERIC"), ("avg_w_l3", "NUMERIC"), ("avg_w_tot", "NUMERIC"),
     ("consumed_kwh", "NUMERIC"), ("total_kwh", "NUMERIC"), ("cloud_cover", "NUMERIC"), ("wind_speed", "NUMERIC"),
     ("net_power", "NUMERIC"), ("wind_dir", "NUMERIC"), ("solar_forecast_w", "NUMERIC"), ("solar_limit_pct", "NUMERIC"),
-    ("water_temp_mid", "NUMERIC"), ("hc_forward_temp", "NUMERIC"), ("brine_in_temp", "NUMERIC"), ("brine_out_temp", "NUMERIC"),
+    ("water_temp_mid", "NUMERIC"), ("water_temp_top", "NUMERIC"), ("water_temp_start_sensor", "NUMERIC"), ("hc_forward_temp", "NUMERIC"), ("brine_in_temp", "NUMERIC"), ("brine_out_temp", "NUMERIC"),
     ("hot_gas_temp", "NUMERIC"), ("suction_gas_temp", "NUMERIC"), ("compressor_temp", "NUMERIC"), ("drain_pan_temp", "NUMERIC"),
     ("compressor_power_kw", "NUMERIC"), ("compressor_speed_pct", "NUMERIC"), ("compressor_running", "SMALLINT"), ("pump_heat_running", "SMALLINT"),
     ("pump_radiator_running", "SMALLINT"), ("alarm_active", "SMALLINT"), ("alarm_code", "SMALLINT"), ("compr_kwh_total", "NUMERIC"),
@@ -413,6 +413,9 @@ def log_status(
             "wind_dir": wind_dir,
             "solar_forecast_w": solar_forecast_w,
             "water_temp_mid": p.get("water_temp_mid"),
+            "water_temp_top": p.get("water_temp_top"),
+            # BT5 startgivare (#945) - temperatur, inte startbörvärdet (water_start_temp nedan).
+            "water_temp_start_sensor": p.get("water_temp_start"),
             "hc_forward_temp": p.get("hc_forward_temp"),
             "compressor_frequency_hz": p.get("compressor_frequency_hz"),
             "compressor_power_w": p.get("compressor_power_w"),
