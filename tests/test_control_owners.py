@@ -78,7 +78,10 @@ def test_set_owner_prefills_and_keeps_advanced_fields():
 def test_menu_and_advanced_heading_in_wd():
     js = open("webdashboard/static/app.js", encoding="utf-8").read()
     assert "Vem styr vad?" in js and "mountControlOwners" in js
-    assert "Avancerat: Tibber Grid Rewards" in js
+    # Ingen Avancerat-rubrik för Grid Rewards (Emil 2026-12-16): kortet heter
+    # bara Tibber Grid Rewards, i wd som i ewapp.
+    assert "Avancerat: Tibber Grid Rewards" not in js
+    assert "<span>Tibber Grid Rewards</span>" in js
     assert "Säkringsskyddet är alltid på" in js
     assert "stänger du också av det i Tibber-appen" in js
     assert "håller tills du väljer Auto igen" not in js

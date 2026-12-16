@@ -35,6 +35,7 @@ const LS = {
 let FL = null;                     // "Just nu"-flödet på Hem (api/flow, samma som webbens Översikt)
 let PC = null, PCAt = 0, PCNEW = false, PCEL = null, PCH = null;   // planklockan (planclock.js) - samma DOM-nod mellan omritningar så att visaren inte hoppar
 let LJ = null, VIEWAS = LS.get("ew_viewas", ""), GR = null, ME = "", ROLE = "owner", EN = null, S = null, H = null, page = LS.get("ew_page", "bil"), busy = false, timer = null, installEvt = null, SCH = null, CLIM = null, schCar = "", HIST = null, SET = null, PL = null, SV = null, HX = null, JR = null, jBack = 1, EC = null, ecAt = 0, TL = null, TLAt = 0;
+let GRD = null, SHD = null;   // Tibber Grid Rewards + skuggläge i Inställningar (#930/#953)
 let svPeriod = LS.get("ew_sv_period", "week"), hxPeriod = LS.get("ew_hx_period", "today"), hxRange = LS.get("ew_hx_range", "24h");
 // gamla flikar (före fem-flik-layouten) pekas om så ingen hamnar på en tom sida
 page = ({ ljus: "hem", energi: "hem", schema: "plan", grafer: "historik" })[page] || page;
@@ -1188,11 +1189,12 @@ async function settingsSheet() {
   if (!SET) { try { SET = await api("settings"); } catch (e) { return toast(e.message); } }
   if (!NP && ER() === "owner") { try { NP = (await api("notify-prefs")).categories; } catch (e) { NP = null; } }
   if (setSec === "notiser" && NL === null && ER() === "owner") { NL = undefined; api("notify-log?days=7").then((d) => { NL = d; settingsSheet(); }).catch(() => { NL = { rows: [] }; settingsSheet(); }); }
+  if (setSec === "grid" && GRD === null && ER() === "owner") { GRD = undefined; Promise.all([api("grid-rewards"), api("shadow")]).then(([g, sh]) => { GRD = g; SHD = sh; settingsSheet(); }).catch((e) => { GRD = { devices: [], error: e.message }; settingsSheet(); }); }
   if (setSec === "logg" && LG === null && ER() === "owner") { LG = undefined; api("journal?hours=6&lvl=" + LGL).then((d) => { LG = d.rows || []; settingsSheet(); }).catch(() => { LG = []; settingsSheet(); }); }
   if (setSec === "logg" && LOGREQ === null && ER() === "owner") { LOGREQ = undefined; api("support-approval").then((d) => { LOGREQ = d; settingsSheet(); }).catch(() => { LOGREQ = { approval_required: false, pending: null }; settingsSheet(); }); }
   const v = SET.values, R = SET.rules, off = (k) => k === "power_limit_kw" && !v.peak_shaving_enabled, row = (k, label, unit) => { const r = R[k]; return `<div class="setrow${off(k) ? " dim" : ""}"${off(k) ? ' title="Gäller bara när effektvakten är på"' : ""}><span>${label}${off(k) ? ' <span class="note">(effektvakt av)</span>' : ""}</span>${r[0] === "bool" ? `<button class="sw ${v[k] ? "on" : ""}" data-set="${k}" data-bool="1"></button>` : `<div class="step"><button data-set="${k}" data-d="-${r[3]}" ${off(k) ? "disabled" : ""}>−</button><span>${f1(v[k], r[3] < 1 ? 1 : 0)}${unit}</span><button data-set="${k}" data-d="${r[3]}" ${off(k) ? "disabled" : ""}>+</button></div>`}</div>`; };
   const standalone = isStandalone();
-  const owner = ER() === "owner", secs = [...(owner ? [["effekt", "Effekt"], ["notiser", "Notiser"], ["logg", "Logg"]] : []), ["appen", "Appen"], ["konto", "Konto"]];
+  const owner = ER() === "owner", secs = [...(owner ? [["effekt", "Effekt"], ["grid", "Grid Rewards"], ["notiser", "Notiser"], ["logg", "Logg"]] : []), ["appen", "Appen"], ["konto", "Konto"]];
   if (!secs.some(([s]) => s === setSec)) setSec = secs[0][0];
   const tabs = `<div class="seg segtabs">${secs.map(([s, l]) => `<button data-s="sec:${s}" class="${setSec === s ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const body = {
@@ -1200,6 +1202,21 @@ async function settingsSheet() {
       `<div class="setrow"><span>Spabadets badtider<div class="note">När ni brukar bada - utanför dem får badet svalna till eco-golvet</div></span><button class="mini" data-a="spabath">Ställ in</button></div>` +
       `<div class="setrow"><span>Elpriser inkl. moms${v.nordpool_vat_enabled == null ? ' <span class="note">(nuvarande läge okänt)</span>' : ""}</span><button class="sw${v.nordpool_vat_enabled ? " on" : ""}" data-set="nordpool_vat_enabled" data-bool="1">${v.nordpool_vat_enabled == null ? "?" : ""}</button></div>` +
       `<div class="note">Styr Home Assistants egen Nord Pool-integration direkt (radera+återskapa, ingen enkel "ändra ett fält"-knapp finns i HA) - priserna växlar om efter några sekunder. Kan inte visa nuvarande läge förrän du växlat minst en gång härifrån.</div>`,
+    grid: () => {
+      if (!GRD) return `<div class="note">Laddar…</div>`;
+      if (GRD.error) return `<div class="note">${esc(GRD.error)}</div>`;
+      const ownerName = { ew: "EnergyWizard styr", tibber: "Tibber styr (Grid Rewards)", manual: "Du har tagit tillbaka styrningen", none: "Ingen styr" };
+      const dev = (d) => `<div class="setrow" style="display:block"><span><b>${esc(d.label)}</b><div class="note">${esc(ownerName[d.owner] || d.owner)}${d.handover_cap_a != null ? ` · säkringstak ${d.handover_cap_a} A satt vid överlämningen` : ""}${d.detection && d.detection.active ? " · sannolikt extern styrning" : ""}${d.ha && d.ha.active ? " · Grid Rewards aktiv (bekräftat via Home Assistant)" : ""}</div>${d.warning ? `<div class="note">${esc(d.warning)}</div>` : ""}</span>
+        <div class="seg">${[["ew", "EnergyWizard"], ["tibber", "Tibber"], ["none", "Ingen"]].map(([o, l]) => `<button data-s="gr:owner:${esc(d.id)}:${o}" class="${d.owner === o ? "on" : ""}">${l}</button>`).join("")}</div>
+        ${d.owner === "tibber" ? `<div class="seg"><button data-s="gr:takeover:${esc(d.id)}">Ta tillbaka styrningen i 2 timmar</button></div>` : d.owner === "manual" ? `<div class="seg"><button data-s="gr:handback:${esc(d.id)}">Lämna tillbaka till Tibber</button></div>` : ""}</div>`;
+      return `<div style="font-weight:700">🔌 Tibber Grid Rewards</div>
+        <div class="note" style="margin:4px 0 8px">${esc(GRD.info.who)} ${esc(GRD.info.why)}</div>
+        <div class="setrow"><span>Grid Rewards påslaget<div class="note">${esc(GRD.info.until)}</div></span><button class="sw${GRD.opt_in ? " on" : ""}" data-s="gr:optin" aria-label="Grid Rewards påslaget"></button></div>
+        ${(GRD.devices || []).map(dev).join("") || `<div class="note">Ingen bil eller batteri registrerad.</div>`}
+        ${GRD.shift && GRD.shift.active ? `<div class="note" style="margin-top:8px">${esc(GRD.shift.reason)} Värme och spabad flyttas undan inom dina komfortgränser; Tibbers enhet rörs aldrig.</div>` : ""}
+        <div class="note" style="margin-top:8px">${esc(GRD.info.premium)} ${esc(GRD.info.likely_label)} ${esc(GRD.info.no_password)}</div>
+        <div class="setrow" style="margin-top:10px"><span>Skuggläge<div class="note">${SHD && SHD.active ? "EnergyWizard planerar men skickar ingenting till prylarna. Skarp styrning startas efter verifieringen i webdashboarden." : "Skarp styrning är på."}</div></span><button class="sw${SHD && SHD.active ? " on" : ""}" data-s="gr:shadow" aria-label="Skuggläge"></button></div>`;
+    },
     notiser: () => (NP ? NP.map((c) => `<div class="setrow"><span>${esc(c.label)}<div class="note">${esc(c.desc)}</div></span><button class="sw${c.on ? " on" : ""}" data-s="np:${esc(c.key)}" aria-label="${esc(c.label)}"></button></div>`).join("") : `<div class="note">Laddar…</div>`)
       + `<div class="note" style="margin-top:10px">Fler val inom kategorierna:</div>${row("notify_spa_ready", "Avisera: spabadet klart")}${row("notify_ev_start", "Avisera: elbil startar")}${row("notify_washer_start", "Avisera: tvätt startar")}${row("notify_spa_open", "Avisera: spalocket öppet")}`
       + (NL && window.EWJournal ? `<div style="margin-top:14px">${EWJournal.notifyHtml(NL, { compact: true })}</div>` : `<div class="note" style="margin-top:14px">Hämtar skickade aviseringar…</div>`),
@@ -1221,7 +1238,14 @@ async function settingsSheet() {
     const x = e.target.closest("[data-set]");
     if (x) { const k = x.dataset.set; let val; if (x.dataset.bool) val = !SET.values[k]; else { const r = SET.rules[k]; val = Math.round((SET.values[k] + parseFloat(x.dataset.d)) / r[3]) * r[3]; val = Math.max(r[1], Math.min(r[2], val)); } try { const r = await api("settings", { key: k, value: val }); SET.values[k] = r.value; if (r.values) Object.assign(SET.values, r.values); settingsSheet(); if (r.msg) toast(r.msg); } catch (er) { toast(er.message); } return; }
     const y = e.target.closest("[data-s]"); if (!y) return; const s = y.dataset.s;
-    if (s.startsWith("sec:")) { setSec = s.slice(4); if (setSec === "notiser") NL = null; if (setSec === "logg") { LG = null; LOGREQ = null; } settingsSheet(); return; }
+    if (s.startsWith("gr:")) { const parts = s.split(":"); try {
+        if (parts[1] === "optin") GRD = await api("grid-rewards", { action: "opt_in", opt_in: !(GRD && GRD.opt_in) });
+        else if (parts[1] === "owner") GRD = await api("grid-rewards", { action: "owner", device: parts[2], owner: parts[3] });
+        else if (parts[1] === "takeover") GRD = await api("grid-rewards", { action: "takeover", device: parts[2], minutes: 120 });
+        else if (parts[1] === "handback") GRD = await api("grid-rewards", { action: "hand_back", device: parts[2] });
+        else if (parts[1] === "shadow") { SHD = await api("shadow", { active: !(SHD && SHD.active), lang: I18N.lang }); }
+      } catch (er) { toast(er.message, 5000); } settingsSheet(); return; }
+    if (s.startsWith("sec:")) { setSec = s.slice(4); if (setSec === "grid") GRD = null; if (setSec === "notiser") NL = null; if (setSec === "logg") { LG = null; LOGREQ = null; } settingsSheet(); return; }
     if (s.startsWith("lg:")) { LGL = s.slice(3); LG = null; settingsSheet(); return; }
     if (s.startsWith("np:")) { const k = s.slice(3), c = (NP || []).find((x) => x.key === k); if (!c) return; try { NP = (await api("notify-prefs", { on: { [k]: !c.on } })).categories; } catch (er) { toast(er.message); } settingsSheet(); return; }
     if (s.startsWith("lang:")) { const l = s.slice(5); if (ER() === "owner") { try { await api("setup/language", { language: l }); } catch {} } I18N.set(l); return; }

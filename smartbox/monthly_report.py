@@ -33,11 +33,19 @@ besparing mot C:
 Leverans: den 2:a genereras förra månaden, pushnotis skickas (notifier.py,
 HA + app-push, data bär månad + WD-länk #/historik/manadsrapport/ÅÅÅÅ-MM) och
 mail skickas om en adress finns (registrerad eller vald i rapporten) OCH en
-mailtjänst är konfigurerad (EW_SMTP_HOST m.fl. miljövariabler). Det finns
-ingen inbyggd extern mailtjänst ännu (premium-/mailinnehållsbeslut öppna i
-#954): utan SMTP köas mailet ärligt i stället för att låtsas skickat, och
-"Skicka till min e-post" i rapporten säger samma sak. PDF genereras lokalt
-(stdlib, ingen ny beroendekedja) och kan laddas ner utan mail.
+mailtjänst är konfigurerad. Mailtjänsten är användarens egen SMTP, antingen
+via miljövariabler (EW_SMTP_HOST m.fl., vinner) eller inställd i webben
+(ew_settings "monthly_smtp", bara ägaren; lösenordet visas aldrig tillbaka).
+Utan SMTP köas mailet ärligt i stället för att låtsas skickat, och kön töms
+automatiskt så fort en mailtjänst finns (drain_pending_mail). PDF genereras
+lokalt (stdlib, ingen ny beroendekedja) och kan laddas ner utan mail.
+
+Premiumgräns (mjuk, vald 2026-12-16 i väntan på Emils slutbeslut, #954):
+arkivet, att läsa rapporten och PDF-nedladdning är öppen grund för alla, och
+"Skicka till min e-post" på egen begäran likaså. Den AUTOMATISKA leveransen
+den 2:a (pushnotis + mail utan att man ber om det) ingår när man registrerat
+sig (premium); admin har allt. Utan registrering fryses rapporten ändå den
+2:a och finns i arkivet — det sägs rakt ut i UI:t, inget låses i tysthet.
 """
 import os
 import re
@@ -625,8 +633,103 @@ def saved_email():
         return None
 
 
+SMTP_KEY = "monthly_smtp"
+
+
+def mail_settings() -> dict:
+    """SMTP-inställningen som gäller: miljövariabler vinner över webbens
+    sparade (en extern mailtjänst kan alltså kopplas på endera vägen).
+    Lösenordet ingår här för sändningen men lämnas aldrig ut via API:t."""
+    saved = {}
+    try:
+        import ew_settings
+        raw = ew_settings.get(SMTP_KEY)
+        saved = dict(raw) if isinstance(raw, dict) else {}
+    except Exception:
+        saved = {}
+    def pick(env, key, default=""):
+        return (os.environ.get(env, "") or "").strip() or str(saved.get(key) or default).strip()
+    try:
+        port = int(pick("EW_SMTP_PORT", "port", "587"))
+    except ValueError:
+        port = 587
+    starttls_raw = pick("EW_SMTP_STARTTLS", "starttls", "1").lower()
+    return {"host": pick("EW_SMTP_HOST", "host"), "port": port,
+            "user": pick("EW_SMTP_USER", "user"),
+            "password": os.environ.get("EW_SMTP_PASSWORD", "") or str(saved.get("password") or ""),
+            "from": pick("EW_SMTP_FROM", "from", "energywizard@localhost"),
+            "starttls": starttls_raw not in ("0", "false", "no"),
+            "source": "env" if os.environ.get("EW_SMTP_HOST", "").strip()
+                      else "settings" if saved.get("host") else None}
+
+
 def mail_configured() -> bool:
-    return bool(os.environ.get("EW_SMTP_HOST", "").strip())
+    return bool(mail_settings()["host"])
+
+
+def save_mail_settings(raw) -> dict:
+    """Sparar webbens SMTP-inställning (bara ägaren, webben grindar).
+    Tomt lösenord behåller det sparade; tom host kopplar bort tjänsten.
+    Returnerar den publika vyn utan lösenord."""
+    import ew_settings
+    raw = raw if isinstance(raw, dict) else {}
+    prev = ew_settings.get(SMTP_KEY)
+    prev = dict(prev) if isinstance(prev, dict) else {}
+    host = str(raw.get("host") or "").strip()[:200]
+    if not host:
+        ew_settings.update(**{SMTP_KEY: None})
+        return public_mail_settings()
+    try:
+        port = int(raw.get("port") or 587)
+    except (TypeError, ValueError):
+        raise MonthlyReportError("SMTP-porten ska vara ett tal (oftast 587).")
+    if not 1 <= port <= 65535:
+        raise MonthlyReportError("SMTP-porten ska vara mellan 1 och 65535.")
+    password = str(raw.get("password") or "")
+    ew_settings.update(**{SMTP_KEY: {
+        "host": host, "port": port,
+        "user": str(raw.get("user") or "").strip()[:200],
+        "password": password if password else prev.get("password") or "",
+        "from": str(raw.get("from") or "").strip()[:200] or "energywizard@localhost",
+        "starttls": raw.get("starttls") is not False}})
+    return public_mail_settings()
+
+
+def public_mail_settings() -> dict:
+    """Mailtjänstens läge för UI:t — ärligt, utan lösenord."""
+    s = mail_settings()
+    return {"configured": bool(s["host"]), "host": s["host"], "port": s["port"],
+            "user": s["user"], "from": s["from"], "starttls": s["starttls"],
+            "source": s["source"], "has_password": bool(s["password"]),
+            "pending": len(pending_mail())}
+
+
+def pending_mail() -> list:
+    import ew_settings
+    saved = ew_settings.get(PENDING_MAIL_KEY)
+    return list(saved) if isinstance(saved, list) else []
+
+
+def delivery_entitled() -> bool:
+    """Automatisk leverans (push + mail den 2:a) är premium/registrerad;
+    admin har allt. Arkiv/läsning/PDF och manuellt mail är öppen grund."""
+    try:
+        import portal_signup
+        return portal_signup.entitled()
+    except Exception:
+        return False
+
+
+def delivery_info() -> dict:
+    entitled = delivery_entitled()
+    return {"entitled": entitled, "archive_open": True, "pdf_open": True,
+            "manual_email_open": True,
+            "text": ("Månadsrapporten skickas automatiskt den 2:a (notis + e-post "
+                     "om mailtjänst är kopplad) och finns alltid i arkivet här."
+                     if entitled else
+                     "Rapporten fryses den 2:a och finns alltid att läsa och ladda "
+                     "ner som PDF här. Automatisk notis och e-post den 2:a ingår "
+                     "när du registrerar dig.")}
 
 
 def send_email(rep: dict, address: str, smtp_factory=None) -> dict:
@@ -648,29 +751,29 @@ def send_email(rep: dict, address: str, smtp_factory=None) -> dict:
                 "message": "Ingen mailtjänst är kopplad ännu, så mailet är köat och "
                            "skickas när den finns. Ladda ner PDF:en så länge."}
     from email.message import EmailMessage
+    cfg = mail_settings()
     msg = EmailMessage()
     msg["Subject"] = f"EnergyWizard månadsrapport {rep['label']}"
-    msg["From"] = os.environ.get("EW_SMTP_FROM", "energywizard@localhost")
+    msg["From"] = cfg["from"]
     msg["To"] = address
     msg.set_content(report_text(rep))
     msg.add_attachment(report_pdf(rep), maintype="application", subtype="pdf",
                        filename=f"energywizard-manadsrapport-{rep['month']}.pdf")
-    host = os.environ.get("EW_SMTP_HOST", "localhost")
-    port = int(os.environ.get("EW_SMTP_PORT", "587"))
+    host = cfg["host"] or "localhost"
+    port = cfg["port"]
     if smtp_factory is not None:
         smtp = smtp_factory(host, port)
     else:
         import smtplib
         smtp = smtplib.SMTP(host, port, timeout=20)
     try:
-        if os.environ.get("EW_SMTP_STARTTLS", "1") not in ("0", "false", "no"):
+        if cfg["starttls"]:
             try:
                 smtp.starttls()
             except Exception:
                 pass
-        user = os.environ.get("EW_SMTP_USER", "")
-        if user:
-            smtp.login(user, os.environ.get("EW_SMTP_PASSWORD", ""))
+        if cfg["user"]:
+            smtp.login(cfg["user"], cfg["password"])
         smtp.send_message(msg)
     finally:
         try:
@@ -678,6 +781,46 @@ def send_email(rep: dict, address: str, smtp_factory=None) -> dict:
         except Exception:
             pass
     return {"ok": True, "queued": False, "email": address}
+
+
+def drain_pending_mail(smtp_factory=None, mail_fn=None) -> dict:
+    """Tömmer mailkön när en mailtjänst finns: köade rapporter skickas på
+    riktigt och tas bort ur kön; misslyckade ligger kvar med fel och
+    försöksräknare (aldrig tyst tappade, aldrig låtsade skickade). Utan
+    mailtjänst rörs ingenting."""
+    result = {"sent": 0, "failed": 0, "pending": 0, "configured": mail_configured()}
+    queue = pending_mail()
+    if not queue:
+        return result
+    if not result["configured"] and smtp_factory is None and mail_fn is None:
+        result["pending"] = len(queue)
+        return result
+    import ew_settings
+    left = []
+    for item in queue:
+        rep = archived(item.get("month") or "")
+        if rep is None:
+            left.append({**item, "error": "rapporten finns inte i arkivet"})
+            result["failed"] += 1
+            continue
+        try:
+            if mail_fn is not None:
+                outcome = mail_fn(rep, item.get("email"))
+            else:
+                outcome = send_email(rep, item.get("email"), smtp_factory=smtp_factory)
+            if outcome.get("ok"):
+                result["sent"] += 1
+            else:
+                left.append({**item, "error": outcome.get("message") or "okänt fel",
+                             "attempts": int(item.get("attempts") or 0) + 1})
+                result["failed"] += 1
+        except Exception as e:
+            left.append({**item, "error": str(e)[:160],
+                         "attempts": int(item.get("attempts") or 0) + 1})
+            result["failed"] += 1
+    ew_settings.update(**{PENDING_MAIL_KEY: left[-24:]})
+    result["pending"] = len(left)
+    return result
 
 
 def notification_text(rep: dict):
@@ -704,11 +847,16 @@ def _sent_state() -> dict:
     return dict(saved) if isinstance(saved, dict) else {}
 
 
-def maybe_send_due(now=None, conn_factory=None, send_fn=None, mail_fn=None) -> dict:
-    """Från och med den 2:a: frys förra månaden, skicka pushnotis en gång och
-    mail om adress + mailtjänst finns (annars köas mailet ärligt). Dagtid
-    8-20, högst ett försök per dygn och månad tills notisen levererats."""
-    result = {"month": None, "generated": False, "push": False, "mail": None}
+def maybe_send_due(now=None, conn_factory=None, send_fn=None, mail_fn=None,
+                   entitled=None) -> dict:
+    """Från och med den 2:a: frys förra månaden (alla), töm mailkön om en
+    mailtjänst kopplats på, och — bara med registrering/premium eller admin —
+    skicka pushnotis en gång och mail om adress + mailtjänst finns (annars
+    köas mailet ärligt). Utan registrering finns rapporten i arkivet och
+    leveransen sägs vara premium i UI:t, den låtsas aldrig vara skickad.
+    Dagtid 8-20, högst ett försök per dygn och månad tills notisen levererats."""
+    result = {"month": None, "generated": False, "push": False, "mail": None,
+              "entitled": delivery_entitled() if entitled is None else bool(entitled)}
     try:
         from local_sql import installation_timezone
         local_now = now or datetime.now(installation_timezone())
@@ -735,6 +883,16 @@ def maybe_send_due(now=None, conn_factory=None, send_fn=None, mail_fn=None) -> d
         except Exception as e:
             result["error"] = str(e)[:160]
             return result
+    # Köade mail (manuella eller tidigare automatiska) skickas så fort en
+    # mailtjänst finns, oavsett premium: användaren har redan bett om dem.
+    try:
+        result["drained"] = drain_pending_mail(mail_fn=mail_fn)
+    except Exception as e:
+        result["drained"] = {"sent": 0, "failed": 0, "error": str(e)[:160]}
+    if not result["entitled"]:
+        result["mail"] = {"ok": False, "reason": "premium",
+                          "message": delivery_info()["text"]}
+        return result
     import ew_settings
     last_try = float(sent.get("last_try") or 0)
     if not sent.get("push") and time.time() - last_try < 86400 and last_try:

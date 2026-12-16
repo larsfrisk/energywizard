@@ -1012,7 +1012,28 @@ async def monthly_reports_list():
     import monthly_report
     return {"ok": True, "reports": monthly_report.archive_list(),
             "email": monthly_report.saved_email(),
-            "mail_configured": monthly_report.mail_configured()}
+            "mail_configured": monthly_report.mail_configured(),
+            "mail": monthly_report.public_mail_settings(),
+            "delivery": monthly_report.delivery_info()}
+
+
+@app.post("/api/monthly-reports/mail-settings")
+async def monthly_report_mail_settings(request: Request):
+    """Koppla en egen mailtjänst (SMTP) för månadsrapporten. Bara ägaren;
+    lösenordet sparas men visas aldrig tillbaka. När tjänsten finns töms
+    mailkön direkt, så köade rapporter skickas på riktigt."""
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren kan koppla en mailtjänst"}, status_code=403)
+    import monthly_report
+    body = await request.json() or {}
+    try:
+        mail = monthly_report.save_mail_settings(body)
+    except monthly_report.MonthlyReportError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    drained = monthly_report.drain_pending_mail()
+    return {"ok": True, "mail": monthly_report.public_mail_settings(),
+            "drained": drained}
 
 
 @app.get("/api/monthly-reports/{month}")
@@ -1075,11 +1096,17 @@ async def shadow_set(request: Request):
     new_active = bool((await request.json()).get("active"))
     if was_active and not new_active:
         # #953: skarp styrning startas via verifieringen, aldrig direkt härifrån,
-        # så länge kvittot inte gäller för utrustningen som visas nu.
+        # så länge kvittot inte gäller för utrustningen som visas nu. Samma
+        # grind och feltext (sv/en/cs) som MQTT och ewapp.
+        import verification
+        try:
+            import i18n_py
+            lang = i18n_py.language()
+        except Exception:
+            lang = "sv"
         _items, _saved, valid = _verification_state()
         if not valid:
-            return JSONResponse({"error": "Verifiera först: tryck på Skarp styrning "
-                                          "uppe till höger och bekräfta att allt stämmer.",
+            return JSONResponse({"error": verification.leave_shadow_error(_items, _saved, lang),
                                  "needs_verification": True}, status_code=409)
     ew_settings.update(shadow_mode=new_active or None)
     if was_active and not new_active:
