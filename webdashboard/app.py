@@ -973,6 +973,7 @@ async def verification_get():
     """Verifiering A (#953): poster, läge och sparat kvitto. Säkringsskyddet
     är alltid på — det ingår som egen post och väntar aldrig på verifieringen."""
     import shadow
+    import verification
     items, saved, valid = _verification_state()
     return {"ok": True, "items": items, "active": shadow.active(),
             "draft_answers": verification.draft_answers(
