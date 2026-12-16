@@ -44,7 +44,7 @@ def _daylight(ts, latitude, longitude):
     return elevation_sine > math.sin(math.radians(-0.833))
 
 
-def build(now, prices, ev_rows=(), bat_rows=(), heat_modes=None, solar_w=None, full_cost=None, location=None):
+def build(now, prices, ev_rows=(), bat_rows=(), heat_modes=None, solar_w=None, full_cost=None, location=None, load_intervals=()):
     """Ren funktion (testas utan databas).
     prices: [(t, spot)] per kvart eller timme. ev_rows: [(bil, t_slot, kw)]. bat_rows: [(t_slot, action, soc, spot, kw)].
     heat_modes: {timme: 'CHEAP'|'COMFORT'|'EXPENSIVE'}. solar_w: {timme: W}. full_cost(spot, t) -> totalpris.
@@ -75,6 +75,15 @@ def build(now, prices, ev_rows=(), bat_rows=(), heat_modes=None, solar_w=None, f
                       "balance": bool(r[6]) if len(r) > 6 else False,
                       "kw": None if kw is None else round(float(kw), 2)}
     heat_modes, solar_w = heat_modes or {}, solar_w or {}
+    # #955 planklockans bågar: varmvatten/spa/disk bara när det finns en verklig plan
+    # (load_intervals = [(kind, start, end)] med kind i hw/spa/disk) - aldrig påhittat.
+    loads = []
+    for kind, start_at, end_at in load_intervals or ():
+        if kind in ("hw", "spa", "disk"):
+            st = start_at.astimezone(SWE) if start_at.tzinfo else start_at.replace(tzinfo=SWE)
+            en = end_at.astimezone(SWE) if end_at.tzinfo else end_at.replace(tzinfo=SWE)
+            if en > st:
+                loads.append((kind, st, en))
     slots = []
     t = q0
     while t < end:
@@ -97,6 +106,9 @@ def build(now, prices, ev_rows=(), bat_rows=(), heat_modes=None, solar_w=None, f
             "bat_balance": b.get("balance", False),
             "ev": ev.get(t) or {},
             "heat": heat_modes.get(hour),
+            "hw": any(k == "hw" and st <= t < en for k, st, en in loads),
+            "spa": any(k == "spa" and st <= t < en for k, st, en in loads),
+            "disk": any(k == "disk" and st <= t < en for k, st, en in loads),
             "sun_w": sun,
         })
         t += SLOT
@@ -156,8 +168,17 @@ def load(conn, now=None, cars=None):
                 solar[hh] = round(float(w))
     except Exception:
         pass
+    intervals = []
+    try:
+        import hot_water_status
+        st = hot_water_status.read(conn, now.timestamp())
+        if st.get("fresh") and st.get("state") in ("planned", "active", "start_pending"):
+            intervals.append(("hw", datetime.fromtimestamp(st["start"], SWE),
+                              datetime.fromtimestamp(st["end"], SWE)))
+    except Exception:
+        conn.rollback()
     out = build(now, [(r[0], r[1]) for r in prices], [tuple(r) for r in ev_rows], [tuple(r) for r in bat_rows],
-                heat_modes, solar, nordpool.full_buy_cost, location=location)
+                heat_modes, solar, nordpool.full_buy_cost, location=location, load_intervals=intervals)
     out["cars"] = cars or []
     try:
         out["has_battery"] = bool(bat_rows)

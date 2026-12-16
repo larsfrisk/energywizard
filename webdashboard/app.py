@@ -1900,6 +1900,39 @@ async def me(request: Request):
             "currency": c["currency"], "currency_symbol": c["symbol"]}
 
 
+# #956: husbildens variant (A-D) + paus sparas per användare i config (ew_settings),
+# så valet följer användaren mellan webbläsare. Okänt/ogiltigt värde = A (tvärsnitt, rekommenderas).
+HOUSE_VARIANTS = ("a", "b", "c", "d")
+
+
+def _ui_pref_key(request: Request) -> str:
+    role, user = AUTH.session(request)
+    return str(user or role or "owner")
+
+
+@app.get("/api/ui-prefs")
+async def api_ui_prefs(request: Request):
+    prefs = ew_settings.get("ui_prefs") or {}
+    mine = prefs.get(_ui_pref_key(request)) or {}
+    variant = mine.get("house_variant") if mine.get("house_variant") in HOUSE_VARIANTS else "a"
+    return {"ok": True, "house_variant": variant, "house_paused": bool(mine.get("house_paused"))}
+
+
+@app.post("/api/ui-prefs")
+async def api_ui_prefs_save(request: Request):
+    role, _user = AUTH.session(request)
+    if not role:
+        return JSONResponse({"detail": "Logga in först"}, status_code=401)
+    body = await request.json()
+    variant = body.get("house_variant")
+    if variant not in HOUSE_VARIANTS:
+        return JSONResponse({"detail": "house_variant ska vara a, b, c eller d"}, status_code=400)
+    prefs = dict(ew_settings.get("ui_prefs") or {})
+    prefs[_ui_pref_key(request)] = {"house_variant": variant, "house_paused": bool(body.get("house_paused"))}
+    ew_settings.update(ui_prefs=prefs)
+    return {"ok": True, "house_variant": variant, "house_paused": bool(body.get("house_paused"))}
+
+
 @app.get("/api/ping")
 async def ping():
     """Bevisar att databaskopplingen fungerar - samma ENGINE-mönster som ewapp/smartbox."""

@@ -162,8 +162,8 @@
     opts = opts || {};
     style();
     const L = labels(opts.lang);
-    let mode = "skyline";
-    try { mode = localStorage.getItem("ew_planview") || "skyline"; } catch (e) { /* privat läge */ }
+    let mode = opts.defaultMode || "skyline";   // #955: WD låser planklockan överst som förval
+    try { mode = localStorage.getItem("ew_planview") || mode; } catch (e) { /* privat läge */ }
     if (mode === "clock" && !window.EWPlanClock) mode = "skyline";
     el.innerHTML = `<div class="ewpv-seg">${window.EWPlanClock ? `<button data-pv="skyline" class="${mode === "skyline" ? "on" : ""}">${esc(L.sky)}</button><button data-pv="clock" class="${mode === "clock" ? "on" : ""}">${esc(L.clock)}</button>` : ""}</div><div class="ewpv-body"></div>`;
     const body = el.querySelector(".ewpv-body");
