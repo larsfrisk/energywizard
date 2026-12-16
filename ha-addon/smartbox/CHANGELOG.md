@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.311 (2026-12-16)
+- **Komfortbandet går att ändra i webben och appen (#884).** Lägst/högst innetemperatur ställs nu på Värmepump-sidan (och i appens inställningar) i stället för bara i databasen, och `heat_pump: indoor_min/indoor_max` i house_config.yaml gäller tills du ändrar i webben. Taket ligger alltid minst 1 °C över billigt-temperaturen, så överhettningsskyddet slår inte längre till dygnet runt i hus som värmer till en hög billigt-temperatur.
+
 ## 1.2.310 (2026-12-16)
 - **Verifiering före skarp styrning (#953).** Knappen Skarp styrning sitter alltid uppe till höger — gråad men tryckbar i skuggläge. Tryck öppnar "Stämmer detta?" med 14 poster (Mäter/Styr/Skydd & avtal, inkl. lastmätare/Pulse och innetempgivare; dubbelregistrerad bil flaggas), startknappen tänds först när allt bekräftats och kvittot sparas. Säkringsskyddet är alltid på, även i skuggläge.
 
