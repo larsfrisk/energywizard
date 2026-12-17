@@ -81,3 +81,20 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
     for report in terminalreporter.stats.get("failed", []) + terminalreporter.stats.get("error", []):
         detail = str(report.longrepr)[:1500].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
         terminalreporter.write_line(f"::error title=pytest::{report.nodeid} :: {detail}")
+
+
+@pytest.fixture(autouse=True)
+def _funnel_pending_isolering():
+    """Kommandokvittots minnesräknare får inte läcka mellan tester: ett bekräftat
+    kommando i ett test blev first_command_ok i telemetritestet i CI (2026-12-17)."""
+    try:
+        import funnel
+        funnel._pending.clear()
+    except Exception:
+        pass
+    yield
+    try:
+        import funnel
+        funnel._pending.clear()
+    except Exception:
+        pass
