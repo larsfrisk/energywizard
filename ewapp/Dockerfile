@@ -7,6 +7,8 @@ RUN apt-get update && apt-get upgrade -y \
     && python -m pip install --no-cache-dir --only-binary=:all: --upgrade pip==26.3 setuptools==84.2.1 wheel==0.46.3
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
+# Bygghashen i bilden (2026-12-17): okänd version ska vara omöjlig att rapportera.
+LABEL org.opencontainers.image.revision=$APP_VERSION
 WORKDIR /ew
 RUN pip install --no-cache-dir fastapi "opentelemetry-api<1.46" "uvicorn[standard]" requests sqlalchemy "psycopg[binary]" pillow pandas "numpy<2.4" psycopg_pool "cryptography>=51.0.1"   # /api/plan importerar smartbox/nordpool.py -> logger.py (pandas) -> settings.py (psycopg_pool); push_notify.py importerar cryptography i funktioner (VAPID/WebPush); tests/test_ewapp_deps.py
 COPY ewapp/ .
