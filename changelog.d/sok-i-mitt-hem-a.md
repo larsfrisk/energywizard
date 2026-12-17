@@ -1,1 +1,0 @@
-- **Sök i mitt hem (#1012, #1013, #1014, #1016, #1018).** En knapp söker i Home Assistant, MQTT, Modbus och lokala nätverket samtidigt. Samma enhet blir ett kort med förslag först och explicit ägare som får styra; övriga vägar är läsning och reserv. Energipanelen återanvänds, val kan provas mot dygnets historik, och förkontroll, supportpaket, demohus och enhetsprofiler ingår.
