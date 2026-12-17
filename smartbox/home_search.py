@@ -82,6 +82,21 @@ PROFILES = (
      "match": r"fronius", "driver": "ha_entities", "verified_houses": 0,
      "mapping": {"power": "soleffekt (W)"},
      "pitfalls": "Overifierad profil: skuggläge först."},
+    {"id": "zeekr_7x", "kind": "car", "maker": "Zeekr",
+     "match": r"zeekr", "driver": "generic_ev", "verified_houses": 0,
+     "mapping": {"soc": "sensor.<prefix>_battery_level", "range": "sensor.<prefix>_range",
+                 "plugged_in": "binary_sensor.<prefix>_plugged_in"},
+     "pitfalls": "Overifierad profil (#1029): bilen måste finnas i Home Assistant först "
+                 "(community-integration, en session i taget mot Zeekr-appen). 7X Long Range "
+                 "föreslås som 95 kWh användbart, bekräfta alltid. Skuggläge först."},
+    {"id": "fox_a_charger", "kind": "charger", "maker": "FoxESS",
+     "match": r"fox ?ess.*(a ?(7300|011|022)|a[- ]series|ev ?charger)|(a ?(7300|011|022)|ev ?charger).*fox",
+     "driver": "generic", "verified_houses": 0,
+     "mapping": {"status": "statusgivare", "switch": "charge control/charging",
+                 "current_limit": "session_current_limit (OCPP) eller max charging current (Modbus)"},
+     "pitfalls": "Foxcloud ger bara växelriktare/batteri i HA, aldrig laddboxen. Laddboxen "
+                 "styrs via OCPP 1.6J (inte 2.0.1, firmwarefel i strömgränsen) eller Modbus TCP. "
+                 "Overifierad profil (#1029): skuggläge först."},
     {"id": "opendtu", "kind": "solar", "maker": "OpenDTU",
      "match": r"opendtu|ahoydtu", "driver": "ha_entities",
      "verified_houses": 0,

@@ -3018,7 +3018,7 @@ async function mountPriceSettings() {
           <select id="parea">${c.areas.map((a) => `<option${a === d.area ? " selected" : ""}>${a}</option>`).join("")}</select></label>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
-        ${field("ptimezone", "Price timezone", d.timezone, "E.g. Australia/Sydney, Australia/Brisbane or Australia/Adelaide", "text")}
+        ${field("ptimezone", "Price timezone", d.timezone, "E.g. Australia/Sydney, Australia/Perth, Australia/Brisbane or Australia/Adelaide", "text")}
         ${field("pvat", "Moms (%)", d.vat_pct, `Standard för ${esc(c.name)}: ${String(c.vat_pct).replace(".", ",")} %`)}
         ${field("pbuy", `<span>Avgifter vid köp</span> (${esc(sym)}/kWh, <span>inkl. moms</span>)`, d.buy_extra, "Nätöverföring + energiskatt + elhandlarens påslag")}
         ${field("psell", `<span>Ersättning vid försäljning</span> (${esc(sym)}/kWh)`, d.sell_extra_base ?? d.sell_extra, "Utöver spotpriset, t.ex. nätnytta")}
@@ -3209,6 +3209,7 @@ async function mountPriceSource(slotId, country) {
         <a href="https://github.com/JaccoR/hass-entso-e" target="_blank" rel="noopener">ENTSO-e</a> (hela Europa),
         Energi Data Service (Danmark) eller Octopus Energy (Storbritannien) i Home Assistant och skanna igen.`}</div>
     ${country === "CZ" ? `<div class="note">Råa OTE-spotpriser är normalt utan moms. Kontrollera om den valda sensorn redan inkluderar moms innan du sparar.</div>` : ""}
+    ${country === "AU" ? `<div class="note">Australia: Amber Electric prices are read from Home Assistant (NEM states). Perth/WA is not on the NEM - most homes there are on a Synergy flat or time-of-use plan, so set country AU, timezone Australia/Perth and your fixed/ToU rates under price settings; without a price sensor EnergyWizard cannot plan against wholesale prices there yet.</div>` : ""}
     <div id="psrcsensor"${d.selected ? "" : " hidden"}>
     <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="psrcvat"${d.includes_vat ? " checked" : ""}>
       Priset i sensorn är redan inklusive moms (Nord Pool och Octopus brukar vara det, ENTSO-e och EPEX inte)</label>

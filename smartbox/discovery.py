@@ -51,11 +51,27 @@ FORECAST_SERVICES = re.compile(r"forecast\.?solar|solcast|open.?meteo|met\.no|we
 CAR_EVIDENCE = re.compile(r"range|räckvidd|odometer|mätarställning|plugged|plug\b|laddkabel|laddlucka|charge ?port|"
                           r"charge ?limit|charging ?(rate|power|current)|laddgräns|laddström|tire|däck|fuel|bränsle", re.I)
 SOLAR = re.compile(r"solar|solcell\w*|solpanel\w*|sol(el|ar)?\b|pv\b|photovolt|inverter|växelriktare|produktion|production|yield", re.I)
-INVERTER_MAKERS = re.compile(r"solaredge|huawei|fronius|sma\b|growatt|enphase|goodwe|solis|sungrow|deye|victron|ferroamp|solax|kostal|apsystems", re.I)
+INVERTER_MAKERS = re.compile(r"solaredge|huawei|fronius|sma\b|growatt|enphase|goodwe|solis|sungrow|deye|victron|ferroamp|solax|kostal|apsystems|fox ?ess", re.I)
 HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|ivt|ctc|bosch|daikin|mitsubishi|panasonic|vaillant|viessmann|heat ?pump|värmepump|bergvärme|luft.?vatten|ecoforest|qvantum|nordic", re.I)
 SPA = re.compile(r"balboa|gecko|spa\b|spabad|jacuzzi|hot ?tub|bubbelpool|lay-?z|intex|softub|arctic spa|bwa", re.I)
 CFOS_POWERBRAIN = re.compile(r"c[ _-]?fos|power[ _-]?brain", re.I)
 CHARGER_MAKERS = re.compile(r"easee|zaptec|wallbox|charge ?amps|garo|ctek|go-?e|webasto|ensto|defa", re.I)
+# #1029: bilmärket kan stå bara i entitets-id/namn (Zeekr-integrationen ger t.ex.
+# sensor.zeekr_<vin>_battery_level med tom tillverkare/modell i HA:s register).
+# Bara entydiga EV-märken som helt ord, aldrig "mini"/"smart"/"vw" (för lätta att träffa fel).
+CAR_ENTITY_BRAND = re.compile(
+    r"(?<![a-z])(zeekr|xpeng|nio|byd|tesla|polestar|kia|hyundai|nissan|volvo|[sš]koda|audi|bmw|"
+    r"mercedes|renault|peugeot|toyota|lexus|ford|porsche|cupra|honda|mazda|subaru)(?![a-z])", re.I)
+# #1029: Fox/FoxESS gör både växelriktare/batteri OCH A-series laddbox. "Fox" ensamt får
+# aldrig klassa växelriktaren som laddbox: laddbox kräver A-modell eller laddboxord i
+# enhet/entiteter, statusgivare och en styrbar switch/strömgräns, och ingen
+# växelriktar-signatur (Work Mode, Bat SoC, PV/feed-in) på samma enhet.
+# Foxcloud (macxq/foxess-ha) exponerar bara växelriktare/batteri; laddboxen når HA via
+# OCPP 1.6J (lbbrhzn/ocpp, redan stödd ovan) eller Modbus TCP-integration.
+FOX_MAKER = re.compile(r"fox ?ess|\bfox\b", re.I)
+FOX_CHARGER_MODEL = re.compile(r"\ba ?(7300|011|022)|a[- ]series|ev ?charger|charging station|wallbox", re.I)
+FOX_INVERTER_EVIDENCE = re.compile(
+    r"work mode|bat ?soc|battery soc|pv\d? ?power|feed.?in|grid consumption|inverter|force (charge|discharge) power", re.I)
 # lbbrhzn/ocpp (den vanliga HA-integrationen som kör en OCPP-server inuti Home
 # Assistant) namnger entiteterna efter laddarens egen "charge point ID", inte efter
 # ett märke - entitets-ID:t, inte enhetens tillverkartext, är den pålitliga signalen.
@@ -75,7 +91,8 @@ BATTERY_MAKERS = re.compile(r"givenergy|powerwall|huawei luna|luna2000|pytes|fox
 # båda samtidigt - inte antingen-eller (Emils egen poäng, 2026-10-30). Förslaget blir en
 # power_meter:-sektion (homeassistant.configure_power_meter): en Tibber Pulse med spänning +
 # ström per fas om en sådan finns, annars första nätmätarens effektsensor (power_w).
-GRID = re.compile(r"tibber pulse|p1\b|han\b|power ?meter|elmätare|smart ?meter|nätimport|grid import|consumption", re.I)
+# P1/HAN som hela ord: "A022KP1" (Fox-laddbox, #1029) är ingen P1-mätare.
+GRID = re.compile(r"tibber pulse|(?<![a-z0-9])p1\b|(?<![a-z0-9])han\b|power ?meter|elmätare|smart ?meter|nätimport|grid import|consumption", re.I)
 
 # Märke -> drivrutinsnyckel, bara för märken som FAKTISKT har en registrerad
 # drivrutin idag. Ett hittat märke som inte finns här flaggas som "ingen
@@ -950,12 +967,21 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         tracker = next((x for x in ents if x["e"].startswith("device_tracker.")), None)
         stationary = tracker is None and any(_has(f"{x.get('n') or ''} {x.get('dn') or ''} {x.get('mo') or ''}", STATIONARY_BATTERY)
                                              for x in ents)
+        # #1029: märket kan finnas bara i entitets-id/namn (Zeekr: sensor.zeekr_<vin>_battery_level,
+        # tom tillverkare/modell). Kräv då också bilbevis (räckvidd/plugged/laddning) så en
+        # batteriprocent på en namngiven pryl inte blir en bil.
+        entity_blob = " ".join(f"{x['e'].replace('_', ' ')} {x.get('n') or ''}" for x in ents)
+        entity_brand = _has(entity_blob, CAR_ENTITY_BRAND)
         car_brand = _has(maker, CAR_MAKER_START) or _has(model, CAR_MODEL_START)
-        car_sensors = any(_has(x.get("n"), CAR_EVIDENCE) for x in ents)
-        is_car = not stationary and (car_brand or (tracker is not None and car_sensors))
+        car_sensors = any(_has(x.get("n"), CAR_EVIDENCE) or _has(x["e"].replace("_", " "), CAR_EVIDENCE)
+                          for x in ents)
+        is_car = not stationary and (car_brand or (entity_brand and car_sensors)
+                                     or (tracker is not None and car_sensors))
         if not is_car:
             continue
-        plugged = next((x for x in ents if x["e"].startswith("binary_sensor.") and (x.get("dc") == "plug" or _has(x.get("n"), re.compile(r"plugged|ansluten", re.I)))), None)
+        plugged = next((x for x in ents if x["e"].startswith("binary_sensor.") and (x.get("dc") == "plug"
+                        or _has(x.get("n"), re.compile(r"plugged|ansluten", re.I))
+                        or re.search(r"plugged|charge.?port", x["e"], re.I))), None)
         climate = next((x for x in ents if x["e"].startswith("climate.")), None)
         driver = "nissan" if _has(maker, re.compile("nissan", re.I)) else "tesla" if _has(maker, re.compile("tesla", re.I)) else "generic_ev"
         car_device_ids.add(device_id)
@@ -964,8 +990,16 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         # förslag (Kia Optima SW PHEV = 11,26 kWh, samma siffra som ?-hjälpen);
         # okänd modell lämnas tom så användaren fyller i själv.
         cands = _car_soc_candidates(ents, live_only=True)
-        blob = f"{maker} {model} {dname}"
+        blob = f"{maker} {model} {dname} {entity_blob}"
         kwh_suggestion = 11.26 if re.search(r"optima", blob, re.I) and re.search(r"phev|plug.?in", blob, re.I) else None
+        # #1029 Zeekr 7X: Long Range/Privilege/Performance/AWD = 100 kWh nominellt (~95 användbart),
+        # Core = 75 kWh (~71 användbart). Bara "7X" utan utförande ger inget förslag - användaren
+        # bekräftar alltid siffran, den skrivs aldrig tyst.
+        if re.search(r"zeekr", blob, re.I) and re.search(r"\b7 ?x\b", blob, re.I):
+            if re.search(r"long range|\blr\b|privilege|performance|\bawd\b", blob, re.I):
+                kwh_suggestion = 95.0
+            elif re.search(r"\bcore\b", blob, re.I):
+                kwh_suggestion = 71.0
         cars.append({
             "device_name": ents[0].get("dn") or maker, "maker": maker or None,
             "model": model or None, "battery_kwh_suggestion": kwh_suggestion,
@@ -1088,7 +1122,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
     grid_meters = []
     # Delsensorer på samma mätare (t.ex. HomeWizard P1: "Power phase 1", "Battery group power", "Average demand")
     # är inte husets nettoeffekt - förut kunde den första av dem väljas.
-    not_total = re.compile(r"phase|fas\b|l[123]\b|battery|batteri|production|produktion|reactive|apparent|average|peak|demand|target", re.I)
+    not_total = re.compile(r"phase|fas\b|l[123]\b|battery|batteri|production|produktion|reactive|apparent|average|peak|demand|target|charging|charger|wallbox", re.I)
     # Emaldo (ha-emaldo): "Grid power" är nätet (+ = import, README), "Consumption" och "...load power" är husets last, inte nätet.
     emaldo_grid = re.compile(r"(^|\.)power_store_grid_power$", re.I)
     emaldo_load = re.compile(r"(^|\.)power_store_(consumption|additional_load_power|other_load_power)$", re.I)
@@ -1100,6 +1134,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             continue
         kind = "pulse" if _has(_candidate(e), re.compile("tibber", re.I)) else "smartmätare"
         grid_meters.append({"power_entity": e["e"], "maker": e.get("m"), "kind": kind})
+    # Huvudmätaren för solöverskott/säkring: Pulse först, sedan givare som uttryckligen
+    # heter grid/nät/net/import (Foxcloud: "Grid Consumption Power", #1029) före
+    # generiska consumption-givare som kan vara husets last.
+    grid_meters.sort(key=lambda g: (0 if g["kind"] == "pulse" else
+                                    1 if re.search(r"grid|nät|net|import", g["power_entity"], re.I) else 2))
     # ESPHome p1reader exposes total and per-phase active import/export sensors.
     # Match upstream names (also with a device prefix), keeping phases separate
     # from totals/reactive power and never joining different physical meters.
@@ -1283,7 +1322,15 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         sungrow_entities = _sungrow_wallbox_entities(ents) if not is_ocpp and _has(_candidate(head), SUNGROW) else None
         if not is_ocpp and _has(_candidate(head), SUNGROW) and not sungrow_entities:
             continue  # växelriktare, eller laddbox utan hela kontraktet: "Wallbox" i namnet räcker inte för en gissning
-        if not (_has(_candidate(head), CHARGER_MAKERS) or is_ocpp or is_cfos or sungrow_entities):
+        # #1029 Fox A-series: se FOX_CHARGER_MODEL ovan. Växelriktaren (Foxcloud/Modbus)
+        # har Work Mode/Bat SoC/PV på samma enhet och ska aldrig bli laddbox.
+        fox_blob = " ".join(f"{_candidate(e)} {e['e'].replace('_', ' ')}" for e in ents)
+        is_fox_charger = bool(_has(_candidate(head), FOX_MAKER) or _has(fox_blob, re.compile(r"fox ?ess", re.I))) \
+            and _has(fox_blob, FOX_CHARGER_MODEL) and not _has(fox_blob, FOX_INVERTER_EVIDENCE) \
+            and any(e["e"].startswith("sensor.") and _has(e.get("n"), re.compile("status", re.I)) for e in ents) \
+            and any(e["e"].startswith(("switch.", "number.")) for e in ents)
+        if not (_has(_candidate(head), CHARGER_MAKERS) or is_ocpp or is_cfos or sungrow_entities
+                or is_fox_charger):
             continue
         preset_entities = (_cfos_charger_entities(ents) if is_cfos else None) or sungrow_entities
         if is_cfos and not preset_entities:
@@ -1313,11 +1360,20 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             continue
         if driver == "easee":
             charger.update(_easee_mapping(ents, status_e))
+        if is_fox_charger or (is_ocpp and _has(fox_blob, FOX_MAKER)):
+            charger["note"] = ("Fox A-series: Foxcloud ger bara växelriktare/batteri i Home Assistant - "
+                               "laddboxen styrs via OCPP 1.6J eller Modbus TCP. Kör OCPP 1.6J, inte 2.0.1 "
+                               "(firmwarefel i strömgränsen), och börja i skuggläge: profilen är inte "
+                               "verifierad på riktig hårdvara än (#1029).")
         if driver is None:
             # Känt märke saknas, men finns en switch-entitet kan grundläggande på/av-
             # styrning ändå fungera via GenericChargerDriver - föreslå det istället för
             # en ren återvändsgränd. Strömgräns (number) är valfri, inte ett krav.
-            switch_e = next((e for e in ents if e["e"].startswith("switch.")), None)
+            # Föredra laddningsswitch framför t.ex. RFID-/schemaswitchar på samma enhet (#1029).
+            switches = [e for e in ents if e["e"].startswith("switch.")]
+            switch_e = next((e for e in switches if re.search(
+                r"charge_control|charging|charge|enable|start", f"{e['e']} {e.get('n') or ''}", re.I)),
+                switches[0] if switches else None)
             if switch_e:
                 suggested = {"switch": switch_e["e"]}
                 if status_e:
@@ -1335,9 +1391,20 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                     if st:
                         suggested["status"] = st["e"]
                 else:
-                    number_e = next((e for e in ents if e["e"].startswith("number.")
-                                      and _has(e.get("n"), re.compile("current|ström|limit|gräns", re.I))
-                                      and not OCPP_STATION_MAX.search(e["e"])), None)
+                    # Fox Modbus: "Max Charging Current" ÄR den skrivbara gränsen (register
+                    # 0x3001), till skillnad från OCPP:s maximum_current ovan.
+                    number_e = next((e for e in ents if is_fox_charger and e["e"].startswith("number.")
+                                      and _has(f"{e['e']} {e.get('n') or ''}",
+                                               re.compile(r"max(imum)?[ _]?(charging[ _]?)?current|"
+                                                          r"charging[ _]?current[ _]?limit|current[ _]?limit", re.I))), None) \
+                        or next((e for e in ents if e["e"].startswith("number.")
+                                 and _has(e.get("n"), re.compile("current|ström|limit|gräns", re.I))
+                                 and not OCPP_STATION_MAX.search(e["e"])), None)
+                    power_e = next((e for e in ents if e["e"].startswith("sensor.") and e.get("dc") == "power"
+                                    and _has(f"{e['e']} {e.get('n') or ''}",
+                                             re.compile(r"charging|charge|active power", re.I))), None)
+                    if power_e:
+                        suggested["power"] = power_e["e"]
                 if number_e:
                     suggested["current_limit"] = number_e["e"]
                 charger["generic_suggestion"] = {"driver": "generic", "entities": suggested}
@@ -1369,7 +1436,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                       and (x.get("dc") == "battery" or _has(x.get("n"), re.compile(r"battery|batteri|state of charge|soc\b", re.I)))), None)
         power_e = next((x for x in ents if x["e"].startswith("sensor.") and x.get("dc") == "power"
                         and _has(x.get("n"), re.compile(r"battery|batteri", re.I))), None) \
-            or next((x for x in ents if x["e"].startswith("sensor.") and x.get("dc") == "power"), None)
+            or next((x for x in ents if x["e"].startswith("sensor.") and x.get("dc") == "power"
+                     # Aldrig PV/grid/last/laddbox som batteriets effekt (#1029: Foxcloud
+                     # PV Power blev batteri-effekt och hade förgiftat solbalansen).
+                     and not _has(f"{x['e']} {x.get('n') or ''}",
+                                  re.compile(r"\bpv\b|solar|grid|feed|load|consumption|charging|charger", re.I))), None)
         # Ett eget batteri-%-värde räcker INTE ensamt (bekräftat live: en vanlig
         # temperatur-/fuktgivare med eget myntcellsbatteri gav en falsk träff) - kräver
         # också en effektsensor, om inget känt husbatterimärke redan matchat.
