@@ -2,6 +2,13 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.314 (2026-12-17)
+- **Husdata-pumpens registerkarta bekräftas före skarp styrning (#977).** Verifieringen visar vald karta och avlästa värden; fält modellen saknar läses inte som 0, och en overifierad modell stannar i skuggläge med förklaring.
+- **Laddboxens månadshistorik ur Home Assistant (#988).** Elbilssidan visar laddboxens kWh månad för månad, senaste månaden först (senaste 36 månaderna), ur Home Assistants långtidsstatistik. Ingen inloggning mot tillverkaren. Pågående månad och första månaden i statistiken märks som delmånad, en månad som saknas visas som saknad. Saknas statistiken står det att Home Assistants egen data räcker. Easee-kontot visas bara då, som komplement.
+- **Verifieringen kommer ihåg dina val (#980).** Delbekräftelser sparas på servern och överlever omladdning och omstart; ändras utrustningen frågar vi bara igen om det kort som ändrats. Komfortgränsernas "Ändra gränser" öppnar nu redigering direkt i kortet: lägsta innetemperatur, lägsta varmvatten och tiden bilen ska vara klar, även utan registrerad värmepump.
+- **Inställningar för utrustning som inte finns gråas ut (#984, #982).** Batteriarbitrage utan husbatteri, solinställningar utan solceller, notiser och solordningsrader för saknad utrustning visas utgråade med förklaring i stället för som aktiva val. Exportgränsen visas bara när växelriktaren faktiskt kan styras — en Growatt via moln (bara läsning) får ingen aktiv exportgräns längre.
+- **Elbilens procentfält klipper inte längre "100 %" (#979).** Fälten för laddnivå, solmål och liknande är bredare, liksom effektavgiftens och givarkorrigeringens fält.
+
 ## 1.2.313 (2026-12-16)
 - **Mobilvyn i nya temat tätare och utan klippning (#955).** Sidtiteln klipps inte längre i toppbaren, spabadet ryms helt i husbilden, husbildsvalet ligger på en rad under bilden och bilkorten staplas i en kolumn på telefon.
 
