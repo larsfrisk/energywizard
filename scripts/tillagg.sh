@@ -61,7 +61,7 @@ for i in 1 2 3 4 5; do
   for f in $FRAGS; do [ -f "$f" ] && USE="$USE $f"; done
   if [ -z "$USE" ]; then echo "Fragmenten i den här commiten är redan inräknade i en tidigare version - inget att göra"; exit 0; fi
   NEW=$(python3 $AV next)
-  for n in 1 2 3 4 5; do                       # en tagg som redan pekar på en annan bild (kvarlevande från ett misslyckat försök) hoppas över
+  for n in $(seq 1 50); do                     # taggar som redan pekar på andra bilder hoppas över (2026-12-17: 1.2.317-321 var taggade av parallella körningar vars config-höjning aldrig landade, så 5 försök räckte inte och ingen ny version publicerades)
     rc=0; tag_image "$NEW" || rc=$?
     [ "$rc" = 0 ] && break
     [ "$rc" = 2 ] || exit "$rc"

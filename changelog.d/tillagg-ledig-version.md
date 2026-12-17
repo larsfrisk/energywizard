@@ -1,0 +1,1 @@
+- **Ny tilläggsversion publiceras igen.** Parallella byggen hade taggat flera versioner utan att versionshöjningen landade, så releasejobbet hittade ingen ledig version inom fem försök och slutade publicera. Nu hoppas alla upptagna versioner över.
