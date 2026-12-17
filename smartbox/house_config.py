@@ -124,18 +124,37 @@ def merge_setup_config(existing: dict, generated: dict) -> dict:
     # finns i skanningen behålls alltid (även tomt skanningsresultat).
     unmatched_old = list(old_list)
     merged_cars = []
+    claimed = set()
+    exact_ids = {car.get("id") for car in gen_cars} & {car.get("id") for car in old_list}
     for car in gen_cars:
         old = next((o for o in unmatched_old if o.get("id") == car.get("id")), None)
-        if old is None and len(old_list) == 1 and len(gen_cars) == 1 and unmatched_old:
+        generic = car.get("driver") in (None, "generic_ev")
+        if old is None and len(old_list) == 1 and unmatched_old \
+                and old_list[0].get("id") not in exact_ids \
+                and (len(gen_cars) == 1 or generic):
+            # #983: skanningen hittar samma bil men med generiskt id (generic_ev)
+            # och 60 kWh. Den får aldrig skriva över den konfigurerade bilen
+            # (kia_optima 11,26 kWh, carport_kontakt, ingen SOC på odlan).
+            # Gäller även när skanningen föreslår flera bilar: den första
+            # generiska är den befintliga bilen, inte en ny.
             old = unmatched_old[0]
         if old is None:
+            if car.get("id") in claimed:
+                continue   # samma befintliga bil föreslagen två gånger: en rad räcker
+            if len(old_list) == 1 and not unmatched_old and car.get("battery_kwh") == 60 \
+                    and generic and not car.get("name"):
+                continue   # generisk dubblett av den enda befintliga bilen
             merged_cars.append(deepcopy(car))   # ny bil ur skanningen (förslag användaren kryssat i)
             continue
         unmatched_old.remove(old)
+        claimed.add(old.get("id"))
         merged = merge(old, car)
         merged["id"] = old.get("id")
+        # Befintlig bil vinner alltid över skanningens gissningar - även vid
+        # samma id, där merge() annars lät 60 kWh, fel SOC-entitet och fel
+        # plugged_in skriva över kia_optima.
         for key in ("battery_kwh", "name", "max_charge_kw", "entities", "charger"):
-            if old.get(key):
+            if old.get(key) is not None:
                 merged[key] = deepcopy(old[key])
         # Drivrutin: generisk får aldrig ersätta en känd, men generisk -> känd är en förbättring.
         if old.get("driver") and not (old["driver"] == "generic_ev" and car.get("driver") not in (None, "generic_ev")):
@@ -170,6 +189,26 @@ def build_car_drivers(cfg: dict) -> list:
     return out
 
 
+def car_display_name(ev_or_name, car_id=None) -> str:
+    """Bilens visningsnamn överallt (nattloop 2026-12-17: "Kia_optima" i
+    plan-headline). evs[].name vinner; utan namn görs id:t läsbart
+    ("kia_optima" -> "Kia Optima"), aldrig rått id med understreck."""
+    if isinstance(ev_or_name, dict):
+        name, car_id = ev_or_name.get("name"), car_id or ev_or_name.get("id")
+    else:
+        name = ev_or_name
+    if isinstance(name, str) and name.strip():
+        return name.strip()
+    pretty = str(car_id or "Bil").replace("_", " ").replace("-", " ").strip()
+    return pretty[:1].upper() + pretty[1:] if pretty else "Bil"
+
+
+def car_names(cfg: dict) -> dict:
+    """{bil_id: visningsnamn} ur installationen, för plan/timeline/logg."""
+    return {ev["id"]: car_display_name(ev) for ev in (cfg or {}).get("evs", []) or []
+            if isinstance(ev, dict) and ev.get("id")}
+
+
 def car_specs(cfg: dict) -> dict:
     """{bil_id: {"name", "max_a", "phases"}} för gpm.py. phases ur evs[].charger.phases: 1 = alltid 1-fas
     (t.ex. Nissan Leaf), 3 = alltid 3-fas, auto = laddboxen får växla. max_a ur evs[].charger.max_a (standard 16)."""
@@ -188,7 +227,7 @@ def car_specs(cfg: dict) -> dict:
             max_kw = float(ev.get("max_charge_kw") or ch.get("max_charge_kw") or 0) or None
         except (TypeError, ValueError):
             max_kw = None
-        out[cid] = {"name": ev.get("name") or cid.capitalize(), "max_a": max_a, "phases": ph if ph in ("1", "3", "auto") else "auto",
+        out[cid] = {"name": car_display_name(ev), "max_a": max_a, "phases": ph if ph in ("1", "3", "auto") else "auto",
                     "battery_kwh": ev.get("battery_kwh"), "max_charge_kw": max_kw if max_kw and max_kw > 0 else None}
     return out
 
@@ -411,6 +450,28 @@ def build_hot_water_driver(cfg: dict, primary=None) -> HeatPumpDriver:
                                  control_enabled=live, live_in_shadow=live)
 
 
+PUMP_HOT_WATER_DRIVERS = ("thermia_husdata", "nibe_local", "nibe_myuplink", "heishamon", "daikin")
+
+
+def hot_water_mode(cfg: dict) -> str:
+    """boost | pump | off — EN sanningskälla för verifieringskort och
+    status-API, så de aldrig säger olika (genomlysning 2026-12-16).
+    boost = Nibe-boost (hot_water_runtime.selected), pump = varmvatten
+    styrs via värmepumpens börvärden, off = ingen styrning."""
+    hp = (cfg or {}).get("heat_pump") or {}
+    if hp.get("enabled") is not True:
+        return "off"
+    hw = hp.get("hot_water_control") or {}
+    if hw.get("enabled") is True and hw.get("driver", hp.get("driver")) == "nibe_local":
+        return "boost"
+    ents = hp.get("entities") or {}
+    if str(hp.get("driver") or "") in PUMP_HOT_WATER_DRIVERS or hw.get("enabled") \
+            or any(ents.get(k) for k in ("water_temp", "water_temp_top", "water_temp_mid",
+                                         "water_temp_start", "water_start")):
+        return "pump"
+    return "off"
+
+
 def power_meter_entities(cfg: dict) -> dict:
     """Elmätarens entiteter ur power_meter: (se homeassistant.configure_power_meter för formerna).
     Tom dict = ingen elmätare konfigurerad."""
@@ -600,6 +661,7 @@ def build_solar_driver(cfg: dict) -> SolarDriver:
         return FerroampSolarDriver(modbus=sol.get("modbus"), control_enabled=sol.get("control_enabled", False),
                                   max_export_w=sol.get("max_export_w"))
     return driver_cls()
+
 
 
 def build_spa_driver(cfg: dict) -> SpaDriver:

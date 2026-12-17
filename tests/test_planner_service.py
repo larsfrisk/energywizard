@@ -252,7 +252,7 @@ def test_periodic_report_and_rate_limited_logging():
         t0 = time.time()
         while not b._pending.done() and time.time() - t0 < 2:
             time.sleep(0.005)
-    skillnad = [s for s in said if "skiljer sig" in s]
+    skillnad = [s for s in said if "OVÄNTAD diff" in s]
     assert len(skillnad) == 1                                                               # samma skillnad loggas bara en gång per tio minuter
     t[0] = 1000.0
     b.evaluate(eng, {})

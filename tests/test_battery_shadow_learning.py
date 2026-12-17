@@ -71,7 +71,11 @@ def test_real_postgres_history_is_read_only_and_cutoff_excludes_later_data(db, s
     import battery_learning as L
     from sqlalchemy import create_engine, text
     from sqlalchemy.exc import DBAPIError
-    engine = create_engine("postgresql+psycopg://postgres:test@localhost/smartbox_test")
+    import os
+
+    import psycopg
+    engine = create_engine("postgresql+psycopg://",
+                           creator=lambda: psycopg.connect(db.info.dsn, password=os.environ["POSTGRES_PASSWORD"]))
     cutoff = datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(hours=1)
     cutoff = cutoff.replace(minute=cutoff.minute//15*15)
     db.execute("TRUNCATE sensor_log")
@@ -139,7 +143,11 @@ def test_learning_outcome_is_bound_into_real_comparison_snapshot(db, monkeypatch
         settings = B._with_battery_model({'settings':settings,'battery_model':dict(
             capacity_kwh=2,reserve_soc=10,max_soc=80,charge_kw=3,discharge_kw=4,
             charge_efficiency=.8,discharge_efficiency=.95)})['settings']
-    engine = create_engine("postgresql+psycopg://postgres:test@localhost/smartbox_test")
+    import os
+
+    import psycopg
+    engine = create_engine("postgresql+psycopg://",
+                           creator=lambda: psycopg.connect(db.info.dsn, password=os.environ["POSTGRES_PASSWORD"]))
     try:
         result = battery_plan.plan_from_db(B._ReadOnlyHistory(engine),now,50,settings,{}, {'auto','hold','charge'},comparison=True)
         expected = {"source":"ew_history","state":"learned","age_s":900}

@@ -904,13 +904,28 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         with engine.begin() as c:
             c.execute(text("CREATE TABLE IF NOT EXISTS battery_plan_slots (t_slot TIMESTAMPTZ PRIMARY KEY, action TEXT, "
                            "soc_pct NUMERIC, battery_kw NUMERIC, spot NUMERIC, saving_kr NUMERIC, updated_at TIMESTAMPTZ DEFAULT now())"))
-            c.execute(text("ALTER TABLE battery_plan_slots ADD COLUMN IF NOT EXISTS grid_kw NUMERIC"))   # - = säljer (exportfärg)
-            c.execute(text("ALTER TABLE battery_plan_slots ADD COLUMN IF NOT EXISTS balance BOOLEAN NOT NULL DEFAULT false"))
+            # En äldre/smalt skapad tabell får alla kolumner INSERT:en nedan använder; annars rullar hela
+            # transaktionen tillbaka och varken planen eller prognosen sparas (saving_kr saknades så).
+            c.execute(text("ALTER TABLE battery_plan_slots "
+                           "ADD COLUMN IF NOT EXISTS t_slot TIMESTAMPTZ, "
+                           "ADD COLUMN IF NOT EXISTS action TEXT, "
+                           "ADD COLUMN IF NOT EXISTS soc_pct NUMERIC, "
+                           "ADD COLUMN IF NOT EXISTS battery_kw NUMERIC, "
+                           "ADD COLUMN IF NOT EXISTS spot NUMERIC, "
+                           "ADD COLUMN IF NOT EXISTS saving_kr NUMERIC, "
+                           "ADD COLUMN IF NOT EXISTS grid_kw NUMERIC, "   # - = säljer (exportfärg)
+                           "ADD COLUMN IF NOT EXISTS balance BOOLEAN NOT NULL DEFAULT false, "
+                           "ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT now()"))
             c.execute(text("DELETE FROM battery_plan_slots"))
             # Plan mot utfall: den FÖRSTA prognosen per kvart sparas (ungefär ett dygn i förväg) och jämförs sedan
             # med det uppmätta i battery_learning.learn_from_db.
             c.execute(text("CREATE TABLE IF NOT EXISTS battery_plan_forecast (t_slot TIMESTAMPTZ PRIMARY KEY, "
                            "load_kw NUMERIC, solar_kw NUMERIC, made_at TIMESTAMPTZ DEFAULT now())"))
+            c.execute(text("ALTER TABLE battery_plan_forecast "
+                           "ADD COLUMN IF NOT EXISTS t_slot TIMESTAMPTZ, "
+                           "ADD COLUMN IF NOT EXISTS load_kw NUMERIC, "
+                           "ADD COLUMN IF NOT EXISTS solar_kw NUMERIC, "
+                           "ADD COLUMN IF NOT EXISTS made_at TIMESTAMPTZ DEFAULT now()"))
             c.execute(text("INSERT INTO battery_plan_forecast (t_slot, load_kw, solar_kw) VALUES (:t, :l, :s) "
                            "ON CONFLICT (t_slot) DO NOTHING"),
                       [{"t": t_, "l": round(l_, 4), "s": round(s_, 4)} for t_, l_, s_ in forecast])
