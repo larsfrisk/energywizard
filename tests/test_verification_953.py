@@ -90,7 +90,8 @@ def test_korten_visar_konkret_varde_att_bedoma():
 
 def test_delbekraftelser_kommas_ihag():
     """Emil 2026-12-16: valen på verifieringskorten ska överleva att man går ut
-    och in igen - men bara för exakt samma utrustning."""
+    och in igen. Per kort sedan nattloop 2026-12-17: ett ändrat kort
+    nollställer bara sig självt, inte alla."""
     items = v.build_items(FULL, {}, indoor_labels=["Hall"])
     draft = v.make_draft(items, ["spabad", "sakring", "okand-post"], "owner", 123)
     assert v.draft_answers(draft, items) == ["spabad", "sakring"]
