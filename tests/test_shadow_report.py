@@ -126,7 +126,8 @@ def test_bortklickad_rapport_ingen_notis_och_inget_kort():
     assert sr.maybe_notify(EST, now_ts=T0, local_hour=14,
                            send_fn=lambda t, m: sent.append(t) or True) is False
     assert sent == []
-    assert sr.state(EST) == {"dismissed": True, "report": None}
+    st = sr.state(EST)
+    assert st["dismissed"] is True and st["report"] is None and st["decision"] is None
 
 
 def test_misslyckat_forsok_provas_igen_nasta_dygn_inte_varje_minut():
@@ -153,3 +154,90 @@ def test_notistexten_oversatts_en_och_cs():
     assert "stínovém režimu" in cs_title
     assert "335 kr/měsíc" in cs_msg and "976 kr/měsíc" in cs_msg
     assert "uppskattas" not in cs_msg and "skuggläget" not in cs_msg
+
+
+# ---------- beslutet efter 14 dygn (variant A "Beslutet först") ----------
+
+# 14 räknade dygn: styrning 154 kr -> 154/14d, 335 kr/mån; solel 294, elstöd 100.
+DEC = benefit(14, "collecting", 154, 448)
+
+
+def test_beslut_forst_vid_14_dygn_och_simulering_med_intervall():
+    assert sr.build_decision(DEC, 13) is None
+    daily = [8, 12, 5, 15, 11, 9, 14, 7, 13, 10, 6, 12, 16, 9]   # tajmning/dygn
+    d = sr.build_decision(DEC, 14, daily_kr=daily,
+                          comfort={"indoor_min": 20.0, "indoor_max": 22.5})
+    assert d["simulation"] is True and d["insufficient_data"] is False
+    assert d["steering_14d_kr"] == 154
+    assert d["steering_monthly_kr"] == 335          # samma formel som 30/60
+    assert d["interval_basis"] == "dygnsvariation"
+    assert d["steering_14d_low_kr"] < 154 < d["steering_14d_high_kr"]
+    assert d["steering_monthly_low_kr"] < 335 < d["steering_monthly_high_kr"]
+    assert d["solar_14d_kr"] == 294                 # solel separat
+    assert d["support_14d_kr"] == 100               # elstöd separat
+    assert d["total_benefit_14d_kr"] == 448         # total nytta exkl. elstöd
+    assert d["comfort"]["indoor_min"] == 20.0
+
+
+def test_beslut_utan_dygnsdata_grovt_intervall_och_for_lite_data_ingen_krona():
+    d = sr.build_decision(DEC, 20)
+    assert d["interval_basis"] == "grovt"
+    assert d["steering_monthly_low_kr"] == 167   # 335/mån grovt ±50 %
+    lite = sr.build_decision(benefit(5, "collecting", 50, 150), 14)
+    assert lite["insufficient_data"] is True and "steering_14d_kr" not in lite
+    assert sr.build_decision(None, 14)["insufficient_data"] is True
+
+
+def test_utgangsdatum_extend_och_beslut_i_state():
+    sr.start_period(T0)
+    per = sr.period(T0 + 10 * 86400)
+    assert per["days_left"] == 4 and per["due_reached"] is False
+    assert sr.state(DEC, now_ts=T0 + 10 * 86400)["decision"] is None
+    st = sr.state(DEC, now_ts=T0 + 14 * 86400)
+    assert st["due_reached"] is True and st["decision"]["steering_14d_kr"] == 154
+    ext = sr.extend(T0 + 14 * 86400)                # stanna 14 dygn till
+    assert ext["decision_due_ts"] == int(T0 + 28 * 86400)
+    assert sr.state(DEC, now_ts=T0 + 20 * 86400)["decision"] is None
+    assert sr.state(DEC, now_ts=T0 + 28 * 86400)["decision"] is not None
+
+
+def test_beslutsnotis_en_gang_per_utgangsdatum_och_igen_efter_extend():
+    sr.start_period(T0)
+    sent = []
+    send = lambda t, m: sent.append((t, m)) or True
+    # Före utgången: ingen notis. Vid utgången (dagtid): beslutsnotisen.
+    assert sr.maybe_notify(DEC, now_ts=T0 + 13 * 86400, local_hour=14, send_fn=send) is False
+    assert sr.maybe_notify(DEC, now_ts=T0 + 14 * 86400, local_hour=14, send_fn=send) is True
+    assert len(sent) == 1
+    title, msg = sent[0]
+    assert "14 dygn" in title and "Simulering, inte fakta" in msg
+    assert "154 kr" in msg and "osäkerhet" in msg and "granska verifieringen" in msg
+    assert "stödtjänster" not in msg and "MPC" not in title + msg
+    # Samma utgångsdatum: aldrig igen.
+    assert sr.maybe_notify(DEC, now_ts=T0 + 15 * 86400, local_hour=14, send_fn=send) is False
+    # Stanna 14 dygn till: ny notis vid nya datumet.
+    sr.extend(T0 + 15 * 86400)
+    assert sr.maybe_notify(DEC, now_ts=T0 + 29 * 86400, local_hour=14, send_fn=send) is True   # 14 dygn från förlängningen
+    assert len(sent) == 2
+
+
+def test_beslutsnotis_misslyckad_push_provas_nasta_dygn_kortet_finns_anda():
+    sr.start_period(T0)
+    fail = lambda t, m: False                       # ingen pushkanal kopplad
+    assert sr.maybe_notify(DEC, now_ts=T0 + 14 * 86400, local_hour=14, send_fn=fail) is False
+    assert sr.maybe_notify(DEC, now_ts=T0 + 14 * 86400 + 600, local_hour=14, send_fn=fail) is False
+    # Kortet visas vid nästa besök oavsett notis.
+    assert sr.state(DEC, now_ts=T0 + 14 * 86400)["decision"] is not None
+    sent = []
+    assert sr.maybe_notify(DEC, now_ts=T0 + 15 * 86400, local_hour=14,
+                           send_fn=lambda t, m: sent.append(t) or True) is True
+
+
+def test_beslut_notistext_oversatts_en_och_cs():
+    import i18n_py
+    title, msg = sr.decision_notification_text(sr.build_decision(DEC, 14), unit="kr")
+    en = i18n_py.tr(title, "en") + i18n_py.tr(msg, "en")
+    assert "14 days in shadow mode" in en and "Simulation, not fact" in en
+    assert "154 kr" in en and "review the verification" in en
+    cs = i18n_py.tr(title, "cs") + i18n_py.tr(msg, "cs")
+    assert "14 dní" in cs and "Simulace, ne skutečnost" in cs and "154 kr" in cs

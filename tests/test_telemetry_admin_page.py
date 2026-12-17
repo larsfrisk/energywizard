@@ -62,7 +62,9 @@ def test_all_data_från_api_visas_via_esc():
     """Varje ${...} i en mall som bygger HTML och som kan innehålla text från samlaren (husnamn, fel, utdrag, referens) går genom esc()."""
     risky = re.findall(r"\$\{([^}]*)\}", HTML)
     allowed = ("esc(", "ago(", "bars(", "t(", "list.length", "D.houses.length", "l}", "k}", "n}", "Math.round", "L.map", "devs", "h.errors.map", "g.versions.map",
-               "list.map", "d.", "cats", "k === tab", "bad ?", "old ?", "h.mine", "h.reinstalls", "live ?", "g.support ?", "h.ping_only", "TABS.map", "errHouses", "(h.reinstalls")
+               "list.map", "d.", "cats", "k === tab", "bad ?", "old ?", "h.mine", "h.reinstalls", "live ?", "g.support ?", "h.ping_only", "TABS.map", "errHouses", "(h.reinstalls",
+               # Funnelvyns lokalt byggda HTML (innehållet esc:as i raderna ovan, som devs/cats)
+               "rows", "ended", "cmds", "silent")
     # Fält som aldrig innehåller fri text från samlaren: räknare och nycklar vi själva sätter
     safe_exact = {"k", "l", "n", "list.length", "D.houses.length", "errHouses", "g.houses", "g.reports", "x.parts", "h.reinstalls", "h.reinstalls > 1 ? \"er\" : \"\""}
     for expr in risky:

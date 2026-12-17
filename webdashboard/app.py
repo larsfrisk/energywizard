@@ -923,20 +923,25 @@ async def shadow_get():
 
 @app.get("/api/shadow-report")
 async def shadow_report_get():
-    """Skugglägesrapporten (shadow_report.py): efter 30 räknade dygn, uppdaterad vid 60.
-    Siffrorna är Sparat-kortets (savings.total_benefit via cachen, blockerar aldrig)."""
+    """Skugglägesrapporten (shadow_report.py): beslutet efter 14 dygn i skuggläge
+    (simulering med intervall), sedan rapport efter 30 räknade dygn, uppdaterad
+    vid 60. Siffrorna är Sparat-kortets (savings.total_benefit via cachen)."""
     import shadow
     import shadow_report
     benefit = None
+    daily = None
+    per = shadow_report.ensure_period()
     try:
         import savings
         from datetime import datetime
         today = datetime.now(installation_timezone()).date().isoformat()
         with ENGINE.connect() as c:
             _all, benefit = savings.cached(c, today)
+            if per["due_reached"]:
+                daily = shadow_report.fetch_daily_kr(c, per["shadow_since_ts"])
     except Exception:
         benefit = None
-    st = shadow_report.state(benefit)
+    st = shadow_report.state(benefit, daily_kr=daily)
     return {"ok": True, "active": shadow.active(),
             "forced_by_env": os.environ.get("SHADOW_MODE", "").lower() in ("1", "true", "ja", "yes"),
             "pending": benefit is None, **st}
@@ -949,6 +954,17 @@ async def shadow_report_dismiss(request: Request):
         return JSONResponse({"error": "Bara ägaren kan klicka bort rapporten"}, status_code=403)
     import shadow_report
     return {"ok": True, **shadow_report.dismiss()}
+
+
+@app.post("/api/shadow-report/extend")
+async def shadow_report_extend(request: Request):
+    """'Stanna i skuggläge 14 dygn till': utgångsdatumet flyttas fram och
+    beslutskortet + notisen återkommer vid det nya datumet."""
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren kan förlänga skuggläget"}, status_code=403)
+    import shadow_report
+    return {"ok": True, **shadow_report.extend()}
 
 
 def _verification_state():
@@ -1025,11 +1041,23 @@ async def verification_get():
         cfg = {}
     # #980: delbekräftelser + oförändrade kort ur kvittot förifylls; bara det
     # som ändrats sedan sist behöver bekräftas på nytt.
+    try:
+        import funnel
+        funnel.record_step("verification_opened")   # funnel: var fastnar installationerna?
+    except Exception:
+        pass
     draft = verification.draft_answers(ew_settings.get("sharp_verification_draft"), items)
     unchanged = verification.unchanged_answers(saved, items) if not valid else []
+    choice = ew_settings.get("fuse_choice") or {}
+    fuse_a = (choice.get("a") if isinstance(choice, dict) else None) or \
+        (cfg.get("fuse") or {}).get("main_fuse_a")
     return {"ok": True, "items": items, "active": shadow.active(),
             "draft_answers": sorted(set(draft) | set(unchanged)),
             "comfort": _comfort_payload(cfg),
+            # Entitetshälsa A: säkringsväljaren i kortet förifylls med det som
+            # gäller; chosen=False = standardvärde ingen valt (blockerande).
+            "fuse": {"a": fuse_a, "sizes": list(verification.FUSE_SIZES_A),
+                     "chosen": bool(cfg.get("_fuse_in_file")) or bool(choice)},
             "forced_by_env": os.environ.get("SHADOW_MODE", "").lower() in ("1", "true", "ja", "yes"),
             "verified": valid, "receipt": saved if isinstance(saved, dict) else None,
             "fuse_guard_always_on": True}
@@ -1052,6 +1080,24 @@ async def verification_comfort(request: Request):
     merged = {**(ew_settings.get("comfort_limits") or {}), **limits}
     ew_settings.update(comfort_limits=merged)
     return {"ok": True, "comfort_limits": merged}
+
+
+@app.post("/api/verification/fuse")
+async def verification_fuse(request: Request):
+    """Entitetshälsa A: huvudsäkringens storlek vald i verifieringskortet
+    sparas server-side (ew_settings fuse_choice) så standardvärdet slutar
+    blockera. Själva motorns gräns skrivs av webben via settings-action
+    fuse_size_a först — samma mönster som komfortgränserna (#980)."""
+    role, user = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren kan välja huvudsäkring"}, status_code=403)
+    import verification
+    try:
+        amps = verification.clean_fuse_choice(await request.json() or {})
+    except ValueError:
+        return JSONResponse({"error": "Ogiltig säkringsstorlek"}, status_code=400)
+    ew_settings.update(fuse_choice={"a": amps, "user": user, "ts": int(time.time())})
+    return {"ok": True, "fuse": {"a": amps, "chosen": True}}
 
 
 @app.post("/api/verification/draft")
@@ -1088,6 +1134,12 @@ async def verification_activate(request: Request):
     rec = verification.receipt(items, user, int(time.time()))
     ew_settings.update(sharp_verification=rec, shadow_mode=None,
                        sharp_verification_draft=None)
+    try:
+        import funnel
+        funnel.record_step("verification_approved")
+        funnel.record_step("sharp")
+    except Exception:
+        pass
     def _report_live():
         try:
             import telemetry
@@ -1199,6 +1251,14 @@ async def shadow_set(request: Request):
             return JSONResponse({"error": verification.leave_shadow_error(_items, _saved, lang),
                                  "needs_verification": True}, status_code=409)
     ew_settings.update(shadow_mode=new_active or None)
+    if new_active and not was_active:
+        import shadow_report
+        shadow_report.start_period()   # utgångsdatum om 14 dygn: beslutskort + notis
+    try:
+        import funnel
+        funnel.record_step("shadow" if new_active else "sharp")
+    except Exception:
+        pass
     if was_active and not new_active:
         def _report_live():
             try:
@@ -1526,7 +1586,16 @@ def api_notify_log(days: int = 7):
 def api_update_status():
     """Finns en nyare EnergyWizard? (smartbox/update_check.py) - samma i appen och webben. None = inte känt än."""
     import update_check
-    return {"ok": True, "status": update_check.status(block=True),     # väntar bara när svaret är äldre än sex timmar
+    st = update_check.status(block=True)     # väntar bara när svaret är äldre än sex timmar
+    nudge = None
+    try:
+        # Nudge när den körande versionen körts här >14 dygn och en nyare finns (funnel.py)
+        import funnel
+        running = (st or {}).get("running") or os.environ.get("APP_VERSION", "").strip()
+        nudge = funnel.update_nudge(st, funnel.note_version(running) if running else None)
+    except Exception:
+        pass
+    return {"ok": True, "status": st, "nudge": nudge,
             "version": os.environ.get("APP_VERSION") or None}
 
 
@@ -3884,7 +3953,7 @@ async def proxy_setting(request: Request):
     webdashboards sidor faktiskt visar kontroller för."""
     body = await request.json()
     if body.get("key") not in ("peak_shaving_enabled", "power_limit_kw", "temp_cheap", "temp_expensive",
-                               "indoor_min", "indoor_max",
+                               "indoor_min", "indoor_max", "fuse_size_a",
                                "spa_normal_temp", "spa_max_temp", "spa_low_temp", "legionella_days", "legionella_temp"):
         return JSONResponse({"detail": "Okänd inställning"}, status_code=400)
     return await _ewapp_proxy("/api/settings", body)
@@ -3944,6 +4013,39 @@ async def tesla_access_state():
     return {"ok": True, "access": car.get("access") if car else None, "car": car.get("name") if car else None}
 
 
+def _install_guide(res: dict) -> dict:
+    """Installationsguide A ur en skanning: checklista, kända fakta (ort/
+    elområde från HA - frågas aldrig), rangordnade mätare med förvalt
+    förslag och sparat läge så guiden går att återuppta."""
+    import ew_settings
+    import install_guide
+    return install_guide.build_guide(
+        res, progress=ew_settings.get("install_guide_progress"))
+
+
+@app.get("/api/install-guide")
+async def api_install_guide(request: Request):
+    """Guidens läge utan ny skanning (kända fakta + var man var)."""
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    return {"ok": True, **_install_guide({})}
+
+
+@app.post("/api/install-guide/progress")
+async def api_install_guide_progress(request: Request):
+    """Spara var i checklistan man är, så guiden minns det till nästa gång."""
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    import ew_settings
+    import install_guide
+    body = await request.json()
+    progress = install_guide.normalize_progress(body)
+    ew_settings.update(install_guide_progress=progress)
+    return {"ok": True, "progress": progress}
+
+
 @app.post("/api/discover")
 async def api_discover():
     """Entitetsväljare (Inställningar-sidan): skannar husets riktiga Home Assistant
@@ -3951,9 +4053,18 @@ async def api_discover():
     inte cachat/automatiskt som /api/overview."""
     try:
         res = {"ok": True, **discovery.discover_house()}
+        try:
+            import funnel
+            funnel.record_step("scan_done")
+        except Exception:
+            pass
     except Exception as e:
         return {"ok": False, "error": "Kunde inte skanna Home Assistant"}
     res["form"] = _wizard_form()                          # #173: tidigare sparade val fylls i även efter ny skanning
+    try:
+        res["install_guide"] = _install_guide(res)
+    except Exception:
+        pass                                              # guiden är hjälp, skanningen gäller ändå
     try:                                                   # #168: senaste skanningen visas igen när man kommer tillbaka
         import json as _json
         res["scanned_at"] = time.time()
@@ -4021,6 +4132,10 @@ async def api_discover_last(request: Request):
     except Exception:
         return {"ok": False}
     res["form"] = _wizard_form()
+    try:
+        res["install_guide"] = _install_guide(res)
+    except Exception:
+        pass
     return _attach_learned_limits(res)
 
 
