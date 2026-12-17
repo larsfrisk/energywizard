@@ -4472,6 +4472,37 @@ def _run_home_search() -> dict:
             except Exception:
                 done[name] = None
     ha_devices, _discovery = done.get("ha") or ([], {})
+
+    def ftw_leg():
+        """Auto-upptäckt FTW: sök nätverket, provkör drivrutiner läsande,
+        föreslå. Körs efter HA/LAN så märkesledtrådarna kan styra vilken
+        drivrutin som provas först på varje värd."""
+        try:
+            import ftw_discovery
+            import urllib.parse
+            base = os.environ.get("PUMP_IP") or homeassistant.HA_IP
+            if not base and homeassistant.HA_URL:
+                base = urllib.parse.urlparse(homeassistant.HA_URL).hostname
+            if not base:
+                base = next((a for a in _local_addresses()
+                             if ftw_discovery.private_subnet(a)), None)
+            hints = []
+            for device in ha_devices or []:
+                hints += [str(device.get(k) or "") for k in
+                          ("name", "maker", "model", "integration")]
+            for result in (done.get("ssdp") or {}, done.get("mdns") or {}):
+                for device in result.get("devices") or []:
+                    hints += [str(device.get(k) or "") for k in
+                              ("name", "maker", "model", "fingerprint")]
+            return ftw_discovery.discover(base, hints=[h for h in hints if h])
+        except Exception:
+            return {"ok": False, "proposals": [],
+                    "why": "FTW-autoupptäckten kunde inte köras här."}
+
+    try:
+        ftw_result = ftw_leg()
+    except Exception:
+        ftw_result = {"ok": False, "proposals": [], "why": ""}
     checks = {
         "ha_reachable": bool(ha_devices) or done.get("ha_config") is not None,
         "mqtt_broker": bool((done.get("mqtt") or {}).get("ok")),
@@ -4486,7 +4517,7 @@ def _run_home_search() -> dict:
         modbus_found=done.get("modbus") or [],
         lan_results=[done.get("ssdp") or {}, done.get("mdns") or {}],
         energy_prefs=done.get("energy"),
-        checks=checks)
+        checks=checks, ftw_result=ftw_result)
     result["known_facts"] = home_search.known_house_facts(
         done.get("ha_config"), _install_guide({}).get("known"))
     if bridge:

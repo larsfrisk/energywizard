@@ -4982,7 +4982,7 @@ async function renderInstallningar() {
     </div>
     <div class="card" style="margin-bottom:16px" id="homesearchcard">
       <div style="font-size:1.1rem;font-weight:700">🔎 <span>Sök i mitt hem</span>${helpBtn("discovery")}</div>
-      <div class="note" style="margin-top:4px"><span>En knapp söker i Home Assistant, MQTT, Modbus och lokala nätverket samtidigt. Samma enhet blir ett kort med förslag först. Bara ägaren får styra, övriga vägar är läsning och reserv.</span></div>
+      <div class="note" style="margin-top:4px"><span>En knapp söker i Home Assistant, MQTT, Modbus och lokala nätverket samtidigt, och provkör de 98 FTW-drivrutinerna läsande mot enheter som svarar. Samma enhet blir ett kort med förslag först. Bara ägaren får styra, övriga vägar är läsning och reserv.</span></div>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="homesearchconsent">
         <span>Vi letar bara i ditt lokala nätverk, läser bara och ändrar inget.</span></label>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
@@ -5209,7 +5209,7 @@ function wireHomeSearch() {
       box.innerHTML = `<div class="note">Kryssa i att vi får leta i ditt lokala nätverk först. Vi läser bara och ändrar inget.</div>`;
       return;
     }
-    box.innerHTML = `<div class="placeholder">Söker i Home Assistant, MQTT, Modbus och lokala nätverket...</div>`;
+    box.innerHTML = `<div class="placeholder">Söker i Home Assistant, MQTT, Modbus och lokala nätverket, och provkör FTW-drivrutiner läsande mot det som svarar. Det kan ta en minut...</div>`;
     try {
       _homeSearch = await postJSON("api/home-search", { consent: true });
       renderHomeSearch(_homeSearch);
@@ -5242,17 +5242,21 @@ function homeSearchPathRow(device, path) {
     path.can_control ? "kan styra" : "bara läsa",
     path.interval_s ? `var ${path.interval_s} s` : null,
     ...(path.missing || [])].filter(Boolean).join(" · ");
+  const ftw = path.ftw || null;
+  const ftwHtml = ftw ? `<span class="note">${esc(path.detail || "")}</span>
+    ${ftw.setup_hint ? `<span class="note">Att slå på i enheten: ${esc(ftw.setup_hint)}</span>` : ""}
+    ${(ftw.battery || ftw.solar) ? `<button type="button" class="icobtn hs-ftw-use" data-id="${esc(device.id)}">Använd förslaget</button>` : ""}` : "";
   return `<label class="hs-path${owner ? " hs-owner" : ""}">
     <input type="radio" name="hs-${esc(device.id)}" value="${esc(path.source)}" ${owner ? "checked" : ""}>
     <span class="hs-path-main"><b>${esc(path.source_name)}</b> ${owner ? `<span class="hs-badge">Ägare, får styra</span>` : `<span class="hs-badge hs-reserve">Läsning och reserv</span>`}
-    <span class="note">${esc(live)} · ${esc(bits)}</span></span></label>`;
+    <span class="note">${esc(live)} · ${esc(bits)}</span>${ftwHtml}</span></label>`;
 }
 function renderHomeSearch(d) {
   const box = document.getElementById("homesearchresults");
   if (!box) return;
   const sources = d.sources || {};
   const sourceRows = Object.entries(sources).map(([key, s]) =>
-    `<div class="hs-source"><b>${esc(key === "ha" ? "Home Assistant" : key === "lan" ? "Lokala nätverket" : key.toUpperCase())}</b>
+    `<div class="hs-source"><b>${esc(key === "ha" ? "Home Assistant" : key === "lan" ? "Lokala nätverket" : key === "ftw" ? "FTW-drivrutiner (auto-upptäckt)" : key.toUpperCase())}</b>
      <span class="note">${s.ok ? "klar" : "ej klar"} · ${esc(s.why || "")}</span></div>`).join("");
   const known = d.known_facts || {};
   const knownText = [known.place_name, known.country, known.price_area, known.time_zone]
@@ -5301,6 +5305,18 @@ function renderHomeSearch(d) {
       } catch (e) { toast(e.message); }
     };
   });
+  box.querySelectorAll(".hs-ftw-use").forEach(btn => {
+    btn.onclick = (ev) => {
+      ev.preventDefault();
+      const device = (_homeSearch.devices || []).find(x => x.id === btn.dataset.id);
+      const path = device && (device.paths || []).find(p => p.source === "ftw" && p.ftw);
+      if (!path) return;
+      _ftwProposal = path.ftw;
+      toast("Skannar Home Assistant så förslaget kan fyllas i formuläret...");
+      const scan = document.getElementById("scanbtn");
+      if (scan) scan.click();
+    };
+  });
   box.querySelectorAll(".hs-path input").forEach(radio => {
     radio.onchange = () => {
       const device = (_homeSearch.devices || []).find(x => x.id === radio.name.slice(3));
@@ -5342,24 +5358,38 @@ function wizardForm() {
   return f;
 }
 let _pendingFtw = null;
+let _ftwProposal = null;
 function mountFtwSuggestion(hint) {
-  // Knappen fyller i drivrutinen. Den kryssar inte i styrning: den är overifierad och ska vara ett eget val.
+  // Knappen fyller i drivrutinen (och IP/port/enhets-id när auto-upptäckten
+  // provkört den). Den kryssar inte i styrning: den är overifierad och ska
+  // vara ett eget val.
+  hint = _ftwProposal || hint;
   const s = document.getElementById("ftw_drv");
-  if (!hint || !/^[a-z0-9_]{1,40}$/.test(String(hint.driver || "")) || !s || s.value) return;
+  if (!hint || !/^[a-z0-9_-]{1,40}$/.test(String(hint.driver || "")) || !s || s.value) return;
   if (![...s.options].some((o) => o.value === hint.driver) || document.getElementById("ftw_use")) return;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.id = "ftw_use";
   btn.className = "icobtn";
   btn.style.marginTop = "8px";
-  btn.textContent = "Välj " + hint.driver;
+  btn.textContent = hint.host
+    ? `Använd förslaget: ${hint.driver} på ${hint.host}:${hint.port || 502}`
+    : "Välj " + hint.driver;
   btn.addEventListener("click", () => {
     s.value = hint.driver;
     if (typeof s.onchange === "function") s.onchange();
+    const set = (id, val) => { const e = document.getElementById(id); if (e && val != null && val !== "") e.value = val; };
+    set("ftw_host", hint.host); set("ftw_port", hint.port); set("ftw_unit", hint.unit_id);
+    if (hint.battery != null) document.getElementById("ftw_bat").checked = !!hint.battery;
+    if (hint.solar != null) document.getElementById("ftw_sol").checked = !!hint.solar;
     const ctl = document.getElementById("ftw_ctl");
     if (ctl) ctl.checked = false;
+    _ftwProposal = null;
+    btn.remove();
+    toast("Förslaget ifyllt. Styrning är av — spara och börja i skuggläge.");
   });
   s.insertAdjacentElement("afterend", btn);
+  if (_ftwProposal) btn.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 function applyFtwForm() {
   const f = _pendingFtw, s = document.getElementById("ftw_drv");
