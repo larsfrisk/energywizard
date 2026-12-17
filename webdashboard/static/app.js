@@ -157,22 +157,19 @@ function savingsCardHtml(d) {
   const p = d.periods[savingsPeriod] || d.periods.week;
   const b = d.benefit;
   const useBenefitHero = savingsPeriod === "all" && b && b.items && b.items.length > 1;
-  const support = p.support_kr ? p.support_kr : 0;
-  const shown = useBenefitHero ? b.total_kr : (p.saved_kr + support);
+  // #881: Sparat är bara tajmningen. Uppskattat elstöd är inte tack vare EnergyWizard och läggs inte på siffran.
+  const shown = useBenefitHero ? b.total_kr : (p.saved_kr == null ? 0 : p.saved_kr);
   const pos = shown >= 0;
   const sign = shown > 0 ? "+" : shown < 0 ? "−" : "";
   const kr = `${sign}${Math.abs(Math.round(shown)).toLocaleString("sv-SE")} ${moneyUnit()}`;
-  const pct = !useBenefitHero && !support && p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "";
+  const pct = !useBenefitHero && p.pct != null ? ` <span style="font-size:1rem;font-weight:700;opacity:.8">(${p.pct > 0 ? "+" : ""}${p.pct.toFixed(0)} %)</span>` : "";
   const hasBenefitSupport = Boolean(b && b.items && b.items.some((it) => it.key === "support"));
   const sub = useBenefitHero
     ? `${hasBenefitSupport ? "Total ekonomisk nytta inkl. solel och elstöd" : "Total ekonomisk nytta inkl. solel"} sedan ${b.since || "start"} · ${b.days} dagar med data`
     : (p.days
       ? `${p.kwh.toFixed(0)} kWh köpt för ${p.paid_kr.toFixed(0)} ${moneyUnit()}, mot ${(p.paid_kr + p.saved_kr).toFixed(0)} ${moneyUnit()} utan styrning (inkl. moms)${p.days > 1 ? ` · ${p.days} dagar med data` : ""}`
-      : (support ? "" : "Ingen mätdata för perioden än."));
-  const supportNote = useBenefitHero ? "" : (support
-    ? `<div class="note"><span>Varav</span> <span data-noi18n>${Number(p.saved_kr).toFixed(0)} ${moneyUnit()}</span> <span>genom tajmning och</span> <span data-noi18n>${Number(p.support_kr).toFixed(0)} ${moneyUnit()}</span> <span>uppskattat elstöd. Elstödet betalas ut separat och timpriserna för styrningen ändras inte.</span></div>`
-    : ((savingsPeriod === "month" || (savingsPeriod === "all" && !hasBenefitSupport)) && d.periods.support_pending ? `<div class="note">Elstödet är inte inräknat än.</div>` : ""));
-  const title = useBenefitHero ? (hasBenefitSupport ? "Total ekonomisk nytta inkl. solel och elstöd" : "Total ekonomisk nytta inkl. solel") : (support ? "Sparat" : "Sparat genom smart tajmning");
+      : "Ingen mätdata för perioden än.");
+  const title = useBenefitHero ? (hasBenefitSupport ? "Total ekonomisk nytta inkl. solel och elstöd" : "Total ekonomisk nytta inkl. solel") : "Sparat genom smart tajmning";
   return `
     <div class="card" id="savingscard">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
@@ -182,7 +179,6 @@ function savingsCardHtml(d) {
       <div style="font-size:2.2rem;font-weight:800;margin-top:10px;color:${pos ? "var(--acc)" : "var(--bad)"};font-variant-numeric:tabular-nums"><span id="savnum" data-val="${kr}" data-noi18n>${kr}</span>${pct}</div>
       ${useBenefitHero ? savAvgPillsHtml(b) : ""}
       <div class="note" style="margin-top:6px">${sub}</div>
-      ${supportNote}
       ${useBenefitHero ? benefitRowsHtml(b) : savingsSinceStart(d)}
       <div id="savingsbars" style="height:90px;margin-top:8px"></div>
     </div>`;
@@ -1452,16 +1448,10 @@ let econHistKey = "";
 let econSupportRetried = false;
 
 function econSavedTile(t, money) {
-  const support = t.support_kr ? t.support_kr : 0;
-  const pending = t.support_pending ? (support ? `<span>En månad saknade spotpris och är inte med.</span>` : `<span>Elstödet är inte inräknat än.</span>`) : "";
-  if (t.saved_kr == null && !support) return statTile("🎯 Sparat genom tajmning", "–", pending);
-  if (!support) {
-    const pct = t.pct != null ? `${t.pct.toFixed(0)} % billigare än ett vanligt hushåll` : "";
-    return statTile("🎯 Sparat genom tajmning", (t.saved_kr >= 0 ? "+" : "") + money(t.saved_kr), [pct, pending].filter(Boolean).join(" · "));
-  }
-  const sum = (t.saved_kr || 0) + support;
-  const sub = `<span>tajmning</span> <span data-noi18n>${money(t.saved_kr || 0)}</span> · <span>uppskattat elstöd</span> <span data-noi18n>${money(support)}</span>${pending ? " · " + pending : ""}`;
-  return statTile("🎯 Sparat", (sum >= 0 ? "+" : "") + money(sum), sub);
+  // #881: rutan heter Sparat genom tajmning och tar inte med uppskattat elstöd.
+  if (t.saved_kr == null) return statTile("🎯 Sparat genom tajmning", "–", "");
+  const pct = t.pct != null ? `${t.pct.toFixed(0)} % billigare än ett vanligt hushåll` : "";
+  return statTile("🎯 Sparat genom tajmning", (t.saved_kr >= 0 ? "+" : "") + money(t.saved_kr), pct);
 }
 
 // Pris & komfort (smartbox/comfort_scorecard.py): betalt snittpris och komforten sida vid sida, 7 och 30 dygn och de 30 före.
@@ -2209,7 +2199,7 @@ async function mrCardHtml() {
   let d;
   try { d = await api("api/monthly-reports"); } catch (e) { return ""; }
   const months = d.reports || [];
-  const hashMonth = (/manadsrapport\/(\d{4}-\d{2})/.exec(location.hash) || [])[1];
+  const hashMonth = reportMonthFromHash(location.hash);
   if (hashMonth && !mrOpenMonth) mrOpenMonth = hashMonth;
   if (!mrOpenMonth && months.length) mrOpenMonth = months[0].month;  // Analys A: senaste kvittot utfällt överst
   const list = months.length
@@ -2419,6 +2409,19 @@ function pageIdFromHash(hash) {
   const m = /^#\/([a-z0-9_-]+)/.exec(String(hash || ""));
   return m ? m[1] : "";
 }
+function reportMonthFromHash(hash) {
+  const m = /manadsrapport\/(\d{4}-\d{2})/.exec(String(hash || ""));
+  return m ? m[1] : "";
+}
+// #957: #/historik/manadsrapport/2026-11 ska inte skrivas om till #/historik,
+// annars öppnar notisen Historik utan månaden.
+function pageHashToWrite(currentHash, id) {
+  const cur = String(currentHash || "");
+  if (!id) return cur;
+  const base = "#/" + id;
+  if (cur === base || cur.indexOf(base + "/") === 0) return cur;
+  return base;
+}
 function foldTarget(id, pages) {
   const page = (pages || []).find((p) => p.id === id);
   const target = page && page.fold;
@@ -2482,8 +2485,8 @@ function setPageTitle(name) {
 
 function writePageHash(id) {
   if (!id) return;
-  const next = "#/" + id;
-  if (location.hash === next) return;
+  const next = pageHashToWrite(location.hash, id);
+  if (next === location.hash) return;
   ignoreHash = next;
   location.hash = next;
 }
@@ -5845,7 +5848,9 @@ async function runDiscovery(ev, cached) {
     <div id="discprice" style="margin-top:8px"></div></div>`;
 
   html += `<div data-guide-step="elpris_klart"><button class="icobtn" id="savebtn" style="margin-top:6px;display:none">Spara och starta</button>
-    <button class="icobtn" id="genbtn" style="margin-top:6px">Ladda ner house_config.yaml</button>
+    <button class="icobtn" id="genbtn" style="margin-top:6px">Skapa house_config.yaml från de här valen</button>
+    <a class="icobtn" id="filebtn" href="api/house-config/file" hidden style="text-decoration:none;margin-top:6px">Ladda ner filen motorn läser</a>
+    <div class="note" id="cfgnote">Den skapade filen byggs från kryssen och tar med värmepump och säkring från filen motorn läser. Den monterade filen går att ladda ner oförändrad.</div>
     <div class="note" id="savemsg" style="margin-top:6px"></div></div>`;
   results.innerHTML = html;
   mountInstallGuide(d);
@@ -5871,6 +5876,8 @@ async function runDiscovery(ev, cached) {
   // Spara direkt bara i installationer där install.sh gjort filen skrivbar; annars bara nedladdning.
   fetch("api/house-config-status", { credentials: "same-origin" }).then(r => r.ok ? r.json() : {}).then(st => {
     if (st && st.writable) document.getElementById("savebtn").style.display = "";
+    const filebtn = document.getElementById("filebtn");
+    if (filebtn && st && st.present) filebtn.hidden = false;
   }).catch(() => {});
 
   // Kryssar man i "Använd generisk styrning" skrivs fyndets driver/entities om till

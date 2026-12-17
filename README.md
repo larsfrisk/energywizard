@@ -131,8 +131,18 @@ docker run -d --name energywizard --restart unless-stopped -p 8503:8503 -p 8502:
    att starta. Se `config/house_config.example.yaml` för allt som går att ställa in, och
    `config/examples/emil_house.yaml` för ett riktigt, ifyllt hus.
    Sätt `HOUSE_CONFIG_HOST_PATH=./config/house_config.yaml` i `.env`.
-3. `docker compose --profile webdashboard up -d`. Motorn (`smartbox`) syns i
-   `docker compose logs -f smartbox`, webben på port 8503.
+3. `docker compose --profile webdashboard up -d --build`. Utan `--build` hämtas den
+   publicerade imagen och källkoden i repot används inte. Kör inte Watchtower mot
+   de här containrarna medan du provar egen kod: etiketten på tjänsterna gör att
+   den byter tillbaka till den publicerade imagen.
+   Motorn (`smartbox`) syns i `docker compose logs -f smartbox`, webben på port 8503.
+4. En egen drivrutin måste registreras i `smartbox/house_config.py` under samma
+   namn som `heat_pump.driver` (eller motsvarande register för bil, laddbox, sol,
+   spabad eller batteri), med `enabled: true`. Ett namn som inte står i registret
+   läses men styr inget.
+5. Guidens knapp **Skapa house_config.yaml från de här valen** bygger en ny fil
+   från kryssen och tar med värmepump och säkring från filen motorn läser.
+   **Ladda ner filen motorn läser** ger den monterade filen oförändrad.
 
 Mobilappen (`ewapp`) har ingen egen port. Den nås via en reverse proxy, se
 kommentarerna i `docker-compose.yml`. Vill du köra EnergyWizard under samma adress
@@ -159,7 +169,7 @@ integrationernas källkod och väntar på en betatestare med riktig hårdvara.
 | ⚡ **Elmätare** | ✅ Tibber Pulse · HomeWizard P1 · P1/HAN-mätare med effekt i HA |
 | 🚗 **Elbil** | ✅ Tesla · ✅ Nissan · generisk (valfri HA-entitet) |
 | 🔌 **Laddbox** | ✅ Easee · OCPP (t.ex. Charge Amps, cFos, FoxESS) · Sungrow via ha-modbus-manager ([docs](docs/sungrow-wallbox.md), ej provad på hårdvara) · generisk (`switch`/`number`) |
-| 🛁 **Spabad** | ✅ Gecko · Balboa · Shelly-relä |
+| 🛁 **Spabad** | ✅ Gecko · Balboa (HA-integrationen och BWA Link via MQTT) · Shelly-relä |
 
 ### Alla fabrikat
 
@@ -171,7 +181,7 @@ Bara tillverkarna, utan modellnamn. Detaljerna, vad som styrs och vad som bara l
 - **⚡ Elmätare:** HomeWizard · Tibber · alla P1/HAN-mätare som finns i Home Assistant
 - **🚗 Elbil:** Nissan · Tesla · alla bilar som finns i Home Assistant (t.ex. Kia, Škoda, Volkswagen, Volvo)
 - **🔌 Laddbox:** Charge Amps · cFos · Easee · Fox ESS · Sungrow · alla OCPP-laddboxar
-- **🛁 Spabad:** Balboa · Gecko · Shelly (relä)
+- **🛁 Spabad:** Balboa · BWA Link (MQTT) · Gecko · Shelly (relä)
 
 Hur batteriet fungerar beroende på dina val, med bilder:
 [Har du ett husbatteri?](https://murre87.github.io/energywizard/kunskapsbank/husbatteri.html) ·

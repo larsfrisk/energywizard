@@ -1,0 +1,1 @@
+- **Källkoden och din house_config används (#869).** `docker compose up` från repot behöver `--build`, annars körs den publicerade imagen. Guiden skiljer på en ny fil från kryssen (med värmepump och säkring från filen motorn läser) och den monterade house_config.yaml, som går att ladda ner oförändrad.

@@ -4856,8 +4856,16 @@ def _build_house_config_yaml(sel: dict) -> str:
                 _v = str(_ents.get(_k) or "")
                 if _v and _eid_ok(_v) and (_k != "current_temp" or _v.startswith("sensor.")):
                     lines.append(f"    {_k}: {_v}")
+        elif spa.get("driver") == "balboa" and _ents:
+            # Officiell integration: climate. BWA (#715): water_heater plus temperaturområde, pumpar och ljus.
+            for _k in ("climate", "water_heater", "range_select", "temp_scale", "pump1", "pump2", "light", "filter_switch"):
+                _v = str(_ents.get(_k) or "")
+                if _v and _eid_ok(_v):
+                    lines.append(f"    {_k}: {_v}")
         elif spa.get("current_temp_entity"):
-            lines.append(f"    climate: {spa['current_temp_entity']}")
+            _temp = str(spa["current_temp_entity"])
+            _key = "water_heater" if _temp.startswith("water_heater.") else "climate"
+            lines.append(f"    {_key}: {_temp}")
         if spa.get("power_entity") and not str(spa["power_entity"]).split(".", 1)[-1].startswith(("smartbox_", "energywizard_")):
             lines.append(f"    power_w: {spa['power_entity']}")
     else:
@@ -5081,6 +5089,20 @@ async def ftw_drivers():
 async def api_generate_house_config(request: Request):
     sel = await request.json()
     yaml_text = _build_house_config_yaml(sel)
+    # #869: nedladdningen tar med värmepump och säkring från filen motorn läser.
+    import yaml
+    generated = yaml.safe_load(yaml_text) or {}
+    path = os.environ.get("HOUSE_CONFIG_PATH", "/house_config.yaml")
+    if isinstance(generated, dict) and os.path.isfile(path):
+        try:
+            with open(path, encoding="utf-8") as current:
+                existing = yaml.safe_load(current) or {}
+            if isinstance(existing, dict):
+                merged = house_config.running_config_for_download(
+                    existing, generated, heat_pump_selected=bool(sel.get("heat_pump")))
+                yaml_text = yaml.safe_dump(merged, allow_unicode=True, sort_keys=False)
+        except Exception:
+            pass
     # Egenkontroll innan den lämnas ut: ska gå att läsa in och bygga drivrutiner
     # från, inte bara vara syntaktiskt rätt YAML - samma verktyg som redan finns.
     import tempfile
@@ -5109,14 +5131,36 @@ def _config_writable() -> bool:
     return os.environ.get("HOUSE_CONFIG_WRITABLE") == "1" and os.access(HOUSE_CONFIG_FILE, os.W_OK)
 
 
+def _config_present() -> bool:
+    return os.path.isfile(HOUSE_CONFIG_FILE)
+
+
 @app.get("/api/house-config-status")
 async def api_house_config_status(request: Request):
     role, _ = AUTH.session(request)
-    writable = role == "owner" and _config_writable()
-    reason = None if writable else ("not_owner" if role != "owner"
+    owner = role == "owner"
+    writable = owner and _config_writable()
+    reason = None if writable else ("not_owner" if not owner
                                      else "env_off" if os.environ.get("HOUSE_CONFIG_WRITABLE") != "1"
                                      else "file_readonly")
-    return {"writable": writable, "reason": reason}
+    return {"writable": writable, "reason": reason, "present": owner and _config_present()}
+
+
+@app.get("/api/house-config/file")
+async def api_house_config_file(request: Request):
+    """#869: filen motorn faktiskt läser, oförändrad. Guidens skapade fil byggs från kryssen
+    (med värmepump och säkring från den monterade filen), men är inte samma fil."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    try:
+        with open(HOUSE_CONFIG_FILE, encoding="utf-8") as f:
+            text = f.read()
+    except FileNotFoundError:
+        return JSONResponse({"error": "Ingen house_config.yaml är monterad."}, status_code=404)
+    except OSError:
+        return JSONResponse({"error": "Kunde inte läsa house_config.yaml."}, status_code=500)
+    return Response(content=text, media_type="text/yaml; charset=utf-8",
+                    headers={"Content-Disposition": "attachment; filename=house_config.yaml"})
 
 
 def _configured_car_rows(configured, entities=None):
