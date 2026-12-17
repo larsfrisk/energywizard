@@ -4387,7 +4387,10 @@ async def api_home_search_history(request: Request):
     import home_search
     body = await request.json()
     entity = str((body or {}).get("entity") or "")
-    if not re.fullmatch(r"[a-z_]+\.[a-z0-9_]{1,128}", entity):
+    _domain, _dot, _object = entity.partition(".")
+    if not _dot or len(entity) > 160 or not _domain.isalpha() \
+            or not _object or not all(
+                c.islower() or c.isdigit() or c == "_" for c in _object):
         return JSONResponse({"error": "Ogiltig entitet"}, status_code=400)
 
     def fetch():

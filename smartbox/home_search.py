@@ -920,8 +920,10 @@ def sum_helper_plan(entities: list[str], name: str = "Solel totalt") -> dict:
     och hjälparen märks som skapad av EnergyWizard.
     """
     clean = [e for e in entities or []
-             if isinstance(e, str) and re.fullmatch(
-                 r"sensor\.[a-z0-9_]{1,128}", e)]
+             if isinstance(e, str) and e.startswith("sensor.")
+             and 8 <= len(e) <= 140
+             and all(c.islower() or c.isdigit() or c == "_"
+                     for c in e[7:])]
     if len(clean) < 2:
         return {"ok": False,
                 "why": "Det behövs minst två givare för en summa."}
