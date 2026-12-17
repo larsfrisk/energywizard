@@ -62,6 +62,18 @@ def test_remote_logg_orord_nar_bilen_verkligen_laddar():
     assert out["kia_optima_limit_a"] == 16 and "Elbil laddas" in out["log"][0]
 
 
+def test_remote_logg_orord_nar_strommen_mats_i_ampere():
+    # Samma mätning som lokala vägen (gpm): ev_actual_a >= 6 betyder att
+    # bilen drar ström även när ev_power_kw saknas/är 0. Remote får då
+    # inte skriva om texten till "drar ingen ström" (paritet lokal/remote).
+    actions = {"log": [
+        "🛁 Prio 4 (SPA): Elbil laddas och el köps från nätet. Blockerar spabadsvärme för att skydda effekttaket."]}
+    state = {"car_ids": ["kia_optima"], "kia_optima_charge_completed": False,
+             "ev_power_kw": 0.0, "ev_actual_a": 10}
+    out = planner_bridge.honest_remote(actions, state)
+    assert "Elbil laddas" in out["log"][0] and "drar ingen ström" not in out["log"][0]
+
+
 # --- 2. Skanning: sol + bil -------------------------------------------------
 
 def _ent(e, n, d=None, m=None, u="W", dc="power"):

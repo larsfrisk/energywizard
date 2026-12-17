@@ -259,6 +259,20 @@ def test_periodic_report_and_rate_limited_logging():
     assert any("jämförelser" in s for s in said)
 
 
+def test_premiumdiff_doljs_men_verklig_diff_loggas():
+    # Klassningen får bara dölja väntad premiumdiff: premiumfält + dess
+    # loggrader är tysta, men en ensam loggdiff eller ett vanligt fält
+    # (pump_mode) är en verklig skillnad och ska loggas.
+    said = []
+    b = _bridge(mode="shadow", warmup=0, echo=said.append)
+    b._log_diff([("mpc_target_temp", 20.0, 21.0), ("log[0]", "a", "b")])
+    assert said == [] and b.stats["expected_diffs"] == 1
+    b._log_diff([("log[0]", "a", "b")])
+    assert len(said) == 1 and "skiljer sig" in said[0]
+    b._log_diff([("pump_mode", "CHEAP", "X"), ("log[len]", 1, 0)])
+    assert len(said) == 2 and "pump_mode" in said[1]
+
+
 # ---- main.py använder bryggan, och standard är den gamla vägen ----
 def test_main_uses_the_bridge_and_local_is_the_default():
     src = (ROOT / "smartbox" / "main.py").read_text(encoding="utf-8")
