@@ -4251,6 +4251,13 @@ async def api_discover():
             pass
     except Exception as e:
         return {"ok": False, "error": "Kunde inte skanna Home Assistant"}
+    try:                                                   # sparad pump ska gå att ta bort även när skanningen inte hittar den
+        _hp = house_config.load_house_config(HOUSE_CONFIG_FILE).get("heat_pump") or {}
+        if _hp.get("enabled") or _hp.get("driver"):
+            res["configured_heat_pump"] = {"driver": _hp.get("driver"),
+                                           "enabled": bool(_hp.get("enabled"))}
+    except Exception:
+        pass
     res["form"] = _wizard_form()                          # #173: tidigare sparade val fylls i även efter ny skanning
     try:
         res["install_guide"] = _install_guide(res)
@@ -5130,7 +5137,8 @@ async def api_generate_house_config(request: Request):
                 existing = yaml.safe_load(current) or {}
             if isinstance(existing, dict):
                 merged = house_config.running_config_for_download(
-                    existing, generated, heat_pump_selected=bool(sel.get("heat_pump")))
+                    existing, generated, heat_pump_selected=bool(sel.get("heat_pump")),
+                    heat_pump_remove=bool(sel.get("heat_pump_remove")))
                 yaml_text = yaml.safe_dump(merged, allow_unicode=True, sort_keys=False)
         except Exception:
             pass
@@ -5324,7 +5332,10 @@ async def api_save_house_config(request: Request):
             existing = yaml.safe_load(current) or {}
         if not isinstance(existing, dict):
             raise ValueError("Configuration must be a mapping")
-        merged = house_config.merge_setup_config(existing, yaml.safe_load(resp.body))
+        _sel = await request.json()
+        merged = house_config.merge_setup_config(
+            existing, yaml.safe_load(resp.body),
+            heat_pump_remove=bool(isinstance(_sel, dict) and _sel.get("heat_pump_remove")))
         yaml_text = yaml.safe_dump(merged, allow_unicode=True, sort_keys=False)
         # Validate the actual merged document, not just the discovery template.
         import tempfile
