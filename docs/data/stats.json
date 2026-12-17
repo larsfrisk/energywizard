@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-12-16T04:20:28.507115Z",
+  "generated_at": "2026-12-17T04:20:25.656858Z",
   "since": "2026-03-26",
-  "days_covered": 251,
-  "total_kwh_bought": 8759.0,
-  "price_timing_saved_kr": 2571.0,
+  "days_covered": 252,
+  "total_kwh_bought": 8853.0,
+  "price_timing_saved_kr": 2589.0,
   "price_timing_pct_cheaper": 17.0,
   "method": "total_benefit_incl_vat",
   "solar": {
-    "value_kr": 2681.0,
-    "kwh": 1934.0
+    "value_kr": 2666.0,
+    "kwh": 1920.0
   },
   "solar_flexible_load": {
     "ev_kwh": 254.0,
@@ -18,36 +18,36 @@
   "benefit_items": [
     {
       "key": "timing",
-      "kr": 2571.0,
-      "kwh": 8759.0
+      "kr": 2589.0,
+      "kwh": 8853.0
     },
     {
       "key": "solar_self",
-      "kr": 2654.0,
-      "kwh": 1917.0
+      "kr": 2522.0,
+      "kwh": 1802.0
     },
     {
       "key": "solar_sold",
-      "kr": 2634.0,
-      "kwh": 5763.0
+      "kr": 2619.0,
+      "kwh": 5726.0
     },
     {
       "key": "spa_eco",
-      "kr": 186.0,
-      "kwh": 108.0
+      "kr": 184.0,
+      "kwh": 107.0
     },
     {
       "key": "support",
-      "kr": 1336.0,
-      "kwh": 4422.0
+      "kr": 1333.0,
+      "kwh": 4561.0
     }
   ],
-  "steering_kr": 2757.0,
-  "total_saved_kr": 9381.0,
+  "steering_kr": 2773.0,
+  "total_saved_kr": 9247.0,
   "savings_level": "fixed",
-  "saved_kr_per_month_avg": 976.0,
-  "steering_kr_per_month_avg": 334.0,
-  "saved_kr_per_year_avg": 11699.0,
+  "saved_kr_per_month_avg": 956.0,
+  "steering_kr_per_month_avg": 335.0,
+  "saved_kr_per_year_avg": null,
   "heating": {
     "generated_at": "2026-12-13T17:37:11.578664+00:00",
     "days_used": 29,
@@ -75,8 +75,8 @@
     },
     {
       "month": "2026-06",
-      "timing_kr": 21.0,
-      "solar_kr": 211.0
+      "timing_kr": 23.0,
+      "solar_kr": 194.0
     },
     {
       "month": "2026-07",
@@ -105,8 +105,8 @@
     },
     {
       "month": "2026-12",
-      "timing_kr": 445.0,
-      "solar_kr": 125.0
+      "timing_kr": 462.0,
+      "solar_kr": 127.0
     }
   ]
 }

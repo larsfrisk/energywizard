@@ -1,19 +1,19 @@
 {
- "updated": "2026-12-16",
- "installations": 105,
+ "updated": "2026-12-17",
+ "installations": 106,
  "equipment": {
   "heatpump": [
    {
     "name": "NIBE",
-    "n": 22
+    "n": 26
    },
    {
     "name": "Thermia",
-    "n": 7
+    "n": 9
    },
    {
     "name": "Mitsubishi Electric",
-    "n": 3
+    "n": 2
    },
    {
     "name": "Daikin",
@@ -27,11 +27,11 @@
   "spa": [
    {
     "name": "Gecko",
-    "n": 3
+    "n": 4
    },
    {
     "name": "Balboa",
-    "n": 2
+    "n": 3
    },
    {
     "name": "Bestway",
@@ -44,19 +44,23 @@
     "n": 5
    },
    {
+    "name": "GoodWe",
+    "n": 4
+   },
+   {
+    "name": "Growatt",
+    "n": 4
+   },
+   {
     "name": "Sungrow",
     "n": 4
    },
    {
-    "name": "GoodWe",
-    "n": 3
-   },
-   {
-    "name": "Growatt",
-    "n": 3
-   },
-   {
     "name": "SolaX",
+    "n": 3
+   },
+   {
+    "name": "SolarEdge",
     "n": 3
    },
    {
@@ -68,8 +72,8 @@
     "n": 2
    },
    {
-    "name": "SolarEdge",
-    "n": 2
+    "name": "FoxESS",
+    "n": 1
    },
    {
     "name": "Fronius",
@@ -118,18 +122,22 @@
     "n": 1
    },
    {
-    "name": "FoxESS",
+    "name": "Fronius",
     "n": 1
    },
    {
     "name": "SolarEdge",
+    "n": 1
+   },
+   {
+    "name": "Sonnen",
     "n": 1
    }
   ],
   "charger": [
    {
     "name": "Easee",
-    "n": 20
+    "n": 23
    },
    {
     "name": "Zaptec",
@@ -159,31 +167,27 @@
   "car": [
    {
     "name": "Tesla",
-    "n": 16
+    "n": 17
    },
    {
     "name": "Volkswagen",
     "n": 7
    },
    {
-    "name": "Volvo",
-    "n": 7
+    "name": "Kia",
+    "n": 6
    },
    {
-    "name": "Kia",
-    "n": 5
+    "name": "Volvo",
+    "n": 6
    },
    {
     "name": "Nissan",
-    "n": 4
+    "n": 5
    },
    {
     "name": "Škoda",
     "n": 4
-   },
-   {
-    "name": "BMW",
-    "n": 2
    },
    {
     "name": "Mercedes-Benz",
@@ -202,18 +206,22 @@
     "n": 1
    },
    {
+    "name": "BMW",
+    "n": 1
+   },
+   {
     "name": "Cupra",
     "n": 1
    },
    {
-    "name": "Vauxhall",
+    "name": "Mazda",
     "n": 1
    }
   ],
   "meter": [
    {
     "name": "Tibber",
-    "n": 31
+    "n": 33
    },
    {
     "name": "HomeWizard",
@@ -224,12 +232,16 @@
     "n": 3
    },
    {
-    "name": "Growatt",
+    "name": "Solis",
     "n": 2
    },
    {
-    "name": "Solis",
-    "n": 2
+    "name": "Fronius",
+    "n": 1
+   },
+   {
+    "name": "Growatt",
+    "n": 1
    },
    {
     "name": "IAMMETER",
@@ -245,6 +257,10 @@
    },
    {
     "name": "Remne",
+    "n": 1
+   },
+   {
+    "name": "Sonnen",
     "n": 1
    },
    {
