@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.315 (2026-12-17)
+- **Lägsta varmvatten är nu ett golv (#980).** Komfortgränsen från verifieringen håller varmvattenplaneringen över vald lägsta temperatur även på dyra timmar; bortaläget stänger fortfarande varmvattnet.
+- **Laddboxloggen ljuger inte i skuggläge (#981) och Thermia-värden klampas till pumpens gränser (#978).** Drivrutiner 0.3.12: Easee säger ärligt när inget skickades, och värmekurvor m.m. skrivs med närmaste värde pumpen tar emot i stället för att avvisas.
+- **Pågående månad försvinner inte ur laddboxhistoriken (#988).** Nollställdes laddboxens summa mitt i månaden visas månaden som "Saknas i statistiken" i stället för att tyst saknas.
+
 ## 1.2.314 (2026-12-17)
 - **Husdata-pumpens registerkarta bekräftas före skarp styrning (#977).** Verifieringen visar vald karta och avlästa värden; fält modellen saknar läses inte som 0, och en overifierad modell stannar i skuggläge med förklaring.
 - **Laddboxens månadshistorik ur Home Assistant (#988).** Elbilssidan visar laddboxens kWh månad för månad, senaste månaden först (senaste 36 månaderna), ur Home Assistants långtidsstatistik. Ingen inloggning mot tillverkaren. Pågående månad och första månaden i statistiken märks som delmånad, en månad som saknas visas som saknad. Saknas statistiken står det att Home Assistants egen data räcker. Easee-kontot visas bara då, som komplement.
