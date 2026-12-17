@@ -1,1 +1,0 @@
-- **Trasigt ändringsloggsfragment lagat.** Ett fragment utan punktform stoppade versionspubliceringen; nu valideras alla fragment i testerna.

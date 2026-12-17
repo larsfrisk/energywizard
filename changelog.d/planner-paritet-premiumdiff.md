@@ -1,1 +1,0 @@
-- Planerarbryggan: remote-texten om bilen använder nu samma mätning som lokala vägen (effekt eller ampere), och premiumdiff-klassningen döljer bara väntad premiumdiff — verkliga skillnader loggas igen.

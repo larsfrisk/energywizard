@@ -1,1 +1,0 @@
-- **Husdata visar vald karta och avlästa värden innan skarp styrning (#977).** Verifieringens värmepumpsrad visar styrenhet, firmware och om kartan är Diplomat Optimum G3 eller en förskjuten lista, plus framledning, ute, inne, varmvatten och värmebör så som H66-sidan själv visar dem. Går kartan inte att välja visas inga värden. Går sidan inte att läsa sägs det.

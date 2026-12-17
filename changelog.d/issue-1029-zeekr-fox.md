@@ -1,1 +1,0 @@
-- **Zeekr 7X och Fox A-series laddbox hittas i skanningen (#1029).** Bilen känns igen även när märket bara står i entitetsnamnet (7X Long Range föreslås som 95 kWh), och Fox-laddboxen via OCPP/Modbus skiljs från Fox-växelriktaren som Foxcloud ger. Australien-notisen säger ärligt att Amber är NEM och Perth/WA är Synergy med tidszon Australia/Perth.

@@ -1,1 +1,0 @@
-- Zaptec-laddboxar hittas nu med strömgräns (max laddström) och effektsensor (total laddeffekt) i skanningen, även med svenska entitetsnamn. Systemtestet säger rakt ut om ingen strömgräns-entitet är vald i stället för att bara misslyckas (EW-Z9HDB).
