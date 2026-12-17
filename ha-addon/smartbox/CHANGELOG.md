@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.325 (2026-12-17)
+- Sök i mitt hem känner nu igen Huawei LUNA2000, Zaptec och Polestar (profiler saknades, korten visade "Okänd enhet"), och värmepumpen går att ta bort helt med ett uttryckligt val under Utrustning.
+
 ## 1.2.324 (2026-12-17)
 - **Sök i mitt hem provkör nu FTW-drivrutinerna själv.** Sökningen letar på ditt lokala nätverk, provkör de 98 buntade drivrutinerna läsande mot enheter som svarar och föreslår den som rapporterade rimliga värden — med IP, port och vad som ska slås på i enheten. Du behöver inte längre välja drivrutin och fylla i IP själv. Styrning är alltid av i förslaget; börja i skuggläge.
 

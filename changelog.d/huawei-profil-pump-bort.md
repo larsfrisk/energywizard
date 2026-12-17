@@ -1,1 +1,0 @@
-- Sök i mitt hem känner nu igen Huawei LUNA2000, Zaptec och Polestar (profiler saknades, korten visade "Okänd enhet"), och värmepumpen går att ta bort helt med ett uttryckligt val under Utrustning.
