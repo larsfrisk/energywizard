@@ -56,6 +56,22 @@ HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|ivt|ctc|bosch|daikin|mitsub
 SPA = re.compile(r"balboa|gecko|spa\b|spabad|jacuzzi|hot ?tub|bubbelpool|lay-?z|intex|softub|arctic spa|bwa", re.I)
 CFOS_POWERBRAIN = re.compile(r"c[ _-]?fos|power[ _-]?brain", re.I)
 CHARGER_MAKERS = re.compile(r"easee|zaptec|wallbox|charge ?amps|garo|ctek|go-?e|webasto|ensto|defa", re.I)
+# #1029: bilmärket kan stå bara i entitets-id/namn (Zeekr-integrationen ger t.ex.
+# sensor.zeekr_<vin>_battery_level med tom tillverkare/modell i HA:s register).
+# Bara entydiga EV-märken som helt ord, aldrig "mini"/"smart"/"vw" (för lätta att träffa fel).
+CAR_ENTITY_BRAND = re.compile(
+    r"(?<![a-z])(zeekr|xpeng|nio|byd|tesla|polestar|kia|hyundai|nissan|volvo|[sš]koda|audi|bmw|"
+    r"mercedes|renault|peugeot|toyota|lexus|ford|porsche|cupra|honda|mazda|subaru)(?![a-z])", re.I)
+# #1029: Fox/FoxESS gör både växelriktare/batteri OCH A-series laddbox. "Fox" ensamt får
+# aldrig klassa växelriktaren som laddbox: laddbox kräver A-modell eller laddboxord i
+# enhet/entiteter, statusgivare och en styrbar switch/strömgräns, och ingen
+# växelriktar-signatur (Work Mode, Bat SoC, PV/feed-in) på samma enhet.
+# Foxcloud (macxq/foxess-ha) exponerar bara växelriktare/batteri; laddboxen når HA via
+# OCPP 1.6J (lbbrhzn/ocpp, redan stödd ovan) eller Modbus TCP-integration.
+FOX_MAKER = re.compile(r"fox ?ess|\bfox\b", re.I)
+FOX_CHARGER_MODEL = re.compile(r"\ba ?(7300|011|022)|a[- ]series|ev ?charger|charging station|wallbox", re.I)
+FOX_INVERTER_EVIDENCE = re.compile(
+    r"work mode|bat ?soc|battery soc|pv\d? ?power|feed.?in|grid consumption|inverter|force (charge|discharge) power", re.I)
 # lbbrhzn/ocpp (den vanliga HA-integrationen som kör en OCPP-server inuti Home
 # Assistant) namnger entiteterna efter laddarens egen "charge point ID", inte efter
 # ett märke - entitets-ID:t, inte enhetens tillverkartext, är den pålitliga signalen.
@@ -949,12 +965,21 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         tracker = next((x for x in ents if x["e"].startswith("device_tracker.")), None)
         stationary = tracker is None and any(_has(f"{x.get('n') or ''} {x.get('dn') or ''} {x.get('mo') or ''}", STATIONARY_BATTERY)
                                              for x in ents)
+        # #1029: märket kan finnas bara i entitets-id/namn (Zeekr: sensor.zeekr_<vin>_battery_level,
+        # tom tillverkare/modell). Kräv då också bilbevis (räckvidd/plugged/laddning) så en
+        # batteriprocent på en namngiven pryl inte blir en bil.
+        entity_blob = " ".join(f"{x['e'].replace('_', ' ')} {x.get('n') or ''}" for x in ents)
+        entity_brand = _has(entity_blob, CAR_ENTITY_BRAND)
         car_brand = _has(maker, CAR_MAKER_START) or _has(model, CAR_MODEL_START)
-        car_sensors = any(_has(x.get("n"), CAR_EVIDENCE) for x in ents)
-        is_car = not stationary and (car_brand or (tracker is not None and car_sensors))
+        car_sensors = any(_has(x.get("n"), CAR_EVIDENCE) or _has(x["e"].replace("_", " "), CAR_EVIDENCE)
+                          for x in ents)
+        is_car = not stationary and (car_brand or (entity_brand and car_sensors)
+                                     or (tracker is not None and car_sensors))
         if not is_car:
             continue
-        plugged = next((x for x in ents if x["e"].startswith("binary_sensor.") and (x.get("dc") == "plug" or _has(x.get("n"), re.compile(r"plugged|ansluten", re.I)))), None)
+        plugged = next((x for x in ents if x["e"].startswith("binary_sensor.") and (x.get("dc") == "plug"
+                        or _has(x.get("n"), re.compile(r"plugged|ansluten", re.I))
+                        or re.search(r"plugged|charge.?port", x["e"], re.I))), None)
         climate = next((x for x in ents if x["e"].startswith("climate.")), None)
         driver = "nissan" if _has(maker, re.compile("nissan", re.I)) else "tesla" if _has(maker, re.compile("tesla", re.I)) else "generic_ev"
         car_device_ids.add(device_id)
@@ -963,8 +988,16 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         # förslag (Kia Optima SW PHEV = 11,26 kWh, samma siffra som ?-hjälpen);
         # okänd modell lämnas tom så användaren fyller i själv.
         cands = _car_soc_candidates(ents, live_only=True)
-        blob = f"{maker} {model} {dname}"
+        blob = f"{maker} {model} {dname} {entity_blob}"
         kwh_suggestion = 11.26 if re.search(r"optima", blob, re.I) and re.search(r"phev|plug.?in", blob, re.I) else None
+        # #1029 Zeekr 7X: Long Range/Privilege/Performance/AWD = 100 kWh nominellt (~95 användbart),
+        # Core = 75 kWh (~71 användbart). Bara "7X" utan utförande ger inget förslag - användaren
+        # bekräftar alltid siffran, den skrivs aldrig tyst.
+        if re.search(r"zeekr", blob, re.I) and re.search(r"\b7 ?x\b", blob, re.I):
+            if re.search(r"long range|\blr\b|privilege|performance|\bawd\b", blob, re.I):
+                kwh_suggestion = 95.0
+            elif re.search(r"\bcore\b", blob, re.I):
+                kwh_suggestion = 71.0
         cars.append({
             "device_name": ents[0].get("dn") or maker, "maker": maker or None,
             "model": model or None, "battery_kwh_suggestion": kwh_suggestion,
@@ -1263,7 +1296,15 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         sungrow_entities = _sungrow_wallbox_entities(ents) if not is_ocpp and _has(_candidate(head), SUNGROW) else None
         if not is_ocpp and _has(_candidate(head), SUNGROW) and not sungrow_entities:
             continue  # växelriktare, eller laddbox utan hela kontraktet: "Wallbox" i namnet räcker inte för en gissning
-        if not (_has(_candidate(head), CHARGER_MAKERS) or is_ocpp or is_cfos or sungrow_entities):
+        # #1029 Fox A-series: se FOX_CHARGER_MODEL ovan. Växelriktaren (Foxcloud/Modbus)
+        # har Work Mode/Bat SoC/PV på samma enhet och ska aldrig bli laddbox.
+        fox_blob = " ".join(f"{_candidate(e)} {e['e'].replace('_', ' ')}" for e in ents)
+        is_fox_charger = bool(_has(_candidate(head), FOX_MAKER) or _has(fox_blob, re.compile(r"fox ?ess", re.I))) \
+            and _has(fox_blob, FOX_CHARGER_MODEL) and not _has(fox_blob, FOX_INVERTER_EVIDENCE) \
+            and any(e["e"].startswith("sensor.") and _has(e.get("n"), re.compile("status", re.I)) for e in ents) \
+            and any(e["e"].startswith(("switch.", "number.")) for e in ents)
+        if not (_has(_candidate(head), CHARGER_MAKERS) or is_ocpp or is_cfos or sungrow_entities
+                or is_fox_charger):
             continue
         preset_entities = (_cfos_charger_entities(ents) if is_cfos else None) or sungrow_entities
         if is_cfos and not preset_entities:
@@ -1293,11 +1334,20 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             continue
         if driver == "easee":
             charger.update(_easee_mapping(ents, status_e))
+        if is_fox_charger or (is_ocpp and _has(fox_blob, FOX_MAKER)):
+            charger["note"] = ("Fox A-series: Foxcloud ger bara växelriktare/batteri i Home Assistant - "
+                               "laddboxen styrs via OCPP 1.6J eller Modbus TCP. Kör OCPP 1.6J, inte 2.0.1 "
+                               "(firmwarefel i strömgränsen), och börja i skuggläge: profilen är inte "
+                               "verifierad på riktig hårdvara än (#1029).")
         if driver is None:
             # Känt märke saknas, men finns en switch-entitet kan grundläggande på/av-
             # styrning ändå fungera via GenericChargerDriver - föreslå det istället för
             # en ren återvändsgränd. Strömgräns (number) är valfri, inte ett krav.
-            switch_e = next((e for e in ents if e["e"].startswith("switch.")), None)
+            # Föredra laddningsswitch framför t.ex. RFID-/schemaswitchar på samma enhet (#1029).
+            switches = [e for e in ents if e["e"].startswith("switch.")]
+            switch_e = next((e for e in switches if re.search(
+                r"charge_control|charging|charge|enable|start", f"{e['e']} {e.get('n') or ''}", re.I)),
+                switches[0] if switches else None)
             if switch_e:
                 suggested = {"switch": switch_e["e"]}
                 if status_e:
@@ -1315,9 +1365,20 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                     if st:
                         suggested["status"] = st["e"]
                 else:
-                    number_e = next((e for e in ents if e["e"].startswith("number.")
-                                      and _has(e.get("n"), re.compile("current|ström|limit|gräns", re.I))
-                                      and not OCPP_STATION_MAX.search(e["e"])), None)
+                    # Fox Modbus: "Max Charging Current" ÄR den skrivbara gränsen (register
+                    # 0x3001), till skillnad från OCPP:s maximum_current ovan.
+                    number_e = next((e for e in ents if is_fox_charger and e["e"].startswith("number.")
+                                      and _has(f"{e['e']} {e.get('n') or ''}",
+                                               re.compile(r"max(imum)?[ _]?(charging[ _]?)?current|"
+                                                          r"charging[ _]?current[ _]?limit|current[ _]?limit", re.I))), None) \
+                        or next((e for e in ents if e["e"].startswith("number.")
+                                 and _has(e.get("n"), re.compile("current|ström|limit|gräns", re.I))
+                                 and not OCPP_STATION_MAX.search(e["e"])), None)
+                    power_e = next((e for e in ents if e["e"].startswith("sensor.") and e.get("dc") == "power"
+                                    and _has(f"{e['e']} {e.get('n') or ''}",
+                                             re.compile(r"charging|charge|active power", re.I))), None)
+                    if power_e:
+                        suggested["power"] = power_e["e"]
                 if number_e:
                     suggested["current_limit"] = number_e["e"]
                 charger["generic_suggestion"] = {"driver": "generic", "entities": suggested}
