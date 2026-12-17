@@ -21,6 +21,7 @@ import homeassistant
 from drivers.battery import BatteryDriver, NullBatteryDriver
 from drivers.battery_generic import GenericBatteryDriver
 from drivers.battery_ferroamp import FerroampBatteryDriver
+from drivers.battery_huawei import HuaweiBatteryDriver
 from drivers.car import NullCarDriver
 from drivers.car_generic import GenericEvCarDriver, NissanCarDriver, TeslaCarDriver
 from drivers.charger import NullChargerDriver
@@ -77,7 +78,8 @@ SOLAR_DRIVER_REGISTRY = {"solaredge": SolarEdgeSolarDriver, "generic_number": Ge
                          "huawei_solar": HuaweiSolarServiceDriver, "modbus_register": ModbusRegisterSolarDriver,
                          "ferroamp_modbus": FerroampSolarDriver}
 SPA_DRIVER_REGISTRY = {"gecko": GeckoSpaDriver, "balboa": BalboaSpaDriver, "switch": SwitchSpaDriver, "shelly": SwitchSpaDriver}
-BATTERY_DRIVER_REGISTRY = {"generic": GenericBatteryDriver, "ferroamp_modbus": FerroampBatteryDriver}
+BATTERY_DRIVER_REGISTRY = {"generic": GenericBatteryDriver, "ferroamp_modbus": FerroampBatteryDriver,
+                           "huawei": HuaweiBatteryDriver}
 
 # Easees två fysiska boxar har var sin läsfunktion i homeassistant.py (ingen generisk
 # "läs valfri Easee-box"-funktion finns) - charger-configen pekar ut vilken via
@@ -702,11 +704,18 @@ def build_battery_driver(cfg: dict) -> BatteryDriver:
         return FtwBatteryDriver(bat.get("ftw") or {}, capacity_kwh=bat.get("capacity_kwh"),
                                 control=str(bat.get("control", "samarbete")).strip().lower(),
                                 control_unverified=bool(bat.get("control_unverified")), max_power_w=bat.get("max_power_w", 5000))
+    # Befintliga Huawei-configar (generiska förinställningen, preset huawei_solar eller
+    # huawei_solar-tjänster i modes) får riktiga drivrutinen med håll - ingen omskanning krävs.
+    if bat.get("driver") in (None, "generic") and (
+            bat.get("preset") == "huawei_solar"
+            or any(isinstance(v, dict) and str(v.get("service", "")).startswith("huawei_solar.")
+                   for v in (bat.get("modes") or {}).values())):
+        bat = {**bat, "driver": "huawei"}
     driver_cls = BATTERY_DRIVER_REGISTRY.get(bat.get("driver"), NullBatteryDriver)
-    if driver_cls is GenericBatteryDriver:
-        return GenericBatteryDriver(capacity_kwh=bat.get("capacity_kwh"), entities=(bat.get("entities") or {}),
-                                    modes=(bat.get("modes") or {}), power_invert=bat.get("power_invert"),
-                                    keepalive_s=bat.get("keepalive_s"), max_power_w=bat.get("max_power_w"))
+    if driver_cls in (GenericBatteryDriver, HuaweiBatteryDriver):
+        return driver_cls(capacity_kwh=bat.get("capacity_kwh"), entities=(bat.get("entities") or {}),
+                          modes=(bat.get("modes") or {}), power_invert=bat.get("power_invert"),
+                          keepalive_s=bat.get("keepalive_s"), max_power_w=bat.get("max_power_w"))
     if driver_cls is FerroampBatteryDriver:
         import battery_limits, ew_settings
         limits = battery_limits.resolve(battery_settings(cfg), ew_settings.load())
