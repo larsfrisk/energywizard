@@ -1,5 +1,6 @@
 import os
 import math
+import time
 import requests
 import urllib3
 # Tysta varning om självsignerat HA-cert (verify=False) – samma mönster som homeassistant.py.
@@ -69,6 +70,108 @@ def refresh_location():
         print("⚠️ Hemmets position okänd (ingen zone.home i Home Assistant, ingen HOME_LATITUDE/HOME_LONGITUDE) - "
               "väderprognos och GPS-hemkomst använder ett reservläge som kan vara långt från huset.")
     return LATITUDE, LONGITUDE
+
+
+# Ortnamn till koordinaterna (#989, Emil 2026-12-17: gränssnittet ska skriva ut
+# orten koordinaterna innebär, inte bara siffror). Uppslaget sker bara när
+# orten ska visas (verifieringskortet), aldrig periodiskt: koordinaterna
+# avrundas till de två decimaler som redan visas i gränssnittet innan de
+# skickas, svaret cachas i inställningarna (30 dygn, misslyckande 1 timme)
+# och appen identifierar sig mot tjänsten. EW_GEOCODING_URL kan peka på en
+# egen Nominatim-instans i stället för OpenStreetMaps publika.
+_PLACE_CACHE: dict = {}
+_PLACE_TTL_S = 30 * 24 * 3600
+_PLACE_FAIL_TTL_S = 3600
+
+
+def _place_from_address(address) -> str | None:
+    if not isinstance(address, dict):
+        return None
+    name = next((str(address[k]).strip() for k in
+                 ("city", "town", "village", "hamlet", "suburb", "neighbourhood",
+                  "municipality", "county", "state")
+                 if str(address.get(k) or "").strip()), None)
+    if not name:
+        return None
+    municipality = str(address.get("municipality") or "").strip()
+    if municipality and municipality.lower() not in (name.lower(), f"{name.lower()}s kommun",
+                                                     f"{name.lower()} kommun"):
+        return f"{name}, {municipality}"
+    return name
+
+
+def _place_cache_fresh(entry, now: float) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    try:
+        age = now - float(entry.get("ts"))
+    except (TypeError, ValueError):
+        return False
+    return 0 <= age < (_PLACE_TTL_S if entry.get("name") else _PLACE_FAIL_TTL_S)
+
+
+def place_name(lat, lon, lang=None) -> str | None:
+    """Ortnamnet koordinaterna innebär, eller None om det inte går att slå upp.
+
+    Visningstext bara — anroparen ska aldrig gissa en ort när detta ger None.
+    """
+    pos = _valid(lat, lon)
+    if not pos:
+        return None
+    if not lang:
+        try:
+            import i18n_py
+            lang = i18n_py.language()
+        except Exception:
+            lang = "sv"
+    lang = str(lang or "sv").split("-")[0].lower()
+    if not lang.isalpha() or len(lang) > 3:
+        lang = "sv"
+    lat_r, lon_r = round(pos[0], 2), round(pos[1], 2)
+    key = f"{lat_r:.2f},{lon_r:.2f},{lang}"
+    now = time.time()
+    entry = _PLACE_CACHE.get(key)
+    if _place_cache_fresh(entry, now):
+        return entry.get("name") or None
+    stored = {}
+    try:
+        import ew_settings
+        stored = ew_settings.get("place_name_cache") or {}
+        if not isinstance(stored, dict):
+            stored = {}
+        entry = stored.get(key)
+        if _place_cache_fresh(entry, now):
+            _PLACE_CACHE[key] = entry
+            return entry.get("name") or None
+    except Exception:
+        stored = {}
+    name = None
+    try:
+        response = requests.get(
+            os.environ.get("EW_GEOCODING_URL") or "https://nominatim.openstreetmap.org/reverse",
+            params={"lat": f"{lat_r:.2f}", "lon": f"{lon_r:.2f}", "format": "jsonv2",
+                    "addressdetails": 1, "zoom": 12, "accept-language": lang},
+            headers={"User-Agent": f"EnergyWizard/{os.environ.get('APP_VERSION') or 'dev'} "
+                                   "(+https://github.com/murre87/energywizard)"},
+            timeout=3)
+        if response.status_code == 200:
+            name = _place_from_address((response.json() or {}).get("address"))
+    except Exception:
+        name = None
+    entry = {"name": name, "ts": now}
+    _PLACE_CACHE[key] = entry
+    try:
+        import ew_settings
+        stored[key] = entry
+        # Bara de senaste svaren sparas; huset har en position, listan ska
+        # inte växa av gamla koordinater/språk.
+        recent = dict(sorted(stored.items(),
+                             key=lambda kv: float((kv[1] or {}).get("ts") or 0)
+                             if isinstance(kv[1], dict) else 0)[-20:])
+        ew_settings.update(place_name_cache=recent)
+    except Exception:
+        pass
+    return name
 
 # SMHI rapporterar åska som en sannolikhet i procent (parametern "tstm").
 # Över denna gräns betraktar vi det som åska.
