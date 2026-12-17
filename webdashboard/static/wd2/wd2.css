@@ -95,6 +95,10 @@ html.w2m #w2-skeleton { padding:12px 10px 44px; }
 .w2-chip.on { border-color:var(--primary); color:var(--txt); background:var(--soft); }
 html.w2m .w2-chips { display:flex; }
 #flowslot .flow-graphic { display:none; }
+/* Motiveringsraderna i "Just nu" upprepar beslutstexten som redan står i statuskortets
+   "Visa motorns motivering" – samma kort två gånger på telefon (Emil 2026-12-17, video).
+   Varningar i samma kort (t.ex. batteritecken) behålls. */
+#flowslot .flow-notes > div[style*="display:grid"] { display:none; }
 #flowslot:has(.flow-notes:empty) { display:none; }
 .w2-dev { display:grid; gap:0; }
 .w2-dev .row { display:grid; grid-template-columns:1fr auto; gap:4px 10px; padding:11px 0; border-top:1px solid var(--line); align-items:center; }

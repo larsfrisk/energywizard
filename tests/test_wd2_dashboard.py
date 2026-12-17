@@ -69,3 +69,15 @@ def test_oversikt_skelett_doljer_klassiska_beslutstexten_tills_wd2_ar_redo():
     assert "#main.w2-loading { visibility:hidden; }" in css
     assert "#w2-skeleton { grid-area:main;" in css
     assert "prefers-reduced-motion" in css and "w2skel" in css
+
+
+def test_oversikt_beslutstexten_dubbleras_inte_i_just_nu():
+    """2026-12-17 video: stora beslutstexten flashade och kortet dubblerades –
+    samma motivering stod i beslutskortet och i "Just nu"-kortets rader."""
+    js = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
+    css = (ROOT / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
+    app = (ROOT / "webdashboard/static/app.js").read_text(encoding="utf-8")
+    assert 'whyRows ? `<div style="display:grid' in app
+    assert '#flowslot .flow-notes > div[style*="display:grid"] { display:none; }' in css
+    # Dubbelkörning av enhance bygger inte ett andra huvud
+    assert 'dh.isConnected' in js and '$("w2top")' in js

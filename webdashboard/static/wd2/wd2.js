@@ -202,10 +202,12 @@
   async function enhanceOversikt() {
     const main = $("main");
     const dh = main.querySelector(".dhead");
-    if (!dh || currentPage !== "oversikt") return;
+    if (!dh || currentPage !== "oversikt" || $("w2top")) return;
     await loadHousePref();
     const [d, sav, jour, cons, flow] = await Promise.all([ok(api("api/overview")), ok(api("api/savings")), ok(api("api/control-journal?back=0")), ok(api("api/consumption")), ok(api("api/flow"))]);
-    if (!d || !d.ok || currentPage !== "oversikt") return;
+    // Dubbelkörning (t.ex. hash + klick samtidigt): första körningen har redan bytt ut kortet,
+    // andra ska inte bygga ett andra huvud eller flytta slotar ur dokumentet.
+    if (!d || !d.ok || currentPage !== "oversikt" || !dh.isConnected || $("w2top")) return;
     updateHeaderTemps(d);
     const unit = typeof moneyUnit === "function" ? moneyUnit() : "kr";
     const mode = d.mode === "CHEAP" ? ["cheap", "Billig el nu – huset laddar värme och elbil"] : d.mode === "EXPENSIVE" ? ["exp", "Dyr el nu – huset drar ner och använder lagrad värme"] : ["", "Normal drift"];
