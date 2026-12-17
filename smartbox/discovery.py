@@ -899,6 +899,45 @@ def _cfos_charger_entities(ents):
     return out
 
 
+ZAPTEC = re.compile(r"zaptec", re.I)
+
+
+def _zaptec_charger_entities(ents):
+    """Zaptec Go/Go 2/Pro via custom-components/zaptec (molnintegrationen i HA).
+
+    Kontraktet på laddbox-enheten: driftläge (sensor), laddningsswitch, max
+    laddström (number, A - Zaptecs maxChargeCurrent, den externa överstyrningen)
+    och total laddeffekt (sensor, W). Namnen följer HA:s språk, så matcha både
+    engelska entity-id-suffix och svenska namn (laddeffekt/laddström/driftläge).
+    Installationens available_current ligger på en annan enhet och är
+    installationens tak, inte laddboxens gräns - den väljs aldrig här.
+    Kräver status + switch; gräns/effekt tas med när de finns (de kan vara
+    avstängda i HA, då ska förslaget ändå visa vad som saknas i verifieringen).
+    """
+    def pick(domain, suffixes, units=None):
+        for suffix in suffixes:
+            rx = re.compile(r"(?:^|_)" + re.escape(suffix) + r"$", re.I)
+            hit = next((e for e in ents if e["e"].startswith(domain + ".")
+                        and (units is None or e.get("u") in units)
+                        and any(rx.search(re.sub(r"[ -]+", "_", value))
+                                for value in (e["e"].split(".", 1)[1], e.get("n") or ""))), None)
+            if hit:
+                return hit
+        return None
+    status = pick("sensor", ["charger_operation_mode", "operation_mode", "driftläge", "status"])
+    switch = pick("switch", ["charging", "laddning"])
+    if not (status and switch):
+        return None
+    out = {"status": status["e"], "switch": switch["e"]}
+    limit = pick("number", ["charger_max_current", "max_charge_current", "max_laddström"], {"A"})
+    power = pick("sensor", ["total_charge_power", "total_laddeffekt", "charge_power", "laddeffekt"], {"W", "kW"})
+    if limit:
+        out["current_limit"] = limit["e"]
+    if power:
+        out["power"] = power["e"]
+    return out
+
+
 # HA kan läsa de här märkena men inte styra batteriet. Guiden namnger FTW-drivrutinen
 # och väljer den inte själv: användaren fyller i IP, och styrning förblir av.
 _FTW_WHEN_HA_CANNOT_CONTROL = (
@@ -1347,7 +1386,8 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         if not (_has(_candidate(head), CHARGER_MAKERS) or is_ocpp or is_cfos or sungrow_entities
                 or is_fox_charger):
             continue
-        preset_entities = (_cfos_charger_entities(ents) if is_cfos else None) or sungrow_entities
+        zaptec_entities = _zaptec_charger_entities(ents) if not is_ocpp and _has(_candidate(head), ZAPTEC) else None
+        preset_entities = (_cfos_charger_entities(ents) if is_cfos else None) or sungrow_entities or zaptec_entities
         if is_cfos and not preset_entities:
             continue  # do not classify a cFos meter/hub or guess incomplete control mappings
         status_e = next((e for e in ents if e["e"].startswith("sensor.") and _has(e.get("n"), re.compile("status", re.I))), None)
@@ -1371,6 +1411,12 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             if sungrow_entities:
                 charger["note"] = ("Sungrow (ha-modbus-manager): provad mot mallen och evcc:s drivrutin, "
                                    "inte på riktig hårdvara - börja i skuggläge.")
+            if zaptec_entities:
+                missing = [label for key, label in (("current_limit", "max laddström"), ("power", "total laddeffekt"))
+                           if key not in zaptec_entities]
+                charger["note"] = ("Zaptec via HA-integrationen: strömgränsen är max laddström. "
+                                   + (f"Saknas i HA (aktivera entiteten där): {', '.join(missing)}. " if missing else "")
+                                   + "Börja i skuggläge.")
             chargers.append(charger)
             continue
         if driver == "easee":
@@ -1417,7 +1463,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                                  and not OCPP_STATION_MAX.search(e["e"])), None)
                     power_e = next((e for e in ents if e["e"].startswith("sensor.") and e.get("dc") == "power"
                                     and _has(f"{e['e']} {e.get('n') or ''}",
-                                             re.compile(r"charging|charge|active power", re.I))), None)
+                                             re.compile(r"charging|charge|active power|laddeffekt|laddningseffekt", re.I))), None)
                     if power_e:
                         suggested["power"] = power_e["e"]
                 if number_e:

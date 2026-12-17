@@ -662,3 +662,42 @@ def test_nibe_myuplink_kompressor_kopplas():
             {"e": "sensor.f750_kompressor_starter", "n": "F750 Kompressor starter", "dc": None, "u": None, "d": "dev", "m": "NIBE"},
             {"e": "sensor.f750_kompressorfrekvens", "n": "F750 Kompressorfrekvens, aktuell", "dc": "frequency", "u": "Hz", "d": "dev", "m": "NIBE"}]
     assert _nibe_bt_entities(ents)["compressor"] == "sensor.f750_kompressorfrekvens"
+
+
+def test_zaptec_go2_svenska_namn_far_grans_och_effekt():
+    """EW-Z9HDB: Zaptec Go 2 sparades med bara switch+status - ingen effektsensor
+    (0 kWh/0 kr) och 8 A-testet kunde inte skickas. Svenska entitetsnamn ska
+    matcha mallen: max laddström = gräns, total laddeffekt = effekt."""
+    zaptec = [
+        {"e": "sensor.prastgardsstigen_3_driftlage", "n": "Driftläge", "a": "Garage", "d": "dev_zaptec_go2",
+         "dn": "Prästgårdsstigen 3", "m": "Zaptec", "mo": "Go 2", "dc": None, "u": None, "st": "connected_requesting"},
+        {"e": "switch.prastgardsstigen_3_laddning", "n": "Laddning", "a": "Garage", "d": "dev_zaptec_go2",
+         "dn": "Prästgårdsstigen 3", "m": "Zaptec", "mo": "Go 2", "dc": None, "u": None, "st": "on"},
+        {"e": "number.prastgardsstigen_3_max_laddstrom", "n": "Max laddström", "a": "Garage", "d": "dev_zaptec_go2",
+         "dn": "Prästgårdsstigen 3", "m": "Zaptec", "mo": "Go 2", "dc": None, "u": "A", "st": "16"},
+        {"e": "sensor.prastgardsstigen_3_total_laddeffekt", "n": "Total laddeffekt", "a": "Garage", "d": "dev_zaptec_go2",
+         "dn": "Prästgårdsstigen 3", "m": "Zaptec", "mo": "Go 2", "dc": "power", "u": "W", "st": "0"},
+    ]
+    charger = discover_house(zaptec)["chargers"][0]
+    assert charger["generic_suggestion"] == {"driver": "generic", "entities": {
+        "status": "sensor.prastgardsstigen_3_driftlage",
+        "switch": "switch.prastgardsstigen_3_laddning",
+        "current_limit": "number.prastgardsstigen_3_max_laddstrom",
+        "power": "sensor.prastgardsstigen_3_total_laddeffekt",
+    }}
+
+
+def test_zaptec_engelska_namn_och_saknad_grans_namnges():
+    zaptec = [
+        {"e": "sensor.garage_charger_operation_mode", "n": "Charger operation mode", "a": "Garage", "d": "dev_zaptec_en",
+         "dn": "Garage", "m": "Zaptec", "mo": "Go 2", "dc": None, "u": None, "st": "connected_charging"},
+        {"e": "switch.garage_charging", "n": "Charging", "a": "Garage", "d": "dev_zaptec_en",
+         "dn": "Garage", "m": "Zaptec", "mo": "Go 2", "dc": None, "u": None, "st": "on"},
+        {"e": "sensor.garage_total_charge_power", "n": "Total charge power", "a": "Garage", "d": "dev_zaptec_en",
+         "dn": "Garage", "m": "Zaptec", "mo": "Go 2", "dc": "power", "u": "W", "st": "7200"},
+    ]
+    charger = discover_house(zaptec)["chargers"][0]
+    ents = charger["generic_suggestion"]["entities"]
+    assert ents["power"] == "sensor.garage_total_charge_power"
+    assert "current_limit" not in ents
+    assert "max laddström" in charger["note"]
