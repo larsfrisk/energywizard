@@ -131,6 +131,34 @@ def test_perth_tidszon_accepteras_inte_tvingad_sydney(monkeypatch):
     assert nordpool.price_timezone_name() == "Australia/Sydney"  # AU-standard, ändras av användaren
 
 
+def test_pavans_helhus_ger_sol_laddningskedjan():
+    """Sol-laddning automatiskt kräver hela kedjan: bil SOC/plugged, laddbox
+    switch+strömgräns, soleffekt och huvudmätare med nätets netto (överskott).
+    Laddboxens egen effekt får aldrig bli huvudmätaren (A022KP1 innehåller P1)."""
+    foxcloud = [
+        _e("sensor.foxess_pv_power", "FoxESS - PV Power", d="dev_foxinv", dn="60BH1",
+           m="FoxESS", mo="H3-10", dc="power", u="kW", st="6.5"),
+        _e("sensor.foxess_grid_consumption_power", "FoxESS - Grid Consumption Power",
+           d="dev_foxinv", dn="60BH1", m="FoxESS", mo="H3-10", dc="power", u="kW", st="-4.2"),
+        _e("sensor.foxess_bat_soc", "FoxESS - Bat SoC", d="dev_foxinv", dn="60BH1",
+           m="FoxESS", mo="H3-10", dc="battery", u="%", st="70"),
+        _e("sensor.foxess_battery_power", "FoxESS - Battery Power", d="dev_foxinv",
+           dn="60BH1", m="FoxESS", mo="H3-10", dc="power", u="kW", st="1.0"),
+        _e("select.foxess_work_mode", "FoxESS - Work Mode", d="dev_foxinv", dn="60BH1",
+           m="FoxESS", mo="H3-10", st="Self-Use"),
+    ]
+    with patch("discovery._check_configured_heat_pump", return_value=None):
+        r = discover_house(ZEEKR + FOX_CHARGER + foxcloud)
+    assert r["cars"][0]["soc_entity"].endswith("_battery_level")
+    assert r["chargers"][0]["generic_suggestion"]["entities"]["current_limit"].endswith(
+        "_max_charging_current")
+    assert r["solar"]["pv_power_entity"] == "sensor.foxess_pv_power"
+    assert r["battery"]["power_entity"] == "sensor.foxess_battery_power"
+    assert r["power_meter"]["entities"]["power_w"] == "sensor.foxess_grid_consumption_power"
+    assert all(g["power_entity"] != "sensor.foxess_ev_charger_charging_power"
+               for g in r["grid_meters"])
+
+
 def test_profiler_zeekr_och_fox_a_overifierade():
     zeekr = home_search.match_profile({"name": "Zeekr 7X", "maker": "Zeekr", "kind": "car"})
     assert zeekr["id"] == "zeekr_7x" and zeekr["verified_houses"] == 0

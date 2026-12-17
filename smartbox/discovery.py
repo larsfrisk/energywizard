@@ -51,7 +51,7 @@ FORECAST_SERVICES = re.compile(r"forecast\.?solar|solcast|open.?meteo|met\.no|we
 CAR_EVIDENCE = re.compile(r"range|räckvidd|odometer|mätarställning|plugged|plug\b|laddkabel|laddlucka|charge ?port|"
                           r"charge ?limit|charging ?(rate|power|current)|laddgräns|laddström|tire|däck|fuel|bränsle", re.I)
 SOLAR = re.compile(r"solar|solcell\w*|solpanel\w*|sol(el|ar)?\b|pv\b|photovolt|inverter|växelriktare|produktion|production|yield", re.I)
-INVERTER_MAKERS = re.compile(r"solaredge|huawei|fronius|sma\b|growatt|enphase|goodwe|solis|sungrow|deye|victron|ferroamp|solax|kostal|apsystems", re.I)
+INVERTER_MAKERS = re.compile(r"solaredge|huawei|fronius|sma\b|growatt|enphase|goodwe|solis|sungrow|deye|victron|ferroamp|solax|kostal|apsystems|fox ?ess", re.I)
 HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|ivt|ctc|bosch|daikin|mitsubishi|panasonic|vaillant|viessmann|heat ?pump|värmepump|bergvärme|luft.?vatten|ecoforest|qvantum|nordic", re.I)
 SPA = re.compile(r"balboa|gecko|spa\b|spabad|jacuzzi|hot ?tub|bubbelpool|lay-?z|intex|softub|arctic spa|bwa", re.I)
 CFOS_POWERBRAIN = re.compile(r"c[ _-]?fos|power[ _-]?brain", re.I)
@@ -91,7 +91,8 @@ BATTERY_MAKERS = re.compile(r"givenergy|powerwall|huawei luna|luna2000|pytes|fox
 # båda samtidigt - inte antingen-eller (Emils egen poäng, 2026-10-30). Förslaget blir en
 # power_meter:-sektion (homeassistant.configure_power_meter): en Tibber Pulse med spänning +
 # ström per fas om en sådan finns, annars första nätmätarens effektsensor (power_w).
-GRID = re.compile(r"tibber pulse|p1\b|han\b|power ?meter|elmätare|smart ?meter|nätimport|grid import|consumption", re.I)
+# P1/HAN som hela ord: "A022KP1" (Fox-laddbox, #1029) är ingen P1-mätare.
+GRID = re.compile(r"tibber pulse|(?<![a-z0-9])p1\b|(?<![a-z0-9])han\b|power ?meter|elmätare|smart ?meter|nätimport|grid import|consumption", re.I)
 
 # Märke -> drivrutinsnyckel, bara för märken som FAKTISKT har en registrerad
 # drivrutin idag. Ett hittat märke som inte finns här flaggas som "ingen
@@ -1101,7 +1102,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
     grid_meters = []
     # Delsensorer på samma mätare (t.ex. HomeWizard P1: "Power phase 1", "Battery group power", "Average demand")
     # är inte husets nettoeffekt - förut kunde den första av dem väljas.
-    not_total = re.compile(r"phase|fas\b|l[123]\b|battery|batteri|production|produktion|reactive|apparent|average|peak|demand|target", re.I)
+    not_total = re.compile(r"phase|fas\b|l[123]\b|battery|batteri|production|produktion|reactive|apparent|average|peak|demand|target|charging|charger|wallbox", re.I)
     # Emaldo (ha-emaldo): "Grid power" är nätet (+ = import, README), "Consumption" och "...load power" är husets last, inte nätet.
     emaldo_grid = re.compile(r"(^|\.)power_store_grid_power$", re.I)
     emaldo_load = re.compile(r"(^|\.)power_store_(consumption|additional_load_power|other_load_power)$", re.I)
@@ -1113,6 +1114,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             continue
         kind = "pulse" if _has(_candidate(e), re.compile("tibber", re.I)) else "smartmätare"
         grid_meters.append({"power_entity": e["e"], "maker": e.get("m"), "kind": kind})
+    # Huvudmätaren för solöverskott/säkring: Pulse först, sedan givare som uttryckligen
+    # heter grid/nät/net/import (Foxcloud: "Grid Consumption Power", #1029) före
+    # generiska consumption-givare som kan vara husets last.
+    grid_meters.sort(key=lambda g: (0 if g["kind"] == "pulse" else
+                                    1 if re.search(r"grid|nät|net|import", g["power_entity"], re.I) else 2))
     # ESPHome p1reader exposes total and per-phase active import/export sensors.
     # Match upstream names (also with a device prefix), keeping phases separate
     # from totals/reactive power and never joining different physical meters.
@@ -1410,7 +1416,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                       and (x.get("dc") == "battery" or _has(x.get("n"), re.compile(r"battery|batteri|state of charge|soc\b", re.I)))), None)
         power_e = next((x for x in ents if x["e"].startswith("sensor.") and x.get("dc") == "power"
                         and _has(x.get("n"), re.compile(r"battery|batteri", re.I))), None) \
-            or next((x for x in ents if x["e"].startswith("sensor.") and x.get("dc") == "power"), None)
+            or next((x for x in ents if x["e"].startswith("sensor.") and x.get("dc") == "power"
+                     # Aldrig PV/grid/last/laddbox som batteriets effekt (#1029: Foxcloud
+                     # PV Power blev batteri-effekt och hade förgiftat solbalansen).
+                     and not _has(f"{x['e']} {x.get('n') or ''}",
+                                  re.compile(r"\bpv\b|solar|grid|feed|load|consumption|charging|charger", re.I))), None)
         # Ett eget batteri-%-värde räcker INTE ensamt (bekräftat live: en vanlig
         # temperatur-/fuktgivare med eget myntcellsbatteri gav en falsk träff) - kräver
         # också en effektsensor, om inget känt husbatterimärke redan matchat.
