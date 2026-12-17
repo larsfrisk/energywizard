@@ -300,3 +300,22 @@ select.meterpick option { white-space:normal; overflow-wrap:anywhere; }
   .guide-resume { display:none; }
   .guide-nav .icobtn { flex:1 1 auto; justify-content:center; }
 }
+
+/* Sök i mitt hem A: kort med förslag först, platt Nordisk blå */
+.hs-sources { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:8px; margin-top:10px; }
+.hs-source { border:1px solid var(--line); border-radius:var(--r-sm); padding:10px 12px; background:var(--soft); }
+.hs-source .note { display:block; margin-top:2px; }
+.hs-device { border:1px solid var(--line); border-radius:var(--r); padding:14px; margin-top:12px; background:var(--card); }
+.hs-device-head { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.hs-why { margin:8px 0; font-weight:600; color:var(--deep); }
+.hs-path { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line);
+  border-radius:var(--r-sm); padding:10px 12px; margin-top:8px; cursor:pointer; min-height:48px; }
+.hs-path.hs-owner { border-color:var(--acc); background:var(--soft); }
+.hs-path-main { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.hs-badge { display:inline-block; border-radius:99px; padding:2px 9px; font-size:.75rem; font-weight:700;
+  background:var(--acc); color:#fff; }
+.hs-badge.hs-reserve { background:var(--soft); color:var(--deep); border:1px solid var(--line); }
+.hs-badge.hs-warn-badge { background:var(--amber); color:#fff; }
+.hs-warn { border:1px solid var(--amber); border-radius:var(--r-sm); padding:10px 12px; margin-top:10px; }
+.hs-confirm { margin-top:12px; }
+@media (max-width:640px) { .hs-device { padding:12px; } .hs-path { padding:10px; } }

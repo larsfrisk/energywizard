@@ -4882,6 +4882,19 @@ async function renderInstallningar() {
       <h2>🚗 <span>Dina bilar</span>${helpBtn("cars")}</h2>
       <div id="configuredCars" class="note" aria-live="polite">Laddar…</div>
     </div>
+    <div class="card" style="margin-bottom:16px" id="homesearchcard">
+      <div style="font-size:1.1rem;font-weight:700">🔎 <span>Sök i mitt hem</span>${helpBtn("discovery")}</div>
+      <div class="note" style="margin-top:4px"><span>En knapp söker i Home Assistant, MQTT, Modbus och lokala nätverket samtidigt. Samma enhet blir ett kort med förslag först. Bara ägaren får styra, övriga vägar är läsning och reserv.</span></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="homesearchconsent">
+        <span>Vi letar bara i ditt lokala nätverk, läser bara och ändrar inget.</span></label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+        <button class="icobtn" id="homesearchbtn">Sök i mitt hem</button>
+        <button class="icobtn" id="homesearchdemo">Prova demohuset</button>
+        <button class="icobtn" id="homesearchsupport">Supportpaket</button>
+        <button class="icobtn" id="homesearchrestore">Återställ ägarval</button>
+      </div>
+      <div id="homesearchresults" style="margin-top:12px"></div>
+    </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">⚙️ Entitetsväljare${helpBtn("discovery")}</div>
       <div class="note" style="margin-top:4px">Skannar ditt Home Assistant efter värmepump, bilar, solceller, batteri, spa och laddare. Kryssa i det som stämmer och tryck <b>Spara och starta</b>.</div>
@@ -4909,12 +4922,6 @@ async function renderInstallningar() {
       <div class="note" style="margin-top:4px" id="hainfo"></div>
       <button class="icobtn" id="habtn" style="margin-top:10px">Ändra anslutning</button>
     </div>
-    <div class="card" style="margin-bottom:16px">
-      <div style="font-size:1.1rem;font-weight:700">📡 Sök Modbus-värmepump på nätverket${helpBtn("heat_pump")}</div>
-      <div class="note" style="margin-top:4px">Om din värmepump inte syns i Home Assistant alls (pratar direkt Modbus) kan den här knappen leta upp den på ditt lokala nätverk istället. Kan ta upp till en minut - söker bara, ändrar inget.</div>
-      <button class="icobtn" id="scanmodbusbtn" style="margin-top:10px">Sök Modbus-värmepump på nätverket</button>
-    </div>
-    <div id="modbusScanResults"></div>
   `) + settingsGroupHtml("elpris", `
     <div class="card" style="margin-bottom:16px" id="pricecard" hidden>
       <div style="font-size:1.1rem;font-weight:700">💶 Elpris och avgifter${helpBtn("price")}</div>
@@ -5035,7 +5042,7 @@ async function renderInstallningar() {
       await runDiscovery(null, { d: last });
     }
   } catch (e) {}
-  document.getElementById("scanmodbusbtn").onclick = runModbusScan;
+  wireHomeSearch();
   mountLangSelect("setlang", true);
   mountBatteryPlanSettings();
   mountBatteryPowerTest();
@@ -5069,16 +5076,120 @@ async function renderInstallningar() {
   });
 }
 
-async function runModbusScan() {
-  const results = document.getElementById("modbusScanResults");
-  results.innerHTML = `<div class="placeholder">Söker på nätverket... (kan ta upp till en minut)</div>`;
-  let d;
-  try { d = await api("api/discover-modbus", { method: "POST" }); } catch (e) { results.innerHTML = `<div class="placeholder">${e.message}</div>`; return; }
-  if (!d.ok) { results.innerHTML = `<div class="placeholder">${d.error}</div>`; return; }
-  if (!d.found.length) { results.innerHTML = `<div class="note">Ingen Husdata-värmepump hittades på nätverket.</div>`; return; }
-  results.innerHTML = `<div class="card" style="margin-bottom:16px"><h2>📡 Hittat på nätverket</h2>` +
-    d.found.map(f => `<div class="note">Husdata-pump hittad på <b>${f.ip}</b> - lägg till <code>PUMP_IP=${f.ip}</code> i din .env och starta om smartbox.</div>`).join("") +
-    `</div>`;
+// Sök i mitt hem A (#1012-#1018): kort med förslag först, ett kort per enhet,
+// ägaren explicit, övriga vägar läsning/reserv. Nordisk blå, platt.
+let _homeSearch = null;
+function wireHomeSearch() {
+  const btn = document.getElementById("homesearchbtn");
+  if (!btn) return;
+  btn.onclick = async () => {
+    const box = document.getElementById("homesearchresults");
+    if (!document.getElementById("homesearchconsent").checked) {
+      box.innerHTML = `<div class="note">Kryssa i att vi får leta i ditt lokala nätverk först. Vi läser bara och ändrar inget.</div>`;
+      return;
+    }
+    box.innerHTML = `<div class="placeholder">Söker i Home Assistant, MQTT, Modbus och lokala nätverket...</div>`;
+    try {
+      _homeSearch = await postJSON("api/home-search", { consent: true });
+      renderHomeSearch(_homeSearch);
+    } catch (e) { box.innerHTML = `<div class="placeholder">${esc(e.message)}</div>`; }
+  };
+  document.getElementById("homesearchdemo").onclick = async () => {
+    const box = document.getElementById("homesearchresults");
+    try { _homeSearch = await api("api/home-search/demo"); renderHomeSearch(_homeSearch); }
+    catch (e) { box.innerHTML = `<div class="placeholder">${esc(e.message)}</div>`; }
+  };
+  document.getElementById("homesearchsupport").onclick = async () => {
+    const box = document.getElementById("homesearchresults");
+    try {
+      const r = await postJSON("api/home-search/support-package",
+        { search: _homeSearch || {}, checks: {}, errors: [] });
+      box.innerHTML = `<div class="note">Granska paketet innan du delar det. Det innehåller inga tokens, lösenord, koordinater eller IP-adresser.</div>
+        <textarea readonly rows="10" style="width:100%;margin-top:8px">${esc(JSON.stringify(r.package, null, 2))}</textarea>`;
+    } catch (e) { box.innerHTML = `<div class="placeholder">${esc(e.message)}</div>`; }
+  };
+  document.getElementById("homesearchrestore").onclick = async () => {
+    try { const r = await postJSON("api/home-search/restore", {}); toast(r.why || "Återställt"); }
+    catch (e) { toast(e.message); }
+  };
+}
+function homeSearchPathRow(device, path) {
+  const rec = device.recommendation || {};
+  const owner = rec.owner === path.source;
+  const live = path.live_value != null ? `${esc(path.live_value)} ${esc(path.unit || "")}` : "inget värde ännu";
+  const bits = [path.local && !path.cloud ? "lokalt" : "moln",
+    path.can_control ? "kan styra" : "bara läsa",
+    path.interval_s ? `var ${path.interval_s} s` : null,
+    ...(path.missing || [])].filter(Boolean).join(" · ");
+  return `<label class="hs-path${owner ? " hs-owner" : ""}">
+    <input type="radio" name="hs-${esc(device.id)}" value="${esc(path.source)}" ${owner ? "checked" : ""}>
+    <span class="hs-path-main"><b>${esc(path.source_name)}</b> ${owner ? `<span class="hs-badge">Ägare, får styra</span>` : `<span class="hs-badge hs-reserve">Läsning och reserv</span>`}
+    <span class="note">${esc(live)} · ${esc(bits)}</span></span></label>`;
+}
+function renderHomeSearch(d) {
+  const box = document.getElementById("homesearchresults");
+  if (!box) return;
+  const sources = d.sources || {};
+  const sourceRows = Object.entries(sources).map(([key, s]) =>
+    `<div class="hs-source"><b>${esc(key === "ha" ? "Home Assistant" : key === "lan" ? "Lokala nätverket" : key.toUpperCase())}</b>
+     <span class="note">${s.ok ? "klar" : "ej klar"} · ${esc(s.why || "")}</span></div>`).join("");
+  const known = d.known_facts || {};
+  const knownText = [known.place_name, known.country, known.price_area, known.time_zone]
+    .filter(Boolean).join(" · ");
+  const panel = (d.energy_panel || []).map(r =>
+    `<div class="note">✓ ${esc(r.entity)} <span>från Home Assistants energipanel</span></div>`).join("");
+  const pre = (d.precheck || []).filter(c => !c.ok).map(c =>
+    `<div class="hs-warn"><b>${esc(c.what)}</b><div class="note">${esc(c.cause)} ${esc(c.action)}</div></div>`).join("");
+  const cards = (d.devices || []).map(device => {
+    const rec = device.recommendation || {};
+    const profile = device.profile
+      ? `<span class="hs-badge">${esc(device.profile.maker)}-profil${device.profile.verified_houses ? `, verifierad på ${device.profile.verified_houses} hus` : ", overifierad, skuggläge först"}</span>`
+      : `<span class="hs-badge hs-reserve">Okänd enhet, vi guidar dig</span>`;
+    const guidance = device.guidance
+      ? `<div class="note">${esc(device.guidance.why)} Peka ut: ${esc((device.guidance.wanted || []).join(", "))}.</div>` : "";
+    return `<div class="hs-device">
+      <div class="hs-device-head"><b>${esc(device.name)}</b> ${profile}
+        ${device.uncertain ? `<span class="hs-badge hs-warn-badge">Troligen samma enhet, bekräfta</span>` : ""}</div>
+      <div class="note">${esc([device.maker, device.model, device.area].filter(Boolean).join(" · "))}</div>
+      <div class="hs-why">${esc(rec.why || "")}</div>
+      ${(device.paths || []).map(p => homeSearchPathRow(device, p)).join("")}
+      ${guidance}
+      <button class="icobtn hs-confirm" data-id="${esc(device.id)}" data-kind="${esc(device.kind)}"
+        data-name="${esc(device.name)}" data-sources="${esc((device.paths || []).map(p => p.source).join(","))}">Bekräfta ägare</button>
+    </div>`;
+  }).join("");
+  box.innerHTML = `
+    ${d.demo ? `<div class="note"><b>Demohus.</b> Exempeldata, inget i ditt riktiga hus rörs.</div>` : ""}
+    ${knownText ? `<div class="note">Det här vet vi redan från Home Assistant, så guiden frågar det inte: <b>${esc(knownText)}</b></div>` : ""}
+    ${sourceRows ? `<div class="hs-sources">${sourceRows}</div>` : ""}
+    ${d.docker_bridge ? `<div class="hs-warn"><b>${esc(d.docker_bridge.why)}</b><div class="note">${esc(d.docker_bridge.action)}</div></div>` : ""}
+    ${pre}
+    ${panel ? `<div style="margin-top:10px"><b>Redan valt i energipanelen</b>${panel}</div>` : ""}
+    ${cards || `<div class="note">Inga enheter hittades ännu. Det betyder inte att de saknas: kontrollera förkontrollen ovan och sök igen.</div>`}`;
+  box.querySelectorAll(".hs-confirm").forEach(btn => {
+    btn.onclick = async () => {
+      const picked = box.querySelector(`input[name="hs-${btn.dataset.id}"]:checked`);
+      if (!picked) return;
+      try {
+        const r = await postJSON("api/home-search/owner", {
+          device_id: btn.dataset.id, owner: picked.value,
+          sources: btn.dataset.sources.split(","),
+          kind: btn.dataset.kind, name: btn.dataset.name });
+        toast(r.why || "Sparat");
+        renderHomeSearch(_homeSearch);
+      } catch (e) { toast(e.message); }
+    };
+  });
+  box.querySelectorAll(".hs-path input").forEach(radio => {
+    radio.onchange = () => {
+      const device = (_homeSearch.devices || []).find(x => x.id === radio.name.slice(3));
+      if (device) {
+        device.recommendation.owner = radio.value;
+        device.recommendation.reserve = device.paths.map(p => p.source).filter(s => s !== radio.value);
+        renderHomeSearch(_homeSearch);
+      }
+    };
+  });
 }
 
 // #163/#168: skanningens resultat sparas på servern (api/discover/last) och visas igen när man kommer tillbaka.

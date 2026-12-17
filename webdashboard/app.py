@@ -4153,6 +4153,337 @@ async def api_discover_modbus():
         return {"ok": False, "error": "Kunde inte söka på nätverket"}
 
 
+def _home_search_owner(request: Request):
+    role, _ = AUTH.session(request)
+    return role == "owner"
+
+
+def _ha_ws_result(msg_type: str, payload: dict | None = None):
+    """Ett läsande websocket-anrop mot HA (energipanel m.m.), eller None."""
+    try:
+        import charger_history
+        import homeassistant
+        url = charger_history.ws_url(homeassistant._BASE)
+        token = homeassistant._HEADERS.get("Authorization", "").replace(
+            "Bearer ", "")
+        if not url or not token:
+            return None
+        ws = charger_history._connect(url)
+        try:
+            hello = json.loads(ws.recv())
+            if not isinstance(hello, dict) or \
+                    hello.get("type") != "auth_required":
+                return None
+            ws.send(json.dumps({"type": "auth", "access_token": token}))
+            if json.loads(ws.recv()).get("type") != "auth_ok":
+                return None
+            ws.send(json.dumps({"id": 1, "type": msg_type,
+                                **(payload or {})}))
+            return charger_history._recv_result(ws, 1)
+        finally:
+            ws.close()
+    except Exception:
+        return None
+
+
+def _run_home_search() -> dict:
+    """Sök i mitt hem A: HA + MQTT + Modbus + LAN parallellt i trådar.
+
+    Bara läsning överallt. Modbus probas bara med känd registersignatur
+    (Husdata), MQTT prenumererar kort på discovery-topics, LAN lyssnar
+    efter SSDP/mDNS. Hittat är inte styrt: ägaren väljs på kortet och
+    skuggläge gäller som förut.
+    """
+    import concurrent.futures
+
+    import home_search
+    import mqtt_bridge
+
+    def ha_leg():
+        try:
+            result = discovery.discover_house()
+            return home_search.ha_candidates(result), result
+        except Exception:
+            return [], {}
+
+    def mqtt_leg():
+        broker = mqtt_bridge.config()
+        if not broker:
+            # #1013: broker hittas via HA:s MQTT-integration om möjligt.
+            entries = _ha_ws_result("config_entries/get",
+                                    {"domain": "mqtt"})
+            if entries:
+                return {"ok": False, "devices": [],
+                        "why": "Home Assistant har en MQTT-integration. "
+                               "Fyll i samma broker under Home Assistant "
+                               "via MQTT, så söker vi där också."}
+        return home_search.probe_mqtt(broker)
+
+    def modbus_leg():
+        try:
+            return pump.scan_for_husdata()
+        except Exception:
+            return []
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        futures = {
+            "ha": pool.submit(ha_leg),
+            "mqtt": pool.submit(mqtt_leg),
+            "modbus": pool.submit(modbus_leg),
+            "ssdp": pool.submit(home_search.probe_ssdp),
+            "mdns": pool.submit(home_search.probe_mdns),
+            "energy": pool.submit(_ha_ws_result, "energy/get_prefs"),
+            "ha_config": pool.submit(_ha_ws_result, "get_config"),
+        }
+        done = {}
+        for name, future in futures.items():
+            try:
+                done[name] = future.result(timeout=90)
+            except Exception:
+                done[name] = None
+    ha_devices, _discovery = done.get("ha") or ([], {})
+    checks = {
+        "ha_reachable": bool(ha_devices) or done.get("ha_config") is not None,
+        "mqtt_broker": bool((done.get("mqtt") or {}).get("ok")),
+        "disk": _disk_free_ok(),
+    }
+    bridge = home_search.docker_bridge_hint(_local_addresses(), None)
+    if bridge:
+        checks["docker_bridge"] = False
+    result = home_search.search_home(
+        ha_devices=ha_devices,
+        mqtt_result=done.get("mqtt") or {},
+        modbus_found=done.get("modbus") or [],
+        lan_results=[done.get("ssdp") or {}, done.get("mdns") or {}],
+        energy_prefs=done.get("energy"),
+        checks=checks)
+    result["known_facts"] = home_search.known_house_facts(
+        done.get("ha_config"), _install_guide({}).get("known"))
+    if bridge:
+        result["docker_bridge"] = bridge
+    return result
+
+
+def _local_addresses() -> list:
+    import socket as _socket
+    try:
+        return [_socket.gethostbyname(_socket.gethostname())]
+    except Exception:
+        return []
+
+
+def _disk_free_ok() -> bool:
+    try:
+        import shutil
+        return shutil.disk_usage("/").free > 200 * 1024 * 1024
+    except Exception:
+        return True
+
+
+@app.post("/api/home-search")
+async def api_home_search(request: Request):
+    """En knapp: Sök i mitt hem. Kräver uttryckligt samtycke i kroppen,
+    eftersom Modbus/LAN-benet probear andra enheter på användarens nät."""
+    if not _home_search_owner(request):
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    body = await request.json()
+    if not isinstance(body, dict) or body.get("consent") is not True:
+        return JSONResponse(
+            {"ok": False,
+             "error": "Sökningen letar i ditt lokala nätverk och läser "
+                      "bara. Bekräfta för att starta."},
+            status_code=400)
+    result = await asyncio.to_thread(_run_home_search)
+    try:
+        import funnel
+        funnel.record_step("scan_done")
+    except Exception:
+        pass
+    return {"ok": True, **result}
+
+
+@app.get("/api/home-search/demo")
+async def api_home_search_demo(request: Request):
+    if not _home_search_owner(request):
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    import home_search
+    return {"ok": True, **home_search.demo_house()}
+
+
+@app.post("/api/home-search/owner")
+async def api_home_search_owner_choice(request: Request):
+    """Ägarvalet sparas med snapshot före ändringen (#1016). Bara ägaren
+    får styra; övriga vägar förblir läsning/reserv."""
+    if not _home_search_owner(request):
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    import ew_settings
+    import home_search
+    body = await request.json()
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "Ogiltigt"}, status_code=400)
+    device_id = str(body.get("device_id") or "")[:32]
+    owner = str(body.get("owner") or "")
+    sources = [s for s in (body.get("sources") or [])
+               if s in home_search.SOURCES]
+    if not device_id or owner not in sources:
+        return JSONResponse(
+            {"ok": False,
+             "error": "Den vägen hittades inte för enheten."},
+            status_code=400)
+    owners = ew_settings.get("home_search_owners") or {}
+    snapshot = home_search.config_snapshot(
+        {"home_search_owners": owners}, label="före ägarval")
+    owners = {**owners, device_id: {
+        "owner": owner,
+        "reserve": [s for s in sources if s != owner],
+        "kind": str(body.get("kind") or "")[:32],
+        "name": str(body.get("name") or "")[:80],
+        "at": int(time.time())}}
+    ew_settings.update(home_search_owners=owners,
+                       home_search_snapshot=snapshot)
+    return {"ok": True, "owners": owners,
+            "why": "Sparat. Bara ägaren får styra, övriga vägar är "
+                   "läsning och reserv. Skuggläge gäller som förut."}
+
+
+@app.post("/api/home-search/restore")
+async def api_home_search_restore(request: Request):
+    if not _home_search_owner(request):
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    import ew_settings
+    snapshot = ew_settings.get("home_search_snapshot") or {}
+    config = snapshot.get("config") or {}
+    if "home_search_owners" not in config:
+        return JSONResponse({"ok": False,
+                             "error": "Ingen snapshot att återställa."},
+                            status_code=404)
+    ew_settings.update(
+        home_search_owners=config.get("home_search_owners") or {})
+    return {"ok": True, "why": "Återställt till läget före ändringen."}
+
+
+@app.post("/api/home-search/support-package")
+async def api_home_search_support(request: Request):
+    if not _home_search_owner(request):
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    import ew_settings
+    import home_search
+    body = await request.json()
+    body = body if isinstance(body, dict) else {}
+    package = home_search.support_package(
+        os.environ.get("APP_VERSION") or "okänd",
+        body.get("checks") or {},
+        body.get("search") or {},
+        ew_settings.get("home_search_owners") or {},
+        body.get("errors") or [])
+    return {"ok": True, "package": package}
+
+
+@app.post("/api/home-search/history-proof")
+async def api_home_search_history(request: Request):
+    """24 h-repris för en vald givare före Spara (#1014)."""
+    if not _home_search_owner(request):
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    import home_search
+    body = await request.json()
+    entity = str((body or {}).get("entity") or "")
+    if not re.fullmatch(r"[a-z_]+\.[a-z0-9_]{1,128}", entity):
+        return JSONResponse({"error": "Ogiltig entitet"}, status_code=400)
+
+    def fetch():
+        import datetime as _dt
+        import homeassistant
+        start = (_dt.datetime.now(_dt.timezone.utc)
+                 - _dt.timedelta(hours=24)).isoformat()
+        try:
+            r = requests.get(
+                f"{homeassistant._BASE}/history/period/{start}",
+                headers=homeassistant._HEADERS,
+                params={"filter_entity_id": entity, "minimal_response": ""},
+                timeout=15, verify=homeassistant._VERIFY)
+            r.raise_for_status()
+            rows = (r.json() or [[]])[0]
+        except Exception:
+            return []
+        series = []
+        for row in rows:
+            try:
+                series.append(float(row.get("state")))
+            except (TypeError, ValueError, AttributeError):
+                continue
+        return series
+
+    series = await asyncio.to_thread(fetch)
+    # Glesa till högst 96 punkter för kurvan i guiden.
+    step = max(1, len(series) // 96)
+    proof = home_search.analyze_history(
+        series, (body or {}).get("unit"), (body or {}).get("role") or "grid")
+    return {"ok": True, "entity": entity, "series": series[::step],
+            "proof": proof}
+
+
+@app.post("/api/home-search/sum-helper")
+async def api_home_search_sum_helper(request: Request):
+    """Summa-hjälpare: förhandsvisning först, skapande bara på godkännande
+    och märkt som skapad av EnergyWizard (#1014)."""
+    if not _home_search_owner(request):
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    import home_search
+    body = await request.json()
+    body = body if isinstance(body, dict) else {}
+    plan = home_search.sum_helper_plan(body.get("entities") or [],
+                                       str(body.get("name") or
+                                           "Solel totalt")[:60])
+    if not plan["ok"] or body.get("approve") is not True:
+        return {"ok": plan["ok"], "plan": plan, "created": False}
+    created = await asyncio.to_thread(_create_sum_helper, plan)
+    return {"ok": bool(created.get("ok")), "plan": plan,
+            "created": bool(created.get("ok")), **created}
+
+
+def _create_sum_helper(plan: dict) -> dict:
+    """Template-hjälpare via HA:s config-flow. Misslyckas det sägs det
+    rakt ut och planen kan läggas in manuellt; inget halvt skapas tyst."""
+    try:
+        import homeassistant
+        r = requests.post(
+            f"{homeassistant._BASE}/config/config_entries/flow",
+            headers=homeassistant._HEADERS, json={"handler": "template"},
+            timeout=10, verify=homeassistant._VERIFY)
+        r.raise_for_status()
+        flow = r.json()
+        flow_id = flow["flow_id"]
+        # Första steget väljer hjälpartyp; andra steget tar template.
+        step = requests.post(
+            f"{homeassistant._BASE}/config/config_entries/flow/{flow_id}",
+            headers=homeassistant._HEADERS,
+            json={"next_step_id": "sensor"}, timeout=10,
+            verify=homeassistant._VERIFY)
+        step.raise_for_status()
+        done = requests.post(
+            f"{homeassistant._BASE}/config/config_entries/flow/{flow_id}",
+            headers=homeassistant._HEADERS,
+            json={"name": plan["name"], "state": plan["template"],
+                  "unit_of_measurement": plan["unit"],
+                  "device_class": "power", "state_class": "measurement"},
+            timeout=10, verify=homeassistant._VERIFY)
+        done.raise_for_status()
+        result = done.json()
+        if result.get("type") != "create_entry":
+            return {"ok": False,
+                    "error": "Home Assistant tog inte emot hjälparen. "
+                             "Lägg in förhandsvisningen manuellt under "
+                             "Hjälpare i Home Assistant."}
+        return {"ok": True, "entry_id": (result.get("result") or {}).get(
+            "entry_id"),
+            "why": "Summa-hjälparen är skapad och märkt i Home "
+                   "Assistant. Den kan tas bort därifrån."}
+    except Exception:
+        return {"ok": False,
+                "error": "Kunde inte skapa hjälparen i Home Assistant. "
+                         "Förhandsvisningen ovan kan läggas in manuellt."}
+
+
 def _yaml_str(v) -> str:
     return "null" if v is None else f'"{v}"'
 
