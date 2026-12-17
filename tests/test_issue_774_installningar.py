@@ -23,12 +23,13 @@ def _between(src, start, end):
 
 def test_installningar_har_fyra_grupper_och_status_ligger_pa_system():
     js = (ROOT / "webdashboard/static/app.js").read_text()
-    settings = _between(js, "async function renderInstallningar", "async function runModbusScan")
+    settings = _between(js, "async function renderInstallningar", "function wireHomeSearch")
     status = _between(js, "function houseStatusCardsHtml", "function mountHouseStatus")
     system = _between(js, "async function renderSystem", "async function renderInstalls")
     order = [
-        'settingsGroupHtml("utrustning"', "Dina bilar", "discoverResults", "signcard",
-        "sensorcard", "hacard", "scanmodbusbtn", "modbusScanResults",
+        'settingsGroupHtml("utrustning"', "Dina bilar", "homesearchbtn",
+        "homesearchresults", "discoverResults", "signcard",
+        "sensorcard", "hacard",
         'settingsGroupHtml("elpris"', "pricecard", "batplancard", "batpowercard",
         'settingsGroupHtml("styrning"', "shadowcard", "mqttcard",
         'settingsGroupHtml("appen"', "phonecard", "notifycard",

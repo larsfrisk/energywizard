@@ -1,0 +1,1127 @@
+"""Sök i mitt hem A (#1012 #1013 #1014 #1016 #1018).
+
+Emil valde variant A (artefakt energywizard-sok-i-mitt-hem-forslag): en knapp
+söker parallellt i Home Assistant, MQTT, Modbus och lokala nätverket, samma
+fysiska enhet blir ETT kort med förslag först, och ägaren (vägen som får
+styra) är explicit — andra vägen är bara läsning/reserv, aldrig
+dubbelstyrning.
+
+Modulen är mest ren logik (dedupe, rekommendation, profiler, energipanel,
+historikbevis, förkontroll, supportpaket) så den går att testa syntetiskt.
+Proberna längst ner är läsande, taktbegränsade och körs bara efter
+användarens samtycke i webben; de skriver aldrig något hos enheterna.
+"""
+from __future__ import annotations
+
+import hashlib
+import ipaddress
+import json
+import re
+import socket
+import statistics
+import struct
+import time
+
+SOURCES = ("ha", "mqtt", "modbus", "lan", "http")
+SOURCE_NAMES = {"ha": "Home Assistant", "mqtt": "MQTT", "modbus": "Modbus",
+                "lan": "Lokala nätverket", "http": "Lokalt API"}
+
+# ---------------------------------------------------------------- profiler
+# #1018: känd profil = hela mappningen föreslås på en gång. verified_houses
+# är ärligt: 0 betyder overifierad profil, skuggläge först, aldrig gissad
+# styrning från liknande modell.
+PROFILES = (
+    {"id": "husdata_thermia", "kind": "heat_pump", "maker": "Husdata",
+     "match": r"husdata|thermia.*modbus|modbus.*thermia",
+     "driver": "thermia_husdata", "verified_houses": 2,
+     "mapping": {"outdoor_temp": "register", "room_temp": "register",
+                 "curve_offset": "register (styr)"},
+     "pitfalls": "En Modbus-klient i taget: pollar Home Assistant redan pumpen ska den vägen väljas eller HA-pollningen stängas av."},
+    {"id": "thermiq", "kind": "heat_pump", "maker": "ThermIQ",
+     "match": r"thermiq", "driver": "thermiq", "verified_houses": 1,
+     "mapping": {"outdoor_temp": "sensor.<prefix>_outdoor_t",
+                 "room_temp": "sensor.<prefix>_indoor_t"},
+     "pitfalls": "MQTT-topics måste vara kända och availability svara, annars är HA-omslaget tryggare."},
+    {"id": "heishamon", "kind": "heat_pump", "maker": "HeishaMon",
+     "match": r"heishamon|panasonic.*aquarea", "driver": "heishamon",
+     "verified_houses": 0,
+     "mapping": {"outdoor_temp": "/json", "room_temp": "/json"},
+     "pitfalls": "Overifierad profil: skuggläge först."},
+    {"id": "ferroamp", "kind": "battery", "maker": "Ferroamp",
+     "match": r"ferroamp", "driver": "ferroamp_mqtt", "verified_houses": 0,
+     "mapping": {"power": "MQTT extapi", "soc": "MQTT extapi"},
+     "pitfalls": "Sajten säger i dag läser, inte styr: styrning föreslås först när drivrutinen bevisat den."},
+    {"id": "easee", "kind": "charger", "maker": "Easee",
+     "match": r"easee", "driver": "easee", "verified_houses": 2,
+     "mapping": {"status": "statusgivare", "power": "effektgivare",
+                 "lifetime_kwh": "livstidsenergi"},
+     "pitfalls": "Serienumret behövs för tjänsterna; molnväg, så lokal mätare går före som huvudmätare."},
+    {"id": "tibber_pulse", "kind": "meter", "maker": "Tibber",
+     "match": r"tibber.*pulse|pulse.*tibber", "driver": "ha_entities",
+     "verified_houses": 3,
+     "mapping": {"power": "effektgivare (W)", "energy": "energi (kWh)"},
+     "pitfalls": "Bästa huvudmätaren när den finns: sitter på inkommande el."},
+    {"id": "homewizard_p1", "kind": "meter", "maker": "HomeWizard",
+     "match": r"homewizard", "driver": "ha_entities", "verified_houses": 1,
+     "mapping": {"power": "effektgivare (W)", "energy": "energi (kWh)"},
+     "pitfalls": "Lokal P1-mätare: bra huvudmätare."},
+    {"id": "growatt", "kind": "solar", "maker": "Growatt",
+     "match": r"growatt", "driver": "ha_entities", "verified_houses": 1,
+     "mapping": {"power": "soleffekt (W)", "energy": "solenergi (kWh)"},
+     "pitfalls": "Två växelriktare behöver en summa-hjälpare; molnintegrationen kan vara långsam."},
+    {"id": "shelly", "kind": "meter", "maker": "Shelly",
+     "match": r"shelly", "driver": "ha_entities", "verified_houses": 1,
+     "mapping": {"power": "effektgivare (W)", "energy": "energi (kWh)"},
+     "pitfalls": "Delmätare om den inte sitter på inkommande el."},
+    {"id": "go_e", "kind": "charger", "maker": "go-e",
+     "match": r"go-?e\b|goecharger", "driver": "ha_entities",
+     "verified_houses": 1,
+     "mapping": {"status": "statusgivare", "power": "effektgivare"},
+     "pitfalls": "Laddboxens mätare är aldrig husets huvudmätare."},
+    {"id": "fronius", "kind": "solar", "maker": "Fronius",
+     "match": r"fronius", "driver": "ha_entities", "verified_houses": 0,
+     "mapping": {"power": "soleffekt (W)"},
+     "pitfalls": "Overifierad profil: skuggläge först."},
+    {"id": "opendtu", "kind": "solar", "maker": "OpenDTU",
+     "match": r"opendtu|ahoydtu", "driver": "ha_entities",
+     "verified_houses": 0,
+     "mapping": {"power": "MQTT soleffekt (W)"},
+     "pitfalls": "MQTT-vägen vinner bara med kända topics och availability."},
+)
+
+
+def match_profile(device: dict) -> dict | None:
+    """Profil ur fingeravtrycket (integration/tillverkare/modell/topic/mDNS)."""
+    blob = " ".join(str(device.get(k) or "") for k in
+                    ("name", "maker", "model", "integration", "fingerprint"))
+    for path in device.get("paths") or []:
+        blob += " " + str(path.get("detail") or "")
+    for profile in PROFILES:
+        if re.search(profile["match"], blob, re.I):
+            return {k: v for k, v in profile.items() if k != "match"}
+    return None
+
+
+def unknown_guidance(device: dict) -> dict:
+    """#1018: okänd enhet får alltid en väg framåt, aldrig tomt resultat."""
+    kind = device.get("kind") or "device"
+    wanted = {
+        "heat_pump": ["utetemperatur", "innetemperatur eller rumsgivare",
+                      "värdet som styr värmen (börvärde eller kurva)"],
+        "meter": ["effekt i W just nu", "energi i kWh totalt",
+                  "om den sitter på inkommande el"],
+        "solar": ["soleffekt i W just nu", "solenergi i kWh totalt",
+                  "växelriktarens storlek i kWp"],
+        "battery": ["effekt i W (+ laddar)", "laddnivå i %",
+                    "batteriets storlek i kWh"],
+        "charger": ["status (laddar/pausad/klar)", "effekt i W",
+                    "energi totalt i kWh"],
+    }.get(kind, ["värdet just nu", "enheten (W, kWh, °C eller %)",
+                 "om värdet går att ändra eller bara läsa"])
+    return {"known": False, "wanted": wanted,
+            "why": "Vi känner inte igen den här enheten ännu. Peka ut tre "
+                   "värden så kopplar vi den ändå, i skuggläge först."}
+
+
+def anonymized_fingerprint(device: dict) -> dict:
+    """#1018/#986: delbart fingeravtryck utan identifierande husdata.
+
+    Bara integration/tillverkare/modell/topic-mönster och mappningens nycklar.
+    Aldrig serienummer, MAC, IP, namn, koordinater eller entitets-id.
+    """
+    profile = device.get("profile") or match_profile(device) or {}
+    topics = []
+    for path in device.get("paths") or []:
+        for topic in path.get("topics") or []:
+            topics.append(re.sub(r"[0-9a-f]{6,}|[0-9]+", "<id>", str(topic),
+                                 flags=re.I))
+    return {
+        "kind": device.get("kind"),
+        "maker": device.get("maker") or profile.get("maker"),
+        "model": _strip_ids(device.get("model")),
+        "integration": _strip_ids(device.get("integration")),
+        "profile": profile.get("id"),
+        "topic_patterns": sorted(set(topics)),
+        "mapping_keys": sorted((profile.get("mapping") or {}).keys()),
+        "sources": sorted({p.get("source") for p in device.get("paths") or []
+                           if p.get("source")}),
+    }
+
+
+def _strip_ids(value):
+    if not value:
+        return None
+    cleaned = re.sub(r"\b[0-9a-f]{8,}\b|\b\d{6,}\b", "<id>", str(value),
+                     flags=re.I)
+    return cleaned[:80]
+
+
+# ------------------------------------------------------- dedupe + förslag
+def _norm(text) -> str:
+    return re.sub(r"[^a-z0-9åäö]", "", str(text or "").lower())
+
+
+def _same_device(a: dict, b: dict) -> tuple[bool, bool]:
+    """(samma, säker). Serienummer/MAC är säkert; IP+modell eller
+    namn+korrelerat livevärde är troligt och märks osäkert."""
+    for key in ("serial", "mac"):
+        va, vb = _norm(a.get(key)), _norm(b.get(key))
+        if va and va == vb:
+            return True, True
+    if a.get("kind") != b.get("kind"):
+        return False, False
+    if a.get("ip") and a.get("ip") == b.get("ip"):
+        if _norm(a.get("model")) and _norm(a.get("model")) == _norm(b.get("model")):
+            return True, True
+        if _norm(a.get("maker")) and _norm(a.get("maker")) == _norm(b.get("maker")):
+            return True, False
+    na, nb = _norm(a.get("name")), _norm(b.get("name"))
+    if na and nb and (na in nb or nb in na):
+        va, vb = _live(a), _live(b)
+        if va is not None and vb is not None and abs(va - vb) <= max(5.0, abs(va) * 0.02):
+            return True, False
+        if _norm(a.get("maker")) and _norm(a.get("maker")) == _norm(b.get("maker")):
+            return True, False
+    return False, False
+
+
+def _live(device: dict):
+    for path in device.get("paths") or []:
+        value = path.get("live_value")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+    return None
+
+
+def dedupe(devices: list[dict]) -> list[dict]:
+    """Samma fysiska enhet via flera vägar blir ett kort (#1012)."""
+    merged: list[dict] = []
+    for device in devices or []:
+        if not isinstance(device, dict) or not device.get("paths"):
+            continue
+        target = None
+        certain = True
+        for existing in merged:
+            same, sure = _same_device(existing, device)
+            if same:
+                target, certain = existing, sure
+                break
+        if target is None:
+            merged.append(_clean_device(device))
+            continue
+        for key in ("serial", "mac", "ip", "maker", "model", "integration",
+                    "area"):
+            if not target.get(key) and device.get(key):
+                target[key] = device[key]
+        seen = {p["source"] for p in target["paths"]}
+        for path in device["paths"]:
+            if path["source"] not in seen:
+                target["paths"].append(_clean_path(path))
+                seen.add(path["source"])
+        if not certain:
+            target["uncertain"] = True
+    for device in merged:
+        device["profile"] = match_profile(device)
+        device["guidance"] = None if device["profile"] else unknown_guidance(device)
+        device["recommendation"] = recommend(device)
+        device["id"] = _device_id(device)
+    merged.sort(key=lambda d: (d.get("kind") or "", (d.get("name") or "").lower()))
+    return merged
+
+
+def _clean_device(device: dict) -> dict:
+    out = {k: device.get(k) for k in
+           ("kind", "name", "maker", "model", "serial", "mac", "ip",
+            "integration", "area", "fingerprint") if device.get(k)}
+    out["kind"] = out.get("kind") or "device"
+    out["name"] = out.get("name") or "Okänd enhet"
+    out["paths"] = [_clean_path(p) for p in device.get("paths") or []
+                    if isinstance(p, dict) and p.get("source") in SOURCES]
+    if device.get("uncertain"):
+        out["uncertain"] = True
+    return out
+
+
+def _clean_path(path: dict) -> dict:
+    return {
+        "source": path["source"],
+        "source_name": SOURCE_NAMES[path["source"]],
+        "can_read": bool(path.get("can_read", True)),
+        "can_control": bool(path.get("can_control")),
+        "local": bool(path.get("local", path["source"] != "ha")),
+        "cloud": bool(path.get("cloud")),
+        "interval_s": path.get("interval_s"),
+        "live_value": path.get("live_value"),
+        "unit": path.get("unit"),
+        "missing": list(path.get("missing") or []),
+        "detail": path.get("detail") or "",
+        "entities": list(path.get("entities") or []),
+        "topics": list(path.get("topics") or []),
+        "availability": path.get("availability"),
+        "single_client": bool(path.get("single_client")),
+    }
+
+
+def _device_id(device: dict) -> str:
+    basis = "|".join(str(device.get(k) or "") for k in
+                     ("kind", "serial", "mac", "ip", "maker", "model", "name"))
+    return hashlib.sha256(basis.encode()).hexdigest()[:12]
+
+
+def _path_score(path: dict) -> int:
+    score = 0
+    if path.get("can_control"):
+        score += 40
+    if path.get("can_read"):
+        score += 20
+    if path.get("local") and not path.get("cloud"):
+        score += 25
+    if path.get("cloud"):
+        score -= 20
+    interval = path.get("interval_s")
+    if isinstance(interval, (int, float)):
+        if interval <= 10:
+            score += 10
+        elif interval >= 300:
+            score -= 15
+    score -= 8 * len(path.get("missing") or [])
+    if path["source"] == "ha":
+        score += 12          # minst nytt att underhålla, namnen finns redan
+    if path["source"] == "mqtt" and not path.get("availability"):
+        score -= 25          # MQTT vinner bara med kända topics + availability
+    if path.get("single_client"):
+        score -= 5
+    return score
+
+
+def recommend(device: dict) -> dict:
+    """Förslag med en mening om varför; exakt en ägare får styra."""
+    paths = device.get("paths") or []
+    if not paths:
+        return {"owner": None, "why": "Ingen väg hittades ännu."}
+    ranked = sorted(paths, key=_path_score, reverse=True)
+    best = ranked[0]
+    others = [p for p in ranked[1:]]
+    ha = next((p for p in paths if p["source"] == "ha"), None)
+    if best["source"] in ("modbus", "mqtt", "http") and ha is not None:
+        if ha.get("cloud"):
+            why = (f"Vi föreslår {best['source_name']}: Home Assistant-vägen "
+                   "går via molnet, den här är lokal.")
+        elif not ha.get("can_control") and best.get("can_control"):
+            why = (f"Vi föreslår {best['source_name']}: Home Assistant kan "
+                   "bara läsa, den här vägen kan även styra.")
+        elif ha.get("missing"):
+            why = (f"Vi föreslår {best['source_name']}: Home Assistant "
+                   "saknar värden som styrningen behöver.")
+        else:
+            why = (f"Vi föreslår {best['source_name']}: den är lokal, "
+                   "komplett och snabbare än Home Assistant-vägen.")
+    elif best["source"] == "ha":
+        why = ("Vi föreslår Home Assistant: den är lokal, komplett och du "
+               "har redan namngett allt där.")
+    else:
+        why = (f"Vi föreslår {best['source_name']}: det är den kompletta "
+               "lokala vägen till enheten.")
+    if device.get("uncertain"):
+        why += " Osäkert om vägarna är samma enhet: bekräfta, skuggläge först."
+    return {
+        "owner": best["source"],
+        "why": why,
+        "reserve": [p["source"] for p in others],
+        "never_double": "Bara ägaren får styra. Övriga vägar är läsning "
+                        "och reserv, aldrig en andra skrivare.",
+        "shadow_first": bool(device.get("uncertain")
+                             or (device.get("profile") or {}).get(
+                                 "verified_houses", 1) == 0),
+    }
+
+
+def apply_owner(device: dict, owner: str) -> dict:
+    """Användarens val flyttar ägarskapet; exakt en skrivare kvarstår."""
+    sources = [p["source"] for p in device.get("paths") or []]
+    if owner not in sources:
+        return {"ok": False,
+                "why": "Den vägen hittades inte för enheten."}
+    rec = dict(device.get("recommendation") or recommend(device))
+    rec["owner"] = owner
+    rec["reserve"] = [s for s in sources if s != owner]
+    rec["chosen_by_user"] = True
+    return {"ok": True, "recommendation": rec}
+
+
+# ------------------------------------------------------------- HA-vägen
+_KIND_BY_KEY = {"heat_pump": "heat_pump", "solar": "solar",
+                "battery": "battery", "spa": "spa", "power_meter": "meter"}
+
+
+def ha_candidates(discovery_result: dict) -> list[dict]:
+    """Discovery-resultatet som enhetskort med HA-väg (#1012)."""
+    d = discovery_result or {}
+    out = []
+    for key, kind in _KIND_BY_KEY.items():
+        item = d.get(key)
+        if not isinstance(item, dict) or not item:
+            continue
+        out.append(_ha_device(kind, item))
+    for charger in d.get("chargers") or []:
+        if isinstance(charger, dict):
+            out.append(_ha_device("charger", charger))
+    for car in d.get("cars") or []:
+        if isinstance(car, dict):
+            out.append(_ha_device("car", car))
+    return out
+
+
+def _ha_device(kind: str, item: dict) -> dict:
+    entities = []
+    for value in (item.get("entities") or {}).values():
+        if isinstance(value, str):
+            entities.append(value)
+        elif isinstance(value, list):
+            entities += [v for v in value if isinstance(v, str)]
+    for key in ("entity", "power_entity", "soc_entity", "status_entity",
+                "climate_entity"):
+        if isinstance(item.get(key), str):
+            entities.append(item[key])
+    driver = str(item.get("driver") or "")
+    cloud = bool(item.get("cloud")) or driver in ("easee", "tibber")
+    can_control = bool(item.get("can_control", kind in
+                       ("heat_pump", "charger", "battery", "spa")))
+    if item.get("unverified"):
+        can_control = False
+    return {
+        "kind": kind,
+        "name": item.get("name") or item.get("device_name") or item.get("id")
+                or "Enhet i Home Assistant",
+        "maker": item.get("maker") or item.get("manufacturer"),
+        "model": item.get("model"),
+        "serial": item.get("serial") or item.get("charger_id"),
+        "ip": item.get("host") or item.get("ip"),
+        "integration": item.get("integration") or driver or None,
+        "area": item.get("area"),
+        "paths": [{
+            "source": "ha", "can_read": True, "can_control": can_control,
+            "local": not cloud, "cloud": cloud,
+            "interval_s": item.get("interval_s"),
+            "live_value": item.get("power_w") or item.get("state"),
+            "unit": item.get("unit") or ("W" if item.get("power_w") else None),
+            "missing": list(item.get("missing") or []),
+            "detail": driver,
+            "entities": sorted(set(entities)),
+        }],
+    }
+
+
+# ----------------------------------------------------------- MQTT-vägen
+_MQTT_PATTERNS = (
+    (re.compile(r"^homeassistant/[^/]+/([^/]+)/config$"), "ha_discovery"),
+    (re.compile(r"^zigbee2mqtt/([^/]+)$"), "zigbee2mqtt"),
+    (re.compile(r"^(thermiq[^/]*)/"), "thermiq"),
+    (re.compile(r"^extapi/data/"), "ferroamp"),
+    (re.compile(r"^solar/([^/]+)/"), "opendtu"),
+)
+
+
+def mqtt_candidates(messages: list[dict]) -> list[dict]:
+    """Retained discovery + kända topic-mönster som enhetskort (#1012).
+
+    Bara läsning: meddelandena kommer från en kort prenumeration, inget
+    publiceras. Availability/LWT avgör om MQTT-vägen får vinna.
+    """
+    devices: dict[str, dict] = {}
+    availability: dict[str, bool] = {}
+    for msg in messages or []:
+        topic = str(msg.get("topic") or "")
+        payload = msg.get("payload")
+        if topic.endswith(("/availability", "/status", "/LWT")):
+            key = topic.rsplit("/", 1)[0]
+            availability[key] = str(payload).lower() in (
+                "online", "on", "true", "1")
+            continue
+        for pattern, family in _MQTT_PATTERNS:
+            match = pattern.search(topic)
+            if not match:
+                continue
+            name = match.group(1) if match.groups() else family
+            if str(name).lower().startswith("energywizard"):
+                continue
+            key = f"{family}:{name}"
+            device = devices.setdefault(key, {
+                "kind": _mqtt_kind(family, topic, payload),
+                "name": _mqtt_name(name, payload),
+                "maker": _mqtt_maker(family, payload),
+                "model": _payload_field(payload, "model"),
+                "serial": _payload_field(payload, "serial_number")
+                          or _payload_field(payload, "identifiers"),
+                "integration": family,
+                "paths": [{"source": "mqtt", "can_read": True,
+                           "can_control": False, "local": True,
+                           "topics": [], "detail": family}],
+            })
+            path = device["paths"][0]
+            if topic not in path["topics"]:
+                path["topics"].append(topic)
+            break
+    for key, device in devices.items():
+        path = device["paths"][0]
+        base = path["topics"][0].rsplit("/", 1)[0] if path["topics"] else ""
+        path["availability"] = availability.get(base, availability.get(key))
+        if path["availability"] is None:
+            path["missing"] = ["availability svarar inte ännu"]
+    return list(devices.values())
+
+
+def _mqtt_kind(family, topic, payload):
+    blob = f"{family} {topic} {_payload_field(payload, 'device_class') or ''}"
+    if re.search(r"thermiq|heat|climate|pump", blob, re.I):
+        return "heat_pump"
+    if re.search(r"ferroamp|battery|eso", blob, re.I):
+        return "battery"
+    if re.search(r"solar|opendtu|inverter", blob, re.I):
+        return "solar"
+    if re.search(r"charg|wallbox", blob, re.I):
+        return "charger"
+    return "device"
+
+
+def _mqtt_maker(family, payload):
+    return {"thermiq": "ThermIQ", "ferroamp": "Ferroamp",
+            "opendtu": "OpenDTU"}.get(family) or _payload_field(
+                payload, "manufacturer")
+
+
+def _mqtt_name(name, payload):
+    return _payload_field(payload, "name") or str(name).replace("_", " ")
+
+
+def _payload_field(payload, field):
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except (ValueError, TypeError):
+            return None
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get(field)
+    if value is None and isinstance(payload.get("device"), dict):
+        value = payload["device"].get(field)
+    if isinstance(value, list):
+        value = value[0] if value else None
+    return str(value)[:80] if value else None
+
+
+def probe_mqtt(broker: dict | None, seconds: float = 4.0) -> dict:
+    """Kort läsande prenumeration på kända discovery-topics. Publicerar
+    aldrig något. Utan broker sägs det rakt ut i stället för tomt resultat."""
+    if not broker or not broker.get("host"):
+        return {"ok": False, "devices": [],
+                "why": "Ingen MQTT-broker är inställd ännu. Hitta den via "
+                       "Home Assistants MQTT-integration eller fyll i den "
+                       "under Home Assistant via MQTT."}
+    try:
+        import paho.mqtt.client as mqtt
+    except Exception:
+        return {"ok": False, "devices": [],
+                "why": "MQTT-biblioteket saknas i den här installationen."}
+    messages: list[dict] = []
+
+    def on_message(_client, _userdata, msg):
+        if len(messages) < 500 and len(msg.payload or b"") <= 65536:
+            messages.append({"topic": msg.topic,
+                             "payload": msg.payload.decode("utf-8", "replace")})
+
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
+                         client_id="energywizard-home-search")
+    if broker.get("user"):
+        client.username_pw_set(broker["user"], broker.get("password"))
+    client.on_message = on_message
+    try:
+        client.connect(broker["host"], int(broker.get("port") or 1883),
+                       keepalive=10)
+        for topic in ("homeassistant/#", "zigbee2mqtt/+",
+                      "zigbee2mqtt/+/availability", "thermiq/#",
+                      "extapi/data/#", "solar/#"):
+            client.subscribe(topic)
+        client.loop_start()
+        time.sleep(max(0.5, min(seconds, 10.0)))
+        client.loop_stop()
+        client.disconnect()
+    except Exception:
+        return {"ok": False, "devices": [],
+                "why": "MQTT-brokern svarade inte. Kontrollera adressen "
+                       "och att brokern kör."}
+    return {"ok": True, "devices": mqtt_candidates(messages),
+            "why": f"{len(messages)} meddelanden lästa, inget skickat."}
+
+
+# ------------------------------------------------------------ LAN-vägen
+def parse_ssdp(response: str, addr: str) -> dict | None:
+    """SSDP/UPnP-svar som enhetskort; okänd tjänst namnges ärligt."""
+    headers = {}
+    for line in str(response or "").splitlines()[1:]:
+        if ":" in line:
+            key, value = line.split(":", 1)
+            headers[key.strip().upper()] = value.strip()
+    server = headers.get("SERVER", "")
+    st = headers.get("ST", "")
+    blob = f"{server} {st} {headers.get('LOCATION', '')}"
+    kind = "device"
+    if re.search(r"homewizard|p1|meter", blob, re.I):
+        kind = "meter"
+    elif re.search(r"shelly", blob, re.I):
+        kind = "meter"
+    elif re.search(r"inverter|solar|fronius|growatt", blob, re.I):
+        kind = "solar"
+    elif re.search(r"charg|wallbox|go-?e", blob, re.I):
+        kind = "charger"
+    elif re.search(r"home ?assistant", blob, re.I):
+        kind = "home_assistant"
+    return {"kind": kind, "name": server or st or "Enhet på nätverket",
+            "ip": addr, "integration": "ssdp",
+            "fingerprint": blob[:120],
+            "paths": [{"source": "lan", "can_read": True,
+                       "can_control": False, "local": True,
+                       "detail": st or server}]}
+
+
+def probe_ssdp(seconds: float = 2.0) -> dict:
+    """SSDP M-SEARCH på lokala nätverket, bara läsning. I Docker bridge-nät
+    kan multicast inte höras: noll träffar presenteras aldrig som bevis."""
+    request = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n"
+               "MAN: \"ssdp:discover\"\r\nMX: 1\r\nST: ssdp:all\r\n\r\n")
+    devices, seen = [], set()
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(max(0.5, min(seconds, 5.0)))
+        sock.sendto(request.encode(), ("239.255.255.250", 1900))
+        deadline = time.time() + max(0.5, min(seconds, 5.0))
+        while time.time() < deadline:
+            try:
+                data, addr = sock.recvfrom(8192)
+            except socket.timeout:
+                break
+            if addr[0] in seen:
+                continue
+            seen.add(addr[0])
+            device = parse_ssdp(data.decode("utf-8", "replace"), addr[0])
+            if device:
+                devices.append(device)
+        sock.close()
+    except OSError:
+        return {"ok": False, "devices": [],
+                "why": "Nätverkssökningen kunde inte köras härifrån."}
+    return {"ok": True, "devices": devices,
+            "why": "Enheter som ropar ut sig på nätverket. Hörs inga kan "
+                   "installationen sitta i ett Docker-nät som inte hör "
+                   "dem, det betyder inte att de saknas."}
+
+
+def mdns_query(service: str = "_http._tcp.local") -> bytes:
+    """Minimal mDNS PTR-fråga (läsning) utan nytt beroende."""
+    labels = b"".join(bytes([len(p)]) + p.encode()
+                       for p in service.split(".") if p) + b"\x00"
+    return struct.pack(">HHHHHH", 0, 0, 1, 0, 0, 0) + labels + \
+        struct.pack(">HH", 12, 1)
+
+
+def parse_mdns_names(data: bytes) -> list[str]:
+    names = []
+    for match in re.finditer(rb"[\x20-\x7e]{4,80}\._[a-z]+\._tcp\.local",
+                             data or b""):
+        name = match.group(0).decode("ascii", "replace")
+        if name not in names:
+            names.append(name)
+    return names
+
+
+def probe_mdns(seconds: float = 2.0) -> dict:
+    devices = []
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(max(0.5, min(seconds, 5.0)))
+        for service in ("_http._tcp.local", "_home-assistant._tcp.local",
+                        "_shelly._tcp.local"):
+            sock.sendto(mdns_query(service), ("224.0.0.251", 5353))
+        deadline = time.time() + max(0.5, min(seconds, 5.0))
+        while time.time() < deadline:
+            try:
+                data, addr = sock.recvfrom(8192)
+            except socket.timeout:
+                break
+            for name in parse_mdns_names(data):
+                devices.append({
+                    "kind": "home_assistant" if "home-assistant" in name
+                            else "device",
+                    "name": name, "ip": addr[0], "integration": "mdns",
+                    "fingerprint": name,
+                    "paths": [{"source": "lan", "can_read": True,
+                               "can_control": False, "local": True,
+                               "detail": name}]})
+        sock.close()
+    except OSError:
+        return {"ok": False, "devices": [],
+                "why": "mDNS kunde inte köras härifrån."}
+    return {"ok": True, "devices": devices,
+            "why": "mDNS hörs inte alltid genom Docker-nät; tomt svar är "
+                   "inte bevis för att enheter saknas."}
+
+
+def modbus_candidates(found: list[dict]) -> list[dict]:
+    """Husdata-träffar (läsande registersignatur) som enhetskort. Öppen
+    port 502 ensam räcker aldrig: scan_for_husdata bekräftar signaturen."""
+    out = []
+    for item in found or []:
+        if not isinstance(item, dict) or not item.get("ip"):
+            continue
+        out.append({
+            "kind": "heat_pump", "name": "Thermia via Husdata",
+            "maker": "Husdata", "model": item.get("model"),
+            "ip": item["ip"], "integration": "modbus",
+            "fingerprint": "husdata modbus",
+            "paths": [{"source": "modbus", "can_read": True,
+                       "can_control": True, "local": True,
+                       "interval_s": 60, "single_client": True,
+                       "detail": "Husdata registersignatur läst, "
+                                 "inget skrivet"}]})
+    return out
+
+
+def docker_bridge_hint(interfaces: list[str], ha_ip: str | None) -> dict | None:
+    """#1016: bridge-nät som döljer LAN:et sägs rakt ut med vägen ut."""
+    addrs = []
+    for raw in interfaces or []:
+        try:
+            addrs.append(ipaddress.ip_address(str(raw).split("/")[0]))
+        except ValueError:
+            continue
+    private = [a for a in addrs if a.is_private and not a.is_loopback]
+    docker_like = [a for a in private
+                   if str(a).startswith(("172.17.", "172.18.", "172.19.",
+                                          "172.20.", "172.21."))]
+    if docker_like and len(docker_like) == len(private):
+        return {"blocked": True,
+                "why": "Installationen ser ut att köra i ett Docker-nät "
+                       "som inte hör enheter som ropar ut sig på "
+                       "hemnätverket.",
+                "action": "Kör med host network i compose eller som Home "
+                          "Assistant-tillägg, så hörs hela nätverket. "
+                          "Sökningen i Home Assistant och Modbus mot känd "
+                          "adress fungerar ändå."}
+    return None
+
+
+# ------------------------------------------- #1013 energipanel + fakta
+def energy_panel_suggestions(prefs: dict | None) -> list[dict]:
+    """HA:s energipanel återanvänds: valet är redan gjort en gång."""
+    prefs = prefs if isinstance(prefs, dict) else {}
+    out = []
+
+    def add(role, entity, why):
+        if isinstance(entity, str) and "." in entity:
+            out.append({"role": role, "entity": entity,
+                        "source": "Home Assistants energipanel",
+                        "why": why})
+
+    for source in prefs.get("energy_sources") or []:
+        if not isinstance(source, dict):
+            continue
+        kind = source.get("type")
+        if kind == "grid":
+            for flow in source.get("flow_from") or []:
+                add("grid_import", (flow or {}).get("stat_energy_from"),
+                    "Du har redan valt den som nätimport i Home Assistant.")
+            for flow in source.get("flow_to") or []:
+                add("grid_export", (flow or {}).get("stat_energy_to"),
+                    "Du har redan valt den som nätexport i Home Assistant.")
+        elif kind == "solar":
+            add("solar", source.get("stat_energy_from"),
+                "Du har redan valt den som solel i Home Assistant.")
+        elif kind == "battery":
+            add("battery_in", source.get("stat_energy_from"),
+                "Du har redan valt den som batteri i Home Assistant.")
+            add("battery_out", source.get("stat_energy_to"),
+                "Du har redan valt den som batteri i Home Assistant.")
+    for device in prefs.get("device_consumption") or []:
+        if isinstance(device, dict):
+            add("device", device.get("stat_consumption"),
+                "Redan med i Home Assistants energipanel.")
+    seen, unique = set(), []
+    for row in out:
+        if (row["role"], row["entity"]) not in seen:
+            seen.add((row["role"], row["entity"]))
+            unique.append(row)
+    return unique
+
+
+def fuse_suggestion(meter: dict | None) -> dict | None:
+    """Säkring föreslås ur mätarens faser/maxström, aldrig tyst 25 A."""
+    meter = meter or {}
+    amps = meter.get("max_current_a") or meter.get("fuse_a")
+    phases = meter.get("phases")
+    try:
+        amps = float(amps)
+    except (TypeError, ValueError):
+        return None
+    standard = [10, 16, 20, 25, 32, 35, 40, 50, 63]
+    pick = min(standard, key=lambda s: abs(s - amps))
+    return {"fuse_a": pick, "phases": phases,
+            "source": "huvudmätaren",
+            "why": f"Mätaren klarar {amps:g} A. Stämmer huvudsäkringen "
+                   f"{pick} A? Den står på mätarskåpet, oftast tre lika "
+                   "stora säkringar."}
+
+
+def size_suggestions(device: dict) -> list[dict]:
+    """kWp/kWh/faser föreslås ur modell/attribut: stämmer detta?"""
+    out = []
+    attrs = device.get("attributes") or {}
+    checks = (("solar_kwp", "kWp", "Solcellernas storlek"),
+              ("battery_kwh", "kWh", "Batteriets storlek"),
+              ("charger_phases", "faser", "Laddboxens faser"),
+              ("car_battery_kwh", "kWh", "Bilens batteri"))
+    for key, unit, what in checks:
+        value = attrs.get(key) or device.get(key)
+        if isinstance(value, (int, float)) and value > 0:
+            out.append({"key": key, "value": value, "unit": unit,
+                        "source": "enhetens uppgifter i Home Assistant",
+                        "why": f"{what} ser ut att vara {value:g} {unit}. "
+                               "Stämmer det?"})
+    return out
+
+
+def known_house_facts(ha_config: dict | None, guide_known: dict | None) -> dict:
+    """Ort/land/tidszon/valuta/enheter/elområde härleds, frågas aldrig."""
+    cfg = ha_config if isinstance(ha_config, dict) else {}
+    known = dict(guide_known or {})
+    facts = {
+        "place_name": known.get("place_name"),
+        "country": cfg.get("country") or known.get("country"),
+        "time_zone": cfg.get("time_zone"),
+        "currency": cfg.get("currency") or known.get("currency"),
+        "unit_system": (cfg.get("unit_system") or {}).get("length")
+                       if isinstance(cfg.get("unit_system"), dict)
+                       else cfg.get("unit_system"),
+        "price_area": known.get("price_area"),
+        "language": cfg.get("language"),
+    }
+    facts["source"] = "Home Assistant"
+    facts["why"] = ("Det här vet vi redan från Home Assistant, så guiden "
+                    "frågar det inte. Allt går att ändra.")
+    return facts
+
+
+# --------------------------------------------- #1014 historikbevis m.m.
+def analyze_history(series: list, unit: str | None,
+                    role: str = "grid") -> dict:
+    """24 h-repris: tecken, enhet och storleksordning före Spara."""
+    values = []
+    for row in series or []:
+        value = row.get("value") if isinstance(row, dict) else row
+        try:
+            values.append(float(value))
+        except (TypeError, ValueError):
+            continue
+    if len(values) < 4:
+        return {"ok": False, "verdict": "warn",
+                "why": "För lite historik för att bevisa valet ännu. "
+                       "Skuggläge först, så ser vi mer i morgon."}
+    peak = max(values, key=abs)
+    mean = statistics.fmean(values)
+    warnings = []
+    if unit in ("kWh", "Wh", "MWh"):
+        warnings.append("Det här är energi (kWh), inte effekt (W). "
+                        "Välj effektgivaren.")
+    if role == "grid" and abs(peak) > 60000:
+        warnings.append("Värdena är orimligt stora för ett hus. "
+                        "Troligen fel givare eller fel enhet.")
+    if role == "grid" and all(v <= 0 for v in values):
+        warnings.append("Kurvan är aldrig positiv. Tecknet kan vara "
+                        "vänt, eller så är det en delmätare.")
+    if role == "solar" and all(v == 0 for v in values):
+        warnings.append("Solelen har visat 0 hela dygnet. Är det en "
+                        "prognos i stället för en mätare?")
+    return {"ok": not warnings,
+            "verdict": "warn" if warnings else "ok",
+            "points": len(values), "peak": round(peak, 1),
+            "mean": round(mean, 1), "unit": unit,
+            "why": " ".join(warnings) or
+                   "Så här såg dygnet ut. Tecken, enhet och storlek "
+                   "stämmer för rollen."}
+
+
+def compare_meters(candidates: list[dict]) -> list[dict]:
+    """Vilken kandidat beter sig som huvudmätare respektive delmätare?"""
+    rows = []
+    for cand in candidates or []:
+        series = [float(r["value"]) if isinstance(r, dict) else float(r)
+                  for r in cand.get("series") or []
+                  if _is_number(r.get("value") if isinstance(r, dict) else r)]
+        if not series:
+            continue
+        rows.append({"entity": cand.get("entity"),
+                     "name": cand.get("name"),
+                     "peak": max(series, key=abs),
+                     "mean": statistics.fmean(series),
+                     "both_signs": min(series) < 0 < max(series)})
+    if not rows:
+        return []
+    biggest = max(abs(r["peak"]) for r in rows) or 1
+    # Huvudmätaren känns igen på båda tecknen (köp och sälj), inte bara
+    # största toppen: en laddbox kan dra mer än huset köper just då.
+    signed = [r for r in rows if r["both_signs"]]
+    main = max(signed, key=lambda r: abs(r["peak"])) if signed else None
+    for row in rows:
+        share = abs(row["peak"]) / biggest
+        if main is not None and row is main:
+            row["role"] = "main"
+            row["why"] = ("Beter sig som huvudmätare: både köp och sälj "
+                          "i kurvan.")
+        elif share >= 0.8 and main is None:
+            row["role"] = "main_maybe"
+            row["why"] = "Störst kurva, men bara ett tecken. Kontrollera."
+        else:
+            row["role"] = "sub"
+            row["why"] = ("Beter sig som delmätare: kurvan är en del av "
+                          "husets total.")
+    rows.sort(key=lambda r: -abs(r["peak"]))
+    return rows
+
+
+def _is_number(value):
+    try:
+        float(value)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def duplicate_warning(picks: list[dict]) -> list[dict]:
+    """Samma laddbox/bil/mätare två gånger stoppas med förklaring."""
+    seen, warnings = {}, []
+    for pick in picks or []:
+        key = (pick.get("kind"), _norm(pick.get("serial")
+                                        or pick.get("entity")
+                                        or pick.get("name")))
+        if key[1] and key in seen:
+            warnings.append({
+                "kind": pick.get("kind"), "name": pick.get("name"),
+                "why": "Samma enhet är vald två gånger. Ta bort den ena, "
+                       "annars räknas den dubbelt."})
+        elif key[1]:
+            seen[key] = pick
+    return warnings
+
+
+def sum_helper_plan(entities: list[str], name: str = "Solel totalt") -> dict:
+    """Summa-hjälpare med förhandsvisning, backup och ångra (#1014).
+
+    Anton-fallet: två Growatt ska lösas i guiden utan handbyggd template.
+    Planen skapas aldrig tyst: webben visar den, användaren godkänner,
+    och hjälparen märks som skapad av EnergyWizard.
+    """
+    clean = [e for e in entities or []
+             if isinstance(e, str) and e.startswith("sensor.")
+             and 8 <= len(e) <= 140
+             and all(c.islower() or c.isdigit() or c == "_"
+                     for c in e[7:])]
+    if len(clean) < 2:
+        return {"ok": False,
+                "why": "Det behövs minst två givare för en summa."}
+    template = "{{ " + " + ".join(
+        f"states('{e}') | float(0)" for e in clean) + " }}"
+    return {
+        "ok": True, "kind": "template_sensor", "name": name,
+        "entities": clean, "template": template, "unit": "W",
+        "marked": "Skapad av EnergyWizard",
+        "preview": f"{name} = summan av {len(clean)} givare",
+        "backup": "Befintlig konfiguration sparas före ändringen.",
+        "undo": "Hjälparen kan tas bort i Home Assistant eller härifrån; "
+                "originalgivarna rörs aldrig.",
+        "why": "Två växelriktare ska räknas ihop. EnergyWizard skapar "
+               "summan åt dig efter att du godkänt förhandsvisningen.",
+    }
+
+
+def provocation_result(before: dict, after: dict) -> dict:
+    """Guidad provokation: vilken entitet rörde sig när bilen kopplades in?"""
+    moved = []
+    for entity, value in (after or {}).items():
+        old = (before or {}).get(entity)
+        if _is_number(value) and _is_number(old):
+            delta = float(value) - float(old)
+            if abs(delta) >= 100:
+                moved.append({"entity": entity, "delta_w": round(delta)})
+    moved.sort(key=lambda r: -abs(r["delta_w"]))
+    if not moved:
+        return {"ok": False, "moved": [],
+                "why": "Ingen givare rörde sig tydligt. Prova igen eller "
+                       "välj manuellt."}
+    return {"ok": True, "moved": moved,
+            "why": f"{moved[0]['entity']} rörde sig mest "
+                   f"({moved[0]['delta_w']} W). Det är troligen rätt enhet."}
+
+
+# ------------------------------------------ #1016 förkontroll + paket
+def precheck(checks: dict) -> list[dict]:
+    """Varje fel: vad, trolig orsak, konkret nästa steg med djup-länk."""
+    spec = {
+        "ha_reachable": ("Home Assistant svarar inte",
+                         "Fel adress, eller så kör Home Assistant inte.",
+                         "Kontrollera adressen och att Home Assistant kör.",
+                         "/config/integrations"),
+        "ha_token": ("Nyckeln till Home Assistant gäller inte",
+                     "Tokenen kan vara borttagen eller felkopierad.",
+                     "Skapa en ny långlivad token i din profil.",
+                     "/profile/security"),
+        "mqtt_broker": ("MQTT-brokern svarar inte",
+                        "Brokern kör inte eller adressen är fel.",
+                        "Starta Mosquitto-tillägget eller kontrollera "
+                        "MQTT-integrationen.",
+                        "/config/integrations/integration/mqtt"),
+        "modbus_port": ("Modbus-porten svarar inte",
+                        "Enheten kan ha Modbus avstängt eller annan adress.",
+                        "Slå på Modbus/TCP i enhetens inställningar.",
+                        None),
+        "clock_dns": ("Klocka eller DNS stämmer inte",
+                      "Fel tid ger fel elpriser och trasiga certifikat.",
+                      "Ställ in tidszon och kontrollera nätverket.",
+                      "/config/general"),
+        "disk": ("Lite diskutrymme kvar",
+                 "Full disk stoppar databasen och historiken.",
+                 "Frigör utrymme och starta om.",
+                 "/config/system"),
+        "version": ("En nyare EnergyWizard finns",
+                    "Gamla versioner bär gamla fel.",
+                    "Uppdatera innan du felsöker vidare.",
+                    "/config/updates"),
+        "docker_bridge": ("Docker-nätet döljer hemnätverket",
+                          "Bridge-nät hör inte enheter som ropar ut sig.",
+                          "Kör med host network eller som HA-tillägg.",
+                          None),
+    }
+    out = []
+    for key, ok in (checks or {}).items():
+        if key not in spec:
+            continue
+        what, cause, action, link = spec[key]
+        out.append({"check": key, "ok": bool(ok), "what": what,
+                    "cause": cause, "action": action, "ha_link": link})
+    out.sort(key=lambda r: r["ok"])
+    return out
+
+
+_SECRET_KEY = re.compile(
+    r"token|password|passwd|secret|api[_-]?key|authorization|cookie|"
+    r"latitude|longitude|coord|serial|mac|ip$|_ip$|host|url", re.I)
+
+
+def sanitize(value, _depth=0):
+    """Supportpaket utan hemligheter: tokens/lösenord/koordinater/IP bort."""
+    if _depth > 6:
+        return "…"
+    if isinstance(value, dict):
+        return {k: ("<borttaget>" if _SECRET_KEY.search(str(k))
+                    else sanitize(v, _depth + 1))
+                for k, v in value.items()}
+    if isinstance(value, list):
+        return [sanitize(v, _depth + 1) for v in value[:100]]
+    if isinstance(value, str):
+        text = re.sub(r"\b\d{1,3}(?:\.\d{1,3}){3}\b", "<ip>", value)
+        text = re.sub(r"\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b", "<mac>",
+                      text, flags=re.I)
+        text = re.sub(r"(?i)(bearer|token|password)\s+\S+", r"\1 <borttaget>",
+                      text)
+        return text[:2000]
+    return value
+
+
+def support_package(version, checks, search_result, chosen, errors) -> dict:
+    """Enknapps supportpaket, granskningsbart före delning (#1016)."""
+    devices = []
+    for device in (search_result or {}).get("devices") or []:
+        devices.append({
+            "kind": device.get("kind"), "maker": device.get("maker"),
+            "model": _strip_ids(device.get("model")),
+            "sources": [p.get("source") for p in device.get("paths") or []],
+            "owner": (device.get("recommendation") or {}).get("owner"),
+            "profile": (device.get("profile") or {}).get("id"),
+        })
+    package = {
+        "version": version,
+        "precheck": precheck(checks or {}),
+        "devices": devices,
+        "chosen": sanitize(chosen or {}),
+        "errors": sanitize(list(errors or [])[-20:]),
+        "why": "Granska paketet innan du delar det. Det innehåller inga "
+               "tokens, lösenord, koordinater eller IP-adresser.",
+    }
+    return sanitize(package)
+
+
+def config_snapshot(config: dict, label: str = "före guiden") -> dict:
+    """Snapshot före ändring + återställning med en knapp (#1016)."""
+    body = json.dumps(config or {}, sort_keys=True, ensure_ascii=False)
+    return {"label": label, "at": int(time.time()),
+            "sha256": hashlib.sha256(body.encode()).hexdigest(),
+            "config": json.loads(body),
+            "why": "Återställning sätter tillbaka exakt den här "
+                   "konfigurationen."}
+
+
+def demo_house() -> dict:
+    """Demohus: prova guiden med låtsasdata, tydligt märkt exempel."""
+    devices = dedupe([
+        {"kind": "heat_pump", "name": "Thermia värmepump (exempel)",
+         "maker": "Thermia", "model": "Diplomat", "ip": "192.0.2.10",
+         "paths": [{"source": "ha", "can_read": True, "can_control": False,
+                    "local": True, "live_value": 21.5, "unit": "°C"}]},
+        {"kind": "heat_pump", "name": "Thermia via Husdata (exempel)",
+         "maker": "Husdata", "model": "Diplomat", "ip": "192.0.2.10",
+         "fingerprint": "husdata modbus",
+         "paths": [{"source": "modbus", "can_read": True,
+                    "can_control": True, "local": True,
+                    "live_value": 21.5, "unit": "°C",
+                    "single_client": True}]},
+        {"kind": "meter", "name": "Tibber Pulse (exempel)",
+         "maker": "Tibber", "model": "Pulse",
+         "paths": [{"source": "ha", "can_read": True, "can_control": False,
+                    "local": True, "live_value": 1840, "unit": "W"}]},
+    ])
+    return {"demo": True, "devices": devices,
+            "why": "Exempeldata. Inget i ditt riktiga hus rörs."}
+
+
+def search_home(ha_devices=None, mqtt_result=None, modbus_found=None,
+                lan_results=None, energy_prefs=None, checks=None) -> dict:
+    """Orkestrering: alla ben ihop till kort A med förslag först."""
+    candidates = list(ha_devices or [])
+    sources = {"ha": {"ok": ha_devices is not None,
+                      "why": "Home Assistant skannat." if ha_devices
+                             else "Home Assistant gav inga enheter."}}
+    mqtt_result = mqtt_result or {}
+    candidates += mqtt_result.get("devices") or []
+    sources["mqtt"] = {"ok": bool(mqtt_result.get("ok")),
+                       "why": mqtt_result.get("why") or ""}
+    candidates += modbus_candidates(modbus_found or [])
+    sources["modbus"] = {
+        "ok": modbus_found is not None,
+        "why": "Modbus sökte bara efter kända registersignaturer, "
+               "läste bara, skrev inget."}
+    lan_devices = []
+    for result in lan_results or []:
+        lan_devices += (result or {}).get("devices") or []
+    candidates += lan_devices
+    sources["lan"] = {"ok": bool(lan_results),
+                      "why": " ".join((r or {}).get("why") or ""
+                                      for r in lan_results or [])}
+    devices = dedupe(candidates)
+    return {
+        "devices": devices,
+        "sources": sources,
+        "energy_panel": energy_panel_suggestions(energy_prefs),
+        "precheck": precheck(checks or {}),
+        "consent": "Vi letar bara i ditt lokala nätverk, läser bara "
+                   "och ändrar inget.",
+        "why": "Ett kort per enhet. Förslaget står först, ägaren som får "
+               "styra är märkt, övriga vägar är läsning och reserv.",
+    }
