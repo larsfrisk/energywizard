@@ -210,3 +210,12 @@ def test_many_leftover_tags_are_all_skipped(repo):
     assert r.returncode == 0, r.stdout + r.stderr
     assert 'version: "1.2.204"' in show(work, "ha-addon/smartbox/config.yaml")
     assert "## 1.2.204" in show(work, "ha-addon/smartbox/CHANGELOG.md")
+
+
+def test_all_fragments_in_the_repo_are_valid():
+    """Ett trasigt fragment stoppar hela versionspubliceringen (2026-12-17: ci-omkorning.md
+    saknade '- ' och config.yaml fastnade på 1.2.316 trots taggade bilder)."""
+    for p in sorted((ROOT / "changelog.d").glob("*.md")):
+        if p.name == "README.md":
+            continue
+        av.fragment_bullets(p.read_text(encoding="utf-8"))
