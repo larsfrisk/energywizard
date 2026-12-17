@@ -99,6 +99,10 @@ class GenericChargerDriver(ChargerDriver):
         self._svc = _parse_service(current_limit_service)
         self._last_write = {"amps": None, "t": 0.0}
 
+    @property
+    def has_current_limit(self) -> bool:
+        return bool(self._e.get("current_limit") or self._svc)
+
     def read_state(self) -> dict:
         status_e = self._e.get("status")
         current_e = self._e.get("current_limit")

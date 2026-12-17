@@ -350,3 +350,13 @@ def test_laddboxen_far_tid_att_svara_via_molnet():
         return {"status": "charging" if cur["a"] else "awaiting_start", "current_a": cur["a"]}
     row = st.run_charger_test("c", "Laddbox", read, set_limit, lambda s: True, lambda v: None, lambda: None, c.sleep, c)
     assert row["ok"] is True and st.WAIT_CHARGER_S >= 240
+
+
+def test_laddbox_utan_gransentitet_sager_varfor():
+    """EW-Z9HDB: generisk laddbox utan vald strömgräns - 8 A kan inte skickas.
+    Beskedet ska namnge orsaken och vägen ut, inte bara 'gick inte att skicka'."""
+    c = Clock()
+    row = st.run_charger_test("c", "Laddbox", lambda: {"status": "connected_requesting", "current_a": None},
+                              lambda a: False if a else True, lambda s: True,
+                              lambda v: None, lambda: None, c.sleep, c, has_limit=False)
+    assert row["ok"] is False and "Ingen strömgräns-entitet" in row["note"]

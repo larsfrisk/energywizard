@@ -260,7 +260,7 @@ def run_setpoint_test(tid, name, read, send, step, lo, hi, wait_s, record_restor
 _NEEDS_START = ("awaiting_start", "paused", "off")       # samma statusord som motorn slår på laddboxen vid (main.py)
 
 
-def run_charger_test(tid, name, read_state, set_limit, connected, record_restore, clear_restore, sleep, clock, poll_s=POLL_S, turn_on=None):
+def run_charger_test(tid, name, read_state, set_limit, connected, record_restore, clear_restore, sleep, clock, poll_s=POLL_S, turn_on=None, has_limit=None):
     """Laddbox: bara om bilen är inkopplad och inte laddar. CHARGE_TEST_A i högst WAIT_CHARGER_S, sedan 0 A (som motorn gör när inget ska laddas)."""
     row = _row(tid, name)
     st = read_state() or {}
@@ -278,7 +278,11 @@ def run_charger_test(tid, name, read_state, set_limit, connected, record_restore
         if sent is not False and turn_on is not None and str(st.get("status") or "").lower() in _NEEDS_START:
             turn_on()                      # som motorn: en box som väntar på start får ett på-kommando, annars blir strömgränsen ensam verkningslös
         if sent is False:
-            row.update(ok=False, note="Kommandot gick inte att skicka till laddboxen.")
+            row.update(ok=False, note=("Ingen strömgräns-entitet är vald för laddboxen, så EnergyWizard kan inte "
+                                       "sätta laddström (bara på/av). Kör Sök i mitt hem igen eller välj gränsen "
+                                       "under Inställningar → Utrustning (Zaptec: max laddström)."
+                                       if has_limit is False else
+                                       "Kommandot gick inte att skicka till laddboxen."))
         else:
             best = {"a": None, "status": None}
 
@@ -486,7 +490,7 @@ def start(ctx, selected, set_override, ew_settings, shadow_mod, sleep=time.sleep
                     r = run_charger_test(tid, c["label"] + f": {CHARGE_TEST_A} A", read_fresh(c["driver"].read_state),
                                          lambda a, d=c["driver"]: d.set_limit_a(a, reason="systemtest"), c["connected"],
                                          lambda v, t=tid: add_restore(t, v), lambda t=tid: drop_restore(t), sleep, clock,
-                                         turn_on=c["driver"].turn_on)
+                                         turn_on=c["driver"].turn_on, has_limit=getattr(c["driver"], "has_current_limit", None))
                     body["steps"].append(r); publish()
             print("🧪 Systemtest klart: " + "; ".join(f"{r['id']}={'ok' if r['ok'] else 'fel' if r['ok'] is False else 'hoppad'}"
                                                      for r in body["steps"]) + "; " + __import__("system_check").summarize(body["reads"]))
