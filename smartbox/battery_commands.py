@@ -19,6 +19,7 @@ MAX_AGE_S = 30*86400
 _DRIVER_KINDS = {
     ('drivers.battery_generic', 'GenericBatteryDriver'): 'generic_ha',
     ('drivers.battery_ferroamp', 'FerroampBatteryDriver'): 'ferroamp_modbus',
+    ('drivers.battery_huawei', 'HuaweiBatteryDriver'): 'huawei',
     ('drivers.ftw_device', 'FtwBatteryDriver'): 'ftw',
     ('drivers.battery', 'NullBatteryDriver'): 'none',
 }

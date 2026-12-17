@@ -731,20 +731,30 @@ def _battery_control_preset(ents, all_ents=None):
         if dl:
             out["entities"]["discharge_power"] = dl["e"]
         return out
-    # Huawei SUN2000 + LUNA2000 via wlcrs/huawei_solar (services.yaml): forcible_charge / forcible_discharge med
-    # batteriets enhet, effekt (W) och varaktighet (min), stop_forcible_charge släpper till batteriets eget läge.
-    # Ingen "håll": 0 W i Huawei betyder att tvångsläget släpps (samma fallgrop som FTW:s huawei-drivrutin beskriver).
-    # Varaktigheten 30 min + omskrivning var 15:e min: tystnar EnergyWizard återgår batteriet av sig själv.
+    # Huawei SUN2000 + LUNA2000 via wlcrs/huawei_solar: riktiga drivrutinen
+    # (drivers/battery_huawei.py). Tvång via tjänsterna forcible_charge/discharge
+    # (30 min + omskrivning var 15:e min), "håll" via number-entiteten för högsta
+    # urladdningseffekt = 0 - 0 W i ett tvångskommando släpper bara tvångsläget.
     if any(_has(x.get("m"), re.compile(r"huawei", re.I)) for x in ents) and _find(ents, "sensor", re.compile(r"state of capacity$|battery.*soc$", re.I)):
         dev = ents[0].get("d")
         if dev:
             data = {"device_id": dev, "duration": 30}
-            return {"name": "huawei_solar", "entities": {}, "keepalive_s": 900,
+            hw_ents = {"device_id": dev}
+            for key, pat in (("max_discharge_power", r"maximum discharging power$|högsta urladdningseffekt$"),
+                             ("max_charge_power", r"maximum charging power$|högsta laddningseffekt$")):
+                hit = _find(all_ents or ents, "number", re.compile(pat, re.I))
+                if hit:
+                    hw_ents[key] = hit["e"]
+            note = ("Huawei LUNA2000: egen drivrutin med håll (urladdningsgräns 0, solen får ladda). "
+                    "Inte verifierad på riktig hårdvara ännu - börja i skuggläge.")
+            if "max_discharge_power" not in hw_ents:
+                note += (" Effektgräns-entiteterna saknas i Home Assistant, så håll stöds inte ännu: slå på "
+                         "'parameter configuration' i huawei_solar-integrationen och skanna igen.")
+            return {"name": "huawei_solar", "driver": "huawei", "entities": hw_ents, "keepalive_s": 900,
                     "modes": {"auto": {"service": "huawei_solar.stop_forcible_charge", "data": {"device_id": dev}},
                               "charge": {"service": "huawei_solar.forcible_charge", "data": data, "power_field": "power"},
                               "discharge": {"service": "huawei_solar.forcible_discharge", "data": data, "power_field": "power"}},
-                    "note": "Huawei LUNA2000: styrs med integrationens tjänster (tvångsladdning 30 min i taget). Provad mot "
-                            "källkoden, inte på riktig hårdvara - börja i skuggläge."}
+                    "note": note}
     # Emaldo Power Core/Power Store via wertigpar/ha-emaldo (services.yaml, README, läst 2026-11-23, issue #580):
     # styrningen är 15-minuterspass: set_slot_range(start_time, end_time, action) med charge-100 (ladda mot 100 %) eller
     # discharge-low (ladda ur mot lägre markören). {slot_start}/{slot_end} fylls i av drivrutinen (30 min framåt, omskrivning
@@ -1536,6 +1546,8 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                 battery["generic_suggestion"]["entities"].update(preset["entities"])
                 battery["generic_suggestion"]["modes"] = preset["modes"]
                 battery["generic_suggestion"]["preset"] = preset["name"]
+                if preset.get("driver"):
+                    battery["generic_suggestion"]["driver"] = preset["driver"]
                 if "power_invert" in preset:
                     battery["generic_suggestion"]["power_invert"] = preset["power_invert"]
                 battery["control_preset"] = preset["name"]
