@@ -194,3 +194,19 @@ def test_compile_changelog_unit():
         av.compile_changelog(text, "1.2.10", "d", [("a.md", "ingen punkt\n")])
     with pytest.raises(ValueError):
         av.compile_changelog(text, "1.2.10", "d", [("a.md", "\n\n")])
+
+
+def test_many_leftover_tags_are_all_skipped(repo):
+    """2026-12-17: parallella körningar taggade 1.2.317-321 utan att config-höjningen landade.
+    Nästa körning måste hoppa över alla fem (och fler) och ta första lediga version."""
+    work, origin, env, tmp = repo
+    sha = push_commit(work, {"changelog.d/a.md": "- **A.** a.\n"})
+    build(env, sha)
+    state = json.loads(Path(env["FAKE_DOCKER_STATE"]).read_text())
+    for v in range(196, 204):
+        state[f"ghcr.io/murre87/energywizard:1.2.{v}"] = f"digest-of-{v}"
+    Path(env["FAKE_DOCKER_STATE"]).write_text(json.dumps(state))
+    r = run(work, env, sha)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert 'version: "1.2.204"' in show(work, "ha-addon/smartbox/config.yaml")
+    assert "## 1.2.204" in show(work, "ha-addon/smartbox/CHANGELOG.md")
