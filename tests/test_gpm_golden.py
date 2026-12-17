@@ -48,7 +48,9 @@ def _okänt_fasläge_först(states, k, diff):
     solladdningen växlar uttryckligen till 1 fas. Scenariot jämförs inte vidare om första avvikelsen är just ett sådant
     fasbyte i ett varv där fasläget var okänt (resten av scenariot följer av det)."""
     st = states[k] if k < len(states) else {}
-    return "tesla_set_phases" in diff and diff["tesla_set_phases"][1] is None and not st.get("tesla_phases")
+    # 2026-12-17 (Anton/Kia): samma för 1-fasbil - okänt läge sätts till 1 fas en gång.
+    return any(f"{c}_set_phases" in diff and diff[f"{c}_set_phases"][1] is None and not st.get(f"{c}_phases")
+               for c in ("tesla", "nissan"))
 
 
 def _utan_fas_tillbaka_3fas(st, g, w):
@@ -57,6 +59,12 @@ def _utan_fas_tillbaka_3fas(st, g, w):
     på 1-fas hela natten). Facit gjordes före det. I ett varv där Teslan stod på 1-fas och nu får ett byte till 3-fas tas
     just bytet och dess loggrad bort ur jämförelsen; motorn minns inget av bytet, så allt annat måste stämma exakt."""
     import ev_power
+    # 2026-12-17 (Anton/Kia): 1-fasbil med okänt läge sätts till 1 fas en gång.
+    if g.get("nissan_set_phases") == 1 and w.get("nissan_set_phases") is None and not st.get("nissan_phases"):
+        g = dict(g); g["nissan_set_phases"] = None
+        if isinstance(g.get("ev"), dict) and isinstance(g["ev"].get("nissan"), dict):
+            g["ev"] = {**g["ev"], "nissan": {**g["ev"]["nissan"], "set_phases": None}}
+        return g, w
     if not (g.get("tesla_set_phases") == 3 and w.get("tesla_set_phases") is None and ev_power.phase_count(st.get("tesla_phases")) == 1):
         return g, w
     g = dict(g)
