@@ -33,7 +33,10 @@ Saknas statistik är det inte en gissning ur den levande räknaren.
 Ärlighet om månaderna: pågående månad märks som delmånad, första månaden i
 statistiken märks som möjlig delmånad (sensorn kan ha tillkommit mitt i
 månaden), och en månad som saknas mellan två kända månader visas som
-saknad i stället för att tyst hoppas över eller bli en nolla.
+saknad i stället för att tyst hoppas över eller bli en nolla. Det gäller
+också pågående månad (#988, odlan): nollställdes summan mitt i månaden blir
+change negativ och raden hoppas över i months_from_change - månaden ska då
+visas som saknad, inte försvinna tyst ur historiken.
 Jämförelsen mot förra året räknar bara hela månader.
 """
 
@@ -179,16 +182,17 @@ def shape_months(months, today):
     """Månaderna i fönstret, nyaste först, med delmånad/saknad märkt ärligt.
 
     months är months_from_change-resultat (stigande). En månad som saknas
-    mellan första och sista kända månaden blir en saknad-rad (kwh None),
-    aldrig en nolla. Pågående månad och första månaden i statistiken märks
-    som delmånad/möjlig delmånad.
+    mellan första kända månaden och pågående månad blir en saknad-rad
+    (kwh None), aldrig en nolla - även pågående månad själv när dess rad
+    saknas eller var negativ efter en nollställning (#988). Pågående månad
+    och första månaden i statistiken märks som delmånad/möjlig delmånad.
     """
     first = window_start_month(today)
     ceiling = f"{today.year:04d}-{today.month:02d}"
     known = {m["month"]: m["kwh"] for m in months if first <= m["month"] <= ceiling}
     if not known:
         return []
-    lo, hi = min(known), max(known)
+    lo, hi = min(known), ceiling
     out = []
     for index in range(_month_index(hi), _month_index(lo) - 1, -1):
         month = _month_at(index)

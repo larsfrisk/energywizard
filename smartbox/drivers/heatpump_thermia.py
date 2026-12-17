@@ -17,6 +17,7 @@ class ThermiaHusdataHeatPumpDriver(HeatPumpDriver):
     WATER_START_ONLY = True
     WATER_START_RANGE = (30.0, 55.0)  # installatörsmenyn SERVICE -> HOT WATER -> START
     WATER_STOP_RANGE = (50.0, 65.0)   # TOPH. STOP: bara legionellamål skriver det (water_setpoints.plan)
+    ROOM_TARGET_RANGE = (10.0, 29.0)  # #978: Husdata-register 15; core (room_setpoint.py) läser intervallet härifrån
 
     def read_sensors(self) -> dict:
         return pump.read_sensors() or {}
@@ -30,8 +31,14 @@ class ThermiaHusdataHeatPumpDriver(HeatPumpDriver):
         return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
 
     def set_room_temp(self, target_c: float) -> bool:
-        # Husdata-registret vill ha tiondelar (pump.set_room_temp); drivrutinens gränssnitt tar °C (#151)
-        return bool(pump.set_room_temp(int(round(float(target_c) * 10))))
+        # Husdata-registret vill ha tiondelar (pump.set_room_temp); drivrutinens gränssnitt tar °C (#151).
+        # #978: målet klampas till registrets 10-29 °C här också, så ett anrop förbi cores
+        # room_setpoint-klampning inte avvisas med ❌/telemetriärende i _write_value_ok.
+        clamped = max(self.ROOM_TARGET_RANGE[0], min(self.ROOM_TARGET_RANGE[1], float(target_c)))
+        if clamped != float(target_c):
+            print(f"⚠️ Thermia: rumsbörvärde {float(target_c):.1f} °C ligger utanför pumpens "
+                  f"{self.ROOM_TARGET_RANGE[0]:.0f}-{self.ROOM_TARGET_RANGE[1]:.0f} °C - skriver {clamped:.1f} °C.")
+        return bool(pump.set_room_temp(int(round(clamped * 10))))
 
     def set_water_stop_temp(self, target_c: float) -> bool:
         return bool(pump.set_water_stop_temp(target_c))
