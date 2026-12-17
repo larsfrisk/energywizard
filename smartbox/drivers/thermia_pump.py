@@ -408,14 +408,40 @@ _LIMITS_TTL_S = 3600
 _limits_cache = {"at": 0.0, "ip": None, "limits": {}}
 
 
-def _write_value_ok(reg_addr, value, field=None) -> bool:
+def _limits_for(reg_addr, field=None):
+    """(lo, hi) råvärde x10 för registret: pumpens egna intervall från H66-sidan när de
+    går att läsa, annars reservtabellen _WRITE_LIMITS (G3-index)."""
     fallback = _WRITE_LIMITS.get(_FIELDS[field][2] if field in _FIELDS else reg_addr, (-32768, 32767))
-    lo, hi = _live_limits().get(reg_addr) or fallback
+    return _live_limits().get(reg_addr) or fallback
+
+
+def _write_value_ok(reg_addr, value, field=None) -> bool:
+    lo, hi = _limits_for(reg_addr, field)
     if not lo <= value <= hi:
         print(f"❌ Husdata: vägrar skriva {value} till register {reg_addr} (pumpen tillåter {lo}-{hi}, råvärde x10). "
               f"Pumpen rörs inte.")
         return False
     return True
+
+
+def _clamp_raw(field, raw):
+    """#978: råvärdet (x10) klampat till registrets gränser, med ⚠️ när det ändras.
+
+    Settrarna klampas var för sig mot samma gränser som _write_value_ok annars avvisar
+    med ❌ (och telemetriärende) och ingen skrivning alls: CurveL 22-56 °C, CurveR
+    40-85 °C, rumsbörvärde 10-29 °C m.fl. Ett planerat mål utanför registret ska bli
+    närmaste värde pumpen tar emot, inte ett fel. NaN/icke-tal ger None (skrivs inte)."""
+    try:
+        raw = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        print(f"⚠️ Husdata: {_FIELDS[field][1]} fick ett ogiltigt värde ({raw!r}) - skriver inte.")
+        return None
+    lo, hi = _limits_for(_reg(field), field)
+    clamped = max(lo, min(hi, raw))
+    if clamped != raw:
+        print(f"⚠️ Husdata: {_FIELDS[field][1]} {raw / 10:g} ligger utanför pumpens "
+              f"{lo / 10:g}-{hi / 10:g} - skriver {clamped / 10:g}.")
+    return clamped
 
 
 # --- H66:ans startsida: styrenhet, firmware, registerlista och tillåtna intervall ---
@@ -671,7 +697,8 @@ def set_room_temp(target_temp):
     (target_temp skickas in som int multiplicerat med 10 från main.py).
     Register 15 (0203) är Room temp setpoint.
     """
-    return _write_holding(_reg("room_temp_setpoint"), target_temp, field="room_temp_setpoint")
+    raw = _clamp_raw("room_temp_setpoint", target_temp)
+    return False if raw is None else _write_holding(_reg("room_temp_setpoint"), raw, field="room_temp_setpoint")
 
 @_serialized
 def _read_holding(reg_addr, count=1):
@@ -735,12 +762,20 @@ def read_room_setpoint():
 
 
 def set_water_stop_temp(target_temp):
-    """Sätter maxtemperatur för Varmvatten (Holding 13)."""
-    return _write_holding(_reg("water_setpoint"), int(target_temp * 10), field="water_setpoint")
+    """Sätter maxtemperatur för Varmvatten (Holding 13), klampad till registrets 30-65 °C (#978)."""
+    try:
+        raw = _clamp_raw("water_setpoint", int(float(target_temp) * 10))
+    except (TypeError, ValueError, OverflowError):
+        raw = None
+    return False if raw is None else _write_holding(_reg("water_setpoint"), raw, field="water_setpoint")
 
 def set_water_start_temp(target_temp):
-    """Sätter starttemperatur för Varmvatten (Holding 20)."""
-    return _write_holding(_reg("water_start_temp"), int(target_temp * 10), field="water_start_temp")
+    """Sätter starttemperatur för Varmvatten (Holding 20), klampad till registrets 29-55 °C (#978)."""
+    try:
+        raw = _clamp_raw("water_start_temp", int(float(target_temp) * 10))
+    except (TypeError, ValueError, OverflowError):
+        raw = None
+    return False if raw is None else _write_holding(_reg("water_start_temp"), raw, field="water_start_temp")
 
 def set_operating_mode(mode_value: int):
     """Sätter pumpens övergripande driftläge (Holding register 14)."""
@@ -749,29 +784,48 @@ def set_operating_mode(mode_value: int):
         print("🛑 SÄKERHETSSPÄRR: Vägrar sätta pumpen i läge 0 (Av). Tvingar till 1 (Auto).")
         mode_val = 1
 
-    # Eftersom Husdata H66 tror att registret är en Temperatur, multiplicerar vi med 10
-    return _write_holding(_reg("operating_mode"), mode_val * 10, field="operating_mode")
+    # Eftersom Husdata H66 tror att registret är en Temperatur, multiplicerar vi med 10.
+    # #978: klampas till registrets 0-4 (0 har redan tvingats till 1 ovan).
+    raw = _clamp_raw("operating_mode", mode_val * 10)
+    return False if raw is None else _write_holding(_reg("operating_mode"), raw, field="operating_mode")
 
 # --- Justerbara Thermia/Husdata-inställningar (skriv med sanity-gränser) ---
 # OBS: dessa anropas inte automatiskt; de finns för manuell/framtida styrning. Värden lagras ×10.
 
 def set_heating_start_temp(celsius):
     """Värmestopp / värmesäsong-tröskel (utetemp, reg 19/0211). Över denna utetemp slutar pumpen
-    värma huset i auto-läge. Sanity 5–25°C."""
-    return _write_holding(_reg("heating_setpnt_start"), int(max(5.0, min(25.0, float(celsius))) * 10), field="heating_setpnt_start")
+    värma huset i auto-läge. Sanity 5–25°C (inom registrets 0-41 °C, #978)."""
+    try:
+        raw = _clamp_raw("heating_setpnt_start", int(max(5.0, min(25.0, float(celsius))) * 10))
+    except (TypeError, ValueError, OverflowError):
+        raw = None
+    return False if raw is None else _write_holding(_reg("heating_setpnt_start"), raw, field="heating_setpnt_start")
 
 def set_heat_curve(left_c=None, right_c=None):
-    """Värmekurva: CurveL (reg 17/0205, mild ute) / CurveR (reg 18/0206, kallt ute). Sanity 20–60°C."""
+    """Värmekurva: CurveL (reg 17/0205, mild ute) / CurveR (reg 18/0206, kallt ute).
+
+    #978: klampas per kurva mot registrets egna gränser, CurveL 22-56 °C och CurveR
+    40-85 °C. Den gamla gemensamma sanity-gränsen 20-60 °C avvisades av pumpen för
+    CurveL över 56 och CurveR under 40 (❌, ingen skrivning) och kapade CurveR vid 60
+    fast registret tar emot upp till 85."""
     ok = True
-    if left_c is not None:
-        ok = _write_holding(_reg("heat_curve_left"), int(max(20.0, min(60.0, float(left_c))) * 10), field="heat_curve_left") and ok
-    if right_c is not None:
-        ok = _write_holding(_reg("heat_curve_right"), int(max(20.0, min(60.0, float(right_c))) * 10), field="heat_curve_right") and ok
+    for field, value in (("heat_curve_left", left_c), ("heat_curve_right", right_c)):
+        if value is None:
+            continue
+        try:
+            raw = _clamp_raw(field, int(round(float(value) * 10)))
+        except (TypeError, ValueError, OverflowError):
+            raw = None
+        ok = (raw is not None and _write_holding(_reg(field), raw, field=field)) and ok
     return ok
 
 def set_room_sensor_influence(value):
-    """Rumsgivarens inflytande på värmekurvan (reg 16/2204). Sanity 0–10."""
-    return _write_holding(_reg("room_sensor_influence"), int(max(0.0, min(10.0, float(value))) * 10), field="room_sensor_influence")
+    """Rumsgivarens inflytande på värmekurvan (reg 16/2204), klampad till registrets 0-10 (#978)."""
+    try:
+        raw = _clamp_raw("room_sensor_influence", int(round(float(value) * 10)))
+    except (TypeError, ValueError, OverflowError):
+        raw = None
+    return False if raw is None else _write_holding(_reg("room_sensor_influence"), raw, field="room_sensor_influence")
 
 
 # --- Nätverksskanning efter en okonfigurerad Husdata-pump (entitetsväljaren, opt-in) ---
