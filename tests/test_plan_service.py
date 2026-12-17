@@ -7,7 +7,6 @@ from zoneinfo import ZoneInfo
 import pytest
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "smartbox")))
-from conftest import DB_HOST  # noqa: E402
 
 TZ = ZoneInfo("Europe/Stockholm")
 
@@ -44,8 +43,11 @@ def legacy_ewapp(conn, now):
 
 @pytest.fixture
 def engine(db, smartbox):
+    import psycopg
     from sqlalchemy import create_engine, text
-    eng = create_engine(f"postgresql+psycopg://postgres:test@{DB_HOST}/smartbox_test")
+    # Same database as the db fixture (POSTGRES_DB), so parallel runs can isolate themselves.
+    eng = create_engine("postgresql+psycopg://",
+                        creator=lambda: psycopg.connect(db.info.dsn, password=os.environ["POSTGRES_PASSWORD"]))
     with eng.begin() as c:
         c.execute(text("CREATE TABLE IF NOT EXISTS system_settings (id INTEGER PRIMARY KEY, cheap_hours_count INTEGER)"))
         c.execute(text("CREATE TABLE IF NOT EXISTS ev_plan_slots (car_id TEXT, t_slot TIMESTAMP, kw DOUBLE PRECISION)"))

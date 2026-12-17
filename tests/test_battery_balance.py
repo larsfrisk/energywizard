@@ -329,7 +329,19 @@ def test_postgres_persists_maintenance_flags_and_defers_impossible_plan(db, monk
     db.execute("TRUNCATE elpriser")
     for i, price in enumerate([5, 5, 1, 1, 2, 2]):
         db.execute("INSERT INTO elpriser VALUES (%s, %s)", (now + timedelta(minutes=i * 15), price))
-    engine = create_engine("postgresql+psycopg://postgres:test@localhost/smartbox_test")
+    # Regression: a pre-existing narrow battery_plan_slots (no saving_kr, as another test/older
+    # install leaves it) must be migrated by plan_from_db, not roll back the whole save.
+    db.execute("DROP TABLE IF EXISTS battery_plan_slots")
+    db.execute("CREATE TABLE battery_plan_slots (t_slot TIMESTAMPTZ PRIMARY KEY, action TEXT, "
+               "soc_pct DOUBLE PRECISION, spot DOUBLE PRECISION, battery_kw DOUBLE PRECISION, "
+               "grid_kw DOUBLE PRECISION, balance BOOLEAN)")
+    db.execute("DROP TABLE IF EXISTS battery_plan_forecast")
+    import os
+
+    import psycopg
+    # Same database as the db fixture (POSTGRES_DB), so parallel runs can isolate themselves.
+    engine = create_engine("postgresql+psycopg://",
+                           creator=lambda: psycopg.connect(db.info.dsn, password=os.environ["POSTGRES_PASSWORD"]))
     settings = {"capacity_kwh": 2, "reserve_soc": 0, "max_soc": 75, "max_power_w": 2000,
                 "efficiency": 1, "cycle_cost": 0,
                 "balance_request": {"request": True, "target_soc": 100, "hold_slots": 1, "deadline_slots": 6}}
