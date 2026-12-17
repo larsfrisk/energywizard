@@ -73,9 +73,11 @@ def smartbox(db, monkeypatch):
         logger._pool = None
 
 
-def pytest_runtest_logreport(report):
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
     """I GitHub Actions: namnge fallerande tester som annotationer, så felet syns
     utan att öppna hela loggen (2026-12-17 föll pytest på main utan synlig orsak)."""
-    if os.environ.get("GITHUB_ACTIONS") == "true" and report.failed:
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    for report in terminalreporter.stats.get("failed", []) + terminalreporter.stats.get("error", []):
         detail = str(report.longrepr)[:1500].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-        os.write(1, f"::error title=pytest::{report.nodeid} :: {detail}\n".encode())
+        terminalreporter.write_line(f"::error title=pytest::{report.nodeid} :: {detail}")
