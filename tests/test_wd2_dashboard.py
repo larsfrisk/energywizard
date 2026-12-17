@@ -51,3 +51,33 @@ def test_toast_syns_ovanfor_bottennavigeringen_pa_mobil():
     # Validering vid fältet: namnfältet scrollas fram och fokuseras vid tomt namn
     assert 'toast("⚠️ Ange ett enhetsnamn")' in app
     assert "nameEl.scrollIntoView" in app and "nameEl.focus" in app
+
+
+def test_oversikt_skelett_doljer_klassiska_beslutstexten_tills_wd2_ar_redo():
+    """2026-12-17: på telefon syntes klassiska översiktens stora beslutstext i sekunder
+    innan wd2-huvudet (efter fem API-anrop) ersatte den. Skelett ska täcka tills redo."""
+    js = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
+    css = (ROOT / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
+    # Skelettet visas före klassiska renderingen och tas bort först i finally
+    assert js.index("showOversiktSkeleton();") < js.index("await classicOversikt();")
+    assert "finally" in js and "hideOversiktSkeleton();" in js
+    # Hänger API:erna visas klassiska vyn efter timeout, inte skelett för evigt
+    assert "setTimeout(hideOversiktSkeleton, 6000)" in js
+    # Navigering bort mitt i laddningen städar skelettet
+    assert js.count("hideOversiktSkeleton();") >= 3
+    # visibility (inte display:none) så diagram under tiden får rätt storlek
+    assert "#main.w2-loading { visibility:hidden; }" in css
+    assert "#w2-skeleton { grid-area:main;" in css
+    assert "prefers-reduced-motion" in css and "w2skel" in css
+
+
+def test_oversikt_beslutstexten_dubbleras_inte_i_just_nu():
+    """2026-12-17 video: stora beslutstexten flashade och kortet dubblerades –
+    samma motivering stod i beslutskortet och i "Just nu"-kortets rader."""
+    js = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
+    css = (ROOT / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
+    app = (ROOT / "webdashboard/static/app.js").read_text(encoding="utf-8")
+    assert 'whyRows ? `<div style="display:grid' in app
+    assert '#flowslot .flow-notes > div[style*="display:grid"] { display:none; }' in css
+    # Dubbelkörning av enhance bygger inte ett andra huvud
+    assert 'dh.isConnected' in js and '$("w2top")' in js

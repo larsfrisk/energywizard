@@ -18,6 +18,25 @@ html.w2m .w2-sub-mobile { display:flex !important; align-items:center; gap:8px; 
 #sponsorbanner:empty { display:none; }
 
 /* ---------- Översikt: status, KPI, hus ---------- */
+/* Skelett medan wd2-huvudet byggs (se wd2.js): klassiska översiktens stora beslutstext ska
+   aldrig hinna synas. Samma gridcell som #main, innehållet dolt med visibility så diagram
+   som monteras under tiden ändå får rätt storlek. */
+#main.w2-loading { visibility:hidden; }
+#w2-skeleton { grid-area:main; z-index:2; pointer-events:none; padding:20px 24px 56px; min-width:0; }
+html.w2m #w2-skeleton { padding:12px 10px 44px; }
+.w2-skel-card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
+.w2-skel-status { display:flex; gap:14px; align-items:flex-start; padding:16px; margin-bottom:16px; }
+.w2-skel-status i { width:12px; height:12px; border-radius:50%; margin-top:7px; flex:none; }
+.w2-skel-status div { flex:1; min-width:0; }
+.w2-skel-card b, .w2-skel-card span, .w2-skel-status i { display:block; border-radius:6px; background:var(--line); animation:w2skel 1.2s ease-in-out infinite; }
+.w2-skel-status b { height:22px; width:min(420px, 85%); }
+.w2-skel-status span { height:14px; width:min(300px, 60%); margin-top:9px; }
+.w2-skel-kpi { padding:15px 17px; }
+.w2-skel-kpi b { height:26px; width:65%; }
+.w2-skel-kpi span { height:13px; width:90%; margin-top:9px; }
+.w2-skel-house { height:280px; }
+@keyframes w2skel { 0%,100% { opacity:.45; } 50% { opacity:.9; } }
+@media (prefers-reduced-motion: reduce) { .w2-skel-card b, .w2-skel-card span, .w2-skel-status i { animation:none; } }
 .w2-status { display:flex; align-items:flex-start; gap:14px; margin-bottom:16px; }
 .w2-dot { width:12px; height:12px; border-radius:50%; margin-top:7px; flex:none; background:var(--mut); }
 .w2-dot.cheap { background:var(--ok); box-shadow:0 0 0 5px var(--soft); }
@@ -76,6 +95,10 @@ html.w2m .w2-sub-mobile { display:flex !important; align-items:center; gap:8px; 
 .w2-chip.on { border-color:var(--primary); color:var(--txt); background:var(--soft); }
 html.w2m .w2-chips { display:flex; }
 #flowslot .flow-graphic { display:none; }
+/* Motiveringsraderna i "Just nu" upprepar beslutstexten som redan står i statuskortets
+   "Visa motorns motivering" – samma kort två gånger på telefon (Emil 2026-12-17, video).
+   Varningar i samma kort (t.ex. batteritecken) behålls. */
+#flowslot .flow-notes > div[style*="display:grid"] { display:none; }
 #flowslot:has(.flow-notes:empty) { display:none; }
 .w2-dev { display:grid; gap:0; }
 .w2-dev .row { display:grid; grid-template-columns:1fr auto; gap:4px 10px; padding:11px 0; border-top:1px solid var(--line); align-items:center; }
