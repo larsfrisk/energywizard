@@ -76,15 +76,24 @@ def _fmt_values(values) -> str:
 
 def collect_facts(cfg=None) -> dict:
     """Konkreta värden till verifieringskorten (Emil 2026-12-16: "Hur vet jag att det
-    stämmer med ort här?") - ort/koordinater + prognostemp och givarnamn + värde, så
-    Stämmer/Fel går att bedöma. Bara i korttexten, aldrig i kvittots fingeravtryck."""
+    stämmer med ort här?") - ortnamn + koordinater + prognostemp och givarnamn +
+    värde, så Stämmer/Fel går att bedöma (#989: orten koordinaterna innebär ska
+    skrivas ut bredvid dem). Bara i korttexten, aldrig i kvittots fingeravtryck."""
     facts = {}
     try:
         import weather
         lat, lon = weather.refresh_location()
         src = {"inställning": "inställd position", "zone.home": "Home Assistants hemzon",
                "reserv": "reservläge - ingen position hittad"}.get(weather.LOCATION_SOURCE, weather.LOCATION_SOURCE)
-        facts["place"] = f"{src} {lat:.2f}, {lon:.2f}"
+        # Reservläget är ingen verklig position och ska inte få ett ortnamn
+        # som ser ut att vara husets ort. Misslyckas uppslaget visas
+        # koordinaterna som förut, utan påhittad ort.
+        name = weather.place_name(lat, lon) if weather.LOCATION_SOURCE != "reserv" else None
+        if name:
+            facts["place_name"] = name
+            facts["place"] = f"{name} ({src} {lat:.2f}, {lon:.2f}, ort via © OpenStreetMap)"
+        else:
+            facts["place"] = f"{src} {lat:.2f}, {lon:.2f}"
         facts["forecast_temp"] = weather.get_current_weather()[3]
     except Exception:
         pass
