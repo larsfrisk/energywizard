@@ -29,6 +29,10 @@ ARG ENERGYWIZARD_REPO=https://github.com/murre87/energywizard
 #  - BUILD_VERSION sätts av Home Assistant (tilläggets version) - ny version = ny klon.
 #  - ADD av grenens senaste commit från GitHub: Docker jämför innehållet, så en ändrad main ger alltid en ny klon.
 ARG BUILD_VERSION=
+# När HA bygger själv är ENERGYWIZARD_COMMIT tom men BUILD_VERSION satt av Supervisor:
+# använd den som version, så telemetrin aldrig rapporterar okänd version (2026-12-17).
+ENV APP_VERSION=${ENERGYWIZARD_COMMIT:-$BUILD_VERSION}
+LABEL org.opencontainers.image.revision=${ENERGYWIZARD_COMMIT:-$BUILD_VERSION}
 ADD https://github.com/murre87/energywizard/commits/main.atom /tmp/energywizard-main.json
 # Med ENERGYWIZARD_COMMIT (CI) checkas exakt den commiten ut, så att den färdiga bilden för en version innehåller den
 # kod versionen byggdes från även om main hunnit flytta sig under bygget.

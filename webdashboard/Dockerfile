@@ -7,6 +7,8 @@ RUN apt-get update && apt-get upgrade -y \
     && python -m pip install --no-cache-dir --only-binary=:all: --upgrade pip==26.3 setuptools==84.2.1 wheel==0.46.3
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
+# Bygghashen i bilden (2026-12-17): okänd version ska vara omöjlig att rapportera.
+LABEL org.opencontainers.image.revision=$APP_VERSION
 WORKDIR /wd
 RUN pip install --no-cache-dir fastapi "opentelemetry-api<1.46" "uvicorn[standard]" requests sqlalchemy "psycopg[binary]" psycopg_pool pandas "numpy<2.4" PyYAML pymodbus
 COPY webdashboard/ .

@@ -175,6 +175,9 @@ def maybe_nudge(house_cfg: dict, now_ts: float | None = None, local_hour: int | 
     if since <= 0:
         ew_settings.update(shadow_since=int(ts))
         return False
+    due = float(ew_settings.get("shadow_decision_due_ts", 0) or 0) or since + 14 * 86400
+    if ts >= due:
+        return False   # 14-dygnsbeslutet (shadow_report) tar över, ingen dubbelpåminnelse
     if (ts - since) < SHADOW_NUDGE_AFTER_DAYS * 86400:
         return False
     last = float(ew_settings.get("shadow_nudge_last_at", 0) or 0)

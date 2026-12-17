@@ -249,7 +249,9 @@ function checkScreenshotCards(lang,tr) {
   await carsContext.mountConfiguredCars();
   assert.match(panel.innerHTML, /Inga bilar är konfigurerade/);
 
-  const results = {innerHTML: ''};
+  // querySelector returnerar ett element: mountInstallGuide ser guiden som redan monterad
+  // och hoppar över DOM-monteringen, som den här mocken inte modellerar.
+  const results = {innerHTML: '', querySelector: () => ({})};
   const rescan = {};
   const buttons = {discoverResults: results, rescanbtn: rescan, genbtn: {}, savebtn: {style: {}}};
   const scan = sensor => ({ok: true, cars: [{driver: 'generic_ev', device_name: 'IONIQ', plugged_in_entity: sensor}], chargers: []});

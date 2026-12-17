@@ -1971,7 +1971,7 @@ while True:
                 pass
             try:
                 import shadow_report
-                shadow_report.maybe_notify()                # skugglägesrapport vid 30 och 60 räknade dygn (en gång vardera, dagtid)
+                shadow_report.maybe_notify()                # beslut vid 14 dygn i skuggläge + rapport vid 30/60 räknade dygn (dagtid)
             except Exception:
                 pass
             try:
