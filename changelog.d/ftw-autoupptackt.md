@@ -1,0 +1,1 @@
+- **Sök i mitt hem provkör nu FTW-drivrutinerna själv.** Sökningen letar på ditt lokala nätverk, provkör de 98 buntade drivrutinerna läsande mot enheter som svarar och föreslår den som rapporterade rimliga värden — med IP, port och vad som ska slås på i enheten. Du behöver inte längre välja drivrutin och fylla i IP själv. Styrning är alltid av i förslaget; börja i skuggläge.

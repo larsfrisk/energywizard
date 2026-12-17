@@ -22,9 +22,10 @@ import statistics
 import struct
 import time
 
-SOURCES = ("ha", "mqtt", "modbus", "lan", "http")
+SOURCES = ("ha", "mqtt", "modbus", "lan", "http", "ftw")
 SOURCE_NAMES = {"ha": "Home Assistant", "mqtt": "MQTT", "modbus": "Modbus",
-                "lan": "Lokala nätverket", "http": "Lokalt API"}
+                "lan": "Lokala nätverket", "http": "Lokalt API",
+                "ftw": "FTW-drivrutin (direkt)"}
 
 # ---------------------------------------------------------------- profiler
 # #1018: känd profil = hela mappningen föreslås på en gång. verified_houses
@@ -274,6 +275,7 @@ def _clean_path(path: dict) -> dict:
         "topics": list(path.get("topics") or []),
         "availability": path.get("availability"),
         "single_client": bool(path.get("single_client")),
+        "ftw": path.get("ftw") if isinstance(path.get("ftw"), dict) else None,
     }
 
 
@@ -331,6 +333,10 @@ def recommend(device: dict) -> dict:
         else:
             why = (f"Vi föreslår {best['source_name']}: den är lokal, "
                    "komplett och snabbare än Home Assistant-vägen.")
+    elif best["source"] == "ftw":
+        why = ("Vi föreslår FTW-drivrutinen: den provkördes läsande mot "
+               "enheten på ditt nätverk och rapporterade rimliga värden. "
+               "Styrning är av, skuggläge först.")
     elif best["source"] == "ha":
         why = ("Vi föreslår Home Assistant: den är lokal, komplett och du "
                "har redan namngett allt där.")
@@ -347,7 +353,10 @@ def recommend(device: dict) -> dict:
                         "och reserv, aldrig en andra skrivare.",
         "shadow_first": bool(device.get("uncertain")
                              or (device.get("profile") or {}).get(
-                                 "verified_houses", 1) == 0),
+                                 "verified_houses", 1) == 0
+                             or (best["source"] == "ftw" and
+                                 (best.get("ftw") or {}).get("verification")
+                                 not in ("production", "tested"))),
     }
 
 
@@ -698,6 +707,37 @@ def modbus_candidates(found: list[dict]) -> list[dict]:
                        "interval_s": 60, "single_client": True,
                        "detail": "Husdata registersignatur läst, "
                                  "inget skrivet"}]})
+    return out
+
+
+def ftw_candidates(proposals: list[dict]) -> list[dict]:
+    """Auto-upptäckta FTW-förslag som enhetskort. Vägen kan läsa direkt
+    utan HA; styrning föreslås aldrig (overifierad drivrutin, skuggläge)."""
+    out = []
+    for item in proposals or []:
+        if not isinstance(item, dict) or not item.get("driver"):
+            continue
+        values = item.get("values") or {}
+        live = values.get("pv_w", values.get("meter_w",
+                                              values.get("battery_w")))
+        out.append({
+            "kind": item.get("kind") or "battery",
+            "name": item.get("name") or item["driver"],
+            "maker": item.get("manufacturer") or None,
+            "model": values.get("model"),
+            "ip": item.get("host"), "integration": "ftw",
+            "fingerprint": f"ftw {item['driver']}",
+            "paths": [{"source": "ftw", "can_read": True,
+                       "can_control": False, "local": True,
+                       "interval_s": 5, "single_client": True,
+                       "live_value": live, "unit": "W" if live is not None
+                       else None,
+                       "detail": item.get("why") or "",
+                       "ftw": {k: item.get(k) for k in
+                               ("driver", "host", "port", "unit_id",
+                                "values", "found", "verification",
+                                "setup_hint", "battery", "solar",
+                                "config")}}]})
     return out
 
 
@@ -1107,7 +1147,8 @@ def demo_house() -> dict:
 
 
 def search_home(ha_devices=None, mqtt_result=None, modbus_found=None,
-                lan_results=None, energy_prefs=None, checks=None) -> dict:
+                lan_results=None, energy_prefs=None, checks=None,
+                ftw_result=None) -> dict:
     """Orkestrering: alla ben ihop till kort A med förslag först."""
     candidates = list(ha_devices or [])
     sources = {"ha": {"ok": ha_devices is not None,
@@ -1129,6 +1170,10 @@ def search_home(ha_devices=None, mqtt_result=None, modbus_found=None,
     sources["lan"] = {"ok": bool(lan_results),
                       "why": " ".join((r or {}).get("why") or ""
                                       for r in lan_results or [])}
+    ftw_result = ftw_result or {}
+    candidates += ftw_candidates(ftw_result.get("proposals") or [])
+    sources["ftw"] = {"ok": bool(ftw_result.get("ok")),
+                      "why": ftw_result.get("why") or ""}
     devices = dedupe(candidates)
     return {
         "devices": devices,
