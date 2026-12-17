@@ -71,3 +71,10 @@ def smartbox(db, monkeypatch):
     if logger._pool is not None:
         logger._pool.close()
         logger._pool = None
+
+
+def pytest_runtest_logreport(report):
+    """I GitHub Actions: namnge fallerande tester som annotationer, så felet syns
+    utan att öppna hela loggen (2026-12-17 föll pytest på main utan synlig orsak)."""
+    if os.environ.get("GITHUB_ACTIONS") == "true" and report.failed:
+        print(f"::error title=pytest::{report.nodeid}")
