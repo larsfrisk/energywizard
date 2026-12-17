@@ -128,8 +128,11 @@ def test_wh_raknas_om_nar_statistiken_sager_wh():
 def test_saknad_manad_visas_som_saknad_inte_nolla():
     shaped = ch.shape_months(
         [{"month": "2026-09", "kwh": 30}, {"month": "2026-11", "kwh": 20}], TODAY)
+    # Pågående december saknas också i underlaget och visas som saknad (#988),
+    # den försvinner inte tyst bara för att den ligger efter sista kända månaden.
     assert [(m["month"], m["kwh"], m["missing"]) for m in shaped] == [
-        ("2026-11", 20, False), ("2026-10", None, True), ("2026-09", 30, False)]
+        ("2026-12", None, True), ("2026-11", 20, False),
+        ("2026-10", None, True), ("2026-09", 30, False)]
     assert shaped[-1]["partial"] == "first"
     # Jämförelsen uteblir när en månad saknas, den räknas inte som noll.
     assert ch.compare_complete_months(shaped, TODAY) is None
@@ -312,3 +315,14 @@ const sensor = chargerMeterHtml({show:true, adds:false, note:"no_sensor"});
 if (!sensor.includes("ingen energimätare") || sensor.includes("räcker")) throw new Error("sensor");
 """
     subprocess.run(["node", "-e", script], check=True, cwd=ROOT)
+
+
+def test_pagaende_manad_saknad_efter_nollstallning():
+    """#988 live på odlan: Easee återupplivades 16 dec, summan nollställdes och
+    december fick change=-2147,096 kWh. Månaden ska visas som saknad
+    ('Saknas i statistiken'), inte försvinna ur historiken."""
+    rows = [{"start": _ms(2026, 11), "change": 123.4},
+            {"start": _ms(2026, 12), "change": -2147.096}]
+    shaped = ch.shape_months(ch.months_from_change(rows, "kWh"), TODAY)
+    assert shaped[0] == {"month": "2026-12", "kwh": None, "missing": True, "partial": None}
+    assert shaped[1]["month"] == "2026-11" and shaped[1]["kwh"] == 123.4

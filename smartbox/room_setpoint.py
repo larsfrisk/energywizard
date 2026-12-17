@@ -7,9 +7,9 @@ klampas i stället till pumpens gräns på core-sidan, där set_room_temp anropa
 (main.py, system_test.py) - smartbox/drivers är vendored från energywizard-drivers
 och ändras inte här.
 
-Drivrutinen kan själv ange intervallet med attributet ROOM_TARGET_RANGE (samma mönster
-som WATER_START_RANGE i water_setpoints.py); det är dit Thermia-gränsen hör på sikt,
-i drivers-repot. Tills den drivrutinen anger den känner core igen den på klassnamnet.
+Drivrutinen anger själv intervallet med attributet ROOM_TARGET_RANGE (samma mönster
+som WATER_START_RANGE i water_setpoints.py; Thermia gör det sedan drivers 0.3.12,
+#978). Klassnamnslistan nedan är reserv för äldre drivrutiner utan attributet.
 Andra pumpar klampas inte: deras intervall är inte verifierade här, och ett påhittat
 intervall hade tyst ändrat börvärden som pumpen faktiskt tar emot.
 """

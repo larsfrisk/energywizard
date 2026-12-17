@@ -149,10 +149,23 @@ def test_only_one_retry(monkeypatch):
 
 # --- 6. skrivvärden ---
 
-@pytest.mark.parametrize("fn,arg", [(pump.set_room_temp, 990), (pump.set_room_temp, 0), (pump.set_water_stop_temp, 99.0),
-                                    (pump.set_water_start_temp, 5.0), (pump.set_operating_mode, 9),
-                                    (pump.set_room_temp, float("nan")), (pump.set_room_temp, "x")])
-def test_out_of_range_writes_never_reach_the_pump(monkeypatch, fn, arg):
+@pytest.mark.parametrize("fn,arg,address,value", [
+    (pump.set_room_temp, 990, 15, 290), (pump.set_room_temp, 0, 15, 100),
+    (pump.set_water_stop_temp, 99.0, 13, 650), (pump.set_water_start_temp, 5.0, 20, 290),
+    (pump.set_operating_mode, 9, 14, 40)])
+def test_out_of_range_writes_are_clamped_to_the_register(monkeypatch, fn, arg, address, value):
+    """#978: ett mål utanför registret klampas till närmaste värde pumpen tar emot
+    (drivers 0.3.12) i stället för att avvisas med ❌ och ingen skrivning."""
+    c = Mock(); c.write_register.return_value = SimpleNamespace(isError=lambda: False)
+    monkeypatch.setattr(pump, "_get_client", lambda: c)
+    monkeypatch.setattr("shadow.active", lambda: False)
+    assert fn(arg) is True
+    assert c.write_register.call_args.kwargs["address"] == address
+    assert c.write_register.call_args.kwargs["value"] == value
+
+
+@pytest.mark.parametrize("fn,arg", [(pump.set_room_temp, float("nan")), (pump.set_room_temp, "x")])
+def test_invalid_writes_never_reach_the_pump(monkeypatch, fn, arg):
     c = Mock()
     monkeypatch.setattr(pump, "_get_client", lambda: c)
     monkeypatch.setattr("shadow.active", lambda: False)
