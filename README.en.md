@@ -102,9 +102,25 @@ next to your current system, but sends nothing to your devices, and shows a list
 Prefer doing it yourself? `docker-compose.enkel.yml` is enough - save it as `docker-compose.yml` and run
 `docker compose up -d`. Or without compose:
 
+**Developers, running from the clone:** copy `.env.example` to `.env`, create `config/house_config.yaml`
+(see `config/house_config.example.yaml`) and set `HOUSE_CONFIG_HOST_PATH=./config/house_config.yaml`.
+Then `docker compose --profile webdashboard up -d --build`. Without `--build` Docker runs the published
+image and ignores the clone. Do not run Watchtower against these containers while testing your own code,
+or it replaces the local image. A driver you added has to be registered in `smartbox/house_config.py`
+under the same name as `heat_pump.driver` (or the matching registry), with `enabled: true`. An unknown
+name is read and then does nothing. In the wizard, **Create house_config.yaml from these choices** builds
+a new file from the ticks. It is not the file the engine reads. Heat pump and fuse written in
+`config/house_config.yaml` are in **Download the file the engine reads**.
+
 ```bash
 docker run -d --name energywizard --restart unless-stopped -p 8503:8503 -p 8502:8502 -v energywizard:/data ghcr.io/murre87/energywizard:latest
 ```
+
+**From source:** use `docker-compose.yml`, not `docker-compose.enkel.yml`. Run
+`docker compose --profile webdashboard up -d --build`. Without `--build` Compose uses the
+published image, so edits in your checkout are not what runs. Point `HOUSE_CONFIG_HOST_PATH`
+in `.env` at your `config/house_config.yaml`. The engine reads that file. The guide's
+download includes the heat pump and fuse already in it, not only the boxes you tick.
 
 **Australia / Amber:** select Australia (AUD) in price settings and choose your Home Assistant price sensor.
 See [Australian prices and dynamic forecast refreshes](docs/australian-prices.md) for GST, timezone, and current-price setup.
@@ -123,7 +139,7 @@ code and waits for a beta tester with real hardware.
 | ⚡ **Power meter** | ✅ Tibber Pulse · HomeWizard P1 · P1/HAN meters with power in HA |
 | 🚗 **EV** | ✅ Tesla · ✅ Nissan · generic (any HA entity) |
 | 🔌 **Charger** | ✅ Easee · OCPP (e.g. Charge Amps, cFos, FoxESS) · generic (`switch`/`number`) |
-| 🛁 **Spa** | ✅ Gecko · Balboa · Shelly relay |
+| 🛁 **Spa** | ✅ Gecko · Balboa (the HA integration and BWA Link over MQTT) · Shelly relay |
 
 ### All brands
 
@@ -135,7 +151,7 @@ Manufacturers only, no model names. Details on what is controlled and what is on
 - **⚡ Power meter:** HomeWizard · Tibber · any P1/HAN meter in Home Assistant
 - **🚗 EV:** Nissan · Tesla · any car in Home Assistant (e.g. Kia, Škoda, Volkswagen, Volvo)
 - **🔌 Charger:** Charge Amps · cFos · Easee · Fox ESS · Sungrow · any OCPP charger
-- **🛁 Spa:** Balboa · Gecko · Shelly (relay)
+- **🛁 Spa:** Balboa · BWA Link (MQTT) · Gecko · Shelly (relay)
 
 How the battery behaves depending on your choices, with pictures:
 [Do you have a home battery?](https://murre87.github.io/energywizard/en/kunskapsbank/home-battery.html) ·

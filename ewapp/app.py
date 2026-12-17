@@ -402,6 +402,18 @@ def _push_bearer(request: Request):
     return info
 
 
+def _push_test_user(request: Request):
+    """#957: testnotisen går till den som är inloggad, med kaka eller Bearer.
+    Registrering kräver fortfarande Bearer, så prenumerationen kan knytas till enhetstoken."""
+    if push_notify is None:
+        raise HTTPException(503, "Pushnotiser är inte tillgängliga i den här versionen")
+    role, user = _session(request)
+    if not user or role not in ("owner", "family"):
+        raise HTTPException(401 if role is None else 403,
+                            "Inte inloggad" if role is None else "Bara ägare och familj kan ta emot pushnotiser")
+    return {"role": role, "user": user}
+
+
 @app.get("/api/mobile/push")
 async def mobile_push_info(request: Request):
     """VAPID-nyckeln appen registrerar sig med + egna prenumerationer (metadata, aldrig endpoint)."""
@@ -452,7 +464,7 @@ async def mobile_push_unregister(request: Request):
 @app.post("/api/mobile/push/test")
 async def mobile_push_test(request: Request):
     """Testnotis till den egna användarens telefoner, högst en per minut."""
-    info = _push_bearer(request)
+    info = _push_test_user(request)
     now = time.time()
     if now - _push_test_last.get(info["user"], 0) < 60:
         raise HTTPException(429, "Vänta en minut mellan testnotiser")
@@ -983,6 +995,20 @@ def api_notify_log(days: int = 7):
     import notify_log
     with ENGINE.connect() as c:
         return {"ok": True, "rows": notify_log.recent(c, max(1, min(60, int(days))))}
+
+
+@app.get("/api/monthly-reports/{month}")
+def api_monthly_report(month: str):
+    """#957: notisen om månadsrapporten öppnar just den månaden i appen."""
+    import monthly_report
+    try:
+        rep = monthly_report.archived(month)
+        if rep is None:
+            with ENGINE.connect() as c:
+                rep = monthly_report.get_or_generate(c, month)
+    except monthly_report.MonthlyReportError as e:
+        raise HTTPException(404, str(e))
+    return {"ok": True, "report": rep}
 
 
 @app.get("/api/update-status")

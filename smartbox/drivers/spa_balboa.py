@@ -12,16 +12,94 @@ att inte bygga den, men en anledning att vara tydlig om det.
 
 set_economy() mappar till Balboa:s låg/hög-temperaturområde-select (närmaste analog
 till "economy" i den officiella integrationen) - en rimlig tolkning av dokumentationens
-egen terminologi, inte en gissning på rått protokollnivå som Gecko-misstagen var."""
+egen terminologi, inte en gissning på rått protokollnivå som Gecko-misstagen var.
+
+#715: Balboa Worldwide App (BWA) publicerar samma bad via MQTT till Home Assistant som
+en water_heater (läge electric när elementet är på) och en select med high/low.
+Temperaturen räknas i °C mot motorn. Fahrenheit skrivs bara om skalan eller enheten
+säger det rakt ut."""
 from drivers.host import homeassistant
 from drivers.spa import SpaDriver
 
 
-def _heater_state(ha, climate_e):
-    if not climate_e:
+def _temp_entity(entities: dict) -> str | None:
+    climate = entities.get("climate")
+    if climate:
+        return climate
+    wh = entities.get("water_heater")
+    if wh:
+        return wh
+    return entities.get("current_temp") or entities.get("target_temp")
+
+
+def _fahrenheit(ha, entity, scale_entity) -> bool:
+    """Sant bara när HA säger Fahrenheit. Saknas skalan antas °C (officiella integrationen)."""
+    if scale_entity:
+        raw = ha._get_raw_state(scale_entity)
+        if isinstance(raw, str):
+            low = raw.strip().lower()
+            if low.startswith("f"):
+                return True
+            if low.startswith("c"):
+                return False
+    if not entity:
+        return False
+    for attr in ("temperature_unit", "unit_of_measurement"):
+        unit = ha.get_attribute(entity, attr)
+        if isinstance(unit, str) and unit.strip().lower() in ("°f", "f", "fahrenheit", "degf"):
+            return True
+    return False
+
+
+def _from_native(value, fahrenheit: bool):
+    if value is None:
         return None
-    action = ha.get_attribute(climate_e, "hvac_action")
-    return action if isinstance(action, str) and action else ha._get_raw_state(climate_e)
+    number = float(value)
+    if fahrenheit:
+        return round((number - 32.0) * 5.0 / 9.0, 2)
+    return number
+
+
+def _to_native(temp_c: float, fahrenheit: bool) -> float:
+    if fahrenheit:
+        return round(float(temp_c) * 9.0 / 5.0 + 32.0, 1)
+    return float(temp_c)
+
+
+def _heater_state(ha, entity):
+    if not entity:
+        return None
+    # BWA:s water_heater-läge är "electric" när heating är true, "off" annars
+    # (bryggan mappar booleanen så, inte ett driftläge man väljer).
+    if str(entity).startswith("water_heater."):
+        raw = ha._get_raw_state(entity)
+        if not isinstance(raw, str) or not raw:
+            return None
+        low = raw.strip().lower()
+        if low == "electric":
+            return "heating"
+        return raw
+    action = ha.get_attribute(entity, "hvac_action")
+    return action if isinstance(action, str) and action else ha._get_raw_state(entity)
+
+
+def _range_option(ha, entity, enable: bool) -> str:
+    """Officiella integrationen har Low/High. BWA har high/low. Välj det alternativet som finns."""
+    want = "low" if enable else "high"
+    options = ha.get_attribute(entity, "options") if entity else None
+    if isinstance(options, (list, tuple)):
+        for opt in options:
+            if isinstance(opt, str) and opt.strip().casefold() == want:
+                return opt
+    return want
+
+
+def _set_temperature(entity: str, native: float) -> None:
+    if str(entity).startswith("water_heater."):
+        homeassistant.call_service("water_heater", "set_temperature",
+                                   {"entity_id": entity, "temperature": native})
+    else:
+        homeassistant.set_climate_temperature(entity, native)
 
 
 class BalboaSpaDriver(SpaDriver):
@@ -29,51 +107,61 @@ class BalboaSpaDriver(SpaDriver):
         self._e = dict(entities or {})
         # Installationen skriver current_temp/target_temp (odlan 2026-12-16:
         # spasidan visade "-" trots climate.bp6013g1 10,0/10,0 i HA).
-        if not self._e.get("climate"):
-            self._e["climate"] = self._e.get("current_temp") or self._e.get("target_temp")
+        # En water_heater (BWA) får inte hamna i climate-nyckeln: den tjänsten är en annan.
+        if not self._e.get("climate") and not self._e.get("water_heater"):
+            fallback = self._e.get("current_temp") or self._e.get("target_temp")
+            if fallback and not str(fallback).startswith("water_heater."):
+                self._e["climate"] = fallback
+            elif fallback:
+                self._e["water_heater"] = fallback
         if not self._e.get("range_select") and self._e.get("climate"):
             # climate.bp6013g1 -> select.bp6013g1_temperature_range (HA balboa)
             self._e["range_select"] = "select." + str(self._e["climate"]).split(".", 1)[-1] + "_temperature_range"
 
     def read_state(self) -> dict:
-        climate_e = self._e.get("climate")
+        entity = _temp_entity(self._e)
+        fahrenheit = _fahrenheit(homeassistant, entity, self._e.get("temp_scale"))
+        current = homeassistant._get_numeric_attribute(entity, "current_temperature") if entity else None
+        target = homeassistant._get_numeric_attribute(entity, "temperature") if entity else None
         range_e = self._e.get("range_select")
+        heater = _heater_state(homeassistant, entity)
+        range_raw = homeassistant._get_raw_state(range_e) if range_e else None
         return {
-            "current_temp": homeassistant._get_numeric_attribute(climate_e, "current_temperature") if climate_e else None,
-            "target_temp": homeassistant._get_numeric_attribute(climate_e, "temperature") if climate_e else None,
-            "heater_state": _heater_state(homeassistant, climate_e),
+            "current_temp": _from_native(current, fahrenheit),
+            "target_temp": _from_native(target, fahrenheit),
+            "heater_state": heater,
             # Normaliserat 1.0/0.0 som Gecko: rå "low" jämfördes mot 1.0 i
             # motorn och gav omskick varje minut (genomlysning 2026-12-16).
-            "economy_mode": (1.0 if str(homeassistant._get_raw_state(range_e)).lower() == "low"
-                             else 0.0 if range_e and homeassistant._get_raw_state(range_e) else None),
+            "economy_mode": (1.0 if str(range_raw).lower() == "low"
+                             else 0.0 if range_raw else None),
         }
 
     def set_target_temp(self, temp_c: float) -> None:
-        climate_e = self._e.get("climate")
-        if not climate_e:
+        entity = _temp_entity(self._e)
+        if not entity:
             return
         # Balboa climate accepterar bara 26,5-40 °C (Anton 2026-12-17: EW
         # skickade vintermål 10 °C, 76 avvisade fel/dygn, badet värmde mot
-        # gammalt mål 30). Under 26,5 = eco low-range, aldrig ogiltig temp.
-        lo = homeassistant.get_attribute(climate_e, "min_temp")
-        hi = homeassistant.get_attribute(climate_e, "max_temp")
-        lo = float(lo) if isinstance(lo, (int, float)) else 26.5
-        hi = float(hi) if isinstance(hi, (int, float)) else 40.0
+        # gammalt mål 30). Under min = eco low-range, aldrig ogiltig temp.
+        # Samma skydd för BWA water_heater, med dess egna min/max om de finns.
+        lo_raw = homeassistant.get_attribute(entity, "min_temp")
+        hi_raw = homeassistant.get_attribute(entity, "max_temp")
+        fahrenheit = _fahrenheit(homeassistant, entity, self._e.get("temp_scale"))
+        # Attributen är i entitetens enhet; fallbacken 26,5/40 är redan °C.
+        lo = _from_native(float(lo_raw), fahrenheit) if isinstance(lo_raw, (int, float)) else 26.5
+        hi = _from_native(float(hi_raw), fahrenheit) if isinstance(hi_raw, (int, float)) else 40.0
         if temp_c < lo:
             self.set_economy(True)
             print(f"🛁 Spa-mål {temp_c} °C under Balboas min {lo} °C: eco low-range, skickar ingen ogiltig temperatur.")
             return
-        homeassistant.set_climate_temperature(climate_e, min(temp_c, hi))
+        _set_temperature(entity, _to_native(min(temp_c, hi), fahrenheit))
 
     def set_economy(self, enable: bool) -> None:
         range_e = self._e.get("range_select")
         if range_e:
-            # HA:s alternativ är "low"/"high" (odlan 2026-12-16: "Low" gav 400).
-            # Matcha mot entitetens egna options, skiftlägesokänsligt.
-            want = "low" if enable else "high"
-            options = homeassistant.get_attribute(range_e, "options") or []
-            option = next((o for o in options if str(o).lower() == want), want)
-            homeassistant.set_select(range_e, option)
+            # Matcha mot entitetens egna options, skiftlägesokänsligt
+            # (odlan 2026-12-16: "Low" gav 400 när alternativen är low/high).
+            homeassistant.set_select(range_e, _range_option(homeassistant, range_e, enable))
 
     def read_power_w(self) -> float | None:
         power_e = self._e.get("power")
