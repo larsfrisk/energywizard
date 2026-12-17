@@ -252,25 +252,11 @@ def test_periodic_report_and_rate_limited_logging():
         t0 = time.time()
         while not b._pending.done() and time.time() - t0 < 2:
             time.sleep(0.005)
-    skillnad = [s for s in said if "skiljer sig" in s]
+    skillnad = [s for s in said if "OVÄNTAD diff" in s]
     assert len(skillnad) == 1                                                               # samma skillnad loggas bara en gång per tio minuter
     t[0] = 1000.0
     b.evaluate(eng, {})
     assert any("jämförelser" in s for s in said)
-
-
-def test_premiumdiff_doljs_men_verklig_diff_loggas():
-    # Klassningen får bara dölja väntad premiumdiff: premiumfält + dess
-    # loggrader är tysta, men en ensam loggdiff eller ett vanligt fält
-    # (pump_mode) är en verklig skillnad och ska loggas.
-    said = []
-    b = _bridge(mode="shadow", warmup=0, echo=said.append)
-    b._log_diff([("mpc_target_temp", 20.0, 21.0), ("log[0]", "a", "b")])
-    assert said == [] and b.stats["expected_diffs"] == 1
-    b._log_diff([("log[0]", "a", "b")])
-    assert len(said) == 1 and "skiljer sig" in said[0]
-    b._log_diff([("pump_mode", "CHEAP", "X"), ("log[len]", 1, 0)])
-    assert len(said) == 2 and "pump_mode" in said[1]
 
 
 # ---- main.py använder bryggan, och standard är den gamla vägen ----

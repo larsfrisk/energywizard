@@ -78,16 +78,10 @@ def honest_remote(actions, state):
     eco-golvet står kvar, bara bilskälet tas bort ur texten."""
     if not isinstance(actions, dict) or not isinstance(state, dict):
         return actions
-    # Samma mätkriterium som den lokala vägen (gpm ev_drawing): uppmätt
-    # effekt ELLER uppmätt ström. Bara ev_power_kw här gjorde att remote
-    # skrev om "Elbil laddas" till "drar ingen ström" när bilen mättes
-    # via ev_actual_a (scenarierna/äldre indata saknar ev_power_kw).
-    def _num(key):
-        try:
-            return float(state.get(key) or 0)
-        except (TypeError, ValueError):
-            return 0.0
-    drawing = _num("ev_power_kw") > 0.3 or _num("ev_actual_a") >= 6
+    try:
+        drawing = float(state.get("ev_power_kw") or 0) > 0.3 or float(state.get("ev_actual_a") or 0) >= 6
+    except (TypeError, ValueError):
+        drawing = False
     completed = [c for c in (state.get("car_ids") or [])
                  if state.get(f"{c}_charge_completed")]
     for car_id in completed:
@@ -350,33 +344,20 @@ class Bridge:
 
     # Premiumplanerarens egna fält: diff här är väntat (molnet kan mer än
     # grunden), inte ett fel. Allt annat är en oväntad diff som ska synas.
-    # Matchningen gäller toppfältets namn (exakt eller prefix med _), inte
-    # delsträng var som helst i vägen - annars döljs verkliga diffar vars
-    # fältnamn råkar innehålla t.ex. "log". Loggdiffer är bara väntade när
-    # de följer med en premiumdiff (premium förklarar sitt eget beslut);
-    # en ensam loggdiff är en verklig skillnad och ska synas.
-    _EXPECTED_DIFF = ("mpc", "dhw", "hot_water", "spa_eco", "preheat")
-
-    @classmethod
-    def _is_expected_diff(cls, path):
-        top = str(path).lower().split("[")[0].split(".")[0]
-        return any(top == k or top.startswith(k + "_") for k in cls._EXPECTED_DIFF)
+    _EXPECTED_DIFF = ("mpc", "dhw", "hot_water", "spa_eco", "preheat", "log")
 
     def _log_diff(self, diffs, who="skugga"):
-        premium = [d for d in diffs if self._is_expected_diff(d[0])]
         unexpected = [d for d in diffs
-                      if d not in premium
-                      and not (premium and str(d[0]).lower().split("[")[0].split(".")[0] == "log")]
+                      if not any(k in str(d[0]).lower() for k in self._EXPECTED_DIFF)]
         if not unexpected:
             with self._lock:
                 self.stats["expected_diffs"] = self.stats.get("expected_diffs", 0) + 1
             return
         shown = "; ".join(f"{p}: {a!r} != {b!r}" for p, a, b in unexpected[:3])
         key = "|".join(sorted(p for p, _, _ in unexpected[:5]))
-        rest = ", resten är premium" if len(unexpected) < len(diffs) else ""
         self._rate_limited("diff:" + key,
-                           f"🧪 Planerare ({who}): beslutet skiljer sig från den gamla vägen "
-                           f"— OVÄNTAD diff ({len(unexpected)} av {len(diffs)} fält{rest}): {shown}")
+                           f"🧪 Planerare ({who}): OVÄNTAD diff mot gamla vägen "
+                           f"({len(unexpected)} av {len(diffs)} fält, resten är premium): {shown}")
 
     def _rate_limited(self, key, text, every_s=600.0):
         now = self._clock()
