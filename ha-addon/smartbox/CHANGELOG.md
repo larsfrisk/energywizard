@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.324 (2026-12-17)
+- **Sök i mitt hem provkör nu FTW-drivrutinerna själv.** Sökningen letar på ditt lokala nätverk, provkör de 98 buntade drivrutinerna läsande mot enheter som svarar och föreslår den som rapporterade rimliga värden — med IP, port och vad som ska slås på i enheten. Du behöver inte längre välja drivrutin och fylla i IP själv. Styrning är alltid av i förslaget; börja i skuggläge.
+
 ## 1.2.323 (2026-12-17)
 - **CI-omkörning.** Hela testsuiten grön lokalt (4618 passed).
 - **Trasigt ändringsloggsfragment lagat.** Ett fragment utan punktform stoppade versionspubliceringen; nu valideras alla fragment i testerna.
