@@ -98,6 +98,32 @@ PROFILES = (
      "pitfalls": "Foxcloud ger bara växelriktare/batteri i HA, aldrig laddboxen. Laddboxen "
                  "styrs via OCPP 1.6J (inte 2.0.1, firmwarefel i strömgränsen) eller Modbus TCP. "
                  "Overifierad profil (#1029): skuggläge först."},
+    {"id": "huawei_luna", "kind": "battery", "maker": "Huawei",
+     "match": r"huawei|luna2000|sun2000",
+     "driver": "huawei", "verified_houses": 0,
+     "mapping": {"soc": "sensor.<prefix>_state_of_capacity",
+                 "power": "batterieffekt (W)",
+                 "max_discharge_power": "number.<prefix>_maximum_discharging_power (håll)"},
+     "pitfalls": "Egen drivrutin med håll (urladdningsgräns 0, solen får ladda). "
+                 "Effektgräns-entiteterna kräver 'parameter configuration' på i "
+                 "huawei_solar-integrationen, annars stöds inte håll. "
+                 "Overifierad profil: skuggläge först."},
+    {"id": "zaptec", "kind": "charger", "maker": "Zaptec",
+     "match": r"zaptec",
+     "driver": "generic", "verified_houses": 0,
+     "mapping": {"status": "driftläge/statusgivare",
+                 "current_limit": "number.<prefix>_max_laddstrom",
+                 "power": "sensor.<prefix>_total_laddeffekt"},
+     "pitfalls": "Entiteterna 'max laddström' och 'total laddeffekt' måste vara "
+                 "aktiverade i Home Assistant, annars kan strömgränsen inte sättas. "
+                 "Overifierad profil: skuggläge först."},
+    {"id": "polestar", "kind": "car", "maker": "Polestar",
+     "match": r"polestar",
+     "driver": "generic_ev", "verified_houses": 0,
+     "mapping": {"soc": "sensor.<prefix>_battery_charge_level",
+                 "plugged_in": "binary_sensor.<prefix>_charging_connection_status"},
+     "pitfalls": "Bilen läses via Home Assistant; laddningen styrs via laddboxen. "
+                 "Overifierad profil: skuggläge först."},
     {"id": "opendtu", "kind": "solar", "maker": "OpenDTU",
      "match": r"opendtu|ahoydtu", "driver": "ha_entities",
      "verified_houses": 0,
@@ -113,6 +139,12 @@ def match_profile(device: dict) -> dict | None:
     for path in device.get("paths") or []:
         blob += " " + str(path.get("detail") or "")
     for profile in PROFILES:
+        # Samma tillverkare gör flera sorters enheter (Huawei: telefon och
+        # LUNA-batteri) - profilen gäller bara sin egen sort.
+        if device.get("kind") in ("heat_pump", "battery", "charger", "meter",
+                                  "solar", "car", "spa") \
+                and profile["kind"] != device["kind"]:
+            continue
         if re.search(profile["match"], blob, re.I):
             return {k: v for k, v in profile.items() if k != "match"}
     return None

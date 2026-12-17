@@ -5271,7 +5271,9 @@ function renderHomeSearch(d) {
       ? `<span class="hs-badge">${esc(device.profile.maker)}-profil${device.profile.verified_houses ? `, verifierad på ${device.profile.verified_houses} hus` : ", overifierad, skuggläge först"}</span>`
       : `<span class="hs-badge hs-reserve">Okänd enhet, vi guidar dig</span>`;
     const guidance = device.guidance
-      ? `<div class="note">${esc(device.guidance.why)} Peka ut: ${esc((device.guidance.wanted || []).join(", "))}.</div>` : "";
+      ? `<div class="note">${esc(device.guidance.why)} Peka ut: ${esc((device.guidance.wanted || []).join(", "))}.</div>`
+      : device.profile && device.profile.pitfalls
+        ? `<div class="note">${esc(device.profile.pitfalls)}</div>` : "";
     return `<div class="hs-device">
       <div class="hs-device-head"><b>${esc(device.name)}</b> ${profile}
         ${device.uncertain ? `<span class="hs-badge hs-warn-badge">Troligen samma enhet, bekräfta</span>` : ""}</div>
@@ -5785,6 +5787,11 @@ async function runDiscovery(ev, cached) {
       <div class="note" style="margin-top:6px;font-size:.8rem">${fields}</div>${item.note ? `<div class="note" style="margin-top:6px">${esc(item.note)}</div>` : ""}</div>`;
   };
   html += simpleCard("♨️", "Värmepump", d.heat_pump, d.heat_pump ? `<span data-noi18n>${esc(d.heat_pump.device_name || "")}</span> ${compressorPicker(d)}` : "");
+  if (d.configured_heat_pump) {
+    html += `<div class="card" data-guide-step="varme" style="margin-bottom:16px">
+      <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="heat-pump-remove" style="margin-top:2px">
+      <span><b>Ta bort värmepumpen helt</b> <span class="note">(sparad drivrutin: ${esc(d.configured_heat_pump.driver || "okänd")}). EnergyWizard slutar försöka styra den och varningarna försvinner. Gäller när du trycker Spara och starta.</span></span></label></div>`;
+  }
   if ((d.radiators || []).length) {
     html += `<div class="card" data-guide-step="varme" style="margin-bottom:16px"><h2>Direktel och luft-luft${helpBtn("heat_pump")}</h2>
       <div class="note">Kryssa i element, golvvärme och luft-luftvärmepumpar (även via Broadlink/SmartIR) som ska följa elpriset inom komfortbandet lägst–högst. Alla element behöver inte vara smarta. Schema (varmt morgon/kväll) går före priset. Styrningen är av tills du sätter control: true, så skuggläget visar börvärdet först.</div>`;
@@ -6004,6 +6011,8 @@ async function generateConfig(save) {
     if (cat === "Husbatteri") sel.battery = _discovered.battery;
     if (cat === "Elmätare") sel.power_meter = _discovered.power_meter;
   });
+  sel.heat_pump_remove = !!(document.getElementById("heat-pump-remove") || {}).checked;
+  if (sel.heat_pump_remove) sel.heat_pump = null;
   const fd = (document.getElementById("ftw_drv") || {}).value;
   if (fd) sel.ftw = { driver: fd, host: document.getElementById("ftw_host").value.trim(), port: +document.getElementById("ftw_port").value || 502,
     unit_id: +document.getElementById("ftw_unit").value || 1, battery: document.getElementById("ftw_bat").checked, solar: document.getElementById("ftw_sol").checked,

@@ -4363,5 +4363,6 @@
   "Den skapade filen byggs från kryssen och tar med värmepump och säkring från filen motorn läser. Den monterade filen går att ladda ner oförändrad.": "Vytvořený soubor se sestaví z zaškrtnutých voleb a zahrnuje tepelné čerpadlo a jištění ze souboru, který čte motor. Připojený soubor lze stáhnout beze změny.",
   "Förslaget ifyllt. Styrning är av — spara och börja i skuggläge.": "Návrh je vyplněn. Řízení je vypnuté — uložte a začněte ve stínovém režimu.",
   "Skannar Home Assistant så förslaget kan fyllas i formuläret...": "Prohledávám Home Assistant, aby šel návrh vyplnit do formuláře...",
-  "Söker i Home Assistant, MQTT, Modbus och lokala nätverket, och provkör FTW-drivrutiner läsande mot det som svarar. Det kan ta en minut...": "Prohledávám Home Assistant, MQTT, Modbus a místní síť a zkouším ovladače FTW jen pro čtení proti tomu, co odpovídá. Může to trvat minutu..."
+  "Söker i Home Assistant, MQTT, Modbus och lokala nätverket, och provkör FTW-drivrutiner läsande mot det som svarar. Det kan ta en minut...": "Prohledávám Home Assistant, MQTT, Modbus a místní síť a zkouším ovladače FTW jen pro čtení proti tomu, co odpovídá. Může to trvat minutu...",
+  "Ta bort värmepumpen helt": "Úplně odebrat tepelné čerpadlo"
 }

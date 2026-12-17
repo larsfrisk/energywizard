@@ -87,8 +87,13 @@ BATTERY_DRIVER_REGISTRY = {"generic": GenericBatteryDriver, "ferroamp_modbus": F
 # samma mönster som värmepumpens modbus_host) snarare än att hårdkodas i en checkad-in YAML.
 
 
-def merge_setup_config(existing: dict, generated: dict) -> dict:
-    """Update setup-owned fields without discarding manually configured values."""
+def merge_setup_config(existing: dict, generated: dict, *,
+                       heat_pump_remove: bool = False) -> dict:
+    """Update setup-owned fields without discarding manually configured values.
+
+    heat_pump_remove är användarens uttryckliga "ta bort värmepumpen":
+    då vinner borttagningen över den sparade pumpen, annars behålls en
+    pump guiden inte valt (t.ex. Modbus-pump som inte syns i HA)."""
     from copy import deepcopy
 
     def merge(old, new):
@@ -164,22 +169,27 @@ def merge_setup_config(existing: dict, generated: dict) -> dict:
         merged_cars.append(merged)
     merged_cars.extend(deepcopy(car) for car in unmatched_old)
     out["evs"] = merged_cars
+    if heat_pump_remove:
+        out["heat_pump"] = {"enabled": False}
     return out
 
 
-def running_config_for_download(existing, generated, *, heat_pump_selected: bool) -> dict:
+def running_config_for_download(existing, generated, *, heat_pump_selected: bool,
+                                heat_pump_remove: bool = False) -> dict:
     """Guidens nedladdning ska visa filen motorn läser, inte bara det som är ikryssat.
 
     fuse behålls av merge_setup_config. En pump som redan står i filen behålls
-    när guiden inte valt en pump (annars skrivs den som enabled: false)."""
+    när guiden inte valt en pump (annars skrivs den som enabled: false) -
+    utom när användaren uttryckligen valt att ta bort den."""
     if not isinstance(generated, dict):
         return {}
     if not isinstance(existing, dict):
         return generated
     from copy import deepcopy
-    merged = merge_setup_config(existing, generated)
+    merged = merge_setup_config(existing, generated,
+                                heat_pump_remove=heat_pump_remove)
     hp = existing.get("heat_pump")
-    if (not heat_pump_selected and isinstance(hp, dict)
+    if (not heat_pump_selected and not heat_pump_remove and isinstance(hp, dict)
             and (hp.get("enabled") or hp.get("driver"))):
         merged["heat_pump"] = deepcopy(hp)
     return merged

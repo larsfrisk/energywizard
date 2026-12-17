@@ -4363,5 +4363,6 @@
   "Den skapade filen byggs från kryssen och tar med värmepump och säkring från filen motorn läser. Den monterade filen går att ladda ner oförändrad.": "The created file is built from the checkboxes and includes the heat pump and fuse from the file the engine reads. The mounted file can be downloaded unchanged.",
   "Förslaget ifyllt. Styrning är av — spara och börja i skuggläge.": "Proposal filled in. Control is off — save and start in shadow mode.",
   "Skannar Home Assistant så förslaget kan fyllas i formuläret...": "Scanning Home Assistant so the proposal can be filled into the form...",
-  "Söker i Home Assistant, MQTT, Modbus och lokala nätverket, och provkör FTW-drivrutiner läsande mot det som svarar. Det kan ta en minut...": "Searching Home Assistant, MQTT, Modbus and the local network, and test-running FTW drivers read-only against whatever answers. This can take a minute..."
+  "Söker i Home Assistant, MQTT, Modbus och lokala nätverket, och provkör FTW-drivrutiner läsande mot det som svarar. Det kan ta en minut...": "Searching Home Assistant, MQTT, Modbus and the local network, and test-running FTW drivers read-only against whatever answers. This can take a minute...",
+  "Ta bort värmepumpen helt": "Remove the heat pump completely"
 }
