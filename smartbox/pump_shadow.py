@@ -13,14 +13,16 @@ via HA-entiteter) ska inte styras skarpt av misstag:
     ingenting (förskjutningen kan vara användarens egen) men varnar i loggen.
 
 Befintliga installationer påverkas inte: grinden gäller bara pumpar märkta
-``unverified: true`` eller med F730/F370-preset i house_config.yaml.
+``unverified: true`` eller med en overifierad preset (NIBE F730/F370, CTC,
+Daikin, Mitsubishi via HA) i house_config.yaml. För generic_climate-preseten
+är det house_config:s omslag som frågar allowed() före varje börvärde.
 """
 import time
 
 import ew_settings
 
 KEY = "pump_control"
-PRESETS = ("nibe_f730", "nibe_f370")
+PRESETS = ("nibe_f730", "nibe_f370", "ctc_ha", "daikin_ha", "mitsubishi_ha")
 
 
 def applies(heat_pump_cfg) -> bool:

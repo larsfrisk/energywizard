@@ -4789,6 +4789,11 @@ def _build_house_config_yaml(sel: dict) -> str:
             # uttryckligen bekräftar aktiv styrning (pump_shadow).
             lines += [f"  preset: {hp['preset']}   # NIBE F-serie via HA-entiteter, kurvförskjutning styr",
                       "  unverified: true   # skuggläge som standard, bekräfta i Inställningar -> Styrning"]
+        elif hp.get("preset") in ("ctc_ha", "daikin_ha", "mitsubishi_ha") and hp.get("unverified") is True:
+            # Namngiven men overifierad preset via HA-climate: preset + unverified
+            # måste följa med, annars tappar pumpen skugglägesgrinden (pump_shadow).
+            lines += [f"  preset: {hp['preset']}   # namngiven preset via HA-climate, overifierad på riktig pump",
+                      "  unverified: true   # skuggläge som standard, bekräfta i Inställningar -> Styrning"]
         if hp_driver in ("generic_climate", "ha_entities"):
             lines += ["  entities:"]
             for key, val in (hp.get("entities") or {}).items():

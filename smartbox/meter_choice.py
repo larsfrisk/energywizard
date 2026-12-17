@@ -50,7 +50,7 @@ _INVERTER = re.compile(
     r"saj\b|sigenergy|alpha ?ess|givenergy", re.I)
 _CHARGER = re.compile(
     r"laddbox|charger|wallbox|easee|zaptec|charge ?amps|garo|ctek|go-?e|"
-    r"webasto|ensto|defa|ocpp", re.I)
+    r"webasto|ensto|defa|nex ?blue|ocpp", re.I)
 
 
 def _source(text: str) -> str:

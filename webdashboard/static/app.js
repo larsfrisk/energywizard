@@ -5716,7 +5716,9 @@ async function runDiscovery(ev, cached) {
 
   const driverTag = (item, genericKey) => {
     if (item.driver_known) return `<span class="tag">drivrutin: ${item.driver}</span>`;
-    const base = `<span class="tag warn">hittades (${item.maker || "okänt märke"}) - ingen drivrutin än, bidra gärna</span>`;
+    const base = item.preset_name_sv
+      ? `<span class="tag warn">${esc(item.preset_name_sv)} - namngiven preset, overifierad, skuggläge först</span>`
+      : `<span class="tag warn">hittades (${item.maker || "okänt märke"}) - ingen drivrutin än, bidra gärna</span>`;
     if (!item.generic_suggestion || !genericKey) return base;
     return base + `<label style="display:block;margin-top:4px;font-size:.8rem">
       <input type="checkbox" class="generic-pick" data-key="${genericKey}"> Använd generisk styrning (grundläggande, inte märkets fulla funktioner)</label>`;
@@ -5894,12 +5896,20 @@ async function runDiscovery(ev, cached) {
       const item = itemForKey(cb.dataset.key);
       if (!item || !item.generic_suggestion) return;
       if (cb.checked) {
-        item._original_driver_state = { driver: item.driver, entities: item.entities };
+        item._original_driver_state = { driver: item.driver, entities: item.entities,
+                                        preset: item.preset, unverified: item.unverified };
         item.driver = item.generic_suggestion.driver;
         item.entities = item.generic_suggestion.entities;
+        // Namngiven overifierad preset (CTC/Daikin/Mitsubishi): preset +
+        // unverified måste följa med till house_config, annars försvinner
+        // skugglägesgrinden när förslaget väljs.
+        if (item.generic_suggestion.preset) item.preset = item.generic_suggestion.preset;
+        if (item.generic_suggestion.unverified) item.unverified = true;
       } else if (item._original_driver_state) {
         item.driver = item._original_driver_state.driver;
         item.entities = item._original_driver_state.entities;
+        item.preset = item._original_driver_state.preset;
+        item.unverified = item._original_driver_state.unverified;
       }
     };
   });

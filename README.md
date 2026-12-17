@@ -163,7 +163,7 @@ integrationernas källkod och väntar på en betatestare med riktig hårdvara.
 
 | Delsystem | Stöds |
 |---|---|
-| 🌡️ **Värmepump** | ✅ Thermia via Husdata · ✅ alla med `climate`-entitet i HA · NIBE S-serien (lokalt API) · NIBE/Bosch/Atlantic/Daikin via myUplink · Panasonic Aquarea via HeishaMon · Thermia via ThermIQ (HA-integrationen) |
+| 🌡️ **Värmepump** | ✅ Thermia via Husdata · ✅ alla med `climate`-entitet i HA · NIBE S-serien (lokalt API) · NIBE/Bosch/Atlantic/Daikin via myUplink · Panasonic Aquarea via HeishaMon · Thermia via ThermIQ (HA-integrationen) · CTC/Daikin/Mitsubishi som namngiven preset via HA-climate (overifierad, skuggläge först) |
 | 🔋 **Husbatteri** | styr: Solax Gen4-6 och Growatt (Solax Modbus), Solis (solis_modbus) och Fronius Gen24 (fronius_modbus), t.ex. med BYD HVS, FoxESS (lokalt och moln), HomeWizard Plug-In Battery · läser: Felicity, SolarEdge, GivEnergy, Huawei Luna, Sonnen, Victron m.fl., samt direkt i nätverket via `driver: ftw` (98 medföljande Sourceful FTW-drivrutiner): ✅ **SAJ (H2/HS2/HS3**, hårdvaruläst), **SAJ eManager, Deye/Sunsynk, Sigenergy, Solinteg, Pixii, Atmoce, Sofar, KSTAR, VARTA, AlphaESS, FoxESS H3-Smart** m.fl. Planeringsstil i fem steg och val om batteriet får sälja till nätet. |
 | ☀️ **Solceller** | ✅ SolarEdge · Huawei SUN2000 · Growatt · Sungrow · Fronius · generisk exportgräns (Solis, Solplanet, Sigenergy m.fl.) · direkt via `driver: ftw` (SAJ, Deye, Sigenergy, Solinteg, Atmoce, Sofar, KSTAR, AlphaESS, OpenDTU/Hoymiles m.fl.) |
 | ⚡ **Elmätare** | ✅ Tibber Pulse · HomeWizard P1 · P1/HAN-mätare med effekt i HA |
@@ -175,7 +175,7 @@ integrationernas källkod och väntar på en betatestare med riktig hårdvara.
 
 Bara tillverkarna, utan modellnamn. Detaljerna, vad som styrs och vad som bara läses, står i tabellen ovan och på [sajten](https://murre87.github.io/energywizard/#utrustning).
 
-- **🌡️ Värmepump:** Atlantic · Bosch · Daikin · IVT · NIBE · Panasonic · Thermia · alla med en klimatentitet i Home Assistant
+- **🌡️ Värmepump:** Atlantic · Bosch · CTC · Daikin · IVT · Mitsubishi · NIBE · Panasonic · Thermia · alla med en klimatentitet i Home Assistant
 - **🔋 Husbatteri:** AlphaESS · Deye · Emaldo · Enphase · Ferroamp · Fox ESS · Fronius · GivEnergy · GoodWe · Growatt · HomeWizard · Huawei · Kostal · KSTAR · Pixii · SAJ · Sigenergy · SMA · Sofar · SolarEdge · Solax · Solinteg · Solis · Sonnen · Sungrow · Sunsynk · Tesla · Varta · Victron
 - **☀️ Solceller:** AlphaESS · APsystems · Deye · Enphase · Ferroamp · Fox ESS · Fronius · GoodWe · Growatt · Hoymiles · Huawei · Kostal · KSTAR · Pixii · SAJ · Sigenergy · SMA · Sofar · SolarEdge · Solax · Solinteg · Solis · Solplanet · Sungrow · Victron
 - **⚡ Elmätare:** HomeWizard · Tibber · alla P1/HAN-mätare som finns i Home Assistant
