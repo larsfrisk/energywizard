@@ -88,7 +88,8 @@ def _fmt_values(values) -> str:
         try:
             out.append(f"{label} {float(value):.0f} °C")
         except (TypeError, ValueError):
-            out.append(str(label))
+            # Gatewayens egen text ("44,0 °C") visas som den står.
+            out.append(f"{label} {value}" if value else str(label))
     return ", ".join(out)
 
 
@@ -232,6 +233,14 @@ def snapshot_for_verification(page) -> dict:
         "trusted": trusted,
         "variant": variant,
         "readings": readings,
+        # Samma form som registerkortsrapporten, så bekräftelsekortet visar
+        # värdena i kortet och entitetshälsan ser att Thermia svarar
+        # (auto heal: gammal "svarar inte" rensas när gatewayen svarar).
+        "values": {r["label"].lower(): r["value"] for r in readings},
+        "status": ("verifierad" if variant == "Diplomat Optimum G3"
+                   else "lasverifierad") if trusted else "overifierad",
+        "sharp_blocked": not trusted,
+        "missing_names": [],
         "problems": problems,
     }
 
@@ -317,41 +326,10 @@ def collect_facts(cfg=None) -> dict:
                 facts["indoor_values"] = {"värmepumpens rumsgivare": value}
     except Exception:
         pass
-    # Husdata/Thermia (#977): vald registerkarta + avlästa värden att bekräfta.
-    # Bara startsidan (HTTP) och drivrutinens serialiserade läsning; fel ger
-    # ingen fakta, och kortet blockerar då skarp styrning med förklaring.
-    try:
-        hp = _d(_d(cfg).get("heat_pump"))
-        if _enabled(hp) and str(hp.get("driver") or "") == "thermia_husdata":
-            from drivers import thermia_pump
-            ip = thermia_pump.PUMP_IPS[0] if thermia_pump.PUMP_IPS else None
-            page = (thermia_pump._page_cache.get(ip) if ip else None) or \
-                (thermia_pump.fetch_home_page(ip) if ip else None)
-            if page:
-                report = thermia_pump.register_map_report(page) \
-                    if hasattr(thermia_pump, "register_map_report") else None
-                if report is None:   # äldre vendored drivrutin före 0.3.11-synk
-                    resolved = thermia_pump.resolve_register_map(page)
-                    problems = thermia_pump.check_register_map(page)
-                    report = {"controller": page.get("controller"),
-                              "firmware": page.get("firmware"),
-                              "status": "lasverifierad" if resolved else "overifierad",
-                              "variant": "karta vald efter gatewayens lista" if resolved
-                                         else "ingen karta kunde väljas",
-                              "missing_names": [], "problems": problems,
-                              "sharp_blocked": not resolved}
-                values = {}
-                try:
-                    sensors = thermia_pump.read_sensors() or {}
-                    for key, label in (("outdoor_temp", "ute"), ("forward_temp", "framledning"),
-                                       ("water_temp_top", "varmvatten")):
-                        if sensors.get(key) is not None:
-                            values[label] = sensors[key]
-                except Exception:
-                    pass
-                facts["husdata"] = {**report, "values": values}
-    except Exception:
-        pass
+    # Husdata/Thermia (#977): snapshoten ovan läser gatewayen på adressen
+    # ur konfigen/miljön (_husdata_hosts). Läs aldrig drivrutinsglobalen
+    # PUMP_IPS här: den sätts bara i smartbox-processen, så webbprocessen
+    # såg ingen IP och kortet stod overifierat trots att pumpen svarade.
     # Entitetshälsa A: hälsopoäng per vald entitet (Pulse, innegivare,
     # solmätare, Thermia, Easee, huvudsäkring) med konkret värde. Värdena
     # ligger i korttexten, aldrig i fingeravtrycket — utom blockerande
@@ -567,7 +545,7 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None, facts
     # kräver bekräftelse av värdena — det är skuggverifieringen av skrivvägarna.
     if _enabled(hp) and str(hp.get("driver") or "") == "thermia_husdata":
         hd = _d(facts.get("husdata"))
-        if not hd or hd.get("sharp_blocked"):
+        if not hd or hd.get("sharp_blocked") or hd.get("trusted") is False:
             problems = "; ".join(str(p) for p in (hd.get("problems") or [])) or \
                 "registerlistan på Husdata-gatewayen gick inte att läsa"
             items.append(_item(
@@ -585,7 +563,10 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None, facts
                 blocking=True))
         else:
             missing = hd.get("missing_names") or []
-            vals = _fmt_values(hd.get("values"))
+            vals = _fmt_values(hd.get("values")) or ", ".join(
+                f"{r.get('label')} {r.get('value')}"
+                for r in (hd.get("readings") or [])
+                if r.get("label") and r.get("value"))
             warn = hd.get("status") != "verifierad"
             items.append(_item(
                 "husdata_karta", "Styr",
@@ -755,9 +736,14 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None, facts
 
 
 def fingerprint(items) -> str:
-    """Hash av exakt det användaren såg: ändras utrustningen gäller inte kvittot."""
+    """Stabil hash av utrustningen: post-id + bekräftad utrustning.
+
+    Titeltext och levande hälsodata (blocking) ingår INTE: en uppdatering
+    som ändrar en rubrik, eller Pulse/Husdata som är tillfälligt nere,
+    ska inte ogiltigförklara kvittot (Emil 2026-12-18: "Verifiera igen"
+    dök upp ofta hos både Emil och Anton)."""
     payload = json.dumps(
-        [[i["id"], i["title"], i["confirmed_as"], i["blocking"]] for i in items],
+        [[i["id"], i["confirmed_as"]] for i in items],
         ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
@@ -777,7 +763,7 @@ def validate_answers(items, answers) -> str | None:
 
 
 def _item_fingerprint(item) -> str:
-    payload = json.dumps([item["id"], item["title"], item["confirmed_as"], item["blocking"]],
+    payload = json.dumps([item["id"], item["confirmed_as"]],
                          ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
@@ -791,6 +777,10 @@ def draft_answers(saved, items) -> list:
     per-kort-hash gäller bara vid exakt samma fingeravtryck för hela listan."""
     if not isinstance(saved, dict):
         return []
+    confirmed = saved.get("confirmed_as")
+    if isinstance(confirmed, dict) and confirmed:
+        now = {i["id"]: i["confirmed_as"] for i in items}
+        return [a for a in (saved.get("answers") or []) if confirmed.get(a) == now.get(a)]
     per_item = saved.get("item_fingerprints")
     if isinstance(per_item, dict) and per_item:
         now = {i["id"]: _item_fingerprint(i) for i in items}
@@ -806,6 +796,7 @@ def make_draft(items, answers, user, ts) -> dict:
     kept = [a for a in (answers or []) if a in valid]
     return {"fingerprint": fingerprint(items), "user": user or "owner", "ts": ts,
             "answers": kept,
+            "confirmed_as": {i["id"]: i["confirmed_as"] for i in items if i["id"] in kept},
             "item_fingerprints": {i["id"]: _item_fingerprint(i) for i in items if i["id"] in kept}}
 
 
@@ -825,14 +816,14 @@ def unchanged_answers(saved, items) -> list:
     per-kort-hash jämförs på confirmed_as-texten de sparade."""
     if not isinstance(saved, dict):
         return []
+    answers = saved.get("answers")
+    if isinstance(answers, dict) and answers:
+        return [i["id"] for i in items if answers.get(i["id"]) == i["confirmed_as"]]
     per_item = saved.get("item_fingerprints")
     if isinstance(per_item, dict) and per_item:
         now = {i["id"]: _item_fingerprint(i) for i in items}
         return [i["id"] for i in items if per_item.get(i["id"]) == now.get(i["id"])]
-    answers = saved.get("answers")
-    if not isinstance(answers, dict):
-        return []
-    return [i["id"] for i in items if answers.get(i["id"]) == i["confirmed_as"]]
+    return []
 
 
 def clean_comfort_limits(body) -> dict:
@@ -886,7 +877,24 @@ def clean_fuse_choice(body) -> float:
 
 
 def receipt_valid(saved, items) -> bool:
-    return isinstance(saved, dict) and saved.get("fingerprint") == fingerprint(items)
+    """Kvittot gäller om alla sparade poster är oförändrade.
+
+    Ny icke-blockerande post (t.ex. husdata_karta som tillkom i en
+    uppdatering) ogiltigförklarar inte; ny blockerande post gör det.
+    Levande hälsodata/blocking på sparade poster ingår inte — utrustning
+    som tillfälligt inte svarar ska läka själv, inte kräva omverifiering.
+    Äldre kvitton jämförs på answers-texten de sparade."""
+    if not isinstance(saved, dict):
+        return False
+    answers = saved.get("answers")
+    if isinstance(answers, dict) and answers:
+        now = {i["id"]: i for i in items}
+        for item_id, confirmed in answers.items():
+            item = now.get(item_id)
+            if item is not None and item["confirmed_as"] != confirmed:
+                return False
+        return not any(i["blocking"] for i in items if i["id"] not in answers)
+    return saved.get("fingerprint") == fingerprint(items)
 
 
 # Feltexten när någon försöker lämna skuggläget utan giltigt kvitto. Samma

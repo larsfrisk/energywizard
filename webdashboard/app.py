@@ -4450,7 +4450,7 @@ def _run_home_search() -> dict:
             entries = _ha_ws_result("config_entries/get",
                                     {"domain": "mqtt"})
             if entries:
-                return {"ok": False, "devices": [],
+                return {"ok": False, "configured": True, "devices": [],
                         "why": "Home Assistant har en MQTT-integration. "
                                "Fyll i samma broker under Home Assistant "
                                "via MQTT, så söker vi där också."}
@@ -4512,12 +4512,18 @@ def _run_home_search() -> dict:
         ftw_result = {"ok": False, "proposals": [], "why": ""}
     checks = {
         "ha_reachable": bool(ha_devices) or done.get("ha_config") is not None,
-        "mqtt_broker": bool((done.get("mqtt") or {}).get("ok")),
         "disk": _disk_free_ok(),
     }
-    bridge = home_search.docker_bridge_hint(_local_addresses(), None)
-    if bridge:
-        checks["docker_bridge"] = False
+    # MQTT av med flit (ingen broker inställd, ingen HA-integration) är
+    # inget fel och ska inte varna.
+    mqtt_result = done.get("mqtt") or {}
+    if mqtt_result.get("configured") is not False:
+        checks["mqtt_broker"] = bool(mqtt_result.get("ok"))
+    # Docker-nätvarning bara när den faktiskt döljer något: hittades
+    # enheter via Modbus mot känd adress fungerar vägen, då ingen varning.
+    # En varning, inte två (förkontroll + bridge-kort sa samma sak).
+    bridge = None if done.get("modbus") else \
+        home_search.docker_bridge_hint(_local_addresses(), None)
     result = home_search.search_home(
         ha_devices=ha_devices,
         mqtt_result=done.get("mqtt") or {},
