@@ -1,3 +1,0 @@
-- Fast elpris fungerar utan prissensor (#1085). Med fast pris både vid köp och försäljning, till exempel Synergy A1 i Perth, används priset direkt för hela dygnet. EnergyWizard letar då inte längre efter en Nord Pool-sensor som inte finns. Utanför Nord Pool-området, där ingen prissensor hittas, föreslås fast pris med ett tryck.
-- En prissensor som slutat svara skriver nu i loggen bara en gång i timmen, inte varje minut. Efter fem fel i rad visar Inställningar en varning med ett tryck för att byta till fast pris.
-- Ett fast pris som är orimligt högt för valutan (33 A$/kWh) sparas inte förrän du har svarat på frågan "Menar du 0,33?".

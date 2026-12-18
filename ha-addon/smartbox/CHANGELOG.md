@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.351 (2026-12-18)
+- Fast elpris fungerar utan prissensor (#1085). Med fast pris både vid köp och försäljning, till exempel Synergy A1 i Perth, används priset direkt för hela dygnet. EnergyWizard letar då inte längre efter en Nord Pool-sensor som inte finns. Utanför Nord Pool-området, där ingen prissensor hittas, föreslås fast pris med ett tryck.
+- En prissensor som slutat svara skriver nu i loggen bara en gång i timmen, inte varje minut. Efter fem fel i rad visar Inställningar en varning med ett tryck för att byta till fast pris.
+- Ett fast pris som är orimligt högt för valutan (33 A$/kWh) sparas inte förrän du har svarat på frågan "Menar du 0,33?".
+
 ## 1.2.350 (2026-12-18)
 - Översikten visar husets förbrukning från första dagen (#1020). EnergyWizard läser nätimportens timstatistik ur Home Assistants energipanel, de senaste 30 dygnen, och visar snitt per dygn, de timmar då mest el går åt och en stapel per dygn. Kortet är märkt som importerad historik och visar inga kronor. Det försvinner när EnergyWizard har loggat 14 dygn själv. Bara läsning.
 
