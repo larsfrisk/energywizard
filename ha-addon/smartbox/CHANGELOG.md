@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.345 (2026-12-18)
+- **Hus-ID i …-menyn hittas nu.** På telefon låg hus-ID:t längst ner i sidomenyn, under vecket, så det syntes inte när man öppnade …-menyn. Nu ligger det överst i menyn, fylls i varje gång menyn öppnas och kopieras vid tryck även när webbläsaren saknar clipboard-API.
+- **Inställningar: systemet föreslår, du bekräftar.** Värmepumpens elmätare börjar med frågan om pumpen har en egen mätare (Nej/vet inte föreslås), husets huvudmätare är spärrad i pumplistan, prisavgifter visas i öre/kWh och faktorn förklaras på plats. Förklaring-balken skymmer inte längre innehållet.
+
 ## 1.2.343 (2026-12-18)
 - **Mobil toppbar A.** På telefon är toppbaren nu en kompakt rad: sidtiteln syns hel, Moln som pill, "Skarp på" och …-menyn sist. Hus-ID:t bor i …-menyn i stället för under titeln, den verkningslösa G-knappen under husbilden är borttagen och Pausa är en liten knapp i huskortets hörn.
 

@@ -1,1 +1,0 @@
-- **Inställningar: systemet föreslår, du bekräftar.** Värmepumpens elmätare börjar med frågan om pumpen har en egen mätare (Nej/vet inte föreslås), husets huvudmätare är spärrad i pumplistan, prisavgifter visas i öre/kWh och faktorn förklaras på plats. Förklaring-balken skymmer inte längre innehållet.
