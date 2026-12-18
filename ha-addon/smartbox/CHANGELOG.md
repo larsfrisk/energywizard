@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.342 (2026-12-18)
+- **Lägg till bil manuellt.** En bil som inte finns i Home Assistant (t.ex. Zeekr) kan nu läggas till under Inställningar → Dina bilar med namn, batteristorlek och manuell laddnivå, kopplad till en laddare i installationen. Laddningen styrs genom laddaren. En laddare som kryssas i skanningen utan bil sparas nu som laddare utan bil i stället för att tappas.
+
 ## 1.2.341 (2026-12-18)
 - Guiden har nu "Prova mot gårdagen" under elmätaren (#1014): ditt val och de bäst rankade kandidaterna hämtas ur Home Assistants historik och visas som kurvor, och guiden säger vilken som beter sig som huvudmätare (köp och sälj) och vilka som är delmätare, till exempel en laddbox. Inget sparas av knappen.
 
