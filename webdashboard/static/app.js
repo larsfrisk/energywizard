@@ -5453,7 +5453,7 @@ function renderHomeSearch(d) {
     ${priceAreaSuggestionHtml(known.price_area_suggestion)}
     ${sourceRows ? `<div class="hs-sources">${sourceRows}</div>` : ""}
     ${d.docker_bridge ? `<div class="hs-warn"><b>${esc(d.docker_bridge.why)}</b><div class="note">${esc(d.docker_bridge.action)}</div>
-      ${d.docker_bridge.compose ? `<pre data-noi18n style="white-space:pre;overflow-x:auto;margin-top:6px">${esc(d.docker_bridge.compose)}</pre>` : ""}</div>` : ""}
+      ${d.docker_bridge.compose ? `<pre data-noi18n style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px">${esc(d.docker_bridge.compose)}</pre>` : ""}</div>` : ""}
     ${pre}
     ${panel ? `<div style="margin-top:10px"><b>Redan valt i energipanelen</b>${panel}</div>` : ""}
     ${cards || `<div class="note">Inga enheter hittades ännu. Det betyder inte att de saknas: kontrollera förkontrollen ovan och sök igen.</div>`}`;
