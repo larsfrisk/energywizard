@@ -23,9 +23,11 @@ map:
 ports:
   8503/tcp: 8503
   8502/tcp: 8502
+  9000/tcp: 9000
 ports_description:
   8503/tcp: "Webdashboard (dator/surfplatta, entitetsväljaren)"
   8502/tcp: "Mobilappen (ewapp)"
+  9000/tcp: "OCPP-laddbox direkt till EnergyWizard (bara lokala nätet)"
 # "Öppna webbgränssnittet" och panelen i sidomenyn går via HA Ingress (issue #118): fungerar även via Nabu Casa,
 # https och HA-appen, och HA:s inloggning gäller. Portarna ovan finns kvar för direkt åtkomst och mobilappen.
 ingress: true

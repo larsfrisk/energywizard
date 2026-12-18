@@ -4604,5 +4604,17 @@
   "Menar du": "Mysleli jste",
   "Priset är ovanligt högt för valutan. Skrev du cent eller öre i stället för hela valutan?": "Cena je na danou měnu neobvykle vysoká. Nezadali jste haléře/centy místo celé měny?",
   "Ja, använd": "Ano, použít",
-  "Nej, beloppet stämmer": "Ne, částka je správná"
+  "Nej, beloppet stämmer": "Ne, částka je správná",
+  "Laddbox via OCPP": "Nabíječka přes OCPP",
+  "Inte ansluten just nu": "Právě nepřipojeno",
+  "Tillagd som laddbox": "Přidáno jako nabíječka",
+  "Lägg till som laddbox": "Přidat jako nabíječku",
+  "Installationen sparar inte från webben.": "Tato instalace z webu neukládá.",
+  "Har laddboxen OCPP (t.ex. Fox, Wallbox, go-e, GARO, DEFA) kan den kopplas direkt till EnergyWizard, utan Home Assistant-integration. Skriv den här adressen som OCPP-server i laddboxens app eller inställningar, med laddboxens eget id sist:": "Pokud nabíječka podporuje OCPP (např. Fox, Wallbox, go-e, GARO, DEFA), může se připojit přímo k EnergyWizardu bez integrace Home Assistant. Zadejte tuto adresu jako OCPP server v aplikaci nebo nastavení nabíječky, s vlastním id nabíječky na konci:",
+  "Exempel:": "Příklad:",
+  "- välj OCPP 1.6J om boxen frågar. När boxen kopplat upp sig dyker den upp här och läggs till med ett tryck. Börja i skuggläge: styrningen är inte verifierad på riktig hårdvara ännu.": "- pokud se nabíječka ptá, zvolte OCPP 1.6J. Po připojení se objeví zde a přidá se jedním klepnutím. Začněte ve stínovém režimu: ovládání zatím není ověřeno na skutečném hardwaru.",
+  "Ingen laddbox har kopplat upp sig ännu.": "Zatím se žádná nabíječka nepřipojila.",
+  "Motorn har inte rapporterat OCPP-status ännu - starta om EnergyWizard om adressen inte svarar.": "Motor zatím nenahlásil stav OCPP - pokud adresa neodpovídá, restartujte EnergyWizard.",
+  "Laddboxen är tillagd. Motorn läser in den inom en minut. Börja i skuggläge och verifiera innan skarp styrning.": "Nabíječka je přidána. Motor ji načte do minuty. Začněte ve stínovém režimu a před ostrým ovládáním ověřte.",
+  "OCPP stöds inte i den här versionen.": "OCPP v této verzi není podporováno."
 }

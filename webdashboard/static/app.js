@@ -5294,12 +5294,62 @@ function renderLampor() {
   mountLampMenu();
 }
 
+
+// Laddbox via inbyggd OCPP-server: boxen kopplar direkt till EnergyWizard,
+// ingen Home Assistant-integration behövs. Kortet visas bara när det gäller
+// huset (box sedd, OCPP-box tillagd, eller ingen laddbox alls ännu).
+async function mountOcpp() {
+  const card = document.getElementById("ocppcard");
+  const body = document.getElementById("ocppbody");
+  if (!card || !body) return;
+  let d;
+  try { d = await api("api/ocpp", { cache: "no-store" }); } catch (_) { return; }
+  if (!d || !d.show) { card.hidden = true; return; }
+  card.hidden = false;
+  const stations = Array.isArray(d.stations) ? d.stations : [];
+  const configured = new Set(d.configured || []);
+  const rows = stations.map((st) => {
+    const name = [st.vendor, st.model].filter(Boolean).join(" ") || st.id;
+    const state = st.connected
+      ? `<span>Ansluten</span>${st.status ? ` · <span data-noi18n>${esc(st.status)}</span>` : ""}${st.power_w != null ? ` · <span data-noi18n>${esc(Math.round(st.power_w))} W</span>` : ""}`
+      : "<span>Inte ansluten just nu</span>";
+    const action = configured.has(st.id)
+      ? "<span>Tillagd som laddbox</span> ✅"
+      : d.writable
+        ? `<button type="button" class="icobtn ocpp-add" data-id="${esc(st.id)}" style="font-weight:700">Lägg till som laddbox</button>`
+        : "<span>Installationen sparar inte från webben.</span>";
+    return `<div class="note" style="margin-top:10px;overflow-wrap:anywhere">
+      <b data-noi18n>${esc(name)}</b> · <code data-noi18n>${esc(st.id)}</code><br>${state}<br>${action}
+      <div class="note ocpp-msg" data-id="${esc(st.id)}"></div></div>`;
+  }).join("");
+  body.innerHTML = `
+    <div class="note"><span>Har laddboxen OCPP (t.ex. Fox, Wallbox, go-e, GARO, DEFA) kan den kopplas direkt till EnergyWizard, utan Home Assistant-integration. Skriv den här adressen som OCPP-server i laddboxens app eller inställningar, med laddboxens eget id sist:</span></div>
+    <div style="margin-top:8px"><code data-noi18n style="overflow-wrap:anywhere">${esc(d.address || "")}&lt;laddboxens id&gt;</code></div>
+    <div class="note" style="margin-top:6px"><span>Exempel:</span> <code data-noi18n>${esc(d.address || "")}fox-laddbox</code> <span>- välj OCPP 1.6J om boxen frågar. När boxen kopplat upp sig dyker den upp här och läggs till med ett tryck. Börja i skuggläge: styrningen är inte verifierad på riktig hårdvara ännu.</span></div>
+    ${stations.length ? rows : `<div class="note" style="margin-top:10px"><span>Ingen laddbox har kopplat upp sig ännu.</span>${d.engine_seen ? "" : " <span>Motorn har inte rapporterat OCPP-status ännu - starta om EnergyWizard om adressen inte svarar.</span>"}</div>`}`;
+  body.querySelectorAll(".ocpp-add").forEach((btn) => {
+    btn.onclick = async () => {
+      const msg = body.querySelector(`.ocpp-msg[data-id="${CSS.escape(btn.dataset.id)}"]`);
+      try {
+        const saved = await postJSON("api/house-config/ocpp-charger", { station_id: btn.dataset.id });
+        if (msg) msg.textContent = say(saved.message || "");
+        mountOcpp();
+        mountConfiguredCars();
+      } catch (e) { if (msg) msg.textContent = say(e.message || ""); }
+    };
+  });
+}
+
 async function renderInstallningar() {
   const main = document.getElementById("main");
   main.innerHTML = settingsNavHtml(SETTINGS_GROUPS) + settingsGroupHtml("utrustning", `
     <div class="card" style="margin-bottom:16px">
       <h2>🚗 <span>Dina bilar</span>${helpBtn("cars")}</h2>
       <div id="configuredCars" class="note" aria-live="polite">Laddar…</div>
+    </div>
+    <div class="card" style="margin-bottom:16px" id="ocppcard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">🔌 <span>Laddbox via OCPP</span></div>
+      <div id="ocppbody" style="margin-top:8px"><div class="note">Laddar…</div></div>
     </div>
     <div class="card" style="margin-bottom:16px" id="homesearchcard">
       <div style="font-size:1.1rem;font-weight:700">🔎 <span>Sök i mitt hem</span>${helpBtn("discovery")}</div>
@@ -5466,6 +5516,7 @@ async function renderInstallningar() {
   `);
   wireSettingsNav();
   mountConfiguredCars();
+  mountOcpp();
   document.getElementById("scanbtn").onclick = runDiscovery;
   // #168: senaste skanningen ligger sparad på servern och visas alltid när man kommer tillbaka (även efter att man
   // sparat, och även när Home Assistant-appen startat en ny session)

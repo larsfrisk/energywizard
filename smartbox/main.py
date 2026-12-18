@@ -47,6 +47,7 @@ import health            # Sensor-/länkövervakning (varnar när en sensor tyst
 import learning         # AI-modeller för temperatur och avsvalning
 import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veckovis självvalidering)
 import house_config      # EnergyWizard Open: drivrutinsarkitektur (bil/laddare/värmepump/sol/spa)
+import ocpp_server       # Inbyggd OCPP 1.6J-server: laddboxen kopplar direkt hit, utan HA-integration
 import smart_plugs
 import system_test         # "Testa ditt system": kontrollerar att batteriet gör som det blir tillsagt
 import battery_power_test  # nattligt effekttest: hur mycket laddar/laddar batteriet ur på riktigt (planen använder det)
@@ -218,6 +219,11 @@ last_heartbeat = datetime.now(_local_tz())
 # resten av styrloopen byts om ett delsystem i taget, med produktionsverifiering mellan
 # varje. Fail-safe: om configen saknas/är trasig byggs bara Null-drivrutiner, inget kraschar.
 HOUSE_CONFIG_PATH = os.environ.get("HOUSE_CONFIG_PATH", "/house_config.yaml")
+
+# OCPP-servern startar direkt, även före HA-kopplingen: laddboxen ska kunna
+# koppla upp sig och synas i Inställningar under installationen. Kommandon
+# skickas bara till boxar ägaren lagt till (ocpp_charger.py + skuggspärr).
+ocpp_server.start_server()
 
 # Ny installation: väntar tills startguiden i webben har kopplat Home Assistant.
 if not homeassistant.configured():

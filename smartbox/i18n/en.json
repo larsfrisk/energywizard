@@ -4604,5 +4604,17 @@
   "Menar du": "Did you mean",
   "Priset är ovanligt högt för valutan. Skrev du cent eller öre i stället för hela valutan?": "The price is unusually high for the currency. Did you enter cents instead of the whole currency unit?",
   "Ja, använd": "Yes, use",
-  "Nej, beloppet stämmer": "No, the amount is correct"
+  "Nej, beloppet stämmer": "No, the amount is correct",
+  "Laddbox via OCPP": "Charger via OCPP",
+  "Inte ansluten just nu": "Not connected right now",
+  "Tillagd som laddbox": "Added as charger",
+  "Lägg till som laddbox": "Add as charger",
+  "Installationen sparar inte från webben.": "This installation does not save from the web.",
+  "Har laddboxen OCPP (t.ex. Fox, Wallbox, go-e, GARO, DEFA) kan den kopplas direkt till EnergyWizard, utan Home Assistant-integration. Skriv den här adressen som OCPP-server i laddboxens app eller inställningar, med laddboxens eget id sist:": "If the charger supports OCPP (e.g. Fox, Wallbox, go-e, GARO, DEFA) it can connect directly to EnergyWizard, without a Home Assistant integration. Enter this address as the OCPP server in the charger's app or settings, with the charger's own id at the end:",
+  "Exempel:": "Example:",
+  "- välj OCPP 1.6J om boxen frågar. När boxen kopplat upp sig dyker den upp här och läggs till med ett tryck. Börja i skuggläge: styrningen är inte verifierad på riktig hårdvara ännu.": "- choose OCPP 1.6J if the charger asks. Once it has connected it appears here and is added with one tap. Start in shadow mode: control is not verified on real hardware yet.",
+  "Ingen laddbox har kopplat upp sig ännu.": "No charger has connected yet.",
+  "Motorn har inte rapporterat OCPP-status ännu - starta om EnergyWizard om adressen inte svarar.": "The engine has not reported OCPP status yet - restart EnergyWizard if the address does not answer.",
+  "Laddboxen är tillagd. Motorn läser in den inom en minut. Börja i skuggläge och verifiera innan skarp styrning.": "The charger is added. The engine picks it up within a minute. Start in shadow mode and verify before live control.",
+  "OCPP stöds inte i den här versionen.": "OCPP is not supported in this version."
 }
