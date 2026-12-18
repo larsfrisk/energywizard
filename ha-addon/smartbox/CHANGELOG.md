@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.352 (2026-12-18)
+- Motorn skriver nu vid start vilken husfil den läser, med house_id, vad som är påslaget och huvudsäkringen (#869). `.env.example` har fått raden `HOUSE_CONFIG_HOST_PATH`, så den som kör från källkod inte av misstag får exempelhuset.
+
 ## 1.2.351 (2026-12-18)
 - Fast elpris fungerar utan prissensor (#1085). Med fast pris både vid köp och försäljning, till exempel Synergy A1 i Perth, används priset direkt för hela dygnet. EnergyWizard letar då inte längre efter en Nord Pool-sensor som inte finns. Utanför Nord Pool-området, där ingen prissensor hittas, föreslås fast pris med ett tryck.
 - En prissensor som slutat svara skriver nu i loggen bara en gång i timmen, inte varje minut. Efter fem fel i rad visar Inställningar en varning med ett tryck för att byta till fast pris.
