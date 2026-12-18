@@ -52,4 +52,5 @@ def test_oversiktens_hustext_ligger_under_taket_och_delar_upp():
     assert "w2-balance" in js and "w2-balance" in css
     assert 'indexOf("sol okänd")' in js
     # Bilden först, sedan uppdelningen, sedan valet av husbild.
-    assert js.index('class="w2-house"') < js.index("${balance}") < js.index("${choice}")
+    # (G-mobilreturen tidigare i filen har också ${choice}, därför rindex.)
+    assert js.index('class="w2-house"') < js.rindex("${balance}") < js.rindex("${choice}")
