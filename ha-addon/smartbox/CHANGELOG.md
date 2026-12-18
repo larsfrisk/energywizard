@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.337 (2026-12-18)
+- Elområdet gissas inte längre tyst till SE3 när ingen valt det (#1013). Installationsguiden och Sök i mitt hem visar ett förslag med källa: HA:s prissensor (Nord Pool-området) eller hemmets position i Home Assistant, med varning nära en gräns. Steget Elpris räknas inte som klart förrän området är bekräftat.
+
 ## 1.2.336 (2026-12-18)
 - Home Assistant via MQTT föreslår nu brokern som Home Assistant redan använder (#1013). Som tillägg läses Mosquitto/MQTT-tjänsten från Supervisorn med användare och lösenord; utanför tillägget visas adressen från HA:s MQTT-integration. Inget sparas förrän ägaren trycker "Använd den", och lösenordet skickas aldrig till webbläsaren.
 
