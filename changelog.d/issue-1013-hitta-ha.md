@@ -1,1 +1,0 @@
-- Docker: första steget "Koppla Home Assistant" letar själv efter Home Assistant i hemnätet (mDNS, homeassistant.local, Docker-värden) och fyller i adressen, med en länk direkt till tokensidan i HA (#1013). Bara privata adresser provas och inget sparas förrän du trycker Testa och spara. Tillägget får som förut adress och token från Supervisorn.

@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.339 (2026-12-18)
+- Docker: första steget "Koppla Home Assistant" letar själv efter Home Assistant i hemnätet (mDNS, homeassistant.local, Docker-värden) och fyller i adressen, med en länk direkt till tokensidan i HA (#1013). Bara privata adresser provas och inget sparas förrän du trycker Testa och spara. Tillägget får som förut adress och token från Supervisorn.
+
 ## 1.2.338 (2026-12-18)
 - Ett värde som Home Assistant ändå skulle avvisa (number utanför entitetens min/max, ett select-alternativ som inte finns) skickas inte längre (#629). Det loggas som ⚠️ med skälet och syns som avvisat kommando i systemtestet. Värdet klampas aldrig, och climate (t.ex. spabadet) rörs inte av spärren.
 
