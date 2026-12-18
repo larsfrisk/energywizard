@@ -111,4 +111,15 @@ say "👉 Öppna http://<den här datorns adress>:8503 för att komma igång." "
 
 say "🔆 Startar EnergyWizard (smartbox)..." "🔆 Starting EnergyWizard (smartbox)..."
 cd /smartbox
-exec python -u main.py
+# Motorn avslutar sig själv med kod 70 när huvudloopen stått still i 30 min (heartbeat.HARD_S). Tillägget har ingen
+# Supervisor-watchdog, så den startas om här. SIGTERM vidarebefordras så att motorn hinner släppa batteriet.
+trap 'kill -TERM "$ew_pid" 2>/dev/null; wait "$ew_pid"; exit 0' TERM INT
+while true; do
+  python -u main.py &
+  ew_pid=$!
+  wait "$ew_pid"
+  rc=$?
+  [ "$rc" -eq 70 ] || exit "$rc"
+  say "🔁 Motorn stod still och startas om om 5 s." "🔁 The engine was stuck and restarts in 5 s."
+  sleep 5
+done

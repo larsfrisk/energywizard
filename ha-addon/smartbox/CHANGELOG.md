@@ -2,6 +2,30 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.331 (2026-12-18)
+- **Larm när bil, laddbox, solceller eller elmätare tappar kontakten.** Förut larmade bara innegivarna, spabadet och värmepumpen; en Tesla var borta ur Home Assistant i 82 timmar utan att någon fick veta det. Nu kommer en notis när enheten varit tyst längre än en gräns (elmätare 30 min, laddbox 2 h, bil 6 h, solceller ett dygn) och en när den svarar igen.
+- **Bilens klimatschema hoppas inte längre över när positionen är okänd.** Okänd position räknas som hemma, som i appens uppföljning; förut blev bilen "999 km bort" och värmen startade inte.
+- **Motorn startar om sig själv om den hänger sig.** Står huvudloopen still i 30 minuter kommer en notis och motorn startas om (i Docker av omstartspolicyn, i tillägget av startskriptet). Den 10 december stod den still i 4 h 40 min.
+- **Pausa på en bil släpps när kabeln dras ur**, så nästa inkoppling följer planen igen (Pausa gällde förut upp till 24 h även efter urdragning).
+- **Byter du bort sommarstrategin återställs pumpen.** Endast varmvatten (läge 4) eller ett sänkt värmestopp som EnergyWizard satt går tillbaka till Auto respektive vinterns värde.
+- **När motorn stängs av släpps solens exportgräns** om EnergyWizard hade strypt den (minuspris). Laddboxar och spabad lämnas som de är.
+
+## 1.2.330 (2026-12-18)
+- **Home Assistants inbyggda Nord Pool och Tibber hittas som priskälla (#1041).** De lägger inte dygnets priser i sensorns attribut, så sensorn (t.ex. sensor.nord_pool_se3_aktuellt_pris) syntes inte i valet av priskälla. Nu känns de igen och priserna hämtas med integrationens egen tjänst. Den inbyggda Nord Pool-integrationens pris är utan moms; kryssrutan för moms säger det nu.
+
+## 1.2.329 (2026-12-18)
+- **Publika sajten ombyggd.** Plug and play (Sök i mitt hem, autodetect, verifiering och skuggrapport) lyfts högt upp, en tabell visar vad grunden respektive premium innehåller, och stödlistan är komplett med ärlig märkning av overifierad hårdvara — på svenska och engelska.
+
+## 1.2.328 (2026-12-18)
+- **Börvärdesmodellen lär sig även med kurvförskjutning (#1054).** Pumpar som styrs med kurvförskjutning (t.ex. NIBE F1245 via Home Assistant) har inget rumsbörvärde att läsa tillbaka, så modellen fick 0 träningsperioder. Nu används EnergyWizards eget beslutade börvärde när pumpens saknas. Innetemperaturer på exakt 20,0 °C räknas också igen; bara perioder där pumpens fasta 20,0 står still hela tiden hoppas över.
+
+## 1.2.327 (2026-12-18)
+- **Batteristyrning för SAJ, AlphaESS och Deye/Sunsynk via Home Assistant.** Guiden känner nu igen SAJ H2/HS2 med SAJ H2 Modbus-integrationens Passive Mode (ladda/ladda ur/håll/auto), AlphaESS med ha-alphaess-modbus dispatch-brytare Force Charging/Force Discharging, och Deye/Sunsynk via Work Mode eller Load Limit (auto, urladdning till nätet och håll via urladdningsströmmen; laddning från nätet föreslås inte eftersom den kräver omskrivet Time-of-Use-program). Saknas styrentiteterna står skuggreceptet kvar som förut. SMA kan Home Assistant bara läsa, så där säger guiden det rakt ut i stället för att föreslå styrning. Inget av detta är verifierat mot riktig hårdvara än - börja i skuggläge.
+- **Homey syns i Inställningar (#1046).** Med HOMEY_URL och HOMEY_API_KEY satta visar ett nytt kort under Inställningar → Styrning vilka Homey-enheter EnergyWizard kan använda (värmepump, spa, batteri, sol, laddbox, bil), vad som går att styra och ett färdigt utdrag till house_config.yaml. Lås och larm visas aldrig och nyckeln lämnar aldrig servern. Docker-installationen skickar nu HOMEY_URL/HOMEY_API_KEY till motorn, vilket saknades. Homey är fortfarande overifierat på riktig hårdvara: skrivning kräver control_unverified och skuggläget gäller först.
+- **Ferroamp EnergyHub kan sättas upp utan YAML (#1049).** Nytt kort under Inställningar → Styrning: fyll i EnergyHubens adress, välj Modbus eller MQTT och kryssa i att standardläget (eller MQTT-styrningen) är verifierat på plats och att inget annat system styr batteriet. Utan alla intyg blir det läs bara. Drivrutinen är fortfarande inte verifierad på riktig hårdvara, så skuggläget gäller först och skarp styrning i skuggläge slås aldrig på från kortet.
+- **Laddboxar: Wallbox, NexBlue, Charge Amps, GARO och DEFA hittas nu med namngivna presets i skanningen.** Status, start/stopp, strömgräns och laddeffekt föreslås där Home Assistant-integrationen erbjuder dem (GARO startar/stoppar via lägesväljaren On/Off, aldrig via charge limiter-switchen). Där start/stopp-entiteten inte är känd (DEFA utan bekräftad laddningsswitch) föreslås ingen styrning i stället för en gissning, och notisen säger rakt ut vad som saknas. Alla fem är overifierade mot riktig hårdvara - börja i skuggläge.
+- **CTC, Daikin och Mitsubishi känns igen med namngiven preset.** Skanningen kopplar märkets climate-entitet och givare (ute, framledning, retur, varmvatten, rum) på svenska och engelska namn, styr bara rumsbörvärdet och rör aldrig varmvatten. Preseten är overifierad mot riktig pump, så den börjar i skuggläge och aktiv styrning kräver din bekräftelse.
+
 ## 1.2.326 (2026-12-18)
 - **Android-appen går inte längre att nypa för att zooma.** Sidan låste sig förstorad om man råkade nypa. I webbläsaren går det fortfarande att zooma. Hälsningen säger nu "God morgon!" när inget namn är satt, i stället för "God morgon, du!". Spabadet visar inte längre felkoden "none", och planvyn ritas utan fel när elpriserna saknas.
 

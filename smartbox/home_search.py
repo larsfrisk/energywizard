@@ -79,6 +79,7 @@ PROFILES = (
      "pitfalls": "Egen Modbus-drivrutin (ferroamp_modbus) kan styra, men är "
                  "overifierad på riktig hårdvara (0 verifierade hus): "
                  "skuggläge först, styrning bara med uttryckligt opt-in i "
+                 "Inställningar → Styrning (Ferroamp-kortet) eller "
                  "YAML (control: styr + default_mode_verified efter "
                  "driftsättning på plats; MQTT-transport kräver dessutom "
                  "egen mqtt_control_verified). Modbus måste vara påslaget "
@@ -155,6 +156,47 @@ PROFILES = (
                  "plugged_in": "binary_sensor.<prefix>_charging_connection_status"},
      "pitfalls": "Bilen läses via Home Assistant; laddningen styrs via laddboxen. "
                  "Overifierad profil: skuggläge först."},
+    {"id": "wallbox", "kind": "charger", "maker": "Wallbox",
+     "match": r"(?<!garo )\bwallbox\b", "driver": "generic", "verified_houses": 0,
+     "mapping": {"status": "sensor.<prefix>_status_description",
+                 "switch": "switch.<prefix>_pause_resume",
+                 "current_limit": "number.<prefix>_max_charging_current (A)",
+                 "power": "sensor.<prefix>_charging_power (kW)"},
+     "pitfalls": "Molnväg (MyWallbox, ~90 s uppdatering). Max ICP current är "
+                 "lastbalanseringens tak, inte laddgränsen. Paus kan avsluta boxens eget "
+                 "schema/Eco-Smart. Overifierad profil: skuggläge först."},
+    {"id": "nexblue", "kind": "charger", "maker": "NexBlue",
+     "match": r"nex ?blue", "driver": "generic", "verified_houses": 0,
+     "mapping": {"status": "sensor.<prefix>_charging_state",
+                 "switch": "switch.<prefix>_charging",
+                 "current_limit": "number.<prefix>_current_limit (A, dynamisk)",
+                 "power": "sensor.<prefix>_charging_power (kW)"},
+     "pitfalls": "Molnväg. Den dynamiska strömgränsen kan enligt HA-dokumentationen bara "
+                 "ändras under pågående laddning. NexBlue Zen är en smartmätare, ingen laddbox. "
+                 "Overifierad profil: skuggläge först."},
+    {"id": "chargeamps", "kind": "charger", "maker": "Charge Amps",
+     "match": r"charge ?amps", "driver": "generic", "verified_houses": 0,
+     "mapping": {"status": "sensor.<prefix>_status", "switch": "uttagets switch",
+                 "current_limit": "number max strömgräns (A) om den finns",
+                 "power": "sensor.<prefix>_power (W)"},
+     "pitfalls": "Molnväg via hass-chargeamps (API-nyckel). Äldre integration saknar "
+                 "number-gräns; då krävs chargeamps.set_max_current för hand i configen. "
+                 "Overifierad profil: skuggläge först."},
+    {"id": "garo_wallbox", "kind": "charger", "maker": "GARO",
+     "match": r"\bgaro\b", "driver": "generic", "verified_houses": 0,
+     "mapping": {"status": "laddstatussensor", "mode_select": "select On/Off/Schedule",
+                 "current_limit": "number.<prefix>_current_limit (A)",
+                 "power": "effektsensor (W)"},
+     "pitfalls": "Lokal väg via garo_wallbox (GLB); Entity Pro stöds inte av den "
+                 "integrationen. Charge limiter-switchen är inte start/stopp. Stäng av "
+                 "boxens eget schema. Overifierad profil: skuggläge först."},
+    {"id": "defa_power", "kind": "charger", "maker": "DEFA",
+     "match": r"\bdefa\b", "driver": "generic", "verified_houses": 0,
+     "mapping": {"status": "sensor.<prefix>_charging_state",
+                 "current_limit": "number.<prefix>_ampere (A, min 6)"},
+     "pitfalls": "Molnväg via ha-defa-power (CloudCharge); eRange bara delvis stödd. "
+                 "Integrationens dokumentation namnger inte start/stopp-entiteten, så den "
+                 "gissas aldrig. Overifierad profil: skuggläge först."},
     {"id": "opendtu", "kind": "solar", "maker": "OpenDTU",
      "match": r"opendtu|ahoydtu", "driver": "ha_entities",
      "verified_houses": 0,

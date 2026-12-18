@@ -185,9 +185,11 @@ def test_describe_stack_names_file_line_and_function_only():
     assert len(heartbeat.describe_stack(sys._getframe(), limit=3)[1]) <= 3
 
 
-def test_the_engine_starts_the_watcher_and_only_reports_never_restarts():
+def test_the_engine_starts_the_watcher_and_the_stall_report_never_restarts():
+    # Rapporten efter 15 min startar aldrig om; omstarten (30 min, robusthet 2026-12-18) sker i main via on_hard.
     main = (ROOT / "smartbox/main.py").read_text()
-    assert "heartbeat.start_watch(_on_loop_stall, _on_loop_recover)" in main
+    assert "heartbeat.start_watch(_on_loop_stall, _on_loop_recover, on_hard=_on_loop_hard_stall)" in main
+    assert "os._exit" not in main.split("def _on_loop_stall")[1].split("def _on_loop_recover")[0]
     assert 'telemetry.report_error(house_cfg, "main_loop_stall@"' in main and '"LoopStall"' in main
     src = (ROOT / "smartbox/heartbeat.py").read_text()
     assert "os._exit" not in src and "sys.exit(" not in src.split("def main")[0]           # vakten startar aldrig om något
@@ -320,3 +322,38 @@ def test_a_missing_beat_file_is_a_stall_after_stall_s_monotonic(tmp_path):
     walls = [t0 + 30 * i for i in range(40)]
     monos = [30 * i for i in range(40)]
     assert len(_watch_mono(p, walls, monos)) == 1
+
+
+# --- Robusthetsgenomgången 2026-12-18: 4 h 40 min stillestånd den 10 dec. Efter HARD_S startar motorn om. ---
+
+def _watch_hard(path, n_rounds, every=30):
+    hard, w, m = [], iter([time.time() + i * every for i in range(n_rounds + 1)]), iter([i * every for i in range(n_rounds + 1)])
+    k = {"i": 0}
+
+    def stop():
+        k["i"] += 1
+        return k["i"] > n_rounds
+    heartbeat.watch(lambda i: None, None, path=path, every_s=every, clock=lambda: next(w), sleep=lambda s: None,
+                    main_frame=lambda: sys._getframe(), stop=stop, mono=lambda: next(m), on_hard=hard.append)
+    return hard
+
+
+def test_hard_stall_fires_once_after_hard_s(tmp_path):
+    p = str(tmp_path / "hb.json")
+    heartbeat.beat(path=p)
+    assert _watch_hard(p, int(heartbeat.HARD_S / 30) - 2) == []                 # strax under 30 min: ingen omstart
+    hard = _watch_hard(p, int(heartbeat.HARD_S / 30) + 20)
+    assert len(hard) == 1 and "livstecken" in hard[0]["text"]
+
+
+def test_long_task_never_triggers_hard_restart(tmp_path):
+    p = str(tmp_path / "hb.json")
+    heartbeat.beat("mpc_backtest", 10 * 3600, path=p)
+    assert _watch_hard(p, int(heartbeat.HARD_S / 30) + 20) == []
+
+
+def test_engine_restarts_on_hard_stall_and_addon_loops_on_code_70():
+    src = (ROOT / "smartbox/main.py").read_text()
+    assert "on_hard=_on_loop_hard_stall" in src and "os._exit(70)" in src
+    run = (ROOT / "ha-addon/smartbox/rootfs/run.sh").read_text()
+    assert '[ "$rc" -eq 70 ]' in run and "kill -TERM" in run

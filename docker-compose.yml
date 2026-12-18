@@ -71,6 +71,8 @@ services:
       - HA_TOKEN=${HA_TOKEN}
       - PUMP_IP=${PUMP_IP}
       - PUMP_IP_FALLBACK=${PUMP_IP_FALLBACK:-}
+      - HOMEY_URL=${HOMEY_URL:-}
+      - HOMEY_API_KEY=${HOMEY_API_KEY:-}
       - NIBE_LOCAL_HOST=${NIBE_LOCAL_HOST:-}
       - NIBE_LOCAL_PORT=${NIBE_LOCAL_PORT:-8443}
       - NIBE_LOCAL_USERNAME=${NIBE_LOCAL_USERNAME:-}
@@ -179,6 +181,8 @@ services:
       # och "Verifiera igen" kommer tillbaka trots giltigt kvitto (Emil 2026-12-18).
       - PUMP_IP=${PUMP_IP:-}
       - PUMP_IP_FALLBACK=${PUMP_IP_FALLBACK:-}
+      - HOMEY_URL=${HOMEY_URL:-}
+      - HOMEY_API_KEY=${HOMEY_API_KEY:-}
       # System-sidan frågar Watchtowers HTTP-API om nya versioner finns för ALLA
       # containrar på NUC:en - watchtower delar docker-nät med den här stacken.
       - WATCHTOWER_API_TOKEN=${WATCHTOWER_API_TOKEN}

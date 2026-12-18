@@ -21,6 +21,9 @@ from datetime import datetime, timedelta
 
 HORIZON_H = 4
 MIN_SAMPLES = 400
+# Thermia/Husdata rapporterar ett fast 20,0 °C som innetemperatur när rumsgivarna saknas. Bara perioder där
+# VARJE kvart är exakt 20,0 hoppas över (#1054): en riktig givare som ligger på 20 °C varierar i snittet.
+FROZEN_INDOOR = 20.0
 MARGIN_LOW = 0.2         # °C över golvet som de kallaste rummen ska hålla
 MARGIN_HIGH = 0.3        # °C under maxgränsen
 ABOVE_FLOOR = 0.4        # samma band som gpm: under det tar golvvakten över, inte den här spärren
@@ -43,6 +46,8 @@ def fit(rows):
             continue
         if any(r[1] is None or r[2] is None or r[3] is None for r in seg) or max((r[4] or 0) for r in seg) > 300:
             continue
+        if all(r[1] == FROZEN_INDOOR for r in seg):
+            continue                   # pumpens fasta innevärde (Thermia/Husdata 20,0), inte en mätning
         prev = [r[2] for r in rows[i - 8:i] if r[2] is not None]
         if len(prev) < 6:
             continue
@@ -113,7 +118,10 @@ def model(now=None):
             cur.execute("SET LOCAL statement_timeout = '60s'")
             cur.execute("""
                 SELECT date_trunc('hour', timestamp) + floor(extract(minute from timestamp)/15) * interval '15 min' AS q,
-                       avg(nullif(indoor_temp, 20)), avg(room_temp_setpoint), avg(outdoor_temp), avg(pv_power_w)
+                       avg(indoor_temp),
+                       -- #1054: pumpar som styrs med kurvförskjutning (NIBE via ha_entities) har inget
+                       -- rumsbörvärde att läsa tillbaka; då är EnergyWizards eget beslutade börvärde underlaget.
+                       avg(coalesce(room_temp_setpoint, target_room_temp)), avg(outdoor_temp), avg(pv_power_w)
                 FROM sensor_log WHERE timestamp > now() - interval '45 days' GROUP BY 1 ORDER BY 1""")
             rows = [(r[0], *(None if v is None else float(v) for v in r[1:])) for r in cur.fetchall()]
         w, n = fit(rows)

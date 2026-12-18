@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import math
 import time
@@ -695,11 +696,72 @@ def parse_price_attributes(attrs: dict, unit: str = "") -> list:
     return out
 
 
+# #1041: HA:s inbyggda Nord Pool- och Tibber-integrationer lägger inte dygnets priser i attribut. Priserna hämtas med
+# integrationens egen tjänst (nordpool.get_prices_for_date / tibber.get_prices, return_response).
+CORE_NORDPOOL = "Nord Pool (HA)"
+CORE_TIBBER = "Tibber (HA)"
+_CORE_NORDPOOL_ENTITY = re.compile(r"^sensor\.nord_pool_[a-z0-9_]+$")
+
+
+def core_service_kind(state: dict):
+    """CORE_NORDPOOL/CORE_TIBBER för de inbyggda integrationernas prissensor, annars None."""
+    e = str((state or {}).get("entity_id") or "")
+    a = (state or {}).get("attributes") or {}
+    unit = str(a.get("unit_of_measurement") or "").lower()
+    if "/kwh" not in unit and "/mwh" not in unit:
+        return None
+    if _CORE_NORDPOOL_ENTITY.match(e) and re.search(r"(current_price|aktuellt_pris|nuvaerende_pris|naavaerende_pris|nykyinen_hinta)$", e):
+        return CORE_NORDPOOL
+    if e.startswith("sensor.") and "price_level" in a and ("avg_price" in a or "max_price" in a):
+        return CORE_TIBBER
+    return None
+
+
+def _ha_post_json(path: str, payload: dict, timeout: float = 20):
+    import homeassistant
+    r = requests.post(f"{homeassistant._BASE}/{path}", headers=homeassistant._HEADERS, json=payload,
+                      timeout=timeout, verify=homeassistant._VERIFY)
+    r.raise_for_status()
+    return r
+
+
+def core_service_prices(entity: str, kind: str, date_obj, attrs: dict | None = None) -> list:
+    """[(start, end, pris per kWh)] för ett dygn ur den inbyggda integrationens tjänst. Tomt om den inte svarar."""
+    day = date_obj.strftime("%Y-%m-%d")
+    if kind == CORE_NORDPOOL:
+        entry = _ha_post_json("template", {"template": "{{ config_entry_id('%s') }}" % entity}).text.strip()
+        if not entry or entry.lower() == "none":
+            return []
+        data = _ha_post_json("services/nordpool/get_prices_for_date?return_response",
+                             {"config_entry": entry, "date": day}).json()
+        areas = (data or {}).get("service_response") or {}
+        if not isinstance(areas, dict) or not areas:
+            return []
+        # Området ur entitets-id:t (sensor.nord_pool_se3_...), annars det enda/första.
+        area = next((k for k in areas if f"_{str(k).lower()}_" in entity + "_"), next(iter(areas)))
+        rows = [{"start": x.get("start"), "end": x.get("end"), "price": x.get("price")}
+                for x in (areas.get(area) or []) if isinstance(x, dict)]
+        return parse_price_attributes({"prices": rows}, "/MWh")
+    if kind == CORE_TIBBER:
+        start = date_obj.replace(hour=0, minute=0, second=0, microsecond=0)
+        data = _ha_post_json("services/tibber/get_prices?return_response",
+                             {"start": start.strftime("%Y-%m-%d %H:%M:%S"),
+                              "end": (start + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")}).json()
+        homes = ((data or {}).get("service_response") or {}).get("prices") or {}
+        if not isinstance(homes, dict) or not homes:
+            return []
+        name = str((attrs or {}).get("friendly_name") or "").lower()
+        home = next((h for h in homes if str(h).lower() and str(h).lower() in name), next(iter(homes)))
+        rows = [{"start": x.get("start_time"), "price": x.get("price")} for x in (homes.get(home) or []) if isinstance(x, dict)]
+        return parse_price_attributes({"prices": rows}, (attrs or {}).get("unit_of_measurement", ""))
+    return []
+
+
 def recognize_price_entity(state: dict):
     """Namn på integrationen om en HA-entitet ser ut att vara en prissensor med dygnets priser, annars None."""
     a = state.get("attributes") or {}
     if not parse_price_attributes(a, a.get("unit_of_measurement", "")):
-        return None
+        return core_service_kind(state)
     e = state.get("entity_id", "")
     if "raw_today" in a and any("hour" in (x or {}) for x in a.get("raw_today") or []):
         return "Energi Data Service"
@@ -724,7 +786,7 @@ def recognize_price_entity(state: dict):
 AUTO_PRICE_PREFER = {"AU": ("Amber Electric",), "GB": ("Octopus Energy",), "CZ": ("OTE (CZ)",),
                      "DK": ("Energi Data Service",)}
 # Om integrationens priser brukar ha moms (används bara när användaren inte själv har angett det)
-AUTO_PRICE_VAT = {"Amber Electric": True, "Octopus Energy": True, "Nord Pool": True, "Energi Data Service": True,
+AUTO_PRICE_VAT = {CORE_NORDPOOL: False, CORE_TIBBER: True, "Amber Electric": True, "Octopus Energy": True, "Nord Pool": True, "Energi Data Service": True,
                   "ENTSO-e": False, "EPEX Spot": False, "OTE (CZ)": False}
 AUTO_PRICE_TTL = (3600, 600)          # sekunder: hittad / ingen hittad
 _auto_price = {"key": None, "at": -1e9, "entity": None, "kind": None}
@@ -837,6 +899,15 @@ def fetch_ha_nordpool_and_save(date_obj, refresh_all=False):
             refreshing = price_final_mode() == "false" or (price_final_mode() == "auto" and amber)
             dynamic = dynamic or refreshing
             rows = parse_price_attributes(attrs, attrs.get("unit_of_measurement", ""))
+            core = None if rows else core_service_kind(state)
+            if core:
+                try:
+                    rows = core_service_prices(entity, core, date_obj, attrs)
+                    if refresh_all:
+                        rows += core_service_prices(entity, core, date_obj + timedelta(days=1), attrs)
+                except (requests.RequestException, ValueError) as e:
+                    print(f"⚠️ {core}: kunde inte hämta priserna för {date_str} ({type(e).__name__}).")
+                    rows = []
             for start, end, value in rows:
                 if amber:
                     canonical = _amber_start(start, end)
