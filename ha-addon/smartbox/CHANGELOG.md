@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.353 (2026-12-18)
+- **Laddbox via OCPP direkt till EnergyWizard.** Inbyggd OCPP 1.6J-server (port 9000): peka laddboxens OCPP-adress mot EnergyWizard så dyker den upp under Inställningar → Laddbox via OCPP och läggs till med ett tryck — ingen Home Assistant-integration behövs. Börja i skuggläge, styrningen är inte verifierad på riktig hårdvara ännu.
+
 ## 1.2.352 (2026-12-18)
 - Motorn skriver nu vid start vilken husfil den läser, med house_id, vad som är påslaget och huvudsäkringen (#869). `.env.example` har fått raden `HOUSE_CONFIG_HOST_PATH`, så den som kör från källkod inte av misstag får exempelhuset.
 

@@ -1,1 +1,0 @@
-- **Laddbox via OCPP direkt till EnergyWizard.** Inbyggd OCPP 1.6J-server (port 9000): peka laddboxens OCPP-adress mot EnergyWizard så dyker den upp under Inställningar → Laddbox via OCPP och läggs till med ett tryck — ingen Home Assistant-integration behövs. Börja i skuggläge, styrningen är inte verifierad på riktig hårdvara ännu.
