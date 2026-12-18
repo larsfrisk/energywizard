@@ -462,9 +462,11 @@
         s += `<g class="n"${pg(n)}><title>${E(n.detail || n.label)}</title><rect x="${sx}" y="${gy - 70}" width="150" height="70" fill="transparent"/>
           <rect class="st" x="${sx}" y="${gy - 46}" width="12" height="42" rx="3"/><circle class="fillm" cx="${sx + 6}" cy="${gy - 36}" r="2"/>
           <path class="${on ? "flow buy" : "cab"}"${on && n.w != null ? ` style="${dur(n.w)}"` : ""} d="${port}"/>
-          <g transform="translate(${cx} ${gy}) scale(.94) translate(-538 -330)"><path class="car${on ? " on" : ""}" d="M538 320L538 306Q538 300 546 298L570 294L584 280Q590 274 600 272L628 272Q640 273 648 283L656 296L664 298Q669 301 669 308L669 320L653 320A12 12 0 0 0 629 320L577 320A12 12 0 0 0 553 320Z"/>
+          <g transform="translate(${cx} ${gy}) scale(.94) translate(-538 -330)">${/tesla|model\s*3/i.test(n.label || "") ? `<path class="car${on ? " on" : ""}" d="M540 320L540 311Q540 306.5 546 306Q567 304.5 588 302Q601 297.5 613 291Q622 288.5 634 289Q650 290.5 658 299L666 301Q669 302 669 307L669 320L654 320A12 12 0 0 0 630 320L574 320A12 12 0 0 0 550 320Z"/>
+          <path class="win" d="M594 300.5L613 291.8Q622 290 634 290.5Q649 292 656 299.5Z"/><path class="st" d="M627 290.5V300.5" stroke-width="1"/><rect x="539.5" y="307.5" width="6" height="2.5" rx="1" class="lamp"/><rect x="663" y="303" width="5" height="2.5" rx="1" fill="#E24B4A"/>
+          <circle class="fillm" cx="562" cy="320" r="10"/><circle class="hub" cx="562" cy="320" r="4.5"/><circle class="fillm" cx="642" cy="320" r="10"/><circle class="hub" cx="642" cy="320" r="4.5"/>` : `<path class="car${on ? " on" : ""}" d="M538 320L538 306Q538 300 546 298L570 294L584 280Q590 274 600 272L628 272Q640 273 648 283L656 296L664 298Q669 301 669 308L669 320L653 320A12 12 0 0 0 629 320L577 320A12 12 0 0 0 553 320Z"/>
           <path class="win" d="M587 294L598 281Q601 278 606 278L626 278Q634 279 640 286L646 294Z"/><path class="st" d="M614 278V294" stroke-width="1"/><rect x="539" y="302" width="7" height="3" rx="1" class="lamp"/>
-          <circle class="fillm" cx="565" cy="320" r="10"/><circle class="hub" cx="565" cy="320" r="4.5"/><circle class="fillm" cx="641" cy="320" r="10"/><circle class="hub" cx="641" cy="320" r="4.5"/></g>
+          <circle class="fillm" cx="565" cy="320" r="10"/><circle class="hub" cx="565" cy="320" r="4.5"/><circle class="fillm" cx="641" cy="320" r="10"/><circle class="hub" cx="641" cy="320" r="4.5"/>`}</g>
           <text class="th" x="${cx + 62}" y="${gy + 22}" text-anchor="middle">${E(short(n.label, 16))}</text><text class="ts" x="${cx + 62}" y="${gy + 41}" text-anchor="middle">${E(short(n.detail || "–", 22))}</text></g>`;
       });
       if (xmas) s += `<g class="w2sleigh"><g transform="translate(${W - 250} 14)">
