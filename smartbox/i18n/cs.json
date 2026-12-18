@@ -2246,8 +2246,6 @@
   "Pris > # – Återställer gräns till #%.": "Cena > # – obnovuji limit na #%.",
   "Pris och villkor godkända – Håller huset på #°C": "Cena a podmínky v pořádku – udržuji dům na #°C",
   "Pris och villkor godkända – Håller huset på #°C.": "Cena a podmínky v pořádku – udržuji dům na #°C.",
-  "Priset i sensorn är redan inklusive moms (Nord Pool och Octopus brukar vara det, ENTSO-e och EPEX inte": "Cena v senzoru již zahrnuje DPH (Nord Pool a Octopus obvykle ano, ENTSO-e a EPEX ne",
-  "Priset i sensorn är redan inklusive moms (Nord Pool och Octopus brukar vara det, ENTSO-e och EPEX inte)": "Cena v senzoru již zahrnuje DPH (Nord Pool a Octopus obvykle ano, ENTSO-e a EPEX ne)",
   "Priset är nu # kr/kWh": "Cena je nyní # kr/kWh",
   "Priset är nu # kr/kWh (># kr)": "Cena je nyní # kr/kWh (># kr)",
   "Priset är nu # kr/kWh (># kr).": "Cena je nyní # kr/kWh (># kr).",
@@ -4395,5 +4393,7 @@
   "Kan styras via Homey (overifierat)": "Lze řídit přes Homey (neověřeno)",
   "Homey svarar inte. Kontrollera HOMEY_URL och HOMEY_API_KEY i installationens miljö.": "Homey neodpovídá. Zkontrolujte HOMEY_URL a HOMEY_API_KEY v prostředí instalace.",
   "Homey svarar, men ingen enhet som EnergyWizard kan använda hittades (värmepump, laddbox, bil, sol, batteri eller spa).": "Homey odpovídá, ale nebylo nalezeno žádné zařízení, které EnergyWizard může použít (tepelné čerpadlo, nabíječka, auto, FVE, baterie nebo vířivka).",
-  "Homey-drivrutinerna är inte verifierade på riktig hårdvara. Lägg in utdraget i house_config.yaml; skrivningar är blockerade tills du själv sätter control_unverified: true, och skuggläget gäller först.": "Ovladače Homey nejsou ověřeny na skutečném hardwaru. Vložte úryvek do house_config.yaml; zápisy jsou blokované, dokud sami nenastavíte control_unverified: true, a nejprve platí stínový režim."
+  "Homey-drivrutinerna är inte verifierade på riktig hårdvara. Lägg in utdraget i house_config.yaml; skrivningar är blockerade tills du själv sätter control_unverified: true, och skuggläget gäller först.": "Ovladače Homey nejsou ověřeny na skutečném hardwaru. Vložte úryvek do house_config.yaml; zápisy jsou blokované, dokud sami nenastavíte control_unverified: true, a nejprve platí stínový režim.",
+  "Priset i sensorn är redan inklusive moms (Nord Pool från HACS och Octopus brukar vara det, Home Assistants inbyggda Nord Pool, ENTSO-e och EPEX inte)": "Cena v senzoru už obsahuje DPH (Nord Pool z HACS a Octopus obvykle ano, vestavěný Nord Pool v Home Assistantu, ENTSO-e a EPEX ne)",
+  "Priset i sensorn är redan inklusive moms (Nord Pool från HACS och Octopus brukar vara det, Home Assistants inbyggda Nord Pool, ENTSO-e och EPEX inte": "Cena v senzoru už obsahuje DPH (Nord Pool z HACS a Octopus obvykle ano, vestavěný Nord Pool v Home Assistantu, ENTSO-e a EPEX ne"
 }
