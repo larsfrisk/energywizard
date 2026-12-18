@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.348 (2026-12-18)
+- Elpris och avgifter säger nu rakt ut när elområde, avgifter vid köp eller moms är landets standardvärde och inte något du sparat (#1022): "Uppskattning tills du sparar", med vad som ska kontrolleras mot elräkningen.
+
 ## 1.2.347 (2026-12-18)
 - Byter du namn på en entitet i Home Assistant följer EnergyWizard med (#1021): en gång i timmen jämförs husets entiteter med HA:s entitetsregister (som har ett stabilt id per entitet), och det gamla namnet läses och styrs via det nya. Du får en notis en gång per byte. Konfigurationsfilen skrivs inte om.
 
