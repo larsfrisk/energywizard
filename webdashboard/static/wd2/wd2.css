@@ -185,7 +185,9 @@ html.w2m #cloudbtn, html.w2m #sharpbtn { border-radius:99px; padding:0 9px; font
 html.w2m #sharpbtn .tb-full { display:none; }
 html.w2m #sharpbtn .tb-short { display:inline; }
 html.w2m .w2-morebtn { min-width:40px; padding:0 6px; }
-.w2-houseid span { font-size:.72rem; opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.w2-houseid { min-height:44px; padding:0 8px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+.w2-houseid span { font-size:.8rem; opacity:.85; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.w2-houseid-empty { display:none !important; }
 html.w2m .topbar a[href="mobile/"], html.w2m #themebtn, html.w2m #logoutbtn { display:none; }
 html.w2m .w2-morebtn { display:inline-flex; justify-content:center; }
 .w2-hdr-temps { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; background:var(--card2); border:1px solid var(--line); font-size:.82rem; color:var(--mut); white-space:nowrap; font-variant-numeric:tabular-nums; flex:none; }

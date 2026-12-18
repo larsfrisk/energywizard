@@ -1,0 +1,1 @@
+- **Hus-ID i …-menyn hittas nu.** På telefon låg hus-ID:t längst ner i sidomenyn, under vecket, så det syntes inte när man öppnade …-menyn. Nu ligger det överst i menyn, fylls i varje gång menyn öppnas och kopieras vid tryck även när webbläsaren saknar clipboard-API.
