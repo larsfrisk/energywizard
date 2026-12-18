@@ -237,8 +237,23 @@ def _first_entity(entities: dict, keys) -> tuple:
     return None, None
 
 
+STANDARD_FUSES = (16, 20, 25, 35, 50, 63)
+
+
+def fuse_floor(peak_a):
+    """#1013: minsta vanliga huvudsäkring som klarar den högsta uppmätta fasströmmen, eller None.
+    Minutsnitt underskattar toppar, så det är en undre gräns - aldrig ett tyst val."""
+    try:
+        peak = float(peak_a)
+    except (TypeError, ValueError):
+        return None
+    if not peak > 0 or peak > 200:
+        return None
+    return next((f for f in STANDARD_FUSES if f >= peak), None)
+
+
 def collect(cfg, states, indoor_sensors=None, husdata=None, fuse_chosen=None,
-            now=None) -> list:
+            now=None, fuse_peak_a=None) -> list:
     """En hälsorad per vald entitet för de sex A-postera: elmätare/Pulse,
     innegivare, solmätare, värmepump (Thermia), laddbox (Easee) och
     huvudsäkring. Bara det huset faktiskt har valt — frånvaro bekräftas av
@@ -355,12 +370,17 @@ def collect(cfg, states, indoor_sensors=None, husdata=None, fuse_chosen=None,
         out.append(_entry("sakring", "Huvudsäkring", None, shown, "ok", [],
                           [f"Huvudsäkringen är vald: {shown}."]))
     else:
+        msgs = [f"Huvudsäkringen står på standardvärdet {shown} — ingen har valt "
+                "den för ert hus. Välj storleken som sitter i elcentralen; fel "
+                "storlek ger fel säkringsskydd. Det här blockerar skarp styrning."]
+        floor = fuse_floor(fuse_peak_a)
+        if floor:
+            msgs.append(f"Högsta uppmätta fasström senaste 30 dygnen är {float(fuse_peak_a):.0f} A "
+                        f"(minutsnitt), så säkringen är minst {floor} A. Står det {floor} A "
+                        "på mätarskåpet eller i elcentralen?")
         out.append(_entry(
             "sakring", "Huvudsäkring", None, shown, "blocking",
-            ["default_unconfirmed"],
-            [f"Huvudsäkringen står på standardvärdet {shown} — ingen har valt "
-             "den för ert hus. Välj storleken som sitter i elcentralen; fel "
-             "storlek ger fel säkringsskydd. Det här blockerar skarp styrning."]))
+            ["default_unconfirmed"], msgs))
     return out
 
 

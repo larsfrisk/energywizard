@@ -343,10 +343,27 @@ def collect_facts(cfg=None) -> dict:
         facts["entity_health"] = entity_health.collect(
             cfg, homeassistant.states_snapshot(),
             indoor_sensors=homeassistant.indoor_sensors(),
-            husdata=facts.get("husdata"), fuse_chosen=facts["fuse_chosen_a"])
+            husdata=facts.get("husdata"), fuse_chosen=facts["fuse_chosen_a"],
+            fuse_peak_a=None if facts["fuse_chosen_a"] else peak_phase_current_a())
     except Exception:
         pass
     return facts
+
+
+def peak_phase_current_a(days: int = 30):
+    """#1013: högsta minutsnitt av fasströmmen ur sensor_log, eller None. Bara läsning.
+    avg_w_l1..3 är trots namnet fasström i A (mätarens l1_a..l3_a, main.py)."""
+    try:
+        import logger
+        with logger.get_db() as conn, conn.cursor() as cur:
+            cur.execute("SET LOCAL statement_timeout = '10s'")
+            cur.execute("""SELECT max(greatest(abs(avg_w_l1), abs(avg_w_l2), abs(avg_w_l3))) FROM sensor_log
+                           WHERE timestamp > now() - make_interval(days => %s)""", (int(days),))
+            row = cur.fetchone()
+        a = float(row[0]) if row and row[0] is not None else None
+        return round(a, 1) if a else None
+    except Exception:
+        return None
 
 
 def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None, facts=None) -> list:
