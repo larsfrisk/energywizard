@@ -170,14 +170,22 @@ html.w2m #sidebarbackdrop.open { display:block; position:fixed; inset:60px 0 0 0
 html.w2m .sidebar.open .navitem:not(.on) { color:var(--txt); }
 html.w2m .w2-dev .row { grid-template-columns:1fr auto; }
 html.w2m main .card { padding:13px; }
-html.w2m .topbar { padding:0 10px; gap:6px; min-width:0; }
+/* Mobil toppbar A (Emil 2026-12-18): kompakt en rad — titel hel synlig,
+   Moln-pill, "Skarp på", … sist. Hus-ID:t bor i …-menyn, inte i toppbaren. */
+html.w2m .topbar { padding:0 8px; gap:5px; min-width:0; }
 html.w2m #menubtn { display:none !important; }
 html.w2m #classicbtn { display:none; }
 html.w2m .running-version { display:none; }
-html.w2m .brand-block { min-width:0; flex:1 1 auto; }
-html.w2m .brand { min-width:0; overflow:hidden; }
-html.w2m #pagetitle { font-size:1.02rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html.w2m #house-id { display:none; }
+html.w2m .brand-block { min-width:0; flex:0 1 auto; }
+html.w2m .brand { min-width:0; overflow:hidden; gap:7px; }
+html.w2m #pagetitle { font-size:.98rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 html.w2m .topbar .icobtn { padding:0 8px; height:44px; min-width:44px; font-size:.8rem; white-space:nowrap; flex:none; }
+html.w2m #cloudbtn, html.w2m #sharpbtn { border-radius:99px; padding:0 9px; font-size:.78rem; }
+html.w2m #sharpbtn .tb-full { display:none; }
+html.w2m #sharpbtn .tb-short { display:inline; }
+html.w2m .w2-morebtn { min-width:40px; padding:0 6px; }
+.w2-houseid span { font-size:.72rem; opacity:.75; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 html.w2m .topbar a[href="mobile/"], html.w2m #themebtn, html.w2m #logoutbtn { display:none; }
 html.w2m .w2-morebtn { display:inline-flex; justify-content:center; }
 .w2-hdr-temps { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:99px; background:var(--card2); border:1px solid var(--line); font-size:.82rem; color:var(--mut); white-space:nowrap; font-variant-numeric:tabular-nums; flex:none; }
@@ -208,9 +216,6 @@ html.w2m .w2-dot { width:9px; height:9px; margin-top:6px; }
 html.w2m .w2-why { margin-top:2px; }
 html.w2m .w2-sub-chips > span { font-size:.78rem; padding:2px 8px; }
 html.w2m .grid.cargrid { grid-template-columns:1fr; }
-html.w2m .w2-housechoice { flex-wrap:nowrap; }
-html.w2m .w2-housechoice .lbl { display:none; }
-html.w2m .w2-housechoice button { flex:1 1 0; min-width:0; padding:0 4px; font-size:.72rem; line-height:1.15; }
 html.w2m .w2-chip { font-size:.75rem; padding:2px 4px; border:0; background:none; }
 html.w2m .w2-chip.on { background:none; }
 
@@ -257,11 +262,12 @@ summary { min-height:44px; }
 .w2-house .flowdot{fill:var(--primary)} .w2-house .flowdot.sell{fill:var(--ok)} .w2-house .flowdot.sun{fill:var(--amber)}
 .w2-house .box{fill:var(--card);stroke:var(--line);stroke-width:1.4} .w2-house .box.on{stroke:var(--primary);fill:var(--soft)}
 .w2-house .wall{fill:var(--card);stroke:var(--deep);stroke-width:2}
-html.w2m .w2-housechoice button{padding:0 9px;font-size:.78rem}
 html.w2m .numfield > span { white-space:normal !important; }
 html.w2m .numfield input[type=number] { max-width:76px; }
-html.w2m .w2-housechoice .vname { display:none; }
-html.w2m .w2-housechoice .vlet { font-size:.95rem; font-weight:800; }
+/* Mobil: liten Pausa i huskortets hörn (toppbar A, Emil 2026-12-18) —
+   ingen G-knapp, G väljs automatiskt på mobil. */
+.w2-gwrap{position:relative}
+.w2-housepause{position:absolute;top:-38px;right:0;z-index:1;min-height:36px;padding:0 11px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mut);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer}
 
 /* enhetssidor mobilmall A Staplat kort (Emil 2026-12-17) */
 @media (max-width:640px){ .card input:not([type=checkbox]):not([type=radio]),.card select,.card button{min-height:48px} .numfield{flex-wrap:nowrap} .numfield span{white-space:nowrap} input[type="date"],input[type="time"]{width:100%} }

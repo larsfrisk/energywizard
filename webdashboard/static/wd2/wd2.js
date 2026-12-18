@@ -54,15 +54,21 @@
     const groups = navGroups(pages);
     const head = groups.length > 1;
     const nav = $("sidebar");
+    // Mobil toppbar A (Emil 2026-12-18): hus-ID:t bor i …-menyn på mobil
+    // (dolt i toppbaren så titeln syns hel); tryck kopierar som förut.
+    const hid = $("house-id");
+    const hidText = hid && !hid.hidden ? hid.textContent.trim() : "";
     nav.innerHTML = groups.map((g) => (head ? `<div class="navgroup">${E(g.name)}</div>` : "") + g.pages.map((p) => navItem(p, currentPage)).join("")).join("")
       + `<div class="sub"><a class="w2-sub-mobile" href="mobile/">${ico("phone")}<span>Mobilappen</span></a>`
       + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-themebtn">${ico("moon")}<span>Växla tema</span></button>`
       + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-logoutbtn">${ico("out")}<span>Logga ut</span></button>`
+      + (hidText ? `<button type="button" class="w2-sub-mobile w2-sub-btn w2-houseid" id="w2-houseid" title="Husets ID — tryck för att kopiera (används vid ärenden)"><span>${E(hidText)}</span></button>` : "")
       + `<a href="./">${ico("back")}<span>Klassisk vy (wd)</span></a>`
       + `<a href="${typeof SPONSOR_URL !== "undefined" ? SPONSOR_URL : "https://github.com/sponsors/murre87"}" target="_blank" rel="noopener"><span>Sponsra EnergyWizard</span></a></div>`;
     nav.querySelectorAll(".navitem[data-page]").forEach((b) => (b.onclick = () => openPage(b.dataset.page)));
     const wt = $("w2-themebtn"); if (wt) wt.onclick = () => toggleTheme();
     const wl = $("w2-logoutbtn"); if (wl) wl.onclick = () => $("logoutbtn").click();
+    const wh = $("w2-houseid"); if (wh) wh.onclick = () => { const h = $("house-id"); if (h) h.click(); };
     renderBnav();
   };
 
@@ -411,9 +417,10 @@
       return `<path class="wirebase ${cls}" d="${dpath}" stroke-width="${wdt}"/>`
         + (animate ? `<path class="w2-mv ${cls}" d="${dpath}" style="animation-duration:${dur}s"/>` : "");
     };
+    // Mobil toppbar A (Emil 2026-12-18): ingen G-knapp på mobil — G väljs
+    // automatiskt, knappen gjorde ingenting. Bara en liten Pausa i huskortets hörn.
     const choice = isMobile
-      ? `<div class="w2-housechoice" role="group" aria-label="Husbild på mobil"><span class="lbl">Husbild:</span><button type="button" class="on" aria-pressed="true" title="G In och ut (mobil)">G In och ut</button>`
-        + `<button type="button" data-house-pause aria-pressed="${housePaused}">${housePaused ? "▶ Starta" : "⏸ Pausa"}</button></div>`
+      ? `<button type="button" class="w2-housepause" data-house-pause aria-pressed="${housePaused}">${housePaused ? "▶ Starta" : "⏸ Pausa"}</button>`
       : `<div class="w2-housechoice" role="group" aria-label="Välj husbild"><span class="lbl">Husbild:</span>`
         + HOUSE_VARIANTS.map(([v, t]) => `<button type="button" data-house-variant="${v}" class="${houseVariant === v ? "on" : ""}" aria-pressed="${houseVariant === v}" aria-label="${t}" title="${t}"><span class="vlet">${v.toUpperCase()}</span><span class="vname"> ${t.slice(2)}</span></button>`).join("")
         + `<button type="button" data-house-pause aria-pressed="${housePaused}">${housePaused ? "▶ Starta" : "⏸ Pausa"}</button></div>`;
@@ -435,7 +442,7 @@
         + (outs.length ? `<div class="w2-gsec">Går till</div>` + [...outs].sort(byKw).map((x) => grow(x, "out")).join("") : "")
         + (restingHtml ? `<div class="w2-grest">${restingHtml}</div>` : "")
         + `<div class="w2-gnote">Stapeln är andelen av hemmets effekt. Strecken rör sig in mot hemmet eller ut från det.</div></div>`;
-      return `<div class="w2-housewrap">${g}${choice}</div>`;
+      return `<div class="w2-housewrap w2-gwrap">${choice}${g}</div>`;
     }
     let W = 696; const stackN = cars.length + (spa ? 1 : 0); let H = 360;
     let s = "";
