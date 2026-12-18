@@ -3226,7 +3226,7 @@ async function mountPriceSource(slotId, country) {
     ${country === "AU" ? `<div class="note">Australia: Amber Electric prices are read from Home Assistant (NEM states). Perth/WA is not on the NEM - most homes there are on a Synergy flat or time-of-use plan, so set country AU, timezone Australia/Perth and your fixed/ToU rates under price settings; without a price sensor EnergyWizard cannot plan against wholesale prices there yet.</div>` : ""}
     <div id="psrcsensor"${d.selected ? "" : " hidden"}>
     <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="psrcvat"${d.includes_vat ? " checked" : ""}>
-      Priset i sensorn är redan inklusive moms (Nord Pool och Octopus brukar vara det, ENTSO-e och EPEX inte)</label>
+      Priset i sensorn är redan inklusive moms (Nord Pool från HACS och Octopus brukar vara det, Home Assistants inbyggda Nord Pool, ENTSO-e och EPEX inte)</label>
     <label style="display:flex;flex-direction:column;gap:4px;margin-top:8px">Publicerade priser
       <select id="psrcfinal">
         <option value="auto"${d.final === "auto" ? " selected" : ""}>Automatiskt (Amber uppdateras var 5:e minut)</option>
