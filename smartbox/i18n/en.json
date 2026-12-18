@@ -4568,5 +4568,6 @@
   "Ja, per fas (summeras bara komplett)": "Yes, per phase (summed only when complete)",
   "Välj bara mätaren som sitter på pumpens egen matning. Spärrade rader går inte att välja.": "Select only the meter on the pump's own supply. Blocked rows cannot be selected.",
   "husets huvudmätare – kan inte väljas här": "the house main meter – cannot be selected here",
-  "fel sorts givare för pumpen": "wrong kind of sensor for the pump"
+  "fel sorts givare för pumpen": "wrong kind of sensor for the pump",
+  "Öppna i Home Assistant": "Open in Home Assistant"
 }
