@@ -57,7 +57,7 @@ Vad som styrs, vad som bara läses och vad som väntar på hårdvaruverifiering 
 
 - [Dokumentation & kunskapsbank](https://murre87.github.io/energywizard/)
 - [Telemetri — exakt vad som skickas](docs/telemetri.md)
-- [Kort till Home Assistant](https://github.com/murre87/energywizard-cards)
+- [Kort till Home Assistant](https://github.com/murre87/energywizard-cards) (separat arkiv — Marknadsplatsen installerar inte arkiv med appar)
 - [Översätt](TRANSLATING.md) · [Roadmap](ROADMAP.md) · [Rapportera fel](https://github.com/murre87/energywizard/issues)
 
 ## ❤️ Stöd projektet
