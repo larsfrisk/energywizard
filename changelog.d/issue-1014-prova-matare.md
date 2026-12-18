@@ -1,1 +1,0 @@
-- Guiden har nu "Prova mot gårdagen" under elmätaren (#1014): ditt val och de bäst rankade kandidaterna hämtas ur Home Assistants historik och visas som kurvor, och guiden säger vilken som beter sig som huvudmätare (köp och sälj) och vilka som är delmätare, till exempel en laddbox. Inget sparas av knappen.

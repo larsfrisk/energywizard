@@ -2,6 +2,22 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.345 (2026-12-18)
+- **Hus-ID i …-menyn hittas nu.** På telefon låg hus-ID:t längst ner i sidomenyn, under vecket, så det syntes inte när man öppnade …-menyn. Nu ligger det överst i menyn, fylls i varje gång menyn öppnas och kopieras vid tryck även när webbläsaren saknar clipboard-API.
+- **Inställningar: systemet föreslår, du bekräftar.** Värmepumpens elmätare börjar med frågan om pumpen har en egen mätare (Nej/vet inte föreslås), husets huvudmätare är spärrad i pumplistan, prisavgifter visas i öre/kWh och faktorn förklaras på plats. Förklaring-balken skymmer inte längre innehållet.
+
+## 1.2.343 (2026-12-18)
+- **Mobil toppbar A.** På telefon är toppbaren nu en kompakt rad: sidtiteln syns hel, Moln som pill, "Skarp på" och …-menyn sist. Hus-ID:t bor i …-menyn i stället för under titeln, den verkningslösa G-knappen under husbilden är borttagen och Pausa är en liten knapp i huskortets hörn.
+
+## 1.2.342 (2026-12-18)
+- **Lägg till bil manuellt.** En bil som inte finns i Home Assistant (t.ex. Zeekr) kan nu läggas till under Inställningar → Dina bilar med namn, batteristorlek och manuell laddnivå, kopplad till en laddare i installationen. Laddningen styrs genom laddaren. En laddare som kryssas i skanningen utan bil sparas nu som laddare utan bil i stället för att tappas.
+
+## 1.2.341 (2026-12-18)
+- Guiden har nu "Prova mot gårdagen" under elmätaren (#1014): ditt val och de bäst rankade kandidaterna hämtas ur Home Assistants historik och visas som kurvor, och guiden säger vilken som beter sig som huvudmätare (köp och sälj) och vilka som är delmätare, till exempel en laddbox. Inget sparas av knappen.
+
+## 1.2.340 (2026-12-18)
+- En Husdata-värmepump som sökningen hittar sparas nu med ett tryck ("Använd den här pumpen") i stället för att du ska lägga PUMP_IP i .env och starta om (#1012). En annan värmepump som redan styrs tas aldrig över, och sökningen på nätverket kräver nu ägarinloggning.
+
 ## 1.2.339 (2026-12-18)
 - Docker: första steget "Koppla Home Assistant" letar själv efter Home Assistant i hemnätet (mDNS, homeassistant.local, Docker-värden) och fyller i adressen, med en länk direkt till tokensidan i HA (#1013). Bara privata adresser provas och inget sparas förrän du trycker Testa och spara. Tillägget får som förut adress och token från Supervisorn.
 

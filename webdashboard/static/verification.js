@@ -333,9 +333,17 @@
         if (!d) return;
         btn.hidden = false;
         btn.classList.toggle("shadow", !!d.active);
-        btn.textContent = d.active ? "⚡ " + tr("Skarp styrning")
-          : d.needs_reverification ? "⚠ " + tr("Verifiera igen")
-          : "⚡ " + tr("Skarp styrning på");
+        // Mobil toppbar A (Emil 2026-12-18): kort etikett ("Skarp på") på smal
+        // skärm så sidtiteln syns hel; full text på dator. aria-label nedan
+        // bär alltid hela förklaringen.
+        var full = d.active ? tr("Skarp styrning")
+          : d.needs_reverification ? tr("Verifiera igen")
+          : tr("Skarp styrning på");
+        var short = d.active ? tr("Skarp av")
+          : d.needs_reverification ? tr("Verifiera")
+          : tr("Skarp på");
+        btn.innerHTML = (d.needs_reverification && !d.active ? "⚠ " : "⚡ ")
+          + '<span class="tb-full">' + full + '</span><span class="tb-short">' + short + "</span>";
         btn.title = d.active
           ? tr("Skuggläge — tryck för att verifiera och starta skarp styrning")
           : d.needs_reverification

@@ -123,7 +123,7 @@ def test_skarptest_mobil_topbar_husbild_elbil():
     css = _read("webdashboard/static/wd2/wd2.css")
     assert "html.w2m .w2-hdr-temps { display:none; }" in css
     assert "html.w2m .grid.cargrid { grid-template-columns:1fr; }" in css
-    assert "html.w2m .w2-housechoice { flex-wrap:nowrap; }" in css
+    assert "html.w2m .w2-housechoice" not in css  # ingen G-knapp på mobil (toppbar A)
     js = _read("webdashboard/static/wd2/wd2.js")
     assert "stackN" in js  # F:s sidboxar (bil/spa) staplas utanför huset
     app = _read("webdashboard/static/app.js")
@@ -159,3 +159,36 @@ def test_husanimering_ef_dator_g_mobil_2026_12_18():
     assert ".w2-housewrap.w2-ef{max-width:760px" in css  # E/F inte jättestora på bred skärm
     assert ".w2-gtrack" in css and "w2flowdash" in css
     assert "linear-gradient" not in css
+
+
+def test_mobil_toppbar_a_2026_12_18():
+    """Emils val A 2026-12-18: kompakt enradstoppbar på mobil — titeln hel
+    synlig, Moln-pill, "Skarp på", … sist, hus-ID i …-menyn, ingen G-knapp
+    (G väljs automatiskt), liten Pausa i huskortets hörn."""
+    wd2 = _read("webdashboard/static/wd2/wd2.js")
+    css = _read("webdashboard/static/wd2/wd2.css")
+    # G-knappen borta, Pausa liten i hörnet
+    assert ">G In och ut</button>" not in wd2
+    assert 'class="w2-housepause" data-house-pause' in wd2
+    assert ".w2-housepause{position:absolute" in css
+    # Hus-ID dolt i toppbaren på mobil, finns i …-menyn med kopiering
+    assert "html.w2m #house-id { display:none; }" in css
+    assert 'id="w2-houseid"' in wd2 and '$("house-id")' in wd2
+    # Emil 2026-12-18 kväll: hus-ID:t hittades inte i …-menyn (låg längst
+    # ner under vecket). Nu överst i menyn, alltid i DOM:en, synkas från
+    # #house-id när menyn öppnas och kopieras direkt med fallback.
+    assert wd2.index('id="w2-houseid"') < wd2.index("groups.map")
+    assert "function syncHouseId()" in wd2 and wd2.count("syncHouseId();") >= 3
+    assert "navigator.clipboard.writeText(id)" in wd2
+    assert "fallbackCopy" in wd2 and 'execCommand("copy")' in wd2
+    assert ".w2-houseid-empty { display:none !important; }" in css
+    # Piller + kort Skarp-etikett på mobil, full text på dator
+    assert "html.w2m #cloudbtn, html.w2m #sharpbtn { border-radius:99px" in css
+    assert "html.w2m #sharpbtn .tb-full { display:none; }" in css
+    ver = _read("webdashboard/static/verification.js")
+    assert 'class="tb-full"' in ver and 'class="tb-short"' in ver
+    assert 'tr("Skarp på")' in ver and 'tr("Skarp styrning på")' in ver
+    vcss = _read("webdashboard/static/verification.css")
+    assert ".tb-short { display:none; }" in vcss
+    # Titeln kläms inte av knapparna: brand-block får sin bredd, knappar fasta
+    assert "html.w2m .brand-block { min-width:0; flex:0 1 auto; }" in css

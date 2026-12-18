@@ -11,11 +11,16 @@
 #sharpbtn.shadow { background:#e8edf3; border-color:#c4cfdb; color:#5b6b7f; }
 #sharpbtn:hover { border-color:#0F4C81; }
 .topbar .brand-block { margin-right:4px; }
+/* Mobil toppbar A (Emil 2026-12-18): Skarp-knappen visar kort etikett
+   ("Skarp på") på smal skärm, full text på dator. */
+.tb-short { display:none; }
 @media (max-width:860px) {
   .topbar { padding:0 10px; gap:6px; }
   #sharpbtn, #cloudbtn { padding:0 10px; font-size:.8rem; }
   .topbar a.icobtn span { display:none; }
   #logoutbtn { padding:0 8px; font-size:.8rem; }
+  #sharpbtn .tb-full { display:none; }
+  #sharpbtn .tb-short { display:inline; }
 }
 #verifyoverlay { position:fixed; inset:0; z-index:60; background:rgba(10,37,64,.55);
   display:flex; align-items:flex-start; justify-content:center; overflow-y:auto;
