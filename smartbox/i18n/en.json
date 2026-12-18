@@ -4502,5 +4502,12 @@
   "Homey svarar, men ingen enhet som EnergyWizard kan använda hittades (värmepump, laddbox, bil, sol, batteri eller spa).": "Homey responds, but no device EnergyWizard can use was found (heat pump, charger, car, solar, battery or spa).",
   "Homey-drivrutinerna är inte verifierade på riktig hårdvara. Lägg in utdraget i house_config.yaml; skrivningar är blockerade tills du själv sätter control_unverified: true, och skuggläget gäller först.": "The Homey drivers are not verified on real hardware. Add the snippet to house_config.yaml; writes are blocked until you set control_unverified: true yourself, and shadow mode applies first.",
   "Priset i sensorn är redan inklusive moms (Nord Pool från HACS och Octopus brukar vara det, Home Assistants inbyggda Nord Pool, ENTSO-e och EPEX inte)": "The sensor price already includes VAT (Nord Pool from HACS and Octopus usually do; Home Assistant's built-in Nord Pool, ENTSO-e and EPEX do not)",
-  "Priset i sensorn är redan inklusive moms (Nord Pool från HACS och Octopus brukar vara det, Home Assistants inbyggda Nord Pool, ENTSO-e och EPEX inte": "The sensor price already includes VAT (Nord Pool from HACS and Octopus usually do; Home Assistant's built-in Nord Pool, ENTSO-e and EPEX do not"
+  "Priset i sensorn är redan inklusive moms (Nord Pool från HACS och Octopus brukar vara det, Home Assistants inbyggda Nord Pool, ENTSO-e och EPEX inte": "The sensor price already includes VAT (Nord Pool from HACS and Octopus usually do; Home Assistant's built-in Nord Pool, ENTSO-e and EPEX do not",
+  "Hittade ingen broker hos Home Assistant": "Found no broker in Home Assistant",
+  "Adressen är ifylld - fyll i användare och lösenord och tryck Spara": "The address is filled in - enter user and password and press Save",
+  "Använd den": "Use it",
+  "Home Assistants MQTT-tjänst": "Home Assistant's MQTT service",
+  "Home Assistants MQTT-integration": "Home Assistant's MQTT integration",
+  "Hittade en broker i": "Found a broker in",
+  "Home Assistant har en MQTT-integration. Tryck Använd den under Home Assistant via MQTT, så söker vi där också.": "Home Assistant has an MQTT integration. Press Use it under Home Assistant via MQTT and we will search there too."
 }

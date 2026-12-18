@@ -4501,5 +4501,12 @@
   "snitt = netto / köpta kWh, besparing räknas mot C": "průměr = netto / nakoupené kWh, úspora se počítá oproti C",
   "säljer # kW": "prodej # kW",
   "total besparing (total nytta)": "celková úspora (celkový přínos)",
-  "±# kr · snitt # kr/kWh · besparing # kr": "±# kr · průměr # kr/kWh · úspora # kr"
+  "±# kr · snitt # kr/kWh · besparing # kr": "±# kr · průměr # kr/kWh · úspora # kr",
+  "Hittade ingen broker hos Home Assistant": "V Home Assistantu nebyl nalezen žádný broker",
+  "Adressen är ifylld - fyll i användare och lösenord och tryck Spara": "Adresa je vyplněna - zadejte uživatele a heslo a stiskněte Uložit",
+  "Använd den": "Použít",
+  "Home Assistants MQTT-tjänst": "služba MQTT v Home Assistantu",
+  "Home Assistants MQTT-integration": "integrace MQTT v Home Assistantu",
+  "Hittade en broker i": "Nalezen broker v",
+  "Home Assistant har en MQTT-integration. Tryck Använd den under Home Assistant via MQTT, så söker vi där också.": "Home Assistant má integraci MQTT. Stiskněte Použít v části Home Assistant přes MQTT a budeme hledat i tam."
 }

@@ -2735,6 +2735,16 @@ async function mountSmartPlugStatus() {
   }, 30000);
 }
 
+// #1013: brokern Home Assistant redan använder, som förslag med källa. Sparas först när ägaren trycker Använd.
+function mqttHaBrokerHtml(b) {
+  if (!b) return "";
+  const where = b.source === "supervisor" ? "Home Assistants MQTT-tjänst" : "Home Assistants MQTT-integration";
+  const addr = b.host + (b.port ? ":" + b.port : "");
+  const login = b.user ? " · " + I18N.tr("användare") + " " + b.user : "";
+  return `<div class="note" style="margin-top:8px">${esc(I18N.tr("Hittade en broker i") + " " + I18N.tr(where))}: <b>${esc(addr)}</b>${esc(login)}</div>
+    <button class="icobtn" id="mqusehabroker" style="margin-top:6px">Använd den</button>`;
+}
+
 async function mountMqtt() {
   let d;
   try { d = await api("api/mqtt-settings"); } catch (e) { return; }
@@ -2748,8 +2758,23 @@ async function mountMqtt() {
   body.innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap">
       ${fld("mqhost", "Broker (adress)", d.host, "text", d.suggested_host)}${fld("mqport", "Port", d.port, "number")}
       ${fld("mquser", "Användare", d.user)}${fld("mqpass", "Lösenord", "", "password", d.has_password ? "(sparat - lämna tomt)" : "")}</div>
+    ${mqttHaBrokerHtml(d.ha_broker)}
     <div style="margin-top:8px;font-weight:600">Status: ${esc(stat)}</div>
     <button class="icobtn" id="mqsave" style="margin-top:8px">Spara</button>`;
+  const use = document.getElementById("mqusehabroker");
+  if (use) use.onclick = async () => {
+    const b = d.ha_broker;
+    if (b.source !== "supervisor") {
+      // Bara adressen syns i HA:s integration: fyll i den, ägaren kompletterar och sparar.
+      document.getElementById("mqhost").value = b.host;
+      if (b.port) document.getElementById("mqport").value = b.port;
+      toast("Adressen är ifylld - fyll i användare och lösenord och tryck Spara");
+      return;
+    }
+    try { await postJSON("api/mqtt-settings", { from_ha: true });
+      toast("Sparat - EnergyWizard ansluter inom en minut"); setTimeout(mountMqtt, 70000); mountMqtt(); }
+    catch (e) { toast(e.message); }
+  };
   document.getElementById("mqsave").onclick = async () => {
     const v = (id) => document.getElementById(id).value;
     try { await postJSON("api/mqtt-settings", { host: v("mqhost"), port: v("mqport"), user: v("mquser"), password: v("mqpass") });
