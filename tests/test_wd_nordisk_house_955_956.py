@@ -71,8 +71,9 @@ def test_956_fyra_husvarianter_val_under_bilden_paus_persistens():
         assert variant in wd2, variant
     assert 'houseVariant = "a"' in wd2  # A förvald/rekommenderas
     assert "data-house-variant" in wd2 and "w2-housechoice" in wd2
-    # Valet ligger direkt under husbilden (svg först, sedan choice)
-    assert wd2.index('class="w2-house"') < wd2.index("${choice}")
+    # Valet ligger direkt under husbilden (svg först, sedan choice; G-mobilreturen
+    # tidigare i filen har också ${choice}, därför sista förekomsten)
+    assert wd2.index('class="w2-house"') < wd2.rindex("${choice}")
     assert "data-house-pause" in wd2 and "prefers-reduced-motion" in wd2
     assert "animateMotion" in wd2 and "keyPoints" in wd2  # prickar, riktning
     assert "4.2 - kw * 0.4" in wd2  # fart efter kW
@@ -126,3 +127,31 @@ def test_skarptest_mobil_topbar_husbild_elbil():
     app = _read("webdashboard/static/app.js")
     assert 'class="grid cargrid"' in app
     assert "(t1 - t0) / step > 5000" in app  # ogiltig pump-modes-data får inte låsa sidan
+
+
+def test_husanimering_ef_dator_g_mobil_2026_12_18():
+    """Emils val 2026-12-18: E eller F valbar på dator, G på mobil.
+    E Energibalans (bandbredd = kW), F raka ledningar via elcentralen,
+    G In och ut (stapellista). Samma flödesnoder, inga exempelvärden."""
+    wd2 = _read("webdashboard/static/wd2/wd2.js")
+    for variant in ("E Energibalans", "F Raka ledningar"):
+        assert variant in wd2, variant
+    assert '["a", "b", "c", "d", "e", "f"]' in wd2  # E/F sparas som val
+    assert 'houseVariant === "e"' in wd2 and 'houseVariant === "f"' in wd2
+    # Mobil får alltid G, oavsett sparad datorvariant
+    assert 'classList.contains("w2m")' in wd2
+    assert 'data-house-variant="g"' in wd2 and "Kommer in" in wd2 and "Går till" in wd2
+    assert "Stapeln är andelen av hemmets effekt" in wd2
+    # In/ut härleds ur noderna: batteri ger/laddar, nät köper/säljer, övrigt = resten
+    assert "Övrigt hus" in wd2 and "knownOutKw" in wd2
+    assert "det som inte mäts separat" in wd2
+    # Inga hårdkodade exempelvärden/namn från förslagsfilen
+    for fake in ("Kia EV6", "2,4 kW", "eco 10"):
+        assert fake not in wd2, fake
+    # Backend accepterar e/f (g är inte ett sparat val)
+    app_py = _read("webdashboard/app.py")
+    assert 'HOUSE_VARIANTS = ("a", "b", "c", "d", "e", "f")' in app_py
+    css = _read("webdashboard/static/wd2/wd2.css")
+    assert ".w2-housewrap.w2-ef{max-width:760px" in css  # E/F inte jättestora på bred skärm
+    assert ".w2-gtrack" in css and "w2flowdash" in css
+    assert "linear-gradient" not in css
