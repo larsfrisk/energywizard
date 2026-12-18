@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.326 (2026-12-18)
+- **Android-appen går inte längre att nypa för att zooma.** Sidan låste sig förstorad om man råkade nypa. I webbläsaren går det fortfarande att zooma. Hälsningen säger nu "God morgon!" när inget namn är satt, i stället för "God morgon, du!". Spabadet visar inte längre felkoden "none", och planvyn ritas utan fel när elpriserna saknas.
+
 ## 1.2.325 (2026-12-17)
 - Sök i mitt hem känner nu igen Huawei LUNA2000, Zaptec och Polestar (profiler saknades, korten visade "Okänd enhet"), och värmepumpen går att ta bort helt med ett uttryckligt val under Utrustning.
 
