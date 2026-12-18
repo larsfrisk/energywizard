@@ -3999,7 +3999,7 @@ async function mountConfiguredCars() {
         <button type="button" class="icobtn" id="manual-car-add" style="margin-top:10px;font-weight:700">Lägg till bilen</button>
         <div class="note" id="manual-car-msg" style="margin-top:6px"></div>
       </div>` : "";
-    learnedPhasesNote();
+    if (typeof learnedPhasesNote === "function") learnedPhasesNote();
     panel.innerHTML = (cars.length ? cars.map((car, i) => {
       const options = Array.isArray(car.soc_options) ? car.soc_options : [];
       const picker = car.manual
