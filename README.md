@@ -57,6 +57,7 @@ What is controlled, what is only read and what awaits hardware verification is i
 
 - [Documentation & knowledge base](https://murre87.github.io/energywizard/en/)
 - [Telemetry — exactly what is sent](docs/en/telemetry.md)
+- [Home Assistant cards](https://github.com/murre87/energywizard-cards) (separate repository — the Marketplace does not install app repositories)
 - [Translate](TRANSLATING.md) · [Roadmap](ROADMAP.md) · [Report a bug](https://github.com/murre87/energywizard/issues)
 
 ## ❤️ Support the project
