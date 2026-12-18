@@ -43,12 +43,14 @@ def test_sol_utan_batteri_hittar_inte_pa_huset():
     assert n["hus"]["w"] is None
 
 
-def test_oversiktens_hustext_ligger_under_taket_och_delar_upp():
+def test_oversiktens_hustext_i_ef_och_balansraden_delar_upp():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
     js = (root / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
     css = (root / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
-    assert 'text-anchor="middle">Hemmet ${hus && hus.w != null ? fw(hus.w) : "–"}</text>' in js
+    # E/F visar Hemmet i bilden; balansraden under delar upp nät/sol/batteri.
+    assert '>Hemmet</text>' in js
+    assert 'Hemmet ${hus && hus.w != null ? fw(hus.w) : "–"}' in js
     assert "w2-balance" in js and "w2-balance" in css
     assert 'indexOf("sol okänd")' in js
     # Bilden först, sedan uppdelningen, sedan valet av husbild.

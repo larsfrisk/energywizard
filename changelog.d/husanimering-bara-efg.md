@@ -1,0 +1,1 @@
+- **Husbilden har bara E/F på dator och G på mobil.** De gamla alternativen A-D är borttagna ur valraden och renderingen. E Energibalans är förvald, F Raka ledningar kan väljas på dator, och mobilen visar automatiskt G In och ut. Ett gammalt sparat A-D-val landar på E i stället för att fastna i en borttagen variant.

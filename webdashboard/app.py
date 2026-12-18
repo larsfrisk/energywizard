@@ -2231,9 +2231,10 @@ async def me(request: Request):
             "currency": c["currency"], "currency_symbol": c["symbol"]}
 
 
-# #956: husbildens variant (A-F; G är mobilens automatiska lista) + paus sparas per användare i config (ew_settings),
-# så valet följer användaren mellan webbläsare. Okänt/ogiltigt värde = A (tvärsnitt, rekommenderas).
-HOUSE_VARIANTS = ("a", "b", "c", "d", "e", "f")
+# Husbildens variant (bara E/F på dator; G är mobilens automatiska lista) + paus sparas per användare
+# i config (ew_settings), så valet följer användaren mellan webbläsare. Gamla A-D-val och okända
+# värden landar på E Energibalans.
+HOUSE_VARIANTS = ("e", "f")
 
 
 def _ui_pref_key(request: Request) -> str:
@@ -2245,7 +2246,7 @@ def _ui_pref_key(request: Request) -> str:
 async def api_ui_prefs(request: Request):
     prefs = ew_settings.get("ui_prefs") or {}
     mine = prefs.get(_ui_pref_key(request)) or {}
-    variant = mine.get("house_variant") if mine.get("house_variant") in HOUSE_VARIANTS else "a"
+    variant = mine.get("house_variant") if mine.get("house_variant") in HOUSE_VARIANTS else "e"
     return {"ok": True, "house_variant": variant, "house_paused": bool(mine.get("house_paused"))}
 
 
@@ -2257,7 +2258,7 @@ async def api_ui_prefs_save(request: Request):
     body = await request.json()
     variant = body.get("house_variant")
     if variant not in HOUSE_VARIANTS:
-        return JSONResponse({"detail": "house_variant ska vara a, b, c, d, e eller f"}, status_code=400)
+        return JSONResponse({"detail": "house_variant ska vara e eller f"}, status_code=400)
     prefs = dict(ew_settings.get("ui_prefs") or {})
     prefs[_ui_pref_key(request)] = {"house_variant": variant, "house_paused": bool(body.get("house_paused"))}
     ew_settings.update(ui_prefs=prefs)
