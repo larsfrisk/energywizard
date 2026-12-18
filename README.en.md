@@ -4,12 +4,12 @@
 
 EnergyWizard plans the day quarter-hour by quarter-hour: the house buys electricity when it is cheap and holds off when it is expensive, without going cold or leaving the car uncharged. It builds on [Home Assistant](https://www.home-assistant.io/) and talks to hardware that already works there.
 
-🇬🇧 English · 🇸🇪 [Svenska](README.md) · License [AGPL-3.0](LICENSE)
+🇬🇧 English · 🇸🇪 [Svenska](README.sv.md) · License [AGPL-3.0](LICENSE)
 
 [![Tests](https://github.com/murre87/energywizard/actions/workflows/tester.yml/badge.svg)](https://github.com/murre87/energywizard/actions/workflows/tester.yml)
 [![Site](https://img.shields.io/badge/site-murre87.github.io%2Fenergywizard-22d3a0)](https://murre87.github.io/energywizard/en/)
 
-![EnergyWizard overview](docs/skarmdumpar/webdashboard-oversikt.png)
+![EnergyWizard overview](docs/skarmdumpar/en/oversikt-desktop.png)
 
 ## Install
 
@@ -57,10 +57,16 @@ What is controlled, what is only read and what awaits hardware verification is i
 
 - [Documentation & knowledge base](https://murre87.github.io/energywizard/en/)
 - [Telemetry — exactly what is sent](docs/en/telemetry.md)
+- [Home Assistant cards](https://github.com/murre87/energywizard-cards) (separate repository — the Marketplace does not install app repositories)
 - [Translate](TRANSLATING.md) · [Roadmap](ROADMAP.md) · [Report a bug](https://github.com/murre87/energywizard/issues)
 
 ## ❤️ Support the project
 
 EnergyWizard is built in evenings and weekends. [Sponsorship](https://github.com/sponsors/murre87) goes to hardware to verify against and running costs.
+
+Latest messages from those who bought a coffee (updated nightly by `.github/workflows/buy-me-a-coffee.yml`):
+
+<!--START_SECTION:buy-me-a-coffee-->
+<!--END_SECTION:buy-me-a-coffe-->
 
 **License:** [AGPL-3.0](LICENSE)

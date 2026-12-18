@@ -28,7 +28,7 @@ def test_ftw_upstream_notiser_och_andringar():
 
 
 def test_inget_anvandningsvillkor_for_telemetrin():
-    for f in ("README.md", "README.en.md", "ha-addon/smartbox/DOCS.md", "docs/kunskapsbank/faq.html", "docs/en/kunskapsbank/faq.html"):
+    for f in ("README.md", "README.en.md", "README.sv.md", "ha-addon/smartbox/DOCS.md", "docs/kunskapsbank/faq.html", "docs/en/kunskapsbank/faq.html"):
         t = (ROOT / f).read_text()
         assert "villkor för att använda" not in t and "condition for using" not in t, f
         assert "AGPL" in t, f
