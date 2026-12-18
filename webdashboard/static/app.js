@@ -21,7 +21,7 @@ document.addEventListener("click", async (e) => {
   if (!confirm("Skickar loggen (2 dygn, sanerad) till EnergyWizards utvecklare. Den raderas efter 7 dagar och kan bara läsas av dem. Du får en referens att skriva i ärendet. Fortsätta?")) return;
   b.disabled = true; toast("Skickar…");
   try { const r = await postJSON("api/support/send", {}); toast("Skickat. Din referens: " + r.ref); b.textContent = "📨 Skickat: " + r.ref; }
-  catch (err) { toast("Kunde inte skicka loggen"); b.disabled = false; }
+  catch (err) { toast("Kunde inte skicka felsökningsinfon"); b.disabled = false; }
 });
 function fmtKrOre(v) {
   if (v == null || v !== v) return "–";
