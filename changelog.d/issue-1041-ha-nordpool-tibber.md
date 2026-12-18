@@ -1,1 +1,0 @@
-- **Home Assistants inbyggda Nord Pool och Tibber hittas som priskälla (#1041).** De lägger inte dygnets priser i sensorns attribut, så sensorn (t.ex. sensor.nord_pool_se3_aktuellt_pris) syntes inte i valet av priskälla. Nu känns de igen och priserna hämtas med integrationens egen tjänst. Den inbyggda Nord Pool-integrationens pris är utan moms; kryssrutan för moms säger det nu.

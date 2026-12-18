@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.330 (2026-12-18)
+- **Home Assistants inbyggda Nord Pool och Tibber hittas som priskälla (#1041).** De lägger inte dygnets priser i sensorns attribut, så sensorn (t.ex. sensor.nord_pool_se3_aktuellt_pris) syntes inte i valet av priskälla. Nu känns de igen och priserna hämtas med integrationens egen tjänst. Den inbyggda Nord Pool-integrationens pris är utan moms; kryssrutan för moms säger det nu.
+
 ## 1.2.329 (2026-12-18)
 - **Publika sajten ombyggd.** Plug and play (Sök i mitt hem, autodetect, verifiering och skuggrapport) lyfts högt upp, en tabell visar vad grunden respektive premium innehåller, och stödlistan är komplett med ärlig märkning av overifierad hårdvara — på svenska och engelska.
 
