@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "installations": 106,
  "equipment": {
   "heatpump": [
@@ -9,7 +9,7 @@
    },
    {
     "name": "Thermia",
-    "n": 9
+    "n": 8
    },
    {
     "name": "Mitsubishi Electric",
@@ -26,11 +26,11 @@
   ],
   "spa": [
    {
-    "name": "Gecko",
-    "n": 4
+    "name": "Balboa",
+    "n": 3
    },
    {
-    "name": "Balboa",
+    "name": "Gecko",
     "n": 3
    },
    {
@@ -44,6 +44,10 @@
     "n": 5
    },
    {
+    "name": "Sungrow",
+    "n": 5
+   },
+   {
     "name": "GoodWe",
     "n": 4
    },
@@ -52,15 +56,7 @@
     "n": 4
    },
    {
-    "name": "Sungrow",
-    "n": 4
-   },
-   {
     "name": "SolaX",
-    "n": 3
-   },
-   {
-    "name": "SolarEdge",
     "n": 3
    },
    {
@@ -69,6 +65,10 @@
    },
    {
     "name": "Ferroamp",
+    "n": 2
+   },
+   {
+    "name": "SolarEdge",
     "n": 2
    },
    {
@@ -94,19 +94,15 @@
     "n": 6
    },
    {
+    "name": "Sungrow",
+    "n": 5
+   },
+   {
     "name": "Solis",
     "n": 4
    },
    {
-    "name": "Sungrow",
-    "n": 4
-   },
-   {
     "name": "Growatt",
-    "n": 3
-   },
-   {
-    "name": "Victron",
     "n": 3
    },
    {
@@ -115,6 +111,10 @@
    },
    {
     "name": "SolaX",
+    "n": 2
+   },
+   {
+    "name": "Victron",
     "n": 2
    },
    {
@@ -127,10 +127,6 @@
    },
    {
     "name": "SolarEdge",
-    "n": 1
-   },
-   {
-    "name": "Sonnen",
     "n": 1
    }
   ],
@@ -167,10 +163,14 @@
   "car": [
    {
     "name": "Tesla",
-    "n": 17
+    "n": 16
    },
    {
     "name": "Volkswagen",
+    "n": 7
+   },
+   {
+    "name": "Volvo",
     "n": 7
    },
    {
@@ -178,16 +178,16 @@
     "n": 6
    },
    {
-    "name": "Volvo",
-    "n": 6
-   },
-   {
     "name": "Nissan",
-    "n": 5
+    "n": 4
    },
    {
     "name": "Škoda",
     "n": 4
+   },
+   {
+    "name": "BMW",
+    "n": 2
    },
    {
     "name": "Mercedes-Benz",
@@ -206,10 +206,6 @@
     "n": 1
    },
    {
-    "name": "BMW",
-    "n": 1
-   },
-   {
     "name": "Cupra",
     "n": 1
    },
@@ -221,18 +217,18 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 33
+    "n": 34
    },
    {
     "name": "HomeWizard",
     "n": 11
    },
    {
-    "name": "Victron",
-    "n": 3
+    "name": "Solis",
+    "n": 2
    },
    {
-    "name": "Solis",
+    "name": "Victron",
     "n": 2
    },
    {
@@ -257,10 +253,6 @@
    },
    {
     "name": "Remne",
-    "n": 1
-   },
-   {
-    "name": "Sonnen",
     "n": 1
    },
    {
