@@ -1,0 +1,1 @@
+- Byter du namn på en entitet i Home Assistant följer EnergyWizard med (#1021): en gång i timmen jämförs husets entiteter med HA:s entitetsregister (som har ett stabilt id per entitet), och det gamla namnet läses och styrs via det nya. Du får en notis en gång per byte. Konfigurationsfilen skrivs inte om.

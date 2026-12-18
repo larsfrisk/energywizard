@@ -2364,6 +2364,14 @@ while True:
                     notifier.send_emil(_ct, _cm, key=_ck)
             except Exception as _cwe:
                 print(f"⚠️ Kontaktvakten: {type(_cwe).__name__}")
+            # #1021: namnbyte i HA följs via entitetsregistret (en gång i timmen), notis en gång per byte.
+            try:
+                import entity_follow as _ef
+                for _old, _new in _ef.tick(house_cfg, now):
+                    print(f"ℹ️ {_ef.message(_old, _new)}")
+                    notifier.send_emil("Entitet bytte namn", _ef.message(_old, _new), key="system")
+            except Exception as _efe:
+                print(f"⚠️ Entitetsföljaren: {type(_efe).__name__}")
 
             # Handshake och Bilallokering (Steg 4:4 - generisk, se smartbox/ev_handshake.py)
             physical_charger_connected = {p: charger_connected(d) for p, d in physical_charger_data.items()}

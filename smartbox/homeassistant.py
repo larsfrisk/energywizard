@@ -277,6 +277,29 @@ last_update_ok = True   # Senaste update_states() lyckades? (används av health.
 _ha_fail = {"n": 0}
 
 
+def _aliases() -> dict:
+    """#1021: gammalt entity_id -> nytt efter namnbyte i HA (entity_follow.py)."""
+    try:
+        import ew_settings
+        a = ew_settings.get("entity_aliases") or {}
+        return a if isinstance(a, dict) else {}
+    except Exception:
+        return {}
+
+
+def _apply_aliases(cache: dict) -> None:
+    """Gamla namnet läses som det nya, så styrningen fortsätter efter ett namnbyte i HA."""
+    for old, new in _aliases().items():
+        if old not in cache and new in cache:
+            cache[old] = dict(cache[new])
+
+
+def resolve_alias(entity_id):
+    if isinstance(entity_id, str):
+        return _aliases().get(entity_id, entity_id)
+    return entity_id
+
+
 def update_states():
     """Hämtar ALLA states från Home Assistant API:et i en enda effektiv request."""
     global _states_cache, last_update_ok
@@ -284,6 +307,7 @@ def update_states():
         r = requests.get(f"{_BASE}/states", headers=_HEADERS, timeout=5, verify=_VERIFY)
         r.raise_for_status()
         _states_cache = {s["entity_id"]: s for s in r.json()}
+        _apply_aliases(_states_cache)
         last_update_ok = True
         _ha_fail["n"] = 0
         return True
@@ -922,6 +946,11 @@ def _call_service(entity_id: str, service: str, payload: dict, *, retry: bool = 
     tappad styrsignal (#486: "skriv fel myUplink" - en enstaka read-timeout mot supervisor
     tappade värmepumpens kurvförskjutning number.offset_47011). Riktiga fel (401/404/...) är kvar
     som ❌ utan omprövning."""
+    if isinstance(payload, dict) and isinstance(payload.get("entity_id"), str):
+        new_id = resolve_alias(payload["entity_id"])
+        if new_id != payload["entity_id"]:
+            payload = {**payload, "entity_id": new_id}
+            entity_id = new_id
     if _refuse_invalid(entity_id, service, payload):
         return False
     for attempt in ((1, 2) if retry else (1,)):
