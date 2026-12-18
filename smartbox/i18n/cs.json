@@ -4641,5 +4641,13 @@
   "nätet": "síť",
   "sol": "slunce",
   "urladdar": "vybíjí",
-  "huset": "dům"
+  "huset": "dům",
+  "Disken är nästan full": "Disk je téměř plný",
+  "Disken börjar bli full": "Disk se začíná zaplňovat",
+  "använt": "využito",
+  "ledigt": "volné",
+  "Databasen tar": "Databáze zabírá",
+  "Med nuvarande tillväxt räcker det ungefär": "Při současném růstu to vydrží asi",
+  "dygn till.": "dní.",
+  "När disken är full stannar databasen och styrningen. Frigör plats på servern eller utöka disken.": "Když je disk plný, databáze i řízení se zastaví. Uvolněte místo na serveru nebo disk zvětšete."
 }

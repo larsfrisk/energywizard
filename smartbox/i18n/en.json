@@ -4641,5 +4641,13 @@
   "nätet": "grid",
   "sol": "solar",
   "urladdar": "discharging",
-  "huset": "house"
+  "huset": "house",
+  "Disken är nästan full": "The disk is almost full",
+  "Disken börjar bli full": "The disk is getting full",
+  "använt": "used",
+  "ledigt": "free",
+  "Databasen tar": "The database takes",
+  "Med nuvarande tillväxt räcker det ungefär": "At the current growth it lasts about",
+  "dygn till.": "more days.",
+  "När disken är full stannar databasen och styrningen. Frigör plats på servern eller utöka disken.": "When the disk is full the database and the control stop. Free up space on the server or enlarge the disk."
 }
