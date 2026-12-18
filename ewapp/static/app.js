@@ -54,7 +54,7 @@ function applyReportLink(link) {
 function reportOpenedHtml() {
   if (!mrMonth) return "";
   if (!MR) return `<section class="card" id="mrcard"><h3>Månadsrapport</h3><div class="note">Laddar ${esc(mrMonth)}…</div></section>`;
-  if (MR.error) return `<section class="card" id="mrcard"><h3>Månadsrapport ${esc(mrMonth)}</h3><div class="note">${esc(MR.error)}</div><button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka logg</button></section>`;
+  if (MR.error) return `<section class="card" id="mrcard"><h3>Månadsrapport ${esc(mrMonth)}</h3><div class="note">${esc(MR.error)}</div><button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka loggen</button></section>`;
   const u = MR.unit || moneyUnit();
   const kr = (v) => (v == null ? "okänt" : `${Math.round(v)} ${u}`);
   const gr = MR.grid_rewards_unknown ? "Grid Rewards okänd" : `Grid Rewards ${kr(MR.grid_rewards_kr)}`;
@@ -290,7 +290,7 @@ function planChart(p, cars) {
 function pageBil() {
   if (!S) return `<div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div>`;
   if (!S.cars.length) {
-    if (S.ok === false) return `<div class="page"><section class="card"><div class="note">${esc(S.error || (S.health || []).join(" · ") || "Kunde inte hämta bilar.")}</div><button class="mini" data-a="retry" style="margin-top:10px">Försök igen</button><button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka logg</button></section></div>`;
+    if (S.ok === false) return `<div class="page"><section class="card"><div class="note">${esc(S.error || (S.health || []).join(" · ") || "Kunde inte hämta bilar.")}</div><button class="mini" data-a="retry" style="margin-top:10px">Försök igen</button><button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka loggen</button></section></div>`;
     return `<div class="page"><section class="card"><b>Inga bilar hittades</b><div class="note" style="margin-top:4px">Lägg till en bil i webbens inställningar (Utrustning → Entitetsväljare) om du vill styra elbilsladdning.</div><button class="mini" data-a="tab" data-v="hem" style="margin-top:10px">Gå till Hem</button></section></div>`;
   }
   const p = primary(), main = S.cars.find((c) => c.key === p) || S.cars[0], other = S.cars.find((c) => c !== main), simple = LS.get("ew_simple", "") === "1";
@@ -640,7 +640,7 @@ function pageHem() {
   if (!EN) return `<div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div>`;
   const s = EN.solar, g = EN.grid, net = g.net_w;
   const alerts = (EN.alerts || []).map((a) => CL()
-    ? `<section class="card" style="border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}"><b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : `<button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka logg</button>`}</section>`
+    ? `<section class="card" style="border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}"><b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : `<button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka loggen</button>`}</section>`
     : `<section class="card"><b><span class="alertdot ${a.level === "info" ? "info" : ""}"></span><span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></section>`).join("");
   // Planklockan/Skyline ligger bara under Plan (Emil 2026-11-08: framsidan visar vad som händer just nu)
   return `<div class="page">${alerts}${typeof svLine === "function" ? svLine() : ""}${typeof shadowReportCard === "function" ? shadowReportCard() : ""}${flowCard()}${planNow()}${quickGrid(s, g, net, !!(FL && FL.ok))}${carsRow()}${ljusRow()}${newsLine()}</div>`;
@@ -1326,7 +1326,7 @@ async function settingsSheet() {
     if (s === "logout") { try { await api("logout", {}); } catch {} hardReload(); return; } closeSheet();
   };
 }
-function healthSheet() { sheet(`<h3>Varningar</h3>${S.health.map((h) => `<div class="setrow"><span>${esc(h)}</span></div>`).join("")}<button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka logg</button><div class="note" id="lgref"></div>`); }
+function healthSheet() { sheet(`<h3>Varningar</h3>${S.health.map((h) => `<div class="setrow"><span>${esc(h)}</span></div>`).join("")}<button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka loggen</button><div class="note" id="lgref"></div>`); }
 const pad2 = (n) => String(n).padStart(2, "0");
 function clockHTML(h, m) { return `<div class="clock"><div class="cg"><button data-v="h+">+</button><b>${pad2(h)}</b><button data-v="h-">−</button></div><b class="cc">:</b><div class="cg"><button data-v="m+">+</button><b>${pad2(m)}</b><button data-v="m-">−</button></div></div>`; }
 function clockStep(v, h, m) { if (v === "h+") h = (h + 1) % 24; else if (v === "h-") h = (h + 23) % 24; else if (v === "m+") m = (m + 15) % 60; else if (v === "m-") m = (m + 45) % 60; return [h, m]; }

@@ -15,7 +15,7 @@ let currentPage = null;
 // Emil 2026-12-18: Skicka logg på alla ställen ett fel visas för användaren
 // när autoheal inte löst det. En knapp, en delegerad hanterare, samma
 // sanerade logg (2 dygn) som i Logg-fliken (#559).
-function sendLogBtn() { return `<div style="margin-top:8px"><button class="icobtn" type="button" data-sendlog>📨 Skicka logg</button></div>`; }
+function sendLogBtn() { return `<div style="margin-top:8px"><button class="icobtn" type="button" data-sendlog>📨 Skicka loggen</button></div>`; }
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-sendlog]"); if (!b || b.disabled) return;
   if (!confirm("Skickar loggen (2 dygn, sanerad) till EnergyWizards utvecklare. Den raderas efter 7 dagar och kan bara läsas av dem. Du får en referens att skriva i ärendet. Fortsätta?")) return;
