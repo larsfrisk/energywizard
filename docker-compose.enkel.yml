@@ -14,6 +14,7 @@ services:
     ports:
       - "8503:8503"   # webben (dator/surfplatta)
       - "8502:8502"   # mobilappen
+      - "9000:9000"   # OCPP-laddbox direkt till EnergyWizard (ws://<datorn>:9000/<id>), bara lokala nätet
     volumes:
       - ./data:/data
     environment:

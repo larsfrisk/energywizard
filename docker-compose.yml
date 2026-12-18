@@ -49,6 +49,8 @@ services:
       - com.centurylinklabs.watchtower.enable=true
     container_name: smartbox
     restart: unless-stopped
+    ports:
+      - "9000:9000"   # inbyggd OCPP-server: laddboxen kopplar direkt hit (ws://<datorn>:9000/<id>). Bara lokala nätet, öppna aldrig mot internet.
     depends_on:
       postgres-smartbox:
         condition: service_healthy

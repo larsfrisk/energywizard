@@ -25,7 +25,7 @@ def test_arkitekturer_och_portar():
     cfg = _config()
     assert set(cfg["arch"]) == {"amd64", "aarch64"}
     assert cfg["ingress_port"] == 8503
-    assert set(cfg["ports"]) == {"8503/tcp", "8502/tcp"}
+    assert set(cfg["ports"]) == {"8503/tcp", "8502/tcp", "9000/tcp"}  # 9000 = inbyggd OCPP-server
 
 
 def test_oversattningar_tacker_last_options():

@@ -55,11 +55,13 @@ from drivers.homey import (HomeyBatteryDriver, HomeyCarDriver, HomeyChargerDrive
                            HomeyHeatPumpDriver, HomeySolarDriver, HomeySpaDriver)
 # Manuell bil (utan HA-integration) bor i core, inte i vendored drivers/.
 from manual_car import ManualCarDriver
+# OCPP-laddbox direkt mot EnergyWizards inbyggda server bor i core (ocpp_charger.py).
+from ocpp_charger import OcppChargerDriver
 
 CAR_DRIVER_REGISTRY = {"generic_ev": GenericEvCarDriver, "nissan": NissanCarDriver, "tesla": TeslaCarDriver,
                        "homey": HomeyCarDriver, "manual": ManualCarDriver}
 CHARGER_DRIVER_REGISTRY = {"easee": EaseeChargerDriver, "generic": GenericChargerDriver,
-                           "homey": HomeyChargerDriver}
+                           "homey": HomeyChargerDriver, "ocpp": OcppChargerDriver}
 HEAT_PUMP_DRIVER_REGISTRY = {
     "thermia_husdata": ThermiaHusdataHeatPumpDriver, "generic_climate": GenericClimateHeatPumpDriver,
     # Anslutning/autentisering (host/användare/lösenord/cert-pin) kommer från .env
@@ -432,6 +434,11 @@ def _build_charger_driver(charger_cfg: dict):
         return _shadow_guard_charger(drv)
     if driver_cls is EaseeChargerDriver:
         return _shadow_guard_charger(_easee_driver(charger_cfg))
+    if driver_cls is OcppChargerDriver:
+        # Laddboxen kopplar upp sig mot den inbyggda OCPP-servern (ocpp_server.py);
+        # id:t är laddboxens OCPP-identitet. Skuggspärr som alla andra boxar.
+        drv = OcppChargerDriver(id=charger_cfg.get("id", ""), phases=charger_cfg.get("phases"))
+        return _shadow_guard_charger(drv)
     if driver_cls is GenericChargerDriver:
         drv = GenericChargerDriver(id=charger_cfg.get("id", ""), entities=(charger_cfg.get("entities") or {}),
                                    current_limit_service=charger_cfg.get("current_limit_service"))

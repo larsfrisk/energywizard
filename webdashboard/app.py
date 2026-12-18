@@ -44,6 +44,11 @@ import discovery
 import electric_heat
 import house_config
 import manual_car
+try:
+    import ocpp_charger
+    import ocpp_server
+except ImportError:                   # äldre smartbox/ på värden: OCPP-kortet är av, resten som förut
+    ocpp_charger = ocpp_server = None
 from public_errors import validation_message
 from local_sql import local_sql, installation_timezone
 import pump_duty
@@ -5672,6 +5677,59 @@ async def api_remove_manual_car(request: Request):
     def mutate(cfg):
         manual_car.remove_manual_car(cfg, body.get("id"))
         return {"ok": True, "message": "Bilen är borttagen. Laddaren finns kvar i installationen."}
+    return _manual_car_save(request, mutate)
+
+
+@app.get("/api/ocpp")
+async def api_ocpp_status(request: Request):
+    """Inbyggd OCPP-server: anslutna laddboxar + adressen att skriva i boxen.
+
+    Kortet i Inställningar visas bara när det gäller huset: en box har
+    kopplat upp sig, en OCPP-box är tillagd, eller ingen laddbox alls finns
+    i installationen ännu (då är OCPP vägen in). Annars dolt - inget brus
+    i ett färdigt hus (helhetskontroll 2026-12-18).
+    """
+    if AUTH.session(request)[0] != "owner" or ocpp_server is None:
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    status = {}
+    try:
+        with open(ocpp_server.STATUS_PATH, encoding="utf-8") as f:
+            status = json.load(f)
+    except (OSError, ValueError):
+        status = {}
+    stations = status.get("stations") if isinstance(status.get("stations"), list) else []
+    configured, has_charger = [], False
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+        for ch in list(cfg.get("chargers") or []) + [
+                (ev or {}).get("charger") for ev in (cfg.get("evs") or []) if isinstance(ev, dict)]:
+            if isinstance(ch, dict) and ch.get("id"):
+                has_charger = True
+                if ch.get("driver") == "ocpp":
+                    configured.append(str(ch["id"]))
+    except Exception:
+        pass
+    port = status.get("port") or ocpp_server.port_from_env()
+    host = request.url.hostname or ""
+    return {"port": port, "host": host,
+            "address": f"ws://{host}:{port}/" if host else "",
+            "stations": stations, "configured": configured,
+            "show": bool(stations or configured or not has_charger),
+            "writable": _config_writable(),
+            "engine_seen": bool(status)}
+
+
+@app.post("/api/house-config/ocpp-charger")
+async def api_add_ocpp_charger(request: Request):
+    """Lägg till en uppkopplad OCPP-laddbox med ett tryck (ägaren)."""
+    if ocpp_charger is None:
+        return JSONResponse({"error": "OCPP stöds inte i den här versionen."}, status_code=409)
+    body = await request.json()
+    def mutate(cfg):
+        entry = ocpp_charger.add_ocpp_charger(cfg, body.get("station_id"), phases=body.get("phases"))
+        return {"ok": True, "charger": {"id": entry["id"], "driver": entry["driver"]},
+                "message": "Laddboxen är tillagd. Motorn läser in den inom en minut. "
+                           "Börja i skuggläge och verifiera innan skarp styrning."}
     return _manual_car_save(request, mutate)
 
 
