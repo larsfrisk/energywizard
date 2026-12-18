@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.329 (2026-12-18)
+- **Publika sajten ombyggd.** Plug and play (Sök i mitt hem, autodetect, verifiering och skuggrapport) lyfts högt upp, en tabell visar vad grunden respektive premium innehåller, och stödlistan är komplett med ärlig märkning av overifierad hårdvara — på svenska och engelska.
+
 ## 1.2.328 (2026-12-18)
 - **Börvärdesmodellen lär sig även med kurvförskjutning (#1054).** Pumpar som styrs med kurvförskjutning (t.ex. NIBE F1245 via Home Assistant) har inget rumsbörvärde att läsa tillbaka, så modellen fick 0 träningsperioder. Nu används EnergyWizards eget beslutade börvärde när pumpens saknas. Innetemperaturer på exakt 20,0 °C räknas också igen; bara perioder där pumpens fasta 20,0 står still hela tiden hoppas över.
 
