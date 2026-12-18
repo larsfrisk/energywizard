@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.355 (2026-12-18)
+- Översikten varnar nu när disken börjar bli full (#1021). Varningen kommer vid 85 % eller när mindre än 3 GB är ledigt, och blir kritisk vid 95 % eller under 1 GB. Den visar hur mycket databasen tar och, när det finns några dygns mätningar, ungefär hur många dygn det räcker. Förut kom bara en notis klockan 08, och databasen kunde stanna utan att webben sa något (#1010). Ingenting raderas automatiskt.
+
 ## 1.2.354 (2026-12-18)
 - **Plug-and-play i Inställningar.** Kort visas bara när utrustningen finns i huset: Ferroamp och Tibber Grid Rewards syns inte längre för alla, Entitetsväljaren är inbakad i Sök i mitt hem, gamla skanningar och Modbus-sök fälls ihop när allt redan är anslutet. Färdiga val (givare, bilar, elmätare, elpris) visas som en rad med pil i stället för hela formuläret. Okända enheter i sökresultatet samlas i en rad med äkta namn och sann motivering, och en enda väg kräver ingen bekräftelse. Effekttecknet frågas inte längre när givaren är känd (t.ex. Tibber Pulse) - annars visas live-värde och energibalans som bevis. MQTT är ihopfällt när det är av, hittad broker är en enda knapp och brokern på Home Assistants värd hittas även i Docker.
 
