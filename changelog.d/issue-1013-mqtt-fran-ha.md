@@ -1,0 +1,1 @@
+- Home Assistant via MQTT föreslår nu brokern som Home Assistant redan använder (#1013). Som tillägg läses Mosquitto/MQTT-tjänsten från Supervisorn med användare och lösenord; utanför tillägget visas adressen från HA:s MQTT-integration. Inget sparas förrän ägaren trycker "Använd den", och lösenordet skickas aldrig till webbläsaren.

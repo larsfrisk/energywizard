@@ -924,8 +924,14 @@ async def mqtt_get(request: Request):
     st = ew_settings.load()
     from urllib.parse import urlparse
     guess = urlparse(homeassistant._BASE).hostname or ""
+    ha_broker = None
+    if not st.get("mqtt_host"):
+        # #1013: brokern som Home Assistant redan använder, som förslag (sparas aldrig av sig självt).
+        import mqtt_suggest
+        ha_broker = await asyncio.to_thread(mqtt_suggest.suggest, _ha_ws_result)
     return {"ok": True, "host": st.get("mqtt_host") or "", "port": st.get("mqtt_port") or 1883, "user": st.get("mqtt_user") or "",
-            "has_password": bool(st.get("mqtt_password")), "status": st.get("mqtt_status"), "suggested_host": guess}
+            "has_password": bool(st.get("mqtt_password")), "status": st.get("mqtt_status"), "suggested_host": guess,
+            "ha_broker": ha_broker}
 
 
 @app.post("/api/mqtt-settings")
@@ -934,6 +940,15 @@ async def mqtt_set(request: Request):
     if role != "owner":
         return JSONResponse({"error": "Bara ägaren kan ändra MQTT"}, status_code=403)
     b = await request.json()
+    if b.get("from_ha"):
+        # #1013: ägaren tryckte "Använd" på Supervisorns broker; lösenordet hämtas här och lämnar aldrig servern.
+        import mqtt_suggest
+        found = await asyncio.to_thread(mqtt_suggest.resolve)
+        if not found:
+            return JSONResponse({"error": "Hittade ingen broker hos Home Assistant"}, status_code=404)
+        ew_settings.update(mqtt_host=found["host"], mqtt_port=found["port"], mqtt_user=found["user"],
+                           mqtt_password=found["password"], mqtt_status=None)
+        return {"ok": True, "host": found["host"]}
     host = str(b.get("host") or "").strip()
     if host and not re.fullmatch(r"[A-Za-z0-9.\-:\[\]]{1,253}", host):
         return JSONResponse({"error": "Ogiltig adress"}, status_code=400)
@@ -4518,8 +4533,8 @@ def _run_home_search() -> dict:
             if entries:
                 return {"ok": False, "configured": True, "devices": [],
                         "why": "Home Assistant har en MQTT-integration. "
-                               "Fyll i samma broker under Home Assistant "
-                               "via MQTT, så söker vi där också."}
+                               "Tryck Använd den under Home Assistant via MQTT, "
+                               "så söker vi där också."}
         return home_search.probe_mqtt(broker)
 
     def modbus_leg():
