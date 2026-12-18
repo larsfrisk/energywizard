@@ -2,6 +2,14 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.331 (2026-12-18)
+- **Larm när bil, laddbox, solceller eller elmätare tappar kontakten.** Förut larmade bara innegivarna, spabadet och värmepumpen; en Tesla var borta ur Home Assistant i 82 timmar utan att någon fick veta det. Nu kommer en notis när enheten varit tyst längre än en gräns (elmätare 30 min, laddbox 2 h, bil 6 h, solceller ett dygn) och en när den svarar igen.
+- **Bilens klimatschema hoppas inte längre över när positionen är okänd.** Okänd position räknas som hemma, som i appens uppföljning; förut blev bilen "999 km bort" och värmen startade inte.
+- **Motorn startar om sig själv om den hänger sig.** Står huvudloopen still i 30 minuter kommer en notis och motorn startas om (i Docker av omstartspolicyn, i tillägget av startskriptet). Den 10 december stod den still i 4 h 40 min.
+- **Pausa på en bil släpps när kabeln dras ur**, så nästa inkoppling följer planen igen (Pausa gällde förut upp till 24 h även efter urdragning).
+- **Byter du bort sommarstrategin återställs pumpen.** Endast varmvatten (läge 4) eller ett sänkt värmestopp som EnergyWizard satt går tillbaka till Auto respektive vinterns värde.
+- **När motorn stängs av släpps solens exportgräns** om EnergyWizard hade strypt den (minuspris). Laddboxar och spabad lämnas som de är.
+
 ## 1.2.330 (2026-12-18)
 - **Home Assistants inbyggda Nord Pool och Tibber hittas som priskälla (#1041).** De lägger inte dygnets priser i sensorns attribut, så sensorn (t.ex. sensor.nord_pool_se3_aktuellt_pris) syntes inte i valet av priskälla. Nu känns de igen och priserna hämtas med integrationens egen tjänst. Den inbyggda Nord Pool-integrationens pris är utan moms; kryssrutan för moms säger det nu.
 
