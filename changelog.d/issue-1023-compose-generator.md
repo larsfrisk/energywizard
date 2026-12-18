@@ -1,0 +1,1 @@
+- Sajten har en ny del "Installera" (#1023). Tre frågor (Home Assistant, MQTT, nätverk) skriver en docker-compose.yml åt dig, med host-nätverk från början så att sökningen i hemmet ser utrustningen på ditt nätverk. Kör du Home Assistant OS får du i stället en knapp till tillägget. Automatisk uppdatering är avslagen tills du själv väljer den.
