@@ -1,1 +1,0 @@
-- Översikten visar husets förbrukning från första dagen (#1020). EnergyWizard läser nätimportens timstatistik ur Home Assistants energipanel, de senaste 30 dygnen, och visar snitt per dygn, de timmar då mest el går åt och en stapel per dygn. Kortet är märkt som importerad historik och visar inga kronor. Det försvinner när EnergyWizard har loggat 14 dygn själv. Bara läsning.

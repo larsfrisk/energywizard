@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.350 (2026-12-18)
+- Översikten visar husets förbrukning från första dagen (#1020). EnergyWizard läser nätimportens timstatistik ur Home Assistants energipanel, de senaste 30 dygnen, och visar snitt per dygn, de timmar då mest el går åt och en stapel per dygn. Kortet är märkt som importerad historik och visar inga kronor. Det försvinner när EnergyWizard har loggat 14 dygn själv. Bara läsning.
+
 ## 1.2.349 (2026-12-18)
 - Sajten har en ny del "Installera" (#1023). Tre frågor (Home Assistant, MQTT, nätverk) skriver en docker-compose.yml åt dig, med host-nätverk från början så att sökningen i hemmet ser utrustningen på ditt nätverk. Kör du Home Assistant OS får du i stället en knapp till tillägget. Automatisk uppdatering är avslagen tills du själv väljer den.
 - Bilkortet visar nu vilken fas laddboxen faktiskt laddar på, mätt ur huvudmätarens fasströmmar de senaste 14 dygnen (#1025), till exempel "laddar på L2 (1 fas, ~3,3 kW)". Det är ett förslag bredvid fasvalet; inget ändras av sig självt.
