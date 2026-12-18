@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.347 (2026-12-18)
+- Byter du namn på en entitet i Home Assistant följer EnergyWizard med (#1021): en gång i timmen jämförs husets entiteter med HA:s entitetsregister (som har ett stabilt id per entitet), och det gamla namnet läses och styrs via det nya. Du får en notis en gång per byte. Konfigurationsfilen skrivs inte om.
+
 ## 1.2.346 (2026-12-18)
 - Förkontrollen i Sök i mitt hem säger nu också om HA-token gäller, om klockan går fel mot Home Assistant och om en nyare version finns, med länk direkt till rätt sida i Home Assistant (#1016). Docker-nätvarningen visar raderna att klistra in i docker-compose.yml, och supportpaketet får med förkontrollen (den skickades tom tidigare).
 
