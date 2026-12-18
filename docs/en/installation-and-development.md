@@ -1,0 +1,114 @@
+# Installation, development and structure
+
+[← Back to README](../../README.en.md)
+
+## Local learning, not a black box
+
+For Docker and Kubernetes image update status, scheduled checks and a manual check
+button, see [Image update checks](../image-updates.md).
+
+The core is a deterministic priority engine (`smartbox/gpm.py`), not a guessing AI - but it is helped by
+simple machine learning trained locally on **your own house's** history (`smartbox/learning.py`): how fast
+the house and the spa heat up and cool down depending on outdoor temperature and sunshine. The models are
+retrained automatically and used by `smartbox/mpc.py` to predict how much heating is actually needed before
+power gets expensive. The battery plan learns the battery's real efficiency, capacity and power the same way.
+No data is shared between installations.
+
+
+## Run as a Home Assistant add-on (Supervisor/HAOS)
+
+[![Open your Home Assistant instance and show the add-on repository dialog with a specific repository URL pre-filled.](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmurre87%2Fenergywizard)
+
+Includes everything: the engine, the web dashboard (port 8503, with the entity picker) and the mobile app
+(port 8502), plus its own database. Just set a `dashboard_password` in the add-on options. See
+[ha-addon/smartbox/DOCS.md](../../ha-addon/smartbox/DOCS.md) for what is verified and what is not.
+
+
+## Getting started (Docker, one line)
+
+Running Home Assistant OS? Use the add-on above instead.
+
+Otherwise, on any computer with Docker (a Raspberry Pi, NUC or NAS):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/murre87/energywizard/main/install.sh | bash
+```
+
+Then open `http://your-computer:8503`. The setup wizard does the rest (pick **English** on the first screen):
+
+1. **Choose a password.**
+2. **Connect Home Assistant.** Enter the address and paste a token. The wizard tests the connection before saving.
+3. **Pick your devices.** The entity picker finds them in Home Assistant. Tick what you have and press **Save and start**.
+
+No file needs editing. Everything is stored in `~/energywizard/data`, and EnergyWizard updates itself.
+
+🕶️ **Want to try it safely first?** Turn on **Shadow mode** under Settings. EnergyWizard then calculates and plans as usual
+next to your current system, but sends nothing to your devices, and shows a list of what it *would* have done.
+
+Prefer doing it yourself? `docker-compose.enkel.yml` is enough - save it as `docker-compose.yml` and run
+`docker compose up -d`. Or without compose:
+
+**Developers, running from the clone:** copy `.env.example` to `.env`, create `config/house_config.yaml`
+(see `config/house_config.example.yaml`) and set `HOUSE_CONFIG_HOST_PATH=./config/house_config.yaml`.
+Then `docker compose --profile webdashboard up -d --build`. Without `--build` Docker runs the published
+image and ignores the clone. Do not run Watchtower against these containers while testing your own code,
+or it replaces the local image. A driver you added has to be registered in `smartbox/house_config.py`
+under the same name as `heat_pump.driver` (or the matching registry), with `enabled: true`. An unknown
+name is read and then does nothing. In the wizard, **Create house_config.yaml from these choices** builds
+a new file from the ticks. It is not the file the engine reads. Heat pump and fuse written in
+`config/house_config.yaml` are in **Download the file the engine reads**.
+
+```bash
+docker run -d --name energywizard --restart unless-stopped -p 8503:8503 -p 8502:8502 -v energywizard:/data ghcr.io/murre87/energywizard:latest
+```
+
+**From source:** use `docker-compose.yml`, not `docker-compose.enkel.yml`. Run
+`docker compose --profile webdashboard up -d --build`. Without `--build` Compose uses the
+published image, so edits in your checkout are not what runs. Point `HOUSE_CONFIG_HOST_PATH`
+in `.env` at your `config/house_config.yaml`. The engine reads that file. The guide's
+download includes the heat pump and fuse already in it, not only the boxes you tick.
+
+**Australia / Amber:** select Australia (AUD) in price settings and choose your Home Assistant price sensor.
+See [Australian prices and dynamic forecast refreshes](../australian-prices.md) for GST, timezone, and current-price setup.
+
+
+## 🌍 Translate
+
+The web and the mobile app are available in Swedish and English. The language is chosen in the setup wizard and
+can be changed under Settings. Anyone can fix a text or add a new language directly on GitHub, without
+programming: see [TRANSLATING.md](../../TRANSLATING.md).
+
+
+## ❤️ Support the project
+
+The open base is free and works locally without a subscription. Premium planning is free during the open beta and will then carry a low monthly fee. No ads, no sale of user data. The most expensive part is not the
+code but **verifying against real hardware**.
+
+Much of the code is written, reviewed and tested together with Claude, an AI that costs money for every hour it
+works. Over the past few weeks, developing EnergyWizard has cost around €1,000, and everything is shared for free
+with everyone who uses it. If you think the project is worth it, we would be very grateful for a sponsorship, big
+or small.
+
+<p>
+  <a href="https://github.com/sponsors/murre87"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-%E2%9D%A4-db61a2?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+</p>
+
+- ⭐ **Star the repo** - it makes the project easier to find.
+- 🙋 **Become a beta tester** - [open a "Beta tester: my house" issue](https://github.com/murre87/energywizard/issues) and tell us what you have.
+- 🐛 **Report bugs** with the log - [open an issue](https://github.com/murre87/energywizard/issues).
+
+
+## License
+
+EnergyWizard Open is free software under the [GNU Affero General Public License v3.0](../../LICENSE) (AGPL-3.0).
+You may use, modify and share the code freely. Anyone who distributes a modified version, or runs it as a service
+for others, must share their source code under the same license.
+
+
+## Structure
+
+- `smartbox/` – the control engine (main loop, drivers, priority engine).
+- `webdashboard/` – desktop/tablet dashboard. `ewapp/` – the mobile app (PWA).
+- `docs/` – the public site (GitHub Pages), in Swedish and English.
+- Images are built by GitHub (`.github/workflows/docker.yml`) to `ghcr.io/murre87/energywizard-*`.
+
