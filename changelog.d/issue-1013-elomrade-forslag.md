@@ -1,0 +1,1 @@
+- Elområdet gissas inte längre tyst till SE3 när ingen valt det (#1013). Installationsguiden och Sök i mitt hem visar ett förslag med källa: HA:s prissensor (Nord Pool-området) eller hemmets position i Home Assistant, med varning nära en gräns. Steget Elpris räknas inte som klart förrän området är bekräftat.

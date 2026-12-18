@@ -26,19 +26,24 @@ Deploy av eftermiddagens PR:er på Emils NUC och hos Anton är **inte verifierad
 
 PR #1059 (maxbredd på husbilden) stängdes utan merge; ersatt av #1063/#1066/#1068.
 
+- #1070: MQTT-brokern föreslås från Home Assistant (Supervisorns mqtt-tjänst
+  i tillägget, annars HA:s MQTT-integration). Sparas först när ägaren trycker
+  "Använd den"; lösenordet lämnar aldrig servern. Tillägget har `services: [mqtt:want]`.
+
 ## Pågår
-- PR för #1013: MQTT-brokern föreslås från Home Assistant (Supervisorns
-  mqtt-tjänst i tillägget, annars HA:s MQTT-integration). Sparas först när
-  ägaren trycker "Använd den"; lösenordet lämnar aldrig servern.
-  Tillägget får `services: [mqtt:want]`.
+- #1013 elområde: ingen tyst SE3-default längre. Förslag ur HA:s prissensor
+  eller hemmets position (ungefärliga SE1–SE4-gränser, varning nära gräns),
+  bekräftas under Elpris (`smartbox/price_area_guess.py`).
 - Plug and play #1012–#1025 tas en i taget (Emil: "ta alla men 1 och 1").
 
 ## Halvt – påstå aldrig mer än detta
 - #1046–#1050: ingen av de nya drivrutinerna är hårdvaruverifierad. All ny
   styrning är shadow-first. Ferroamp-kortet och Homey-upptäckten finns nu,
   men Homey saknar guide och Sungrow slave-skrivning i äkta master/slave är obevisad.
-- #1013: säkringsgräns och MQTT klart; HA-energipanelen återanvänds redan,
-  ort/prisområde automatiskt är inte genomgånget mot issue-texten.
+- #1013: säkringsgräns, MQTT och elområdesförslag klart; energipanel, ort,
+  land/tidszon/valuta och storleksförslag fanns redan (#1036). Kvar: HA-token
+  via Supervisor/mDNS i Docker, områdesnamn i guiden, klart-när-kriterierna
+  ej verifierade på riktigt hus.
 - #981: koden mergad (drivers v0.3.12); live-koll på odlan/NUC återstår.
 - #984: byggt i #999; Emils visuella koll på odlan återstår.
 - Vakthundens omstartsloop (#1060) är inte provad på riktig HAOS.

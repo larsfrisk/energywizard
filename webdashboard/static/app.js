@@ -5386,6 +5386,15 @@ function homeSearchPathRow(device, path) {
     <span class="hs-path-main"><b>${esc(path.source_name)}</b> ${owner ? `<span class="hs-badge">Ägare, får styra</span>` : `<span class="hs-badge hs-reserve">Läsning och reserv</span>`}
     <span class="note">${esc(live)} · ${esc(bits)}</span>${ftwHtml}</span></label>`;
 }
+// #1013: elområdet är inte valt ännu. Förslaget visas med källa och bekräftas under Elpris, sparas aldrig tyst.
+function priceAreaSuggestionHtml(s) {
+  if (!s || !s.area) return "";
+  const why = [s.kind === "price_entity" ? "Enligt prissensorn i Home Assistant." : "Enligt hemmets position i Home Assistant.",
+    s.near_border ? "Hemmet ligger nära en gräns mellan elområden, så kolla elnätsfakturan." : "",
+    "Bekräfta under Elpris och avgifter."].filter(Boolean).map(t => I18N.tr(t)).join(" ");
+  return `<div class="hs-warn"><b>${esc(I18N.tr("Elområde, förslag"))}: <span data-noi18n>${esc(s.area)}</span></b>
+    <div class="note">${esc(why)}</div></div>`;
+}
 function renderHomeSearch(d) {
   const box = document.getElementById("homesearchresults");
   if (!box) return;
@@ -5423,6 +5432,7 @@ function renderHomeSearch(d) {
   box.innerHTML = `
     ${d.demo ? `<div class="note"><b>Demohus.</b> Exempeldata, inget i ditt riktiga hus rörs.</div>` : ""}
     ${knownText ? `<div class="note">Det här vet vi redan från Home Assistant, så guiden frågar det inte: <b>${esc(knownText)}</b></div>` : ""}
+    ${priceAreaSuggestionHtml(known.price_area_suggestion)}
     ${sourceRows ? `<div class="hs-sources">${sourceRows}</div>` : ""}
     ${d.docker_bridge ? `<div class="hs-warn"><b>${esc(d.docker_bridge.why)}</b><div class="note">${esc(d.docker_bridge.action)}</div></div>` : ""}
     ${pre}
@@ -5696,7 +5706,7 @@ function guidePlaceCard(d) {
     body = `<div class="guide-known">
       ${place ? `<div class="guide-known-place" data-noi18n>${esc(place)}</div>` : ""}
       <div class="note"><span>Koordinater från Home Assistant</span>: <span data-noi18n>${esc(known.latitude)}, ${esc(known.longitude)}</span></div>
-      ${known.price_area ? `<div class="note"><span>Elområde</span>: <span data-noi18n>${esc(known.price_area)}</span>${known.country ? ` · <span data-noi18n>${esc(known.country)}</span>` : ""}</div>` : ""}
+      ${known.price_area ? `<div class="note"><span>Elområde</span>: <span data-noi18n>${esc(known.price_area)}</span>${known.country ? ` · <span data-noi18n>${esc(known.country)}</span>` : ""}</div>` : priceAreaSuggestionHtml(known.price_area_suggestion)}
       <div class="note" style="margin-top:6px"><span>Det här vet vi redan från Home Assistant, så guiden frågar det inte. Stämmer orten inte rättar du hemzonen i Home Assistant och skannar igen.</span></div>
     </div>`;
   } else {
