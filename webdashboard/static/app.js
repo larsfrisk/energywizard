@@ -3954,6 +3954,21 @@ function carSocSelect(c, i, cls) {
 }
 function say(text) { return window.I18N ? I18N.tr(text) : text; }
 
+// #1025: "vi har sett att laddboxen laddar på L2 (1 fas) - stämmer det?" ur huvudmätarens fasströmmar.
+async function learnedPhasesNote() {
+  let d;
+  try { d = await api("api/house-config/charger-phases-learned"); } catch (e) { return; }
+  const panel = document.getElementById("configuredCars");
+  if (!panel || !d || !(d.learned || []).length) return;
+  const box = document.createElement("div");
+  box.className = "note";
+  box.style.marginBottom = "8px";
+  box.innerHTML = d.learned.map((r) => `${esc(I18N.tr("Uppmätt ur elmätaren"))}: ${esc(I18N.tr(r.source === "ev_carport_power_kw" ? "andra laddboxen" : "laddboxen"))} ` +
+    `${esc(I18N.tr("laddar på"))} <b data-noi18n>${esc(r.on.join(", "))}</b> (${r.phases === 1 ? esc(I18N.tr("1 fas")) : r.phases + " " + esc(I18N.tr("faser"))}, ~<span data-noi18n>${esc(r.power_kw)}</span> kW). ` +
+    `${esc(I18N.tr("Stämmer det inte med fasvalet nedan, ändra det."))}`).join("<br>");
+  panel.prepend(box);
+}
+
 async function mountConfiguredCars() {
   const panel = document.getElementById("configuredCars");
   if (!panel) return;
@@ -3984,6 +3999,7 @@ async function mountConfiguredCars() {
         <button type="button" class="icobtn" id="manual-car-add" style="margin-top:10px;font-weight:700">Lägg till bilen</button>
         <div class="note" id="manual-car-msg" style="margin-top:6px"></div>
       </div>` : "";
+    learnedPhasesNote();
     panel.innerHTML = (cars.length ? cars.map((car, i) => {
       const options = Array.isArray(car.soc_options) ? car.soc_options : [];
       const picker = car.manual

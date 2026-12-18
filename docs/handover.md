@@ -4,8 +4,9 @@ Läs den här filen först om du tar över. Repot är **publikt**: privata uppgi
 (serveradresser, SSH, IP utanför hemmanätet, andra användares namn, tokens)
 skrivs aldrig här. De finns i Emils privata handover och i projektets minne.
 
-> **Stopp:** issues-arbetet stoppades på Emils order 2026-12-18 15:24.
-> Starta **ingen** issues-loop utan ny order från Emil.
+> Issues-arbetet stoppades 15:24 och startades igen på Emils order 15:34
+> ("lös alla issues i en lämplig prioordning, 1 och en, merga själv").
+> Stoppar han igen: starta ingen ny loop utan ny order.
 
 ## Arbetssätt
 - Verifiera live före varje påstående – mergat/deployat ändras ofta.
@@ -55,9 +56,24 @@ Deploy av dessa på Emils NUC och hos Anton är **inte verifierad**.
 
 #1059 (maxbredd husbild) stängd utan merge, ersatt av #1063/#1066/#1068.
 
-## Öppet just nu
-- PR #1071 (#1013): elområdet föreslås ur HA:s prissensor eller hemmets
-  position i stället för tyst SE3, bekräftas under Elpris. Byggd före stoppet.
+## Issues-omgång 2026-12-18 kväll (Emil: "lös alla issues ... 1 och en och merga sj")
+Prioordning: fel → plug and play → drivrutiner → designval (beslutskort) → sådant som kräver Emil/andra.
+- Stängda som redan fixade (#990/#999/#1009/#1011): #971, #978, #119, #983, #981, #980, #1010, #984.
+- #629: PR #1073 skickar inte värden HA ändå avvisar (number utanför min/max, okänt
+  select-alternativ; climate rörs inte). Öppet tills telemetriloggen lästs – nyckel och
+  värden `energywizzard.profitalgos.com` måste läggas i molnmiljön (Emil, ej gjort än).
+- #1013 stängd: #1061, #1070, #1071 (elområde, ingen tyst SE3), #1074 (Docker hittar HA).
+- #1012 stängd: #1075 Husdata sparas med ett tryck, aldrig över annan pumpdrivrutin.
+- #1014 stängd: #1076 "Prova mot gårdagen" i guidens mätarsteg.
+- #1016 stängd: #1077 förkontroll token/klocka/version + djup-länkar + compose.
+- #1021 öppen: #1083 följer namnbyten via HA:s entitetsregister (alias, notis).
+  Kvar: IP via MAC, token-kort i UI, export/import.
+- #1018 öppen: 24 profiler finns; anonym delning väntar på #986.
+- #1022 öppen: PR #1084 (mergad) märker standardvärden som uppskattning. Kvar:
+  nätbolag, avtalsimport, OCR.
+- #1025 öppen: laddfasen mäts ur huvudmätarens fasströmmar och visas som förslag i
+  bilkortet (`smartbox/phase_learn.py`). Kvar: kapacitet ur laddsessioner, tider ur
+  kalender, värmetröghet, typskylt-foto.
 
 ## Halvt – påstå aldrig mer än detta
 - #1046–#1050: ingen ny drivrutin är hårdvaruverifierad; all ny styrning är

@@ -4575,5 +4575,12 @@
   "elområde": "cenová oblast",
   "avgifter vid köp": "poplatky při nákupu",
   "moms": "DPH",
-  "Kontrollera mot elräkningen och tryck Spara, så räknas besparingen på dina riktiga avgifter.": "Zkontrolujte podle vyúčtování elektřiny a stiskněte Uložit, aby se úspora počítala z vašich skutečných poplatků."
+  "Kontrollera mot elräkningen och tryck Spara, så räknas besparingen på dina riktiga avgifter.": "Zkontrolujte podle vyúčtování elektřiny a stiskněte Uložit, aby se úspora počítala z vašich skutečných poplatků.",
+  "Uppmätt ur elmätaren": "Změřeno z elektroměru",
+  "andra laddboxen": "druhá nabíječka",
+  "laddboxen": "nabíječka",
+  "laddar på": "nabíjí na",
+  "1 fas": "1 fáze",
+  "faser": "fáze",
+  "Stämmer det inte med fasvalet nedan, ändra det.": "Pokud to neodpovídá volbě fází níže, změňte ji."
 }
