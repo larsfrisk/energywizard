@@ -208,10 +208,10 @@ def test_house_config_file_is_the_mounted_text(wd, tmp_path, monkeypatch):
 
 
 def test_source_instructions_distinguish_the_engine_file():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "docs" / "installation-och-utveckling.md").read_text(encoding="utf-8")
     assert "docker compose --profile webdashboard up -d --build" in readme
     assert "Ladda ner filen motorn läser" in readme
-    english = (ROOT / "README.en.md").read_text(encoding="utf-8")
+    english = (ROOT / "docs" / "en" / "installation-and-development.md").read_text(encoding="utf-8")
     assert "up -d --build" in english
     app = (ROOT / "webdashboard" / "static" / "app.js").read_text(encoding="utf-8")
     assert "Skapa house_config.yaml från de här valen" in app
