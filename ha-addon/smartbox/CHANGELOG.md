@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.338 (2026-12-18)
+- Ett värde som Home Assistant ändå skulle avvisa (number utanför entitetens min/max, ett select-alternativ som inte finns) skickas inte längre (#629). Det loggas som ⚠️ med skälet och syns som avvisat kommando i systemtestet. Värdet klampas aldrig, och climate (t.ex. spabadet) rörs inte av spärren.
+
 ## 1.2.337 (2026-12-18)
 - Elområdet gissas inte längre tyst till SE3 när ingen valt det (#1013). Installationsguiden och Sök i mitt hem visar ett förslag med källa: HA:s prissensor (Nord Pool-området) eller hemmets position i Home Assistant, med varning nära en gräns. Steget Elpris räknas inte som klart förrän området är bekräftat.
 
