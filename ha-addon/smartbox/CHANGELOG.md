@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.332 (2026-12-18)
+- **Husbild E/F på dator, G på mobil.** Översiktens husbild har två nya val på dator: E Energibalans (bandens bredd är effekten, in och ut lika stora) och F Hus med raka ledningar (allt via elcentralen, oanvända ledningar borta). På mobil visas i stället G In och ut, en stapellista utan sidscroll. Valet sparas per användare som förut.
+
 ## 1.2.331 (2026-12-18)
 - **Larm när bil, laddbox, solceller eller elmätare tappar kontakten.** Förut larmade bara innegivarna, spabadet och värmepumpen; en Tesla var borta ur Home Assistant i 82 timmar utan att någon fick veta det. Nu kommer en notis när enheten varit tyst längre än en gräns (elmätare 30 min, laddbox 2 h, bil 6 h, solceller ett dygn) och en när den svarar igen.
 - **Bilens klimatschema hoppas inte längre över när positionen är okänd.** Okänd position räknas som hemma, som i appens uppföljning; förut blev bilen "999 km bort" och värmen startade inte.

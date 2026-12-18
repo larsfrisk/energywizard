@@ -1,0 +1,1 @@
+- **Säkringskortet föreslår en undre gräns ur din egen mätare (#1013).** Står huvudsäkringen kvar på standardvärdet visar verifieringen den högsta uppmätta fasströmmen de senaste 30 dygnen och den minsta vanliga säkring som klarar den, så du vet vad du letar efter på mätarskåpet. Inget väljs åt dig.
