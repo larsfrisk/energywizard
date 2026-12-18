@@ -1,0 +1,1 @@
+- **Publika sajten ombyggd.** Plug and play (Sök i mitt hem, autodetect, verifiering och skuggrapport) lyfts högt upp, en tabell visar vad grunden respektive premium innehåller, och stödlistan är komplett med ärlig märkning av overifierad hårdvara — på svenska och engelska.

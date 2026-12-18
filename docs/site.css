@@ -45,7 +45,7 @@ body.site a:focus-visible, body.site summary:focus-visible { outline:2px solid v
 .meta2 { margin-top:22px; color:var(--mut); font-size:14px; }
 .hero-pic { display:flex; justify-content:center; align-items:flex-end; align-self:end; padding-bottom:0; }
 .phone { margin:0; background:var(--panel); border:1px solid var(--line); border-radius:36px; padding:8px; position:relative; width:min(170px,13vw); flex:none; }
-.phone img { width:100%; height:auto; aspect-ratio:780/1688; object-fit:cover; object-position:top; border-radius:29px; display:block; background:var(--soft); }
+.phone img { width:100%; height:auto; aspect-ratio:860/1864; object-fit:cover; object-position:top; border-radius:29px; display:block; background:var(--soft); }
 .hero-pic .front { z-index:3; width:min(220px,17vw); margin-bottom:-40px; }
 .hero-pic .back { opacity:.92; margin-bottom:-90px; }
 .hero-pic .back.l { transform:rotate(-6deg); margin-right:-26px; }
@@ -171,3 +171,18 @@ body.site .grid.cols-2 { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   body.site .beta { padding:24px; }
 }
 @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+
+/* Premium: grunden vs premium, tabell som aldrig scrollar i sidled */
+.premium-table-wrap { padding:8px 22px; margin-top:26px; overflow-x:auto; }
+.premium-table { width:100%; border-collapse:collapse; font-size:15px; }
+.premium-table th, .premium-table td { text-align:left; padding:12px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+.premium-table thead th { font-size:17px; color:var(--acc2); }
+.premium-table thead th small { font-size:12.5px; font-weight:600; color:var(--mut); }
+.premium-table tbody th { font-weight:600; color:var(--txt); }
+.premium-table td { color:var(--txt2); white-space:nowrap; }
+.premium-table tbody tr:last-child th, .premium-table tbody tr:last-child td { border-bottom:0; }
+@media (max-width:640px) {
+  .premium-table { font-size:13.5px; }
+  .premium-table th, .premium-table td { padding:10px 6px; }
+  .premium-table td { white-space:normal; }
+}

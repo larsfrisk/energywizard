@@ -1,0 +1,77 @@
+"""Publika sajten ombyggd 2026-12-18 (#958-uppföljning).
+
+Vaktar att plug-and-play (Sök i mitt hem/autodetect), premiumtabellen
+(grunden vs premium, aldrig stympad grund) och den kompletta, ärligt
+märkta stödlistan finns på både svenska och engelska sidan, och att
+overifierad hårdvara aldrig påstås vara verifierad.
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs"
+
+
+def _read(name):
+    return (DOCS / name).read_text(encoding="utf-8")
+
+
+def test_plug_and_play_hogt_upp_bada_sprak():
+    sv, en = _read("index.html"), _read("en/index.html")
+    for text, needle in ((sv, "Sök i mitt hem"), (en, "Search my home")):
+        assert 'id="plugandplay"' in text
+        assert needle in text
+        # plug-and-play före funktionsraderna och utrustningslistan
+        assert text.index('id="plugandplay"') < text.index('id="funktioner"')
+        assert text.index('id="plugandplay"') < text.index('id="utrustning"')
+    for needle in ("98 drivrutiner provas läsande", "Verifiering före skarp styrning",
+                   "Skuggrapport efter 14 dagar", "Aldrig dubbel styrning"):
+        assert needle in sv, needle
+    for needle in ("98 drivers probed read-only", "Verification before sharp control",
+                   "Shadow report after 14 days", "Never double control"):
+        assert needle in en, needle
+
+
+def test_premiumtabell_grunden_aldrig_stympad():
+    sv, en = _read("index.html"), _read("en/index.html")
+    assert 'id="premium"' in sv and 'id="premium"' in en
+    assert "Grunden räcker för att styra. Premium planerar smartare." in sv
+    assert "The base is enough to control. Premium plans smarter." in en
+    assert "Gratis för alltid (AGPL)" in sv
+    assert "Free forever (AGPL)" in en
+    assert "gratis i beta" in sv.lower() and "free in beta" in en.lower()
+    # Grid Rewards: lämnas ifred utan premium, opt-in med premium
+    assert "Lämnas ifred, utom säkringsskydd" in sv
+    assert "Left alone, except fuse protection" in en
+    assert "opt-in" in sv and "opt-in" in en
+    # säkerhetsspärrar alltid lokala
+    assert "Säkerhetsspärrarna är alltid lokala" in sv
+    assert "Safety guards are always local" in en
+    # tabell-CSS finns och mobilen scrollar inte i sidled
+    assert ".premium-table" in _read("site.css")
+
+
+def test_stodlista_komplett_och_arligt_markt():
+    sv, en = _read("index.html"), _read("en/index.html")
+    for brand in ("Zaptec", "Polestar", "Zeekr", "Qvantum", "Sigrin", "F370",
+                  "Homey", "Broadlink", "Grid Rewards"):
+        assert brand in sv, brand
+        assert brand in en, brand
+    # overifierat sägs rakt ut, skuggläge först
+    assert sv.count("overifierad") >= 6
+    assert en.count("unverified") >= 6
+    assert "skuggläge först" in sv and "shadow" in en.lower()
+    # lampor finns men påstås aldrig prisstyrda
+    assert "ej prisstyrda" in sv and "not price-controlled" in en
+    # Ferroamp får inte stå som ren läsning längre, men heller inte verifierad
+    assert "Ferroamp <small>kan styra, overifierad" in sv
+    assert "Ferroamp <small>can control, unverified" in en
+
+
+def test_klarsprak_inte_mpc_forst():
+    sv, en = _read("index.html"), _read("en/index.html")
+    # hero leder med klarspråk, inte MPC
+    hero_sv = sv[sv.index('class="lead"'):sv.index('class="ctas"')]
+    hero_en = en[en.index('class="lead"'):en.index('class="ctas"')]
+    assert "MPC" not in hero_sv and "MPC" not in hero_en
+    assert "hittar själv din utrustning" in hero_sv
+    assert "finds your equipment itself" in hero_en

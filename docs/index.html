@@ -5,31 +5,46 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#F4F7FA">
 <title>EnergyWizard</title>
-<meta name="description" content="Smart styrning av värmepump, elbilsladdning, husbatteri, spabad och solel efter elpris – med riktiga siffror från verklig drift.">
+<meta name="description" content="EnergyWizard hittar själv din utrustning och styr värmepump, elbilsladdning, husbatteri, spabad och solel efter elpris – öppen lokal grund, premium molnplanering gratis i beta, riktiga siffror från verklig drift.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="site.css">
 </head>
 <body class="site">
-<header class="top2"><div class="top-in"><a class="brand2" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1D6FB8"/><path d="M18.5 5 9 18h6l-1.5 9L23 14h-6z" fill="#FFFFFF"/></svg> EnergyWizard</a><nav class="links"><a href="#funktioner">Funktioner</a><a href="#besparing">Siffror</a><a href="#utrustning">Utrustning</a><a href="#android">App</a><a href="nyheter.html">Changelog</a><a href="kunskapsbank/">Kunskapsbank</a><a href="#om">Om</a></nav><a class="lang" href="en/">English</a><a class="btn2 small" href="#beta">Bli betatestare</a></div></header>
+<header class="top2"><div class="top-in"><a class="brand2" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1D6FB8"/><path d="M18.5 5 9 18h6l-1.5 9L23 14h-6z" fill="#FFFFFF"/></svg> EnergyWizard</a><nav class="links"><a href="#plugandplay">Plug and play</a><a href="#funktioner">Funktioner</a><a href="#besparing">Siffror</a><a href="#utrustning">Utrustning</a><a href="#premium">Premium</a><a href="#android">App</a><a href="nyheter.html">Changelog</a><a href="kunskapsbank/">Kunskapsbank</a></nav><a class="lang" href="en/">English</a><a class="btn2 small" href="#beta">Bli betatestare</a></div></header>
 <section class="hero2" id="top">
   <div class="hero-in">
     <div class="hero-copy">
-      <p class="notad pill">Öppen lokal klient + Molnoptimerare (Gratis öppen beta) · Ingen reklam</p>
+      <p class="notad pill">Öppen lokal grund + premium molnplanering (gratis i beta) · Ingen reklam · Ingen dataförsäljning</p>
       <h1>Styr värmepump, elbil och solel efter elpriset</h1>
-      <p class="lead">EnergyWizard optimerar värmepump, varmvatten, elbilsladdning, husbatteri och spabad minut för minut efter elpriset. Drivrutiner och säkerhetsspärrar körs lokalt hos dig med Home Assistant — medan vår avancerade optimeringsmotor (MPC &amp; ML) planerar dygnet åt dig, validerad mot månader av verklig drift.</p>
+      <p class="lead">EnergyWizard hittar själv din utrustning i Home Assistant och på nätverket — du godkänner med ett tryck. Sedan styr den värmepump, varmvatten, elbilsladdning, husbatteri och spabad efter elpriset. Grunden (drivrutiner, dashboard, app, historik och säkerhetsspärrar) är öppen och körs lokalt hos dig. Premium planerar hela dygnet smartare i molnet och är gratis under betan.</p>
       <div class="ctas"><a class="btn2" href="#besparing">Se riktiga siffror</a><a class="btn2 ghost" href="#android">📱 Android-app (APK)</a></div>
       <div class="ctas-sub"><a href="nyheter.html">📋 Changelog &amp; nyheter →</a><a href="https://github.com/murre87/energywizard">Lokal klient på GitHub →</a></div>
-      <p class="meta2">Öppen lokal klient &amp; säkerhetsspärrar · Gratis öppen beta · Kräver Home Assistant</p>
+      <p class="meta2">Systemet söker själv upp utrustningen · Skuggläge först, verifiering före skarp styrning · Kräver Home Assistant</p>
     </div>
     <div class="hero-pic">
-      <figure class="phone back l"><img src="skarmdumpar/app-hus.png" width="780" height="1688" alt="EnergyWizard mobilapp - Huset: värme, varmvatten och spabad"></figure>
-      <figure class="phone front"><img src="skarmdumpar/app-just-nu.png" width="780" height="1688" alt="Appens framsida: Just nu med sol, nät, huset och det som drar el"></figure>
-      <figure class="phone back r"><img src="skarmdumpar/planklocka.png" width="780" height="1688" alt="Planklockan: de kommande 24 timmarna med elpriset per kvart och planen"></figure>
+      <figure class="phone back l"><img src="skarmdumpar/ekonomi-mobil.png" width="860" height="1864" alt="Ekonomi i mobilen: månadskostnad och kostnad per dag (exempelhus)"></figure>
+      <figure class="phone front"><img src="skarmdumpar/oversikt-mobil.png" width="860" height="1864" alt="Översikt i mobilen: dyr el nu, snittpris, komfort och sparat (exempelhus)"></figure>
+      <figure class="phone back r"><img src="skarmdumpar/planklocka-ny.png" width="860" height="1830" alt="Planklockan: de kommande 24 timmarna med elpriset per kvart och planen (exempelhus)"></figure>
     </div>
   </div>
 </section>
-<div class="works"><div class="works-in"><b>Fungerar med</b><a class="p" href="#utrustning" data-q="Thermia">Thermia</a><a class="p" href="#utrustning" data-q="NIBE">NIBE</a><a class="p" href="#utrustning" data-q="Panasonic">Panasonic Aquarea</a><a class="p" href="#utrustning" data-q="Tesla">Tesla</a><a class="p" href="#utrustning" data-q="Nissan">Nissan</a><a class="p" href="#utrustning" data-q="Easee">Easee</a><a class="p" href="#utrustning" data-q="Solax">Solax</a><a class="p" href="#utrustning" data-q="Solis">Solis</a><a class="p" href="#utrustning" data-q="SolarEdge">SolarEdge</a><a class="p" href="#utrustning" data-q="">Alla märken →</a></div></div>
+<div class="works"><div class="works-in"><b>Fungerar med</b><a class="p" href="#utrustning" data-q="Thermia">Thermia</a><a class="p" href="#utrustning" data-q="NIBE">NIBE</a><a class="p" href="#utrustning" data-q="Panasonic">Panasonic Aquarea</a><a class="p" href="#utrustning" data-q="Tesla">Tesla</a><a class="p" href="#utrustning" data-q="Nissan">Nissan</a><a class="p" href="#utrustning" data-q="Easee">Easee</a><a class="p" href="#utrustning" data-q="Zaptec">Zaptec</a><a class="p" href="#utrustning" data-q="Huawei">Huawei</a><a class="p" href="#utrustning" data-q="Solax">Solax</a><a class="p" href="#utrustning" data-q="Solis">Solis</a><a class="p" href="#utrustning" data-q="SolarEdge">SolarEdge</a><a class="p" href="#utrustning" data-q="">Alla märken →</a></div></div>
 <main class="wrap2">
-<section id="funktioner" style="padding:0"><div class="row2"><div class="row-txt"><div class="kicker">Just nu</div><h2>Se vart elen tar vägen.</h2><p>Appens framsida och webbens översikt visar samma flöde: sol, nät och batteri in, huset i mitten och det som drar el ut, med en siffra och ett statusord per del och prickar åt det håll elen går.</p></div><div class="row-pic"><figure class="phone "><img src="skarmdumpar/app-just-nu.png" width="780" height="1688" alt="Appens framsida: Just nu med sol, nät, huset och det som drar el" loading="lazy"></figure></div></div><div class="row2 rev"><div class="row-txt"><div class="kicker">Planen</div><h2>De kommande 24 timmarna, kvart för kvart.</h2><p>De kommande 24 timmarna som en urtavla: ett streck per kvart i elprisets färg, visaren på nu och ringar för när värmepumpen laddar huset, elbilen laddar och batteriet laddar eller laddar ur. Under: hela planen som staplar att dra i, och när bilarna ska vara klara. Växla mellan spotpris och totalpris.</p></div><div class="row-pic"><figure class="phone "><img src="skarmdumpar/planklocka.png" width="780" height="1688" alt="Planklockan: de kommande 24 timmarna med elpriset per kvart och planen" loading="lazy"></figure></div></div><div class="row2"><div class="row-txt"><div class="kicker">Huset</div><h2>Värme, varmvatten och spabad i fickan.</h2><p>Just nu, planen, huset, bilarna och manuell överstyrning i fickan. Får plats utan att scrolla, även med stor text.</p></div><div class="row-pic"><figure class="phone "><img src="skarmdumpar/app-hus.png" width="780" height="1688" alt="EnergyWizard mobilapp - Huset: värme, varmvatten och spabad" loading="lazy"></figure></div></div><div class="row2 wide" style="border-bottom:0"><div class="row-txt"><div class="kicker">Dator och surfplatta</div><h2>Samma styrning på en större skärm.</h2><p>Samma styrning som appen - elbil, värmepump, solceller, spabad, effektvakt - fast på en större skärm.</p></div><div class="pair"><div class="browser"><img src="skarmdumpar/webdashboard-oversikt.png" width="2732" height="1800" alt="EnergyWizard webdashboard - Översikt" loading="lazy"></div><div class="browser"><img src="skarmdumpar/webdashboard-elbil.png" width="2732" height="1800" alt="EnergyWizard webdashboard - Elbil" loading="lazy"></div></div></div></section>
+<section id="plugandplay">
+    <div class="kicker">Plug and play</div>
+    <h2>Systemet hittar själv din utrustning — du godkänner med ett tryck.</h2>
+    <p class="note">Du ska inte behöva veta vilka entiteter som är rätt. EnergyWizard söker, föreslår och förklarar varför — och säger rakt ut när något är overifierat.</p>
+    <div class="grid cols-2">
+      <div class="card"><h3>🔎 Sök i mitt hem</h3><div class="note">En knapp söker i Home Assistant, MQTT, Modbus och på det lokala nätverket. Samma enhet som hittas på flera vägar blir <b>ett kort</b> med en rekommendation och en mening om varför just den vägen väljs. Aldrig dubbel styrning: en väg styr, övriga läser eller ligger i reserv. Vill du välja givare själv gör du det <b>i samma kort</b> — det finns ingen separat, gömd väg.</div></div>
+      <div class="card"><h3>🧪 98 drivrutiner provas läsande</h3><div class="note">De inbyggda drivrutinerna provas mot enheterna på ditt nätverk <b>utan att skriva något</b>. Träffen visar uppmätta värden, så du ser att det är rätt enhet innan du godkänner. Overifierad drivrutin märks som overifierad och börjar alltid i skuggläge.</div></div>
+      <div class="card"><h3>✅ Verifiering före skarp styrning</h3><div class="note">Innan systemet får styra skarpt går du igenom en checklista med de faktiska värdena: mäter, styr, skydd och avtal. Saknas en lastmätare stoppas skarp styrning; saknas en innegivare varnas det men du kan godkänna. Knappen för skarp styrning sitter alltid uppe till höger, även i skuggläge.</div></div>
+      <div class="card"><h3>🌗 Skuggrapport efter 14 dagar</h3><div class="note">Börja i skuggläge: systemet planerar men rör ingenting. Efter 14 dagar får du beslutet först — vad styrningen hade sparat, märkt som simulering med osäkerhetsintervall, styrning och solel var för sig. Sedan väljer du: gå skarpt eller stanna 14 dagar till.</div></div>
+      <div class="card"><h3>🩹 Systemet lagar sig självt</h3><div class="note">Byter en entitet namn följer systemet med. Svarar en enhet igen rensas varningen av sig själv — du ska inte behöva verifiera om något som redan är fixat. Efter en uppdatering söker systemet själv igen och frågar: ”Zaptec och Huawei kan nu styras, godkänn?”</div></div>
+      <div class="card"><h3>📩 Skicka loggen vid fel</h3><div class="note">Där ett fel visas finns en knapp för att skicka en sanerad logg (inga lösenord eller tokens), så felet kan hittas utan att du behöver gräva själv. Installationsguiden är en checklista med en fråga per skärm, och valet prövas mot de senaste 24 timmarna innan du sparar.</div></div>
+    </div>
+    <div style="margin-top:18px"><div class="browser"><img src="skarmdumpar/sok-i-mitt-hem.png" width="2880" height="1900" alt="Sök i mitt hem: ett kort per enhet med rekommendation och ägare (demohus, exempeldata)" loading="lazy"></div></div>
+    <p class="note">Bilderna visar ett exempelhus med exempeldata — dina siffror kommer från ditt eget hus.</p>
+  </section>
+<section id="funktioner" style="padding:0"><div class="row2"><div class="row-txt"><div class="kicker">Översikt</div><h2>Beslutet först, siffrorna under.</h2><p>Överst står vad systemet gör nu och varför — till exempel att elen är dyr och huset använder lagrad värme. Under: ditt snittpris mot marknaden, komfort inne, effekt nu och hur mycket styrningen sparat, med styrning och solel var för sig. Huset visas animerat med sol, nät, pump, bil och spabad samtidigt.</p></div><div class="row-pic"><figure class="phone "><img src="skarmdumpar/oversikt-mobil.png" width="860" height="1864" alt="Översikt i mobilen: beslut, snittpris, komfort och sparat (exempelhus)" loading="lazy"></figure></div></div><div class="row2 rev"><div class="row-txt"><div class="kicker">Planen</div><h2>De kommande 24 timmarna, kvart för kvart.</h2><p>De kommande 24 timmarna som en urtavla: ett streck per kvart i elprisets färg, visaren på nu och ringar för när värmepumpen laddar huset, elbilen laddar och batteriet laddar eller laddar ur. Under: hela planen som staplar att dra i, och när bilarna ska vara klara. Växla mellan spotpris och totalpris.</p></div><div class="row-pic"><figure class="phone "><img src="skarmdumpar/planklocka-ny.png" width="860" height="1830" alt="Planklockan: de kommande 24 timmarna med elpriset per kvart och planen (exempelhus)" loading="lazy"></figure></div></div><div class="row2"><div class="row-txt"><div class="kicker">Månadsrapport</div><h2>Kvittot för månaden, utan gissningar.</h2><p>Varje månad får du ett kvitto: vad elen kostade, ditt snittpris, vad styrningen sparade och vad solelen gav — var för sig, aldrig ihopblandat. Jämförelsen mot att inte styra alls är märkt som simulering. Rapporten går att läsa i efterhand, spara som PDF och få på mejl.</p></div><div class="row-pic"><figure class="phone "><img src="skarmdumpar/manadsrapport.png" width="860" height="1864" alt="Månadsrapport: kostnad, snittpris och styrningens besparing var för sig (exempelhus)" loading="lazy"></figure></div></div><div class="row2 wide" style="border-bottom:0"><div class="row-txt"><div class="kicker">Dator och surfplatta</div><h2>Samma styrning på en större skärm.</h2><p>Samma styrning som appen - elbil, värmepump, solceller, spabad, effektvakt - fast på en större skärm.</p></div><div class="pair"><div class="browser"><img src="skarmdumpar/oversikt-desktop.png" width="2880" height="1800" alt="Översikt på dator (exempelhus)" loading="lazy"></div><div class="browser"><img src="skarmdumpar/elbil-desktop.png" width="2880" height="1800" alt="Elbil på dator: bilar och laddschema (exempelhus)" loading="lazy"></div></div></div></section>
 <section id="besparing">
     <h2>Riktiga siffror från mitt eget hus</h2>
     <p class="note">Ingen generisk kalkylator - här är styrningens egen besparing (tajmning och spabad) separat från
@@ -45,9 +60,9 @@
     <h2>Nytt i december 2026</h2>
     <div class="grid cols-2">
       <div class="card">
-        <h3>🧠 MPC-styrning av värmen – live och bevisad</h3>
+        <h3>🧠 Värmen planeras innan kylan kommer – live och bevisad</h3>
         <div class="note">Modellbaserad prediktiv kontroll (MPC) planerar värmen framåt i stället för att reagera i efterhand: en modell av hur huset tar upp och släpper värme, väderprognos och elpriser timme för timme ger ett värmeschema som förvärmer på billiga timmar inför kylan och håller igen när solen ändå ska värma. MPC kör live i mitt eget hus sedan december 2026 – med <b>noll timmar tillsatsvärme trots många minusgrader</b>.</div>
-        <img src="mpc-energywizard.webp" alt="EnergyWizard MPC: huset planerar värmen efter temperatur, elpris och väderprognos" style="max-width:100%; border-radius:8px; margin-top:12px;" loading="lazy">
+        <img src="planering-dygnet-sv.svg" alt="Dygnsplanering: temperatur, elpris och väderprognos ger en plan för värme, varmvatten, bil, batteri och spa" style="max-width:100%; border-radius:8px; margin-top:12px;" loading="lazy">
       </div>
       <div class="card">
         <h3>📐 Smartare dygnsplanering</h3>
@@ -82,7 +97,7 @@
   </section>
 <section id="utrustning">
     <h2>Stöds min utrustning?</h2>
-    <p class="note">All styrning sker via enhetens egen Home Assistant-integration, lokalt API eller öppna Modbus-drivrutiner — aldrig gissade register.</p>
+    <p class="note">All styrning sker via enhetens egen Home Assistant-integration, lokalt API eller öppna Modbus-drivrutiner — aldrig gissade register. <b>Sök i mitt hem</b> hittar utrustningen åt dig; listan nedan är vad som finns bakom förslaget. Märkningen är ärlig: overifierad betyder byggd mot källkod men ännu inte bevisad på riktig hårdvara, och då är det skuggläge först som gäller.</p>
     <div class="eq-toolbar">
       <input class="eq-search" id="eqsearch" type="search" placeholder="Sök märke eller typ (t.ex. Solis, NIBE, Easee…)" aria-label="Sök märke eller utrustning">
       <div class="eq-tabs" role="tablist" aria-label="Filtrera kategori">
@@ -94,11 +109,13 @@
         <button class="eq-tab" type="button" data-cat="car">🚗 Elbil</button>
         <button class="eq-tab" type="button" data-cat="charger">🔌 Laddbox</button>
         <button class="eq-tab" type="button" data-cat="spa">🛁 Spabad</button>
+        <button class="eq-tab" type="button" data-cat="other">💡 Övrigt</button>
       </div>
     </div>
     <div class="eq-legend">
       <span class="eq-legend-item"><i class="eq-dot live"></i> <b>I skarp drift</b> — verifierad hos användare</span>
       <span class="eq-legend-item"><i class="eq-dot ctrl"></i> <b>Styr</b> — byggd mot källkod, redo för testare</span>
+      <span class="eq-legend-item"><i class="eq-dot read"></i> <b>Overifierad</b> — skuggläge först tills den bevisats på hårdvara</span>
       <span class="eq-legend-item"><i class="eq-dot read"></i> <b>Läser</b> — visar &amp; planerar (styr ej)</span>
     </div>
     <div class="eq-grid" id="eqgrid">
@@ -114,10 +131,10 @@
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>HomeWizard <small>Plug-In Battery</small></span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>GoodWe</span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>SolarEdge</span>
-          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Huawei Luna</span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Huawei Luna <small>egen drivrutin med håll, overifierad</small></span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Sonnen</span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Victron ESS</span>
-          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Sungrow SH</span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Sungrow SH <small>även dubbla växelriktare, overifierad</small></span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Sigenergy</span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Solinteg</span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Emaldo</span>
@@ -126,7 +143,7 @@
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Enphase IQ <small>laddar fullt</small></span>
           <span class="eq-chip read"><i class="eq-dot read"></i>Felicity</span>
           <span class="eq-chip read"><i class="eq-dot read"></i>GivEnergy</span>
-          <span class="eq-chip read"><i class="eq-dot read"></i>Ferroamp</span>
+          <span class="eq-chip read"><i class="eq-dot read"></i>Ferroamp <small>kan styra, overifierad — skuggläge först, opt-in</small></span>
           <span class="eq-chip read"><i class="eq-dot read"></i>Pixii</span>
           <span class="eq-chip read"><i class="eq-dot read"></i>Deye / Sunsynk <small>Modbus/FTW</small></span>
           <span class="eq-chip read"><i class="eq-dot read"></i>Atmoce · Sofar · KSTAR · VARTA · AlphaESS <small>Modbus/FTW</small></span>
@@ -148,6 +165,10 @@
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>IVT / Bosch Rego 6xx <small>Husdata</small></span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Panasonic Aquarea <small>HeishaMon</small></span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Thermia <small>ThermIQ</small></span>
+          <span class="eq-chip read"><i class="eq-dot read"></i>Thermia Sigrin / Calibra / Atlas <small>overifierad — skuggläge först</small></span>
+          <span class="eq-chip read"><i class="eq-dot read"></i>Qvantum QE-6 <small>overifierad — skuggläge först</small></span>
+          <span class="eq-chip read"><i class="eq-dot read"></i>NIBE F370 / F730 <small>preset, overifierad — skuggläge först</small></span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Direktel / luft-luft <small>via HA, komfortband</small></span>
         </div>
       </div>
 
@@ -172,6 +193,8 @@
         <div class="eq-chips">
           <span class="eq-chip live"><i class="eq-dot live"></i>Tesla</span>
           <span class="eq-chip live"><i class="eq-dot live"></i>Nissan</span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Polestar <small>läser via HA, overifierad</small></span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Zeekr 7X <small>via HA, overifierad</small></span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Alla bilar i HA <small>Volvo, VW, Škoda, Kia …</small></span>
         </div>
       </div>
@@ -183,7 +206,10 @@
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>OCPP <small>Charge Amps, cFos, FoxESS …</small></span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Sungrow <small>ha-modbus-manager</small></span>
           <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Generisk <small>switch / number</small></span>
-          <span class="eq-chip read"><i class="eq-dot read"></i>Alfen · Zaptec · KEBA · Mennekes · go-e · Zappi <small>FTW</small></span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Zaptec <small>max laddström + laddeffekt, overifierad</small></span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Fox ESS A-serien <small>OCPP 1.6J eller Modbus, overifierad</small></span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>go-e <small>via HA</small></span>
+          <span class="eq-chip read"><i class="eq-dot read"></i>Alfen · KEBA · Mennekes · Zappi <small>FTW-drivrutin, läser</small></span>
         </div>
       </div>
 
@@ -205,22 +231,59 @@
         </div>
       </div>
 
+      <div class="card eq-card" data-cat="other">
+        <div class="eq-card-head"><h3>💡 Lampor &amp; smarta uttag</h3><span class="eq-count">Styr</span></div>
+        <div class="eq-chips">
+          <span class="eq-chip live"><i class="eq-dot live"></i>Lampor i HA <small>egen flik + appknappar, ej prisstyrda</small></span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Smarta uttag <small>opt-in-grupper, kritiska laster undantas</small></span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Broadlink RM4 Mini <small>via SmartIR, läge antas</small></span>
+        </div>
+      </div>
+
+      <div class="card eq-card" data-cat="other">
+        <div class="eq-card-head"><h3>🏠 Homey &amp; samordning</h3><span class="eq-count">Beta</span></div>
+        <div class="eq-chips">
+          <span class="eq-chip read"><i class="eq-dot read"></i>Homey <small>beta, overifierad, skuggläge först — aldrig lås/larm</small></span>
+          <span class="eq-chip ctrl"><i class="eq-dot ctrl"></i>Tibber Grid Rewards <small>samordning med premium + opt-in, se Premium</small></span>
+          <span class="eq-chip live"><i class="eq-dot live"></i>Månadsrapport <small>kvitto per månad, PDF och mejl</small></span>
+        </div>
+      </div>
+
       <div class="card eq-empty" id="eqempty" hidden>Inga märken matchade din sökning.</div>
     </div>
     <h3 style="margin-top:28px" id="fabrikat">Alla fabrikat</h3>
     <p class="note">Bara tillverkarna, utan modellnamn. Vad som styrs och vad som bara läses står i korten ovan.</p>
-    <div class="card"><div class="tier"><b>🌡️ Värmepump</b><span>Atlantic · Bosch · Daikin · IVT · NIBE · Panasonic · Thermia · alla med en klimatentitet i Home Assistant</span><b>🔋 Husbatteri</b><span>AlphaESS · Deye · Emaldo · Enphase · Ferroamp · Fox ESS · Fronius · GivEnergy · GoodWe · Growatt · HomeWizard · Huawei · Kostal · KSTAR · Pixii · SAJ · Sigenergy · SMA · Sofar · SolarEdge · Solax · Solinteg · Solis · Sonnen · Sungrow · Sunsynk · Tesla · Varta · Victron</span><b>☀️ Solceller</b><span>AlphaESS · APsystems · Deye · Enphase · Ferroamp · Fox ESS · Fronius · GoodWe · Growatt · Hoymiles · Huawei · Kostal · KSTAR · Pixii · SAJ · Sigenergy · SMA · Sofar · SolarEdge · Solax · Solinteg · Solis · Solplanet · Sungrow · Victron</span><b>⚡ Elmätare</b><span>HomeWizard · Tibber · alla P1/HAN-mätare som finns i Home Assistant</span><b>🚗 Elbil</b><span>Nissan · Tesla · alla bilar som finns i Home Assistant (t.ex. Kia, Škoda, Volkswagen, Volvo)</span><b>🔌 Laddbox</b><span>Charge Amps · cFos · Easee · Fox ESS · Sungrow · alla OCPP-laddboxar</span><b>🛁 Spabad</b><span>Balboa · Gecko · Shelly (relä)</span></div></div>
+    <div class="card"><div class="tier"><b>🌡️ Värmepump</b><span>Atlantic · Bosch · Daikin · IVT · NIBE (även F370/F730) · Panasonic · Qvantum · Thermia (även Sigrin) · direktel/luft-luft · alla med en klimatentitet i Home Assistant</span><b>🔋 Husbatteri</b><span>AlphaESS · Deye · Emaldo · Enphase · Ferroamp · Fox ESS · Fronius · GivEnergy · GoodWe · Growatt · HomeWizard · Huawei · Kostal · KSTAR · Pixii · SAJ · Sigenergy · SMA · Sofar · SolarEdge · Solax · Solinteg · Solis · Sonnen · Sungrow · Sunsynk · Tesla · Varta · Victron</span><b>☀️ Solceller</b><span>AlphaESS · APsystems · Deye · Enphase · Ferroamp · Fox ESS · Fronius · GoodWe · Growatt · Hoymiles · Huawei · Kostal · KSTAR · Pixii · SAJ · Sigenergy · SMA · Sofar · SolarEdge · Solax · Solinteg · Solis · Solplanet · Sungrow · Victron</span><b>⚡ Elmätare</b><span>HomeWizard · Tibber · alla P1/HAN-mätare som finns i Home Assistant</span><b>🚗 Elbil</b><span>Nissan · Polestar · Tesla · Zeekr · alla bilar som finns i Home Assistant (t.ex. Kia, Škoda, Volkswagen, Volvo)</span><b>🔌 Laddbox</b><span>Charge Amps · cFos · Easee · Fox ESS · go-e · Sungrow · Zaptec · alla OCPP-laddboxar</span><b>💡 Övrigt</b><span>lampor och smarta uttag i Home Assistant · Broadlink (SmartIR) · Homey (beta)</span><b>🛁 Spabad</b><span>Balboa · Gecko · Shelly (relä)</span></div></div>
     <h3 style="margin-top:28px">Vad som faktiskt körs</h3>
     <p class="note" id="equipnote">Märken hos installationerna, ur den anonyma telemetrin (bara tillverkare och antal, aldrig modell eller vem).
       Märket kommer från Home Assistants enhetsregister: det visar vad som finns i husen, inte att allt styrs.</p>
     <div id="equip"></div>
   </section>
+<section id="premium">
+    <div class="kicker">Premium</div>
+    <h2>Grunden räcker för att styra. Premium planerar smartare.</h2>
+    <p class="note">Ingen stympad grund: allt som behövs för att styra huset är öppet, lokalt och gratis för alltid. Premium är den avancerade dygnsplaneringen i molnet — gratis under betan, på sikt en låg månadsavgift som alltid är en liten del av besparingen. Säkerhetsspärrarna är alltid lokala, även med premium. Ingen reklam, ingen dataförsäljning.</p>
+    <div class="card premium-table-wrap"><table class="premium-table">
+      <thead><tr><th scope="col"></th><th scope="col">Grunden<br><small>alltid öppen, lokal, gratis</small></th><th scope="col">Premium<br><small>molnplanering, gratis i beta</small></th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Drivrutiner, Home Assistant-koppling, Sök i mitt hem</th><td>Ja</td><td>Ja</td></tr>
+        <tr><th scope="row">Dashboard, app, historik, säkerhetsspärrar</th><td>Ja, 100 % lokalt</td><td>Ja</td></tr>
+        <tr><th scope="row">Styrning efter elpris med lokala regler</th><td>Ja</td><td>Ja</td></tr>
+        <tr><th scope="row">Verifiering före skarp styrning, skuggrapport, månadsrapport att läsa och spara som PDF</th><td>Ja</td><td>Ja</td></tr>
+        <tr><th scope="row">Avancerad dygnsplanering som lär sig huset — värme, varmvatten, bil, batteri och spa samplanerat mot pris, väder och effekttariff</th><td>—</td><td>Ja</td></tr>
+        <tr><th scope="row">Samordning med Tibber Grid Rewards (bil/batteri som Tibber styr)</th><td>Lämnas ifred, utom säkringsskydd</td><td>Ja, med opt-in</td></tr>
+        <tr><th scope="row">Månadsrapporten automatiskt på mejl och som notis</th><td>Skicka manuellt</td><td>Automatiskt</td></tr>
+        <tr><th scope="row">Pris</th><td>Gratis för alltid (AGPL)</td><td>Gratis i beta, låg månadsavgift efteråt</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Utan premium lämnas en bil eller ett batteri som Tibber styr helt ifred, förutom att säkringsskyddet räknar med den uppmätta effekten. Med premium och ditt uttryckliga opt-in samordnas planeringen med Grid Rewards, avgångstiden garanteras ändå, och ersättningen räknas i total nytta — aldrig som styrningsbesparing.</p>
+  </section>
 <section>
     <h2>Hur det fungerar</h2>
     <div class="grid">
       <div class="card">
-        <h3>🧠 Optimeringsmotor (MPC &amp; ML)</h3>
-        <div class="note">Vår molnoptimerare (<code>energywizard-planner</code>) beräknar dygnsplanen med dynamisk programmering (MPC), väderprognos och lastprognos — för att tajma värme, varmvatten, elbil och batteri mot lägsta snittpris. Värmepumpens MPC-styrning kör live sedan december 2026 och har hållit tillsatsvärmen på noll timmar genom många minusgrader.</div>
+        <h3>🧠 Dygnsplanering som lär sig huset</h3>
+        <div class="note">Premium-planeringen räknar hela dygnet i förväg: hur huset tar upp och släpper värme, väderprognos, elpriser kvart för kvart och effekttariff — så värme, varmvatten, elbil, batteri och spa tajmas mot lägsta snittpris utan komforttapp. Den kör live sedan december 2026 och har hållit tillsatsvärmen på noll timmar genom många minusgrader. EnergyWizard styr allt själv; tillverkarnas egen AI är avstängd.</div>
       </div>
       <div class="card">
         <h3>🔋 Huset som värmebatteri</h3>
