@@ -3047,6 +3047,8 @@ async function mountPriceSettings() {
   moneySymbol = d.symbol;
   const field = (id, label, val, hint, mode = "decimal") => `<label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:0">
       <span class="note">${label}</span><input id="${id}" inputmode="${mode}" value="${esc(val ?? "")}" style="width:100%">${hint ? `<span class="note" style="font-size:.78rem">${hint}</span>` : ""}</label>`;
+  const ore = () => d.currency === "SEK";
+  const oreVal = (v) => v == null || v === "" ? "" : String(Math.round(Number(v) * 100000) / 1000).replace(".", ",");
   const draw = () => {
     const c = d.countries[d.country] || d.countries.SE, sym = d.symbol;
     body.innerHTML = `
@@ -3059,8 +3061,10 @@ async function mountPriceSettings() {
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         ${field("ptimezone", "Price timezone", d.timezone, "E.g. Australia/Sydney, Australia/Perth, Australia/Brisbane or Australia/Adelaide", "text")}
         ${field("pvat", "Moms (%)", d.vat_pct, `Standard för ${esc(c.name)}: ${String(c.vat_pct).replace(".", ",")} %`)}
-        ${field("pbuy", `<span>Avgifter vid köp</span> (${esc(sym)}/kWh, <span>inkl. moms</span>)`, d.buy_extra, "Nätöverföring + energiskatt + elhandlarens påslag")}
-        ${field("psell", `<span>Ersättning vid försäljning</span> (${esc(sym)}/kWh)`, d.sell_extra_base ?? d.sell_extra, "Utöver spotpriset, t.ex. nätnytta")}
+        ${ore() ? field("pbuy", `<span>Avgifter vid köp</span> (<span>öre/kWh</span>, <span>inkl. moms</span>)`, oreVal(d.buy_extra), "Nätöverföring + energiskatt + elhandlarens påslag. Står det 62,7 öre på fakturan skriver du 62,7 här.")
+          : field("pbuy", `<span>Avgifter vid köp</span> (${esc(sym)}/kWh, <span>inkl. moms</span>)`, d.buy_extra, "Nätöverföring + energiskatt + elhandlarens påslag")}
+        ${ore() ? field("psell", `<span>Ersättning vid försäljning</span> (<span>öre/kWh</span>)`, oreVal(d.sell_extra_base ?? d.sell_extra), "Utöver spotpriset, t.ex. nätnytta. 2,1 öre betyder 2,1 här, inte 0,021.")
+          : field("psell", `<span>Ersättning vid försäljning</span> (${esc(sym)}/kWh)`, d.sell_extra_base ?? d.sell_extra, "Utöver spotpriset, t.ex. nätnytta")}
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:0"><span class="note">Köpavtal</span><select id="pbuymode"><option value="spot"${!["fixed", "hdo"].includes(d.buy_mode) ? " selected" : ""}>Spotpris</option><option value="fixed"${d.buy_mode === "fixed" ? " selected" : ""}>Fast pris</option>${d.country === "CZ" ? `<option value="hdo"${d.buy_mode === "hdo" ? " selected" : ""}>NT/VT enligt HDO</option>` : ""}</select></label>
@@ -3107,10 +3111,10 @@ async function mountPriceSettings() {
       </details>
       <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="psellvat"${d.sell_vat ? " checked" : ""}> Moms på såld el (oftast nej för privatpersoner)</label>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
-        ${field("psellfactor", "Faktor vid positivt spotpris", d.sell_factor ?? 1, "")}
-        ${field("psellnegativefactor", "Faktor vid negativt spotpris", d.sell_negative_factor ?? 1, "")}
+        ${field("psellfactor", "Faktor vid positivt spotpris", d.sell_factor ?? 1, "1 = oförändrat. 0,9 = du får 90 % av spotpriset.")}
+        ${field("psellnegativefactor", "Faktor vid negativt spotpris", d.sell_negative_factor ?? 1, "1 = oförändrat, även när spotpriset är under noll.")}
       </div>
-      <div class="note">Faktorerna gäller spotdelen. Tillägget läggs på efteråt. Fast säljpris påverkas inte.</div>
+      <div class="note">Faktorn multiplicerar spotpriset när du säljer. De flesta ska ha 1. Tillägget ovan läggs på efteråt. Fast säljpris påverkas inte.</div>
       ${natnyttaScheduleHtml("psell", (d.sell_extra_base ?? d.sell_extra ?? 0) * 100, d.sell_extra_schedule)}
       <details id="ptoudetails" style="margin-top:12px"${d.tou_extra ? " open" : ""}><summary><b>Tidstariff</b> <span class="note">(dyrare nätavgift under höglasttid)</span></summary>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
@@ -3203,12 +3207,14 @@ async function mountPriceSettings() {
     document.getElementById("phchoice").onchange = (e) => { document.getElementById("phown").style.display = e.target.value === "egen" ? "block" : "none"; };
     document.getElementById("psave").onclick = async () => {
       const v = (id) => (document.getElementById(id) || {}).value;
+      const money = (id) => { const raw = String(v(id) ?? "").trim().replace(",", ".");
+        return ore() && raw !== "" && Number.isFinite(Number(raw)) ? String(Number(raw) / 100) : v(id); };
       try {
-        await postJSON("api/price-settings", { country: v("pcountry"), area: v("parea"), timezone: v("ptimezone"), vat_pct: v("pvat"), buy_extra: v("pbuy"),
+        await postJSON("api/price-settings", { country: v("pcountry"), area: v("parea"), timezone: v("ptimezone"), vat_pct: v("pvat"), buy_extra: money("pbuy"),
           buy_mode: v("pbuymode"), buy_fixed: v("pbuyfixed"), sell_mode: v("psellmode"), sell_fixed: v("psellfixed"),
           hdo_entity: v("phdo"), distribution_nt: v("pnt"), distribution_vt: v("pvt"),
           buy_nt: v("pbuynt"), buy_vt: v("pbuyvt"), hdo_price_source: v("phdopricesource"),
-          sell_extra: v("psell"), sell_extra_schedule: natnyttaScheduleCollect(body, "psell"),
+          sell_extra: money("psell"), sell_extra_schedule: natnyttaScheduleCollect(body, "psell"),
           sell_vat: document.getElementById("psellvat").checked,
           sell_factor: v("psellfactor"), sell_negative_factor: v("psellnegativefactor"),
           tou_extra: v("ptou"), tou_hours: v("ptouh"), tou_months: v("ptoum"), tou_weekdays: document.getElementById("ptouwd").checked,
@@ -4825,12 +4831,14 @@ function helpBtn(key) {
 function mountExplainBar() {
   let bar = document.getElementById("explainbar");
   const keys = [...new Set([...document.querySelectorAll("[data-help-key]")].map((e) => e.dataset.helpKey))];
-  if (!keys.length) { if (bar) bar.remove(); return; }
+  if (!keys.length) { if (bar) bar.remove(); document.body.style.paddingBottom = ""; return; }
   if (!bar) { bar = document.createElement("div"); bar.id = "explainbar"; document.body.appendChild(bar); }
   const open = bar.dataset.open === "1";
   bar.innerHTML = `<button type="button" id="explainbartoggle" aria-expanded="${open}" style="width:100%;background:#1D6FB8;color:#fff;border:0;padding:12px 16px;font-weight:700;font-size:1rem;text-align:left;cursor:pointer">💡 ${window.I18N ? I18N.tr("Förklaring") : "Förklaring"} ${open ? "▾" : "▴"}</button>
     ${open ? `<div style="background:#123a5c;color:#eaf4ff;max-height:55vh;overflow:auto;padding:12px 16px">${keys.map((k) => { const h = EW_HELP[k]; return h ? `<div style="margin-bottom:14px"><b>${esc(h.title)}</b><div><b>Vad ska väljas:</b> ${esc(h.what)}</div><div><b>Exempel:</b> ${esc(h.example)}</div><div><b>Fel val:</b> ${esc(h.wrong)}</div><div><b>Om du lämnar tomt:</b> ${esc(h.empty)}</div></div>` : ""; }).join("")}</div>` : ""}`;
   bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:900;box-shadow:0 -2px 12px rgba(0,0,0,.25)";
+  // Balken får aldrig skymma innehåll eller bottenmenyn: reservera plats.
+  requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + 8) + "px"; });
   document.getElementById("explainbartoggle").onclick = () => { bar.dataset.open = open ? "" : "1"; mountExplainBar(); };
 }
 if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
@@ -4880,15 +4888,17 @@ function meterReason(entity) {
   const e = (_meter.entities || []).find(x => x.entity === entity);
   return e ? (e.reason || "") : "";
 }
-function meterOptions(selected) {
+function meterOptions(selected, blocked) {
   const sel = new Set(selected || []);
   const known = new Set((_meter.entities || []).map(e => e.entity));
   const extra = [...sel].filter(e => !known.has(e)).map(e => ({ entity: e, name: e, state: null, unit: null }));
+  const block = blocked || {};
   return [...(_meter.entities || []), ...extra].map(e => {
-    const mark = e.verdict === "recommended" ? "★ Rekommenderad · "
+    const why = block[e.entity] || "";
+    const mark = why ? "⛔ " : e.verdict === "recommended" ? "★ Rekommenderad · "
       : e.verdict === "warn" ? "⚠ Varning som huvudmätare · "
       : e.verdict === "wrong" ? "⚠ Fel val som huvudmätare · " : "";
-    return `<option value="${esc(e.entity)}"${sel.has(e.entity) ? " selected" : ""}>${mark}${esc(e.name)} · ${esc(e.entity)}${e.state != null ? " · " + esc(e.state) + (e.unit ? " " + esc(e.unit) : "") : ""}</option>`;
+    return `<option value="${esc(e.entity)}"${sel.has(e.entity) && !why ? " selected" : ""}${why ? " disabled" : ""}>${mark}${esc(e.name)} · ${esc(e.entity)}${e.state != null ? " · " + esc(e.state) + (e.unit ? " " + esc(e.unit) : "") : ""}${why ? " · " + esc(why) : ""}</option>`;
   }).join("");
 }
 async function mountMeterEditor() {
@@ -4941,7 +4951,17 @@ function renderMeterEditor() {
   const cfg = _meter.config;
   const rec = (_meter.entities || []).find(e => e.entity === _meter.recommended);
   const mainChosen = (cfg.main.entities || [])[0] || "";
-  const proposal = rec && mainChosen !== rec.entity ? `
+  const pumpChosen = (cfg.pump.entities || []).filter(e => e !== mainChosen && e !== _meter.recommended);
+  const pumpOwn = pumpChosen.length ? cfg.pump.mode : "no";
+  const blockedPump = {};
+  if (mainChosen) blockedPump[mainChosen] = "husets huvudmätare – kan inte väljas här";
+  if (_meter.recommended) blockedPump[_meter.recommended] = "husets huvudmätare – kan inte väljas här";
+  (_meter.entities || []).forEach(e => { if (e.verdict === "wrong" && !blockedPump[e.entity]) blockedPump[e.entity] = "fel sorts givare för pumpen"; });
+  const proposal = rec && mainChosen === rec.entity ? `
+    <div class="meterproposal" id="meterproposal">
+      <span class="tag">Förslag</span> <b>${esc(rec.name)}</b> · ${esc(rec.entity)}${rec.state != null ? " · " + esc(rec.state) + (rec.unit ? " " + esc(rec.unit) : "") : ""}
+      <div class="note" style="margin-top:4px"><span>Systemet föreslår den här som husets huvudmätare, och den är redan vald. Stämmer det behöver du inte göra något.</span></div>
+    </div>` : rec && mainChosen !== rec.entity ? `
     <div class="meterproposal" id="meterproposal">
       <span class="tag">Förslag</span> <b>${esc(rec.name)}</b> · ${esc(rec.entity)}${rec.state != null ? " · " + esc(rec.state) + (rec.unit ? " " + esc(rec.unit) : "") : ""}
       <div class="note" style="margin-top:4px"><span>${esc(_meter.recommendedReason || rec.reason || "")}</span>
@@ -4961,13 +4981,18 @@ function renderMeterEditor() {
     <div style="margin-top:12px;font-weight:700"><span>Husets huvudmätare</span>${helpBtn("main_meter")}</div>
     <div class="note"><span>Mätaren på inkommande el till hela huset, effekten just nu. Förslaget är märkt Rekommenderad.</span></div>
     <select id="metermain" class="meterpick" style="margin-top:8px"><option value="">– som i konfigfilen –</option>${meterOptions(cfg.main.entities)}</select>
-    <div style="margin-top:12px;font-weight:700"><span>Värmepumpens elmätare</span>${helpBtn("pump_meter")}</div>
-    <div class="note"><span>Bara om pumpen har en egen elmätare. Saknas den, till exempel om Husdata inte är installerad än: lämna tomt, då märks pumpens effekt som uppskattad.</span></div>
+    <div style="margin-top:12px;font-weight:700"><span>Har värmepumpen en egen elmätare?</span>${helpBtn("pump_meter")}</div>
+    <div class="note"><span>Systemet föreslår <b>Nej</b> om du är osäker. Då märks pumpens effekt som uppskattad. Husets huvudmätare kan aldrig väljas här – den mäter hela huset, inte bara pumpen.</span></div>
+    ${(cfg.pump.entities || []).some(e => blockedPump[e]) ? `<div class="note" style="margin-top:6px"><span>Just nu är husets huvudmätare vald även för pumpen. Det är fel. Bekräfta förslaget Nej och tryck Spara mätare, så rättas det.</span></div>` : ""}
     <label style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px">
-      <span><input type="radio" name="metermode" value="total"${cfg.pump.mode !== "phases" ? " checked" : ""}> <span>En totalmätare</span></span>
-      <span><input type="radio" name="metermode" value="phases"${cfg.pump.mode === "phases" ? " checked" : ""}> <span>Per fas (summeras bara komplett)</span></span>
+      <span><input type="radio" name="metermode" value="no"${pumpOwn === "no" ? " checked" : ""}> <span>Nej / vet inte</span></span>
+      <span><input type="radio" name="metermode" value="total"${pumpOwn === "total" ? " checked" : ""}> <span>Ja, en totalmätare</span></span>
+      <span><input type="radio" name="metermode" value="phases"${pumpOwn === "phases" ? " checked" : ""}> <span>Ja, per fas (summeras bara komplett)</span></span>
     </label>
-    <select id="meterpump" class="meterpick" multiple size="5" style="margin-top:8px">${meterOptions(cfg.pump.entities)}</select>
+    <div id="meterpumprow"${pumpOwn === "no" ? " hidden" : ""}>
+      <div class="note" style="margin-top:6px"><span>Välj bara mätaren som sitter på pumpens egen matning. Spärrade rader går inte att välja.</span></div>
+      <select id="meterpump" class="meterpick" multiple size="5" style="margin-top:8px">${meterOptions(pumpChosen, blockedPump)}</select>
+    </div>
     <div style="margin-top:12px;font-weight:700"><span>Övriga förbrukare</span>${helpBtn("other_meter")}</div>
     <div id="meterothers">${others}</div>
     <button type="button" class="icobtn" id="meteraddother" style="margin-top:8px">Lägg till förbrukare</button>
@@ -4991,6 +5016,15 @@ function renderMeterEditor() {
   };
   ["metermain", "meterpump"].forEach(id => {
     document.getElementById(id).addEventListener("change", paintMeterWarning);
+  });
+  document.getElementById("metermain").addEventListener("change", () => {
+    _meter.config = collectMeter(); renderMeterEditor();
+  });
+  body.querySelectorAll("input[name=metermode]").forEach(r => {
+    r.addEventListener("change", () => {
+      document.getElementById("meterpumprow").hidden = r.value === "no";
+      paintMeterWarning();
+    });
   });
   body.querySelectorAll(".mo-del").forEach(btn => {
     btn.onclick = () => { _meter.config = collectMeter(); _meter.config.others.splice([...body.querySelectorAll(".meterother")].indexOf(btn.closest(".meterother")), 1); renderMeterEditor(); };
@@ -5016,10 +5050,11 @@ function renderMeterEditor() {
   paintMeterWarning();
 }
 function collectMeter() {
-  const mode = (document.querySelector("input[name=metermode]:checked") || {}).value || "total";
+  const own = (document.querySelector("input[name=metermode]:checked") || {}).value || "no";
   const main = document.getElementById("metermain").value;
   return {
-    pump: { mode, entities: [...document.getElementById("meterpump").selectedOptions].map(o => o.value) },
+    pump: { mode: own === "phases" ? "phases" : "total",
+            entities: own === "no" ? [] : [...document.getElementById("meterpump").selectedOptions].map(o => o.value).filter(e => e !== main) },
     main: { entities: main ? [main] : [] },
     others: [...document.querySelectorAll(".meterother")].map(el => ({
       name: el.querySelector(".mo-name").value,
