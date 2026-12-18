@@ -4513,5 +4513,7 @@
   "Elområde, förslag": "Cenová oblast, návrh",
   "Hemmet ligger nära en gräns mellan elområden, så kolla elnätsfakturan.": "Domov leží blízko hranice cenových oblastí, zkontrolujte proto fakturu za distribuci.",
   "Enligt prissensorn i Home Assistant.": "Podle cenového senzoru v Home Assistantu.",
-  "Enligt hemmets position i Home Assistant.": "Podle polohy domova v Home Assistantu."
+  "Enligt hemmets position i Home Assistant.": "Podle polohy domova v Home Assistantu.",
+  "Hittade Home Assistant i nätet": "Home Assistant nalezen v síti",
+  "Öppna tokensidan i Home Assistant": "Otevřít stránku tokenů v Home Assistantu"
 }

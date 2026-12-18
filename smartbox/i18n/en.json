@@ -4513,5 +4513,7 @@
   "Elområde, förslag": "Price area, suggestion",
   "Hemmet ligger nära en gräns mellan elområden, så kolla elnätsfakturan.": "The home is close to a border between price areas, so check your grid bill.",
   "Enligt prissensorn i Home Assistant.": "According to the price sensor in Home Assistant.",
-  "Enligt hemmets position i Home Assistant.": "According to the home's location in Home Assistant."
+  "Enligt hemmets position i Home Assistant.": "According to the home's location in Home Assistant.",
+  "Hittade Home Assistant i nätet": "Found Home Assistant on the network",
+  "Öppna tokensidan i Home Assistant": "Open the token page in Home Assistant"
 }
