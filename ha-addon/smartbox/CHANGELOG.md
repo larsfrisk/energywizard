@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.343 (2026-12-18)
+- **Mobil toppbar A.** På telefon är toppbaren nu en kompakt rad: sidtiteln syns hel, Moln som pill, "Skarp på" och …-menyn sist. Hus-ID:t bor i …-menyn i stället för under titeln, den verkningslösa G-knappen under husbilden är borttagen och Pausa är en liten knapp i huskortets hörn.
+
 ## 1.2.342 (2026-12-18)
 - **Lägg till bil manuellt.** En bil som inte finns i Home Assistant (t.ex. Zeekr) kan nu läggas till under Inställningar → Dina bilar med namn, batteristorlek och manuell laddnivå, kopplad till en laddare i installationen. Laddningen styrs genom laddaren. En laddare som kryssas i skanningen utan bil sparas nu som laddare utan bil i stället för att tappas.
 

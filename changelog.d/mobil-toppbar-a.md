@@ -1,1 +1,0 @@
-- **Mobil toppbar A.** På telefon är toppbaren nu en kompakt rad: sidtiteln syns hel, Moln som pill, "Skarp på" och …-menyn sist. Hus-ID:t bor i …-menyn i stället för under titeln, den verkningslösa G-knappen under husbilden är borttagen och Pausa är en liten knapp i huskortets hörn.
