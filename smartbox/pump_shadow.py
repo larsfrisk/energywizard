@@ -20,7 +20,10 @@ import time
 import ew_settings
 
 KEY = "pump_control"
-PRESETS = ("nibe_f730", "nibe_f370")
+# #1047/#1048: Thermia Sigrin (Genesis-plattformen) och Qvantum QE6 via
+# HA-entiteter är overifierade på riktig hårdvara - samma skugggrind som
+# NIBE-preseten, även om unverified-flaggan skulle tappas i config.
+PRESETS = ("nibe_f730", "nibe_f370", "thermia_sigrin", "qvantum_qe6")
 
 
 def applies(heat_pump_cfg) -> bool:

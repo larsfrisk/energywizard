@@ -24,7 +24,22 @@ läser i stället de entiteter installationsguiden kopplat (heat_pump.entities i
                Normal-parets värden då inte är de som gäller. Läget byts aldrig av EnergyWizard.
                Periodisk temperaturhöjning (47046/47050/47051, legionella) rörs aldrig.
   compressor   (valfri, binary_sensor/sensor: på/av eller frekvens > 0 = går)
-  room_target  (valfri, number-entitet för rumsbörvärdet)
+  room_target  (valfri, number- eller climate-entitet för rumsbörvärdet; climate skrivs med
+               climate.set_temperature via värdens set_climate_temperature, aldrig number.set_value)
+  water_heater (valfri, #1047/#1048: water_heater-entitet för varmvattnet, t.ex. Thermia
+               Sigrin/Qvantum QE6 via HA). Bara STOPP/mål kan sättas på den
+               (water_heater.set_temperature); någon starttemperatur finns inte att skriva,
+               så set_water_start_temp svarar ärligt False när bara den är mappad - den
+               skrivs aldrig som om den vore startvärdet. Mappade water_start/water_stop-
+               number-entiteter går före. Samma skugggrind som övrig varmvattenstyrning.
+  water_comfort_mode kan också vara Thermias varmvattenläge Smart/Extra/Off (#1047):
+               läses bara och varnas för - EnergyWizard byter aldrig läge, och i Off
+               värms inget varmvatten oavsett start/stopp.
+  Kalibrering (#1047, Thermia komfortratt): ratten är inte rumstemperatur.
+               cfg target_offset_c: skriven ratt = planens mål + offset, tillbakaläsning
+               (read_room_target/room_temp_setpoint) = ratt - offset, så plan och logg
+               ser samma skala. cfg wheel_normal: rattens normalvärde; skrivningen kläms
+               till wheel_normal ±3 °C så prisstyrningen aldrig vrider ratten längre.
   power_w      (valfri, #404: en eller flera effektgivare för pumpens el, t.ex. värme och varmvatten var för sig - summeras;
                W eller kW enligt givarens enhet. Utan den uppskattas eleffekten ur framledningen.
                #644: en ensam givare, till exempel NIBE 22130 "momentan använd effekt", tillsammans med duty)
@@ -76,8 +91,27 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
         v = homeassistant._get_numeric_state(ent)
         return float(v) if isinstance(v, (int, float)) else None
 
+    def _cfg_num(self, *keys):
+        """Första giltiga talet bland cfg-nycklarna, annars None (aldrig gissat)."""
+        for k in keys:
+            v = self._cfg.get(k)
+            if isinstance(v, bool):
+                continue
+            try:
+                v = float(v)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(v):
+                return v
+        return None
+
+    def _target_offset(self):
+        return self._cfg_num("target_offset_c") or 0.0
+
     def read_room_target(self):
-        """Rumsbörvärdet: room_target som number-entitet (tillståndet) eller climate-entitet (attributet temperature)."""
+        """Rumsbörvärdet i planens skala: room_target som number-entitet (tillståndet) eller
+        climate-entitet (attributet temperature), minus kalibreringen target_offset_c
+        (#1047: komfortratten läses tillbaka kalibrerad, samma skala som skrivningen)."""
         ent = self._e.get("room_target")
         if not ent:
             return None
@@ -85,7 +119,9 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
             v = homeassistant._get_numeric_attribute(ent, "temperature")
         else:
             v = homeassistant._get_numeric_state(ent)
-        return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
+        if not (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)):
+            return None
+        return round(float(v) - self._target_offset(), 2)
 
     def _warn_once(self, key, msg):
         if key not in self._warned:
@@ -108,8 +144,26 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
         if out.get("water_temp") is None:
             out["water_temp"] = next((out.get(k) for k in ("water_temp_top", "water_temp_mid", "water_temp_start")
                                       if out.get(k) is not None), None)
+        # #1047/#1048: water_heater-entitetens egna attribut när separata givare saknas -
+        # current_temperature är vattnet, temperature är stopp/mål (aldrig start).
+        wh = self._e.get("water_heater")
+        if wh and wh.split(".", 1)[0] == "water_heater":
+            if out.get("water_temp") is None:
+                v = homeassistant._get_numeric_attribute(wh, "current_temperature")
+                out["water_temp"] = float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
         out["water_start_temp"] = self._num("water_start")     # loggens kolumner (#938)
         out["water_setpoint"] = self._num("water_stop")
+        if out["water_setpoint"] is None and wh and wh.split(".", 1)[0] == "water_heater":
+            v = homeassistant._get_numeric_attribute(wh, "temperature")
+            out["water_setpoint"] = float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+        # Rumsbörvärdet i planens skala (kalibrerat, #1047) - logg/plan ser samma värde
+        # som set_room_temp skrev, oavsett rattens egen skala.
+        out["room_temp_setpoint"] = self.read_room_target()
+        if out.get("indoor_temp") is None:
+            rt = self._e.get("room_target")
+            if rt and rt.split(".", 1)[0] == "climate":
+                v = homeassistant._get_numeric_attribute(rt, "current_temperature")
+                out["indoor_temp"] = float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
         out["water_comfort_mode"] = self._comfort_mode()
         from drivers.host import temperature
         obs_ent = next((self._e[k] for k in ("water_temp", "water_temp_top", "water_temp_mid", "water_temp_start") if self._e.get(k)), None)
@@ -138,6 +192,9 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
         return pump_duty.assign(pump_duty.classify(homeassistant._get_raw_state(self._e["duty"])), watts)
 
     def set_room_temp(self, target_c: float) -> bool:
+        if isinstance(target_c, bool) or not isinstance(target_c, (int, float)) \
+                or not math.isfinite(target_c):
+            return False
         ent = self._e.get("room_target")
         if not ent and self._e.get("curve_offset"):
             return self._set_offset_for(target_c)
@@ -145,11 +202,22 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
             self._warn_once("room", "ℹ️ Värmepumpen (Home Assistant-entiteter): inget rumsbörvärde valt "
                                     "(heat_pump.entities.room_target) - läser bara, styr inte.")
             return False
-        v = round(min(max(float(target_c), 5.0), 30.0), 1)
+        # #1047 kalibrering: skriven ratt/börvärde = planens mål + target_offset_c.
+        # Med wheel_normal satt kläms ratten till normalvärdet ±3 °C - längre vrider
+        # prisstyrningen aldrig, oavsett vad planen ber om.
+        v = min(max(float(target_c), 5.0), 30.0) + self._target_offset()
+        wheel_normal = self._cfg_num("wheel_normal", "wheel_normal_c")
+        if wheel_normal is not None:
+            v = min(max(v, wheel_normal - 3.0), wheel_normal + 3.0)
+        v = round(v, 1)
         from drivers.host import shadow
         if shadow.active() or not pump_shadow.allowed({**self._cfg, "enabled": True}):
             shadow.record("Värmepump (HA)", f"{ent}={v}")
             return True
+        if ent.split(".", 1)[0] == "climate":
+            # Climate-entitet skrivs med climate.set_temperature (värdens
+            # set_climate_temperature), aldrig number.set_value (#1047/#1048).
+            return homeassistant.set_climate_temperature(ent, v)
         return homeassistant.set_number(ent, v)
 
     def _set_offset_for(self, target_c: float) -> bool:
@@ -206,11 +274,23 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
 
     @property
     def WATER_STOP_RANGE(self):
-        return self._water_range("stop")
+        rng = self._water_range("stop")
+        if rng is not None:
+            return rng
+        ent = self._water_heater() if hasattr(self, "_e") else None
+        if ent:
+            attrs = ((homeassistant._states_cache.get(ent) or {}).get("attributes") or {})
+            lo, hi = attrs.get("min_temp"), attrs.get("max_temp")
+            if isinstance(lo, (int, float)) or isinstance(hi, (int, float)):
+                lo = max(5.0, float(lo)) if isinstance(lo, (int, float)) and not isinstance(lo, bool) else 5.0
+                hi = min(70.0, float(hi)) if isinstance(hi, (int, float)) and not isinstance(hi, bool) else 70.0
+                return (lo, hi) if lo <= hi else None
+        return None
 
     def _comfort_mode(self):
         """Komfortläget som 'economy'/'normal'/'luxury' ur select-entiteten (47041), annars None.
-        Både text (Economy/Normal/Luxury, Ekonomi/Lyx) och NIBE:s koder 0/1/2 läses."""
+        Både text (Economy/Normal/Luxury, Ekonomi/Lyx) och NIBE:s koder 0/1/2 läses.
+        #1047: Thermias varmvattenläge Smart/Extra/Off läses som 'smart'/'extra'/'off'."""
         ent = self._e.get("water_comfort_mode")
         if not ent:
             return None
@@ -221,10 +301,22 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
             return "normal"
         if raw in ("2", "luxury", "lyx"):
             return "luxury"
+        if raw in ("smart", "extra", "off", "av"):
+            return "off" if raw == "av" else raw
         return None
 
     def _warn_comfort_mismatch(self):
         mode = self._comfort_mode()
+        if mode in ("smart", "extra", "off"):
+            # #1047: läget byts ALDRIG av EnergyWizard - varna i stället för att
+            # tyst skriva start/stopp som läget kan upphäva (Off = ingen värme alls).
+            self._warn_once(f"comfort:{mode}",
+                            f"⚠️ Varmvatten (Home Assistant-entiteter): pumpen står i varmvattenläge "
+                            f"{mode.capitalize()}. EnergyWizard byter aldrig läge (Smart/Extra/Off rörs inte)"
+                            + (" - i Off värms inget varmvatten oavsett start/stopp, ställ pumpen i Smart eller Extra för styrning."
+                               if mode == "off" else
+                               " - start/stopp skrivs som vanligt, men läget kan styra när laddningen faktiskt körs."))
+            return
         if mode and mode != "normal" and not self._e.get(f"water_start_{mode}") \
                 and not self._e.get(f"water_stop_{mode}"):
             self._warn_once(f"comfort:{mode}",
@@ -268,11 +360,52 @@ class HaEntitiesHeatPumpDriver(HeatPumpDriver):
                 ok = False
         return ok
 
+    def _water_heater(self):
+        ent = self._e.get("water_heater")
+        return ent if ent and ent.split(".", 1)[0] == "water_heater" else None
+
+    def _write_water_heater_stop(self, target_c) -> bool:
+        """#1047/#1048: water_heater-entiteten tar bara ett mål (stopp) via
+        water_heater.set_temperature - samma skugggrind och ärliga gränser
+        (entitetens min_temp/max_temp inom 5-70 °C) som number-skrivningen."""
+        ent = self._water_heater()
+        if not ent:
+            return False
+        if isinstance(target_c, bool) or not isinstance(target_c, (int, float)) \
+                or not math.isfinite(target_c):
+            return False
+        self._warn_comfort_mismatch()
+        attrs = ((homeassistant._states_cache.get(ent) or {}).get("attributes") or {})
+        def num(k):
+            v = attrs.get(k)
+            return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+        lo = max(5.0, num("min_temp")) if num("min_temp") is not None else 5.0
+        hi = min(70.0, num("max_temp")) if num("max_temp") is not None else 70.0
+        v = round(min(max(float(target_c), lo), hi), 1)
+        from drivers.host import shadow
+        if shadow.active() or not pump_shadow.allowed({**self._cfg, "enabled": True}):
+            shadow.record("Värmepump (HA, varmvatten)", f"{ent}={v}")
+            return True
+        return bool(homeassistant.call_service(
+            "water_heater", "set_temperature", {"entity_id": ent, "temperature": v}))
+
     def set_water_stop_temp(self, target_c: float) -> bool:
-        return self._write_water("stop", target_c)
+        if self._water_entities("stop"):
+            return self._write_water("stop", target_c)
+        return self._write_water_heater_stop(target_c)
 
     def set_water_start_temp(self, target_c: float) -> bool:
-        return self._write_water("start", target_c)
+        if self._water_entities("start"):
+            return self._write_water("start", target_c)
+        if self._water_heater():
+            # Ärligt False: en water_heater har ingen starttemperatur att sätta.
+            # Målet skrivs aldrig som om det vore starten, och läget byts aldrig.
+            self._warn_comfort_mismatch()
+            self._warn_once("water_heater_start",
+                            "ℹ️ Varmvatten (Home Assistant-entiteter): bara en water_heater-entitet är mappad - "
+                            "den kan sätta stopp/mål men ingen starttemperatur, så starten styrs inte.")
+            return False
+        return False
 
     def read_water_setpoints(self):
         """[(stopp, start), ...] för varje komplett mappat par, för water_setpoints kontroll

@@ -47,9 +47,17 @@ from drivers.spa import NullSpaDriver, SpaDriver
 from drivers.spa_balboa import BalboaSpaDriver
 from drivers.spa_gecko import GeckoSpaDriver
 from drivers.spa_switch import SwitchSpaDriver
+# Homey (#1046): enheterna finns i Homey i stället för HA. Anslutningen kommer
+# BARA från miljön (HOMEY_URL/HOMEY_API_KEY), installationen anger device_id +
+# control_unverified per sektion. Fas 1: aldrig provad mot en riktig Homey,
+# skrivning blockerad utan control_unverified: true. Se drivers/homey.py.
+from drivers.homey import (HomeyBatteryDriver, HomeyCarDriver, HomeyChargerDriver,
+                           HomeyHeatPumpDriver, HomeySolarDriver, HomeySpaDriver)
 
-CAR_DRIVER_REGISTRY = {"generic_ev": GenericEvCarDriver, "nissan": NissanCarDriver, "tesla": TeslaCarDriver}
-CHARGER_DRIVER_REGISTRY = {"easee": EaseeChargerDriver, "generic": GenericChargerDriver}
+CAR_DRIVER_REGISTRY = {"generic_ev": GenericEvCarDriver, "nissan": NissanCarDriver, "tesla": TeslaCarDriver,
+                       "homey": HomeyCarDriver}
+CHARGER_DRIVER_REGISTRY = {"easee": EaseeChargerDriver, "generic": GenericChargerDriver,
+                           "homey": HomeyChargerDriver}
 HEAT_PUMP_DRIVER_REGISTRY = {
     "thermia_husdata": ThermiaHusdataHeatPumpDriver, "generic_climate": GenericClimateHeatPumpDriver,
     # Anslutning/autentisering (host/användare/lösenord/cert-pin) kommer från .env
@@ -73,13 +81,24 @@ HEAT_PUMP_DRIVER_REGISTRY = {
     # Värmepump som redan finns i HA via en integration (t.ex. NIBE via HA:s myUplink), läst via entiteterna (#158).
     "ha_entities": HaEntitiesHeatPumpDriver,
     "rego6xx": Rego6xxHeatPumpDriver,
+    "homey": HomeyHeatPumpDriver,
 }
 SOLAR_DRIVER_REGISTRY = {"solaredge": SolarEdgeSolarDriver, "generic_number": GenericNumberSolarDriver,
                          "huawei_solar": HuaweiSolarServiceDriver, "modbus_register": ModbusRegisterSolarDriver,
-                         "ferroamp_modbus": FerroampSolarDriver}
-SPA_DRIVER_REGISTRY = {"gecko": GeckoSpaDriver, "balboa": BalboaSpaDriver, "switch": SwitchSpaDriver, "shelly": SwitchSpaDriver}
+                         "ferroamp_modbus": FerroampSolarDriver, "homey": HomeySolarDriver}
+SPA_DRIVER_REGISTRY = {"gecko": GeckoSpaDriver, "balboa": BalboaSpaDriver, "switch": SwitchSpaDriver, "shelly": SwitchSpaDriver,
+                       "homey": HomeySpaDriver}
 BATTERY_DRIVER_REGISTRY = {"generic": GenericBatteryDriver, "ferroamp_modbus": FerroampBatteryDriver,
-                           "huawei": HuaweiBatteryDriver}
+                           "huawei": HuaweiBatteryDriver, "homey": HomeyBatteryDriver}
+
+
+def _homey_device_id(section: dict):
+    """Homeys enhets-id ur en configsektion: device_id, homey.device_id eller
+    entities.device_id (samma plats som Huawei-solens device_id)."""
+    section = section or {}
+    homey = section.get("homey") if isinstance(section.get("homey"), dict) else {}
+    entities = section.get("entities") if isinstance(section.get("entities"), dict) else {}
+    return section.get("device_id") or homey.get("device_id") or entities.get("device_id")
 
 # Easees två fysiska boxar har var sin läsfunktion i homeassistant.py (ingen generisk
 # "läs valfri Easee-box"-funktion finns) - charger-configen pekar ut vilken via
@@ -121,6 +140,30 @@ def merge_setup_config(existing: dict, generated: dict, *,
         for key in defaults:
             if key in old:
                 out[name][key] = deepcopy(old[key])
+    # #1049: en Ferroamp som redan står i filen (ferroamp_modbus, satt upp
+    # för hand i YAML) får aldrig ersättas av guidens generiska/avstängda
+    # generering när skanningen inte hittar den - det skulle tappa
+    # anslutning, transport och driftsättningsverifieringen. Samma princip
+    # som pumpen ovan: det guiden inte valt behålls. Gäller batteri OCH sol
+    # (samma EnergyHub). En generering som själv säger ferroamp_modbus får
+    # uppdatera övriga fält, men befintliga modbus/mqtt/transport/
+    # verified-värden vinner över genereringens tomma/standardvärden.
+    for name in ("battery", "solar"):
+        old, new = existing.get(name), generated.get(name)
+        if not isinstance(old, dict) or old.get("driver") != "ferroamp_modbus":
+            continue
+        if not isinstance(new, dict) \
+                or new.get("enabled") is False \
+                or new.get("driver") in (None, "", "generic", "generic_number"):
+            out[name] = deepcopy(old)
+            continue
+        if new.get("driver") == "ferroamp_modbus" and isinstance(out.get(name), dict):
+            for key, value in old.items():
+                if (key in ("modbus", "mqtt", "command_transport",
+                            "transport", "control_enabled")
+                        or key.endswith(("_verified", "_confirmed"))) \
+                        and value:
+                    out[name][key] = deepcopy(value)
     old_list = [car for car in existing.get("evs", []) if isinstance(car, dict)]
     gen_cars = [car for car in generated.get("evs", []) if isinstance(car, dict)]
     # #983: skanningen/Spara får aldrig skriva över en befintlig bilkonfig med
@@ -215,6 +258,11 @@ def build_car_drivers(cfg: dict) -> list:
     out = []
     for ev in cfg.get("evs", []):
         driver_cls = CAR_DRIVER_REGISTRY.get(ev.get("driver"), NullCarDriver)
+        if driver_cls is HomeyCarDriver:
+            out.append(HomeyCarDriver(id=ev.get("id", ""), battery_kwh=ev.get("battery_kwh", 0.0),
+                                      device_id=_homey_device_id(ev),
+                                      control_unverified=bool(ev.get("control_unverified"))))
+            continue
         out.append(driver_cls(id=ev.get("id", ""), battery_kwh=ev.get("battery_kwh", 0.0), entities=(ev.get("entities") or {})))
     return out
 
@@ -317,6 +365,11 @@ def _shadow_guard_charger(drv):
 
 def _build_charger_driver(charger_cfg: dict):
     driver_cls = CHARGER_DRIVER_REGISTRY.get(charger_cfg.get("driver"), NullChargerDriver)
+    if driver_cls is HomeyChargerDriver:
+        drv = HomeyChargerDriver(id=charger_cfg.get("id", ""), device_id=_homey_device_id(charger_cfg),
+                                 phases=charger_cfg.get("phases", 3),
+                                 control_unverified=bool(charger_cfg.get("control_unverified")))
+        return _shadow_guard_charger(drv)
     if driver_cls is EaseeChargerDriver:
         return _shadow_guard_charger(_easee_driver(charger_cfg))
     if driver_cls is GenericChargerDriver:
@@ -453,6 +506,9 @@ def build_heat_pump_driver(cfg: dict) -> HeatPumpDriver:
         return ThermIQHeatPumpDriver(prefix=hp.get("prefix"))
     if driver_cls is Rego6xxHeatPumpDriver:
         return Rego6xxHeatPumpDriver(entities=(hp.get("entities") or {}), cfg=hp)
+    if driver_cls is HomeyHeatPumpDriver:
+        return HomeyHeatPumpDriver(device_id=_homey_device_id(hp),
+                                   control_unverified=bool(hp.get("control_unverified")))
     if driver_cls is OhmigoHeatPumpDriver:
         return OhmigoHeatPumpDriver(
             entities=(hp.get("entities") or {}),
@@ -643,6 +699,12 @@ def solar_can_limit_export(cfg: dict) -> bool:
         ftw = sol.get("ftw") or {}
         nominal = ((ftw.get("config") or {}).get("nominal_w") or 0)
         return bool(nominal) and bool(sol.get("control_unverified"))
+    if driver == "homey":
+        # Som FTW: strypning kräver känd märkeffekt + uttrycklig overifierad
+        # styrning. Om target_power verkligen är skrivbar avgör drivrutinen
+        # mot enheten (supports_curtailment) - här speglas bara configen.
+        return bool(_homey_device_id(sol)) and bool(sol.get("control_unverified")) \
+            and bool(sol.get("max_export_w") or sol.get("nominal_w"))
     return False
 
 
@@ -690,6 +752,10 @@ def build_solar_driver(cfg: dict) -> SolarDriver:
     if driver_cls is FerroampSolarDriver:
         return FerroampSolarDriver(modbus=sol.get("modbus"), control_enabled=sol.get("control_enabled", False),
                                   max_export_w=sol.get("max_export_w"))
+    if driver_cls is HomeySolarDriver:
+        return HomeySolarDriver(device_id=_homey_device_id(sol),
+                                max_export_w=sol.get("max_export_w") or sol.get("nominal_w"),
+                                control_unverified=bool(sol.get("control_unverified")))
     return driver_cls()
 
 
@@ -701,6 +767,9 @@ def build_spa_driver(cfg: dict) -> SpaDriver:
     driver_cls = SPA_DRIVER_REGISTRY.get(spa.get("driver"), NullSpaDriver)
     if driver_cls in (BalboaSpaDriver, SwitchSpaDriver, GeckoSpaDriver):
         return driver_cls(entities=(spa.get("entities") or {}))
+    if driver_cls is HomeySpaDriver:
+        return HomeySpaDriver(device_id=_homey_device_id(spa),
+                              control_unverified=bool(spa.get("control_unverified")))
     return driver_cls()
 
 
@@ -722,6 +791,15 @@ def build_battery_driver(cfg: dict) -> BatteryDriver:
                    for v in (bat.get("modes") or {}).values())):
         bat = {**bat, "driver": "huawei"}
     driver_cls = BATTERY_DRIVER_REGISTRY.get(bat.get("driver"), NullBatteryDriver)
+    if driver_cls is HomeyBatteryDriver:
+        # Som FTW: styrning kräver control: styr OCH control_unverified: true;
+        # i samarbete läses batteriet bara, hur flaggan än står.
+        return HomeyBatteryDriver(device_id=_homey_device_id(bat), capacity_kwh=bat.get("capacity_kwh"),
+                                  max_power_w=bat.get("max_power_w", 5000),
+                                  power_invert=bool(bat.get("power_invert")),
+                                  auto_mode_value=bat.get("homey_auto_mode") or bat.get("auto_mode_value"),
+                                  control_unverified=bool(bat.get("control_unverified"))
+                                  and str(bat.get("control", "samarbete")).strip().lower() == "styr")
     if driver_cls in (GenericBatteryDriver, HuaweiBatteryDriver):
         return driver_cls(capacity_kwh=bat.get("capacity_kwh"), entities=(bat.get("entities") or {}),
                           modes=(bat.get("modes") or {}), power_invert=bat.get("power_invert"),

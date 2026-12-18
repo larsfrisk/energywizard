@@ -52,7 +52,7 @@ CAR_EVIDENCE = re.compile(r"range|räckvidd|odometer|mätarställning|plugged|pl
                           r"charge ?limit|charging ?(rate|power|current)|laddgräns|laddström|tire|däck|fuel|bränsle", re.I)
 SOLAR = re.compile(r"solar|solcell\w*|solpanel\w*|sol(el|ar)?\b|pv\b|photovolt|inverter|växelriktare|produktion|production|yield", re.I)
 INVERTER_MAKERS = re.compile(r"solaredge|huawei|fronius|sma\b|growatt|enphase|goodwe|solis|sungrow|deye|victron|ferroamp|solax|kostal|apsystems|fox ?ess", re.I)
-HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|ivt|ctc|bosch|daikin|mitsubishi|panasonic|vaillant|viessmann|heat ?pump|värmepump|bergvärme|luft.?vatten|ecoforest|qvantum|nordic", re.I)
+HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|sigrin|calibra|ivt|ctc|bosch|daikin|mitsubishi|panasonic|vaillant|viessmann|heat ?pump|värmepump|bergvärme|luft.?vatten|ecoforest|qvantum|nordic", re.I)
 SPA = re.compile(r"balboa|gecko|spa\b|spabad|jacuzzi|hot ?tub|bubbelpool|lay-?z|intex|softub|arctic spa|bwa", re.I)
 CFOS_POWERBRAIN = re.compile(r"c[ _-]?fos|power[ _-]?brain", re.I)
 CHARGER_MAKERS = re.compile(r"easee|zaptec|wallbox|charge ?amps|garo|ctek|go-?e|webasto|ensto|defa", re.I)
@@ -345,6 +345,123 @@ def _nibe_bt_entities(ents) -> dict:
                   and not re.search(r"kwh|energi|energy|ackum|total|produc", blob(x), re.I)), None)
     if power and "power_w" not in out:
         out["power_w"] = power
+    return out
+
+
+# #1047/#1048: Thermia Genesis-plattformen (Sigrin/Calibra/Atlas) och Qvantum QE6
+# via HA-entiteter. Enkel namnbaserad mappning (sv/en) - inga gissade register.
+# Genesis-modellerna får ALDRIG Husdatas registermapp (thermia_husdata), och
+# Qvantum får aldrig NIBE:s BT-mappning (BT2 är inne där, framledning på NIBE)
+# eller generic_climate. Båda preseten är overifierade: skuggläge först.
+_THERMIA_GENESIS = re.compile(r"sigrin|calibra|genesis|atlas", re.I)
+_QVANTUM = re.compile(r"qvantum", re.I)
+
+
+def _e_blob(x) -> str:
+    return f"{x.get('n') or ''} {x['e'].replace('_', ' ')}"
+
+
+def _pick_e(ents, domains, pattern, exclude=None):
+    rx = re.compile(pattern, re.I)
+    ex = re.compile(exclude, re.I) if exclude else None
+    return next((x["e"] for x in ents if x["e"].split(".", 1)[0] in domains
+                 and rx.search(_e_blob(x)) and not (ex and ex.search(_e_blob(x)))), None)
+
+
+def _named_sensors(ents, indoor_exclude=r"setpoint|börvärde|target|external|extern"):
+    """Gemensamma givare på namn (sv/en) för Sigrin/Qvantum. Bara sensor-entiteter."""
+    out = {}
+    picks = {
+        "outdoor_temp": (r"outdoor|utetemp|utomhus|outside|ute ?temp", r"setpoint|börvärde|target"),
+        "indoor_temp": (r"indoor|room ?temp|rumstemp|inne ?temp|room temperature", indoor_exclude),
+        "forward_temp": (r"supply|framledning|flow ?temp|heating flow", r"return|retur|setpoint|börvärde"),
+        "return_temp": (r"return|retur", r"setpoint|börvärde"),
+        "water_temp": (r"tap ?water|hot ?water|varmvatten|tappvarmvatten",
+                       r"start|stop|stopp|setpoint|börvärde|mode|läge|lage|periodic|legionella"),
+    }
+    for key, (pat, ex) in picks.items():
+        hit = _pick_e(ents, ("sensor",), pat, ex)
+        if hit:
+            out[key] = hit
+    comp = _pick_e(ents, ("sensor", "binary_sensor"),
+                   r"(compressor|kompressor).*(status|frequency|frekvens|running|drift|hz)",
+                   r"start|hours|timmar|count|antal")
+    if comp:
+        out["compressor"] = comp
+    return out
+
+
+def _tap_water_numbers(ents):
+    """Varmvattnets start/stopp som number-entiteter (sv/en), legionella aldrig."""
+    out = {}
+    hw = r"(tap ?water|hot ?water|varmvatten|tappvarmvatten)"
+    for key, kind in (("water_start", "start"), ("water_stop", r"stop|stopp")):
+        hit = _pick_e(ents, ("number",), rf"({hw}.{{0,24}}({kind})|({kind}).{{0,24}}{hw})",
+                      r"periodic|periodisk|legionella")
+        if hit:
+            out[key] = hit
+    return out
+
+
+def _tap_water_mode(ents):
+    """Varmvattenlägets select (Smart/Extra/Off) - läses bara, byts aldrig."""
+    hit = _pick_e(ents, ("select", "input_select"),
+                   r"(tap ?water|hot ?water|varmvatten).{0,16}(mode|läge|lage|setting)")
+    if hit:
+        return hit
+    return next((x["e"] for x in ents if x["e"].startswith(("select.", "input_select."))
+                 and len({str(o).strip().lower() for o in (x.get("options") or [])}
+                         & {"smart", "extra", "off"}) >= 2), None)
+
+
+def _sigrin_entities(ents) -> dict:
+    """#1047: Thermia Sigrin/Calibra/Atlas (Genesis) ur HA-entiteterna: komfortratt
+    (number) eller climate som rumsbörvärde, varmvattnets start/stopp, givare."""
+    out = _named_sensors(ents)
+    room = (_pick_e(ents, ("number",), r"comfort ?wheel|komfortratt|comfort.{0,12}wheel")
+            or _pick_e(ents, ("climate",), r"comfort|room|heating|värme|heat|rum")
+            or _pick_e(ents, ("climate",), r".")
+            or _pick_e(ents, ("number",),
+                       r"room.{0,16}(setpoint|target)|rum.{0,16}börvärde|börvärde.{0,16}rum|desired room",
+                       r"external|extern"))
+    if room:
+        out["room_target"] = room
+    out.update(_tap_water_numbers(ents))
+    wh = _pick_e(ents, ("water_heater",), r".")
+    if wh:
+        out["water_heater"] = wh
+    mode = _tap_water_mode(ents)
+    if mode:
+        out["water_comfort_mode"] = mode
+    return out
+
+
+def _qvantum_entities(ents) -> dict:
+    """#1048: Qvantum QE6 ur HA-entiteterna. BT2 är INNETEMPERATUR här (framledning
+    på NIBE - därför aldrig _nibe_bt_entities), och room_temp_external är en extern
+    givaringång som aldrig kopplas som börvärde (eller givare)."""
+    out = _named_sensors(ents)
+    if "indoor_temp" not in out:
+        bt2 = _pick_e(ents, ("sensor",), r"(?<![a-z0-9])bt ?2(?![0-9])", r"external|extern|setpoint|börvärde")
+        if bt2:
+            out["indoor_temp"] = bt2
+    _fwd = next((x for x in ents if x["e"] == out.get("forward_temp")), None)
+    if _fwd and re.search(r"(?<![a-z0-9])bt ?2(?![0-9])", _e_blob(_fwd), re.I):
+        del out["forward_temp"]           # BT2 är aldrig framledning på Qvantum
+    room = (_pick_e(ents, ("climate",), r"heating|room|värme|heat|comfort|rum", r"external|extern")
+            or _pick_e(ents, ("climate",), r".", r"external|extern")
+            or _pick_e(ents, ("number",),
+                       r"room.{0,16}(setpoint|target)|rum.{0,16}börvärde|börvärde.{0,16}rum|desired room",
+                       r"external|extern"))
+    if room and "external" not in room and "extern" not in room:
+        out["room_target"] = room
+    out.update(_tap_water_numbers(ents))
+    wh = _pick_e(ents, ("water_heater",), r".")
+    if wh:
+        out["water_heater"] = wh
+    mode = _tap_water_mode(ents)
+    if mode:
+        out["water_comfort_mode"] = mode
     return out
 
 
@@ -826,28 +943,101 @@ def _sungrow_mkaiser(all_ents):
     """Sungrow SH* via mkaiser/Sungrow-SHx-Inverter-Modbus-Home-Assistant (modbus_sungrow.yaml): mallentiteterna saknar
     enhet i HA, så de hittas bland alla entiteter. "EMS mode" + "Battery forced charge discharge", effekten i
     "Battery forced charge discharge power" (W), nivån i "Battery level" och effekten i "Battery charging power signed"
-    (+ = laddar). Lägesnamnen ur yaml-filens egna kartor (läst 2026-11-05)."""
-    ems = _find(all_ents, "select", re.compile(r"^ems mode$", re.I))
-    fcd = _find(all_ents, "select", re.compile(r"^battery forced charge discharge$", re.I))
-    soc = _find(all_ents, "sensor", re.compile(r"^battery level$", re.I))
-    if not (ems and fcd and soc):
+    (+ = laddar). Lägesnamnen ur yaml-filens egna kartor (läst 2026-11-05).
+
+    Flera växelriktare (#1050): yaml-paketet kopieras per växelriktare och entiteterna döps om med
+    suffix i friendly name ("EMS mode inv 1", "Battery level inv 2", ...), eller så behåller kopian
+    samma namn och HA skiljer bara entity-id med _2. Entiteterna grupperas per suffix och varje bank
+    kräver hela trion EMS + forced + SOC med SAMMA suffix - en halv bank föreslås aldrig. En bank vars
+    kapacitetsgivare står på 0 är en fantombank (paketet kopierat men ingen andra växelriktare/batteri
+    bakom) och hoppas över. Två eller fler riktiga banker blir ETT batteri med listor (soc/power/
+    charge_power/discharge_power) och alla bankernas selectar i varje läge; en enda bank ger exakt
+    samma skalära form som förut."""
+    # (nyckel, domän, basnamn) - basnamnet följs av valfritt " inv N" i friendly name.
+    kinds = (("ems", "select", r"ems mode"),
+             ("fcd", "select", r"battery forced charge discharge"),
+             ("soc", "sensor", r"battery level"),
+             ("power", "sensor", r"battery charging power signed"),
+             ("num", "number", r"battery forced charge discharge power"),
+             ("capacity", "sensor", r"battery (?:rated |total |nominal )?capacity"))
+    banks = {}          # suffixnyckel -> {kind: entitet}
+    for key, domain, base in kinds:
+        rx = re.compile(r"^" + base + r"(?: inv ([1-3]))?$", re.I)
+        for x in all_ents:
+            if not x["e"].startswith(domain + "."):
+                continue
+            m = rx.match((x.get("n") or "").strip())
+            if not m:
+                continue
+            if m.group(1):
+                suffix = " inv " + m.group(1)
+            else:
+                # Samma friendly name som första kopian: HA:s _2 i entity-id är det enda som skiljer bankerna.
+                dup = re.search(r"_([2-9])$", x["e"])
+                suffix = "_" + dup.group(1) if dup else ""
+            banks.setdefault(suffix, {}).setdefault(key, x)
+    order = {"": 0, " inv 1": 1, " inv 2": 2, " inv 3": 3}
+    real = []
+    for suffix in sorted(banks, key=lambda s: (order.get(s, 10), s)):
+        bank = banks[suffix]
+        if not all(bank.get(k) for k in ("ems", "fcd", "soc")):
+            continue                                    # ofullständig trio: aldrig en halv bank
+        cap = bank.get("capacity")
+        if cap is not None and cap.get("u") in (None, "kWh", "Wh", "Ah"):
+            try:
+                if float(cap.get("st")) == 0:
+                    continue                            # fantombank: kapacitet 0 = inget batteri bakom
+            except (TypeError, ValueError):
+                pass                                    # okänd kapacitet bevisar ingenting - behåll banken
+        real.append((suffix, bank))
+    if not real:
         return None
-    e, f = ems["e"], fcd["e"]
-    ents = {"soc": soc["e"]}
-    pw = _find(all_ents, "sensor", re.compile(r"^battery charging power signed$", re.I))
-    if pw:
-        ents["power"] = pw["e"]
-    num = _find(all_ents, "number", re.compile(r"^battery forced charge discharge power$", re.I))
-    if num:
-        ents["charge_power"] = ents["discharge_power"] = num["e"]
-    return {"device_name": "Sungrow", "maker": "Sungrow", "soc_entity": soc["e"], "power_entity": ents.get("power"),
+    intent_options = {"auto": ("Self-consumption mode (default)", "Stop (default)"),
+                      "idle": ("Forced mode", "Stop (default)"),
+                      "charge": ("Forced mode", "Forced charge"),
+                      "discharge": ("Forced mode", "Forced discharge")}
+    if len(real) == 1:
+        _, bank = real[0]
+        e, f = bank["ems"]["e"], bank["fcd"]["e"]
+        ents = {"soc": bank["soc"]["e"]}
+        if bank.get("power"):
+            ents["power"] = bank["power"]["e"]
+        if bank.get("num"):
+            ents["charge_power"] = ents["discharge_power"] = bank["num"]["e"]
+        return {"device_name": "Sungrow", "maker": "Sungrow", "soc_entity": bank["soc"]["e"],
+                "power_entity": ents.get("power"),
+                "driver": None, "driver_known": False, "control_preset": "sungrow_mkaiser",
+                "generic_suggestion": {"driver": "generic", "preset": "sungrow_mkaiser", "entities": ents,
+                                       "modes": {intent: {e: ems_opt, f: fcd_opt}
+                                                 for intent, (ems_opt, fcd_opt) in intent_options.items()}},
+                "note": "Sungrow (mkaiser): provad mot yaml-filen, inte på riktig hårdvara - börja i skuggläge."}
+    ents = {"soc": [bank["soc"]["e"] for _, bank in real]}
+    # Effektlistor bara när ALLA banker har givaren - annars skulle listans index inte längre
+    # motsvara bankerna (bank_kwh-vikterna) och summan/fördelningen bli tyst fel.
+    if all(bank.get("power") for _, bank in real):
+        ents["power"] = [bank["power"]["e"] for _, bank in real]
+    if all(bank.get("num") for _, bank in real):
+        ents["charge_power"] = [bank["num"]["e"] for _, bank in real]
+        ents["discharge_power"] = list(ents["charge_power"])
+    modes = {}
+    for intent, (ems_opt, fcd_opt) in intent_options.items():
+        modes[intent] = {}
+        for _, bank in real:
+            modes[intent][bank["ems"]["e"]] = ems_opt
+            modes[intent][bank["fcd"]["e"]] = fcd_opt
+    labels = ["Sungrow" + (suffix if suffix.startswith(" inv") else " " + suffix if suffix else "")
+              for suffix, _ in real]
+    return {"device_name": "Sungrow", "maker": "Sungrow",
+            "soc_entity": ", ".join(ents["soc"]),
+            "power_entity": ", ".join(ents["power"]) if ents.get("power") else None,
             "driver": None, "driver_known": False, "control_preset": "sungrow_mkaiser",
+            "banks": labels,
             "generic_suggestion": {"driver": "generic", "preset": "sungrow_mkaiser", "entities": ents,
-                                   "modes": {"auto": {e: "Self-consumption mode (default)", f: "Stop (default)"},
-                                             "idle": {e: "Forced mode", f: "Stop (default)"},
-                                             "charge": {e: "Forced mode", f: "Forced charge"},
-                                             "discharge": {e: "Forced mode", f: "Forced discharge"}}},
-            "note": "Sungrow (mkaiser): provad mot yaml-filen, inte på riktig hårdvara - börja i skuggläge."}
+                                   "modes": modes},
+            "note": (f"Sungrow (mkaiser): {len(real)} växelriktare/batteribankar "
+                     f"({', '.join(labels)}) räknas som ett batteri och styrs tillsammans. "
+                     "Fyll i varje banks storlek (bank_kwh) så vägs laddnivå och effektfördelning rätt. "
+                     "Provad mot yaml-filen, inte på riktig hårdvara - börja i skuggläge.")}
 
 
 SUNGROW = re.compile(r"sungrow", re.I)
@@ -1277,13 +1467,35 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         known_climate = (_has(head.get("m"), re.compile(r"^(midea|innova|sensibo)\b", re.I))
                          and any(x["e"].startswith("climate.") for x in ents))
         if _has(_candidate(head), HEATPUMP) or known_climate:
+            # #1047/#1048 före allt annat: modellen kan stå i modell/namn eller
+            # bara i entitets-id:n. Genesis (Sigrin/Calibra/Atlas) är aldrig
+            # Husdata, Qvantum är aldrig NIBE-BT eller generic_climate.
+            _dev_blob = _candidate(head) + " " + " ".join(_e_blob(x) for x in ents)
+            _preset = None
+            if _QVANTUM.search(_dev_blob):
+                _preset = ("qvantum_qe6", _qvantum_entities(ents),
+                           "Qvantum-preset (overifierad): BT2 är innetemperatur, room_temp_external "
+                           "kopplas aldrig som börvärde, varmvatten via water_heater kan bara sätta "
+                           "stopp. Skuggläge tills du bekräftar aktiv styrning.")
+            elif _THERMIA_GENESIS.search(_dev_blob):
+                _preset = ("thermia_sigrin", _sigrin_entities(ents),
+                           "Thermia Sigrin-preset (overifierad, Genesis-plattformen - aldrig Husdata): "
+                           "komfortratt/climate som rumsbörvärde (kalibrera med target_offset_c/"
+                           "wheel_normal), varmvattnets start/stopp, läget Smart/Extra/Off byts aldrig. "
+                           "Skuggläge tills du bekräftar aktiv styrning.")
             brand = next((b for b in _HEATPUMP_BRAND_TO_DRIVER if _has(_candidate(head), re.compile(b, re.I))), None)
-            driver = _HEATPUMP_BRAND_TO_DRIVER.get(brand)
+            driver = None if _preset else _HEATPUMP_BRAND_TO_DRIVER.get(brand)
             heat_pump = {
                 "device_name": head.get("dn") or head.get("m"), "maker": head.get("m"),
                 "driver": driver, "driver_known": driver in HEAT_PUMP_DRIVER_REGISTRY,
                 "entity_count": len(ents),
             }
+            if _preset:
+                heat_pump.update({"driver": "ha_entities", "driver_known": True,
+                                  "entities": _preset[1], "preset": _preset[0], "unverified": True,
+                                  "note": f"{heat_pump['device_name']} via Home Assistant ({len(ents)} entiteter). "
+                                          f"Läser {', '.join(sorted(_preset[1])) or 'inga kända entiteter'}. {_preset[2]}"})
+                break
             bt = _nibe_bt_entities(ents) if driver is None else {}
             if bt:
                 # NIBE via HA-integration (myUplink, nibe_heatpump): läses via entiteterna, #158
@@ -1300,6 +1512,22 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                 if climate_e:
                     heat_pump["generic_suggestion"] = {"driver": "generic_climate", "entities": {"climate": climate_e["e"]}}
             break
+    if heat_pump is None:
+        # #1047/#1048: Qvantum/Sigrin-entiteter utan avslöjande enhet fångas på
+        # namnet FÖRE NIBE:s BT-mappning - BT2 betyder olika saker på dem.
+        for _rx, _preset_name, _mapper, _label in (
+                (_QVANTUM, "qvantum_qe6", _qvantum_entities, "Qvantum"),
+                (re.compile(r"sigrin|calibra|thermia.*(genesis|atlas)|(genesis|atlas).*thermia", re.I),
+                 "thermia_sigrin", _sigrin_entities, "Thermia Sigrin")):
+            _brand_ents = [x for x in entities if _rx.search(f"{_candidate(x)} {_e_blob(x)}")]
+            if _brand_ents:
+                _mapped = _mapper(_brand_ents)
+                heat_pump = {"device_name": f"{_label} (Home Assistant)", "maker": _label.split()[0],
+                             "driver": "ha_entities", "driver_known": True, "entities": _mapped,
+                             "entity_count": len(_brand_ents), "preset": _preset_name, "unverified": True,
+                             "note": f"{_label} via Home Assistant. Läser {', '.join(sorted(_mapped)) or 'inga kända entiteter'}. "
+                                     "Overifierad preset: skuggläge tills du bekräftar aktiv styrning."}
+                break
     if heat_pump is None:
         # #162: NIBE-entiteterna kan ligga på en enhet vars namn/tillverkare inte avslöjar en värmepump - leta givarkoder
         # och myUplink-parameternummer bland ALLA temperaturgivare innan vi ger upp

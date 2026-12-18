@@ -32,12 +32,35 @@ SOURCE_NAMES = {"ha": "Home Assistant", "mqtt": "MQTT", "modbus": "Modbus",
 # är ärligt: 0 betyder overifierad profil, skuggläge först, aldrig gissad
 # styrning från liknande modell.
 PROFILES = (
+    # #1047: Genesis-plattformen (Sigrin/Calibra/Atlas) har INTE Husdatas
+    # registermapp - den profilen nedan får aldrig träffa dem, så den här
+    # står först och husdata-matchningen utesluter modellerna uttryckligen.
+    {"id": "thermia_sigrin", "kind": "heat_pump", "maker": "Thermia",
+     "match": r"sigrin|calibra|thermia.*(genesis|atlas)|(genesis|atlas).*thermia",
+     "driver": "ha_entities", "preset": "thermia_sigrin", "verified_houses": 0,
+     "mapping": {"room_target": "komfortratt (number) eller climate-entitet",
+                 "water_start": "varmvatten start (number)",
+                 "water_stop": "varmvatten stopp (number) eller water_heater (bara stopp)",
+                 "outdoor_temp": "utegivare", "indoor_temp": "rumsgivare",
+                 "forward_temp": "framledning", "water_temp": "varmvattentemperatur"},
+     "pitfalls": "Overifierad profil (0 verifierade hus): skuggläge först. Aldrig Husdata/Modbus-registermappen - Genesis-plattformen (Sigrin/Calibra/Atlas) pratar inte den. Komfortratten är inte rumstemperatur: kalibrera med target_offset_c och wheel_normal (skrivning kläms till wheel_normal ±3). Varmvattenläget Smart/Extra/Off byts aldrig av EnergyWizard - står pumpen i Off värms inget varmvatten oavsett start/stopp."},
+    # #1048: Qvantum har egna givarkoder - NIBE-mappningen (BT2 = framledning)
+    # och generic_climate är båda fel väg för den.
+    {"id": "qvantum_qe6", "kind": "heat_pump", "maker": "Qvantum",
+     "match": r"qvantum",
+     "driver": "ha_entities", "preset": "qvantum_qe6", "verified_houses": 0,
+     "mapping": {"room_target": "climate-entitet eller rumsbörvärde (number)",
+                 "water_heater": "water_heater-entitet (bara stopp, start kan inte sättas)",
+                 "indoor_temp": "rumsgivare (BT2 är inne på Qvantum)",
+                 "outdoor_temp": "utegivare", "forward_temp": "framledning (aldrig BT2)",
+                 "water_temp": "varmvattentemperatur"},
+     "pitfalls": "Overifierad profil (0 verifierade hus): skuggläge först. BT2 är innetemperatur på Qvantum, inte framledning som på NIBE - koppla aldrig NIBE:s BT-mappning eller generic_climate. room_temp_external är en extern givaringång och får aldrig skrivas som rumsbörvärde. Varmvatten via water_heater kan bara sätta stopp/mål; start svarar ärligt False."},
     {"id": "husdata_thermia", "kind": "heat_pump", "maker": "Husdata",
-     "match": r"husdata|thermia.*modbus|modbus.*thermia",
+     "match": r"^(?!.*(sigrin|genesis|calibra|atlas)).*(husdata|thermia.*modbus|modbus.*thermia)",
      "driver": "thermia_husdata", "verified_houses": 2,
      "mapping": {"outdoor_temp": "register", "room_temp": "register",
                  "curve_offset": "register (styr)"},
-     "pitfalls": "En Modbus-klient i taget: pollar Home Assistant redan pumpen ska den vägen väljas eller HA-pollningen stängas av."},
+     "pitfalls": "En Modbus-klient i taget: pollar Home Assistant redan pumpen ska den vägen väljas eller HA-pollningen stängas av. Gäller aldrig Thermia Genesis/Sigrin/Calibra/Atlas - de har egen profil (thermia_sigrin via HA-entiteter)."},
     {"id": "thermiq", "kind": "heat_pump", "maker": "ThermIQ",
      "match": r"thermiq", "driver": "thermiq", "verified_houses": 1,
      "mapping": {"outdoor_temp": "sensor.<prefix>_outdoor_t",
@@ -49,9 +72,17 @@ PROFILES = (
      "mapping": {"outdoor_temp": "/json", "room_temp": "/json"},
      "pitfalls": "Overifierad profil: skuggläge först."},
     {"id": "ferroamp", "kind": "battery", "maker": "Ferroamp",
-     "match": r"ferroamp", "driver": "ferroamp_mqtt", "verified_houses": 0,
-     "mapping": {"power": "MQTT extapi", "soc": "MQTT extapi"},
-     "pitfalls": "Sajten säger i dag läser, inte styr: styrning föreslås först när drivrutinen bevisat den."},
+     "match": r"ferroamp", "driver": "ferroamp_modbus", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"power": "Modbus TCP (EnergyHub)",
+                 "soc": "Modbus TCP (EnergyHub)"},
+     "pitfalls": "Egen Modbus-drivrutin (ferroamp_modbus) kan styra, men är "
+                 "overifierad på riktig hårdvara (0 verifierade hus): "
+                 "skuggläge först, styrning bara med uttryckligt opt-in i "
+                 "YAML (control: styr + default_mode_verified efter "
+                 "driftsättning på plats; MQTT-transport kräver dessutom "
+                 "egen mqtt_control_verified). Modbus måste vara påslaget "
+                 "av Ferroamp support."},
     {"id": "easee", "kind": "charger", "maker": "Easee",
      "match": r"easee", "driver": "easee", "verified_houses": 2,
      "mapping": {"status": "statusgivare", "power": "effektgivare",
