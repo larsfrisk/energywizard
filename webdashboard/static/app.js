@@ -12,6 +12,17 @@ let currentPage = null;
 })();
 
 // #774: pris är alltid två decimaler och valutatecknet, aldrig öre. Anroparen lägger till /kWh.
+// Emil 2026-12-18: Skicka logg på alla ställen ett fel visas för användaren
+// när autoheal inte löst det. En knapp, en delegerad hanterare, samma
+// sanerade logg (2 dygn) som i Logg-fliken (#559).
+function sendLogBtn() { return `<div style="margin-top:8px"><button class="icobtn" type="button" data-sendlog>📨 Skicka loggen</button></div>`; }
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-sendlog]"); if (!b || b.disabled) return;
+  if (!confirm("Skickar loggen (2 dygn, sanerad) till EnergyWizards utvecklare. Den raderas efter 7 dagar och kan bara läsas av dem. Du får en referens att skriva i ärendet. Fortsätta?")) return;
+  b.disabled = true; toast("Skickar…");
+  try { const r = await postJSON("api/support/send", {}); toast("Skickat. Din referens: " + r.ref); b.textContent = "📨 Skickat: " + r.ref; }
+  catch (err) { toast("Kunde inte skicka felsökningsinfon"); b.disabled = false; }
+});
 function fmtKrOre(v) {
   if (v == null || v !== v) return "–";
   return fmt(v, 2, " " + moneyUnit());
@@ -78,7 +89,7 @@ function benefitRowsHtml(b) {
     <div><div>${BENEFIT_LABELS[it.key] ? BENEFIT_LABELS[it.key][0] : it.key}</div><div class="note">${BENEFIT_LABELS[it.key] ? BENEFIT_LABELS[it.key][1] : ""}${it.kwh ? " · " + it.kwh.toLocaleString("sv-SE") + " kWh" : ""}</div></div>
     <b style="color:${col(it.kr)};white-space:nowrap;font-variant-numeric:tabular-nums">${sgn(it.kr)}${Math.abs(it.kr).toLocaleString("sv-SE")} ${moneyUnit()}</b></div>`).join("");
   const flex = b.flexible ? `<div class="note" style="margin-top:4px">Varav sol som gick till elbil och spabad: ${b.flexible.kr.toLocaleString("sv-SE")} ${moneyUnit()} (${b.flexible.ev_kwh.toLocaleString("sv-SE")} kWh elbil, ${b.flexible.spa_kwh.toLocaleString("sv-SE")} kWh spabad).</div>` : "";
-  const solarWarn = b.solar_suspect ? `<div class="note" style="margin-top:4px;color:var(--bad)">Solgivaren verkar visa fel (produktion på natten eller orimligt höga värden), så orimliga dygn räknas inte in i solposten. Kontrollera att effektgivaren visar watt, inte ackumulerad energi i kWh.</div>` : "";
+  const solarWarn = b.solar_suspect ? `<div class="note" style="margin-top:4px;color:var(--bad)">Solgivaren verkar visa fel (produktion på natten eller orimligt höga värden), så orimliga dygn räknas inte in i solposten. Kontrollera att effektgivaren visar watt, inte ackumulerad energi i kWh.${sendLogBtn()}</div>` : "";
   return `<div style="margin-top:6px">${rows}</div>${flex}${solarWarn}
     <div class="note" style="margin-top:4px">Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.</div>
     ${b.support_pending ? `<div class="note" style="margin-top:4px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : ""}`;
@@ -452,7 +463,7 @@ async function mountFlow(slotId) {
         : `⚠️ Husets förbrukning blir ${kw(bs.house_w)} kW, vilket inte går, så den visas som 0. ${parts}`}
         ${bs.battery_implausible ? "" : bs.flip_ok ? ` Batteriets effekt verkar ha omvänt tecken: vänt blir huset ${kw(bs.house_w_flipped)} kW.
           ${bs.locked ? "Tecknet är låst i house_config.yaml (battery.power_invert) - ändra det där." : `<br><button class="icobtn" id="batinv" style="margin-top:8px">Vänd tecknet på batteriets effekt</button>`}`
-        : ` Någon av givarna visar fel: kontrollera att nätets effekt är + när du köper och − när du säljer, att solcellerna visar produktionen${bs.battery_w != null ? " och att batteriet är + när det laddar" : ""}, och att enheten (W eller kW) stämmer.`}</div>`;
+        : ` Någon av givarna visar fel: kontrollera att nätets effekt är + när du köper och − när du säljer, att solcellerna visar produktionen${bs.battery_w != null ? " och att batteriet är + när det laddar" : ""}, och att enheten (W eller kW) stämmer.`}${sendLogBtn()}</div>`;
     const stamp = slot.querySelector(".flow-time");
     if (stamp.textContent !== (d.ts || "")) stamp.textContent = d.ts || "";
     if (window.EWLiveFlow) EWLiveFlow.update(slot.querySelector(".flow-graphic"), d, {
@@ -617,7 +628,7 @@ async function renderOversikt() {
       <b>⚠️ Växelriktaren svarar inte (FTW-drivrutinen ${esc(s.driver)}, ${esc(s.host || "")}:${esc(String(s.port || ""))})</b>
       <div class="note" style="margin-top:6px;line-height:1.5">Därför saknas sol och batteri på Översikt, Solceller och Historik. Fel: ${esc(s.error || "inget svar")}.<br>
       Kontrollera IP-adress och port i Inställningar → Skanna mitt Home Assistant (FTW-drivrutin), och att växelriktarens lokala gränssnitt är påslaget
-      (Fronius: <i>Solar API</i> för port 80 eller <i>Modbus TCP</i> för port 502 i växelriktarens webbsida). Får du data i Home Assistant redan kan du i stället välja de entiteterna och ingen FTW-drivrutin.</div></div>`).join("")}
+      (Fronius: <i>Solar API</i> för port 80 eller <i>Modbus TCP</i> för port 502 i växelriktarens webbsida). Får du data i Home Assistant redan kan du i stället välja de entiteterna och ingen FTW-drivrutin.${sendLogBtn()}</div></div>`).join("")}
     <div class="card" style="margin-bottom:16px">
       <div class="dhead" style="font-size:18px;font-weight:750">${emoji} ${decisionHeadlineHtml(d.decision)}</div>
       <div class="note heat-pump-readings">
@@ -659,7 +670,7 @@ async function renderOversikt() {
   api("api/control-alerts").then((r) => {                // en enhet som inte gör som den blir tillsagd syns i sin plats
     if (!r || !r.alerts || !r.alerts.length) return;
     fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#1D6FB8" : "#ef4444"}">
-      <b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></div>`).join("")}</div>`);
+      <b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : sendLogBtn()}</div>`).join("")}</div>`);
   }).catch(() => {});
   api("api/update-status").then((u) => {                // en nyare version finns: säg det i sin plats (update_check.py)
     const st = u && u.status;
@@ -6135,7 +6146,7 @@ async function renderOm() {
     : st.status === "payment_required"
     ? `<div style="margin:14px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--warn,#f59e0b)">
         <b>⚠️ Molnoptimeraren är registrerad men prenumerationen är inaktiv</b>${st.email ? ` <span class="note">· ${esc(st.email)}</span>` : ""}
-        <div class="note" style="margin-top:4px">Lokal basstyrning gäller tills prenumerationen är aktiv igen.</div>
+        <div class="note" style="margin-top:4px">Lokal basstyrning gäller tills prenumerationen är aktiv igen.</div>${sendLogBtn()}
       </div>`
     : st.status === "shadow"
     ? `<div style="margin:14px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--line)">

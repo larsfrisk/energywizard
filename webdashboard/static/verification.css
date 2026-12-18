@@ -3,7 +3,7 @@
 /* Toppbar mobil: hus-ID:t får aldrig flyta in under Moln/Skarp-knapparna
    (Emil 2026-12-18, text på varandra). Trunkera ID:t, knapparna fasta. */
 .topbar .brand-block { min-width:0; overflow:hidden; }
-#house-id { display:block; max-width:100%; white-space:nowrap; overflow:hidden;
+#house-id { font-size:.55rem; opacity:.45; display:block; max-width:100%; white-space:nowrap; overflow:hidden;
   text-overflow:ellipsis; text-align:left; }
 #cloudbtn { margin-left:auto; white-space:nowrap; flex:none; }
 #sharpbtn { font-weight:700; white-space:nowrap; flex:none;
