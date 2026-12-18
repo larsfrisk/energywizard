@@ -1,0 +1,1 @@
+- Ett värde som Home Assistant ändå skulle avvisa (number utanför entitetens min/max, ett select-alternativ som inte finns) skickas inte längre (#629). Det loggas som ⚠️ med skälet och syns som avvisat kommando i systemtestet. Värdet klampas aldrig, och climate (t.ex. spabadet) rörs inte av spärren.
