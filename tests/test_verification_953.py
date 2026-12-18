@@ -250,3 +250,41 @@ def test_husdata_snapshot_anvander_miljon_fore_config(monkeypatch):
     assert v._husdata_hosts({"heat_pump": {"driver": "thermia_husdata",
                                            "connection": {"modbus_host": "192.168.1.XXX"}}}) == []
     assert v.husdata_snapshot({"heat_pump": {"driver": "shelly"}}) is None
+
+
+def test_kvitto_galler_nar_ny_ickeblockerande_post_tillkommer():
+    """Emil 2026-12-18: husdata_karta tillkom efter kvittot hos Emil+Anton,
+    alla gamla poster oförändrade, ändå "Verifiera igen". Ny
+    icke-blockerande post ogiltigförklarar inte; ny blockerande gör det;
+    levande hälsodata/blocking på sparad post gör det inte."""
+    items = v.build_items(FULL, {}, indoor_labels=["Hall"])
+    r = v.receipt(items, "owner", 123)
+    extra = items + [v._item("ny_post", "Styr", "Ny sak", "desc",
+                             confirmed="Ny sak — bekräftad")]
+    assert v.receipt_valid(r, extra)
+    blocking = items + [v._item("ny_block", "Styr", "Blockerande", "desc",
+                                confirmed="Blockerande", blocking=True)]
+    assert not v.receipt_valid(r, blocking)
+    sick = [dict(i, blocking=True, title=i["title"] + " (svarar inte)")
+            if i["id"] == "lastmatare" else i for i in items]
+    assert v.receipt_valid(r, sick)
+    assert v.fingerprint(items) == v.fingerprint(sick)
+    # Äldre kvitto utan answers: fingeravtryck på id+confirmed_as.
+    assert v.receipt_valid({"fingerprint": v.fingerprint(items)}, items)
+
+
+def test_husdata_kort_visar_vardena_i_kortet():
+    """Bekräftelsekortet ska visa värdena det ber användaren bekräfta."""
+    snap = {"trusted": True, "controller": "Thermia Diplomat", "firmware": "360801",
+            "variant": "förskjuten karta efter gatewayens namn (31 register på andra index)",
+            "readings": [{"label": "Framledning", "value": "44,0 °C"},
+                         {"label": "Ute", "value": "3,0 °C"},
+                         {"label": "Inne", "value": "20,0 °C"},
+                         {"label": "Varmvatten", "value": "42,0 °C"}],
+            "problems": []}
+    items = v.build_items(_husdata_cfg(), {}, indoor_labels=["Hall"],
+                          facts={"husdata": snap})
+    card = {i["id"]: i for i in items}["husdata_karta"]
+    assert "Framledning 44,0 °C" in card["desc"]
+    assert "Varmvatten 42,0 °C" in card["desc"]
+    assert not card["blocking"]

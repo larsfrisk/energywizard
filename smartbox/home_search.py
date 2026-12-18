@@ -570,7 +570,9 @@ def probe_mqtt(broker: dict | None, seconds: float = 4.0) -> dict:
     """Kort läsande prenumeration på kända discovery-topics. Publicerar
     aldrig något. Utan broker sägs det rakt ut i stället för tomt resultat."""
     if not broker or not broker.get("host"):
-        return {"ok": False, "devices": [],
+        # Ingen broker inställd = valt bort, inte ett fel. configured=False
+        # så förkontrollen inte varnar för MQTT som är av med flit.
+        return {"ok": False, "configured": False, "devices": [],
                 "why": "Ingen MQTT-broker är inställd ännu. Hitta den via "
                        "Home Assistants MQTT-integration eller fyll i den "
                        "under Home Assistant via MQTT."}

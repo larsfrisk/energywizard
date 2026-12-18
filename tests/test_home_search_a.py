@@ -251,3 +251,10 @@ def test_search_home_orkestrering():
     assert len(result["devices"]) == 1
     assert result["energy_panel"][0]["entity"] == "sensor.sol"
     assert "läser bara" in result["consent"]
+
+
+def test_mqtt_av_med_flit_ar_inte_fel():
+    """Ingen broker inställd = configured False, förkontrollen varnar inte."""
+    import home_search as hs2
+    result = hs2.probe_mqtt(None)
+    assert result["configured"] is False and result["ok"] is False

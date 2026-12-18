@@ -298,9 +298,14 @@ def collect(cfg, states, indoor_sensors=None, husdata=None, fuse_chosen=None,
         driver = str(hp.get("driver") or "")
         label = "Thermia" if "thermia" in driver else "Värmepump"
         if driver == "thermia_husdata":
-            values = _d(_d(husdata).get("values"))
+            values = _d(_d(husdata).get("values")) or {
+                str(r.get("label")).lower(): r.get("value")
+                for r in (_d(husdata).get("readings") or [])
+                if isinstance(r, dict) and r.get("label") and r.get("value")}
             if values:
-                shown = ", ".join(f"{k} {_fmt(v, '°C')}" for k, v in values.items())
+                shown = ", ".join(
+                    f"{k} {v}" if str(v).endswith("°C") else f"{k} {_fmt(v, '°C')}"
+                    for k, v in values.items())
                 out.append(_entry("varme", label, None, shown, "ok", [],
                                   [f"{label} svarar via Husdata."]))
             else:
