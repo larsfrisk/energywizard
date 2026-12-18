@@ -4478,13 +4478,37 @@ async def api_modbus_current():
             "host": host, "port": conn.get("modbus_port") or hp.get("port") or (502 if host else None)}
 
 
+@app.post("/api/house-config/husdata")
+async def api_adopt_husdata(request: Request):
+    """#1012: Husdata-pumpen som sökningen hittade sparas direkt (ingen .env, ingen omstart)."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren kan spara"}, status_code=403)
+    if not _config_writable():
+        return JSONResponse({"error": "Den här installationen sparar inte från webben. Lägg heat_pump.connection.modbus_host i house_config.yaml."}, status_code=409)
+    import husdata_adopt
+    import yaml as _yaml
+    body = await request.json()
+    cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+    try:
+        cfg, msg = husdata_adopt.apply(cfg, body.get("ip"))
+    except ValueError as exc:
+        reasons = {"invalid_ip": "Ogiltig adress",
+                   "other_driver": "En annan värmepump styrs redan. EnergyWizard tar inte över den, så det blir aldrig två som styr samma pump."}
+        return JSONResponse({"error": reasons.get(str(exc), "Ogiltig adress")}, status_code=400)
+    with open(HOUSE_CONFIG_FILE, "w", encoding="utf-8") as f:
+        _yaml.safe_dump(cfg, f, allow_unicode=True, sort_keys=False)
+    return {"ok": True, "message": msg + ". Motorn läser in den inom en minut. Skuggläget gäller som förut."}
+
+
 @app.post("/api/discover-modbus")
-async def api_discover_modbus():
+async def api_discover_modbus(request: Request):
     """Eget, valfritt steg - söker efter en Husdata-värmepump på det lokala nätverket
     (för installationer utan PUMP_IP satt alls). EN RIKTIG nätverksoperation (probear
     andra enheter på användarens LAN), därför en separat knapp i gränssnittet, aldrig
     en del av /api/discover. Körs i tråd så den inte blockerar servern i upp till en
     minut (pump.scan_for_husdata gör ett blockerande nätverksanrop per kandidat-IP)."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"ok": False, "error": "Bara ägaren"}, status_code=403)
     try:
         found = await asyncio.to_thread(pump.scan_for_husdata)
         return {"ok": True, "found": found}
