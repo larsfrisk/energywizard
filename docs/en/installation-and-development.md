@@ -65,7 +65,7 @@ docker run -d --name energywizard --restart unless-stopped -p 8503:8503 -p 8502:
 **From source:** use `docker-compose.yml`, not `docker-compose.enkel.yml`. Run
 `docker compose --profile webdashboard up -d --build`. Without `--build` Compose uses the
 published image, so edits in your checkout are not what runs. Point `HOUSE_CONFIG_HOST_PATH`
-in `.env` at your `config/house_config.yaml`. The engine reads that file. The guide's
+in `.env` at your `config/house_config.yaml`. The engine reads that file, and its log starts with `📄 Husets konfiguration:` naming the file, the house_id and what is switched on, so you can see that it is yours. A main fuse changed in the app afterwards wins over the file. The guide's
 download includes the heat pump and fuse already in it, not only the boxes you tick.
 
 **Australia / Amber:** select Australia (AUD) in price settings and choose your Home Assistant price sensor.

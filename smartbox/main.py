@@ -229,6 +229,11 @@ if not homeassistant.configured():
     print("✅ Home Assistant kopplat via startguiden - startar.")
 try:
     house_cfg = house_config.load_house_config(HOUSE_CONFIG_PATH)
+    # #869: säg vilken fil som faktiskt lästs, så den som kör från källkod ser om det är sin egen fil.
+    _parts = [k for k in ("heat_pump", "solar", "battery", "spa") if (house_cfg.get(k) or {}).get("enabled")]
+    _parts += [f"{len(house_cfg.get('evs') or [])} bil(ar)"] if house_cfg.get("evs") else []
+    print(f"📄 Husets konfiguration: {HOUSE_CONFIG_PATH} (house_id {house_cfg.get('house_id') or '-'}; "
+          f"{', '.join(_parts) or 'ingen utrustning påslagen'}; huvudsäkring {(house_cfg.get('fuse') or {}).get('main_fuse_a')} A)")
 except Exception as e:
     print(f"⚠️ Kunde inte ladda house_config.yaml från {HOUSE_CONFIG_PATH} ({e}) - fortsätter med tomt hus (bara Null-drivrutiner).")
     house_cfg = {}

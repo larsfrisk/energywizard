@@ -1,0 +1,1 @@
+- Motorn skriver nu vid start vilken husfil den läser, med house_id, vad som är påslaget och huvudsäkringen (#869). `.env.example` har fått raden `HOUSE_CONFIG_HOST_PATH`, så den som kör från källkod inte av misstag får exempelhuset.

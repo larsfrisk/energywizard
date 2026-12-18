@@ -74,6 +74,8 @@ docker run -d --name energywizard --restart unless-stopped -p 8503:8503 -p 8502:
    att starta. Se `config/house_config.example.yaml` för allt som går att ställa in, och
    `config/examples/emil_house.yaml` för ett riktigt, ifyllt hus.
    Sätt `HOUSE_CONFIG_HOST_PATH=./config/house_config.yaml` i `.env`.
+   Motorns logg börjar med `📄 Husets konfiguration:` och visar filen, house_id och vad som är påslaget,
+   så du ser att det är din fil som läses. En huvudsäkring som ändras i appen efteråt går före filen.
 3. `docker compose --profile webdashboard up -d --build`. Utan `--build` hämtas den
    publicerade imagen och källkoden i repot används inte. Kör inte Watchtower mot
    de här containrarna medan du provar egen kod: etiketten på tjänsterna gör att
