@@ -4045,6 +4045,20 @@ async def api_ferroamp_commissioning_set(request: Request):
             "message": "Sparat. Motorn startar om och läser in den nya inställningen inom en minut."}
 
 
+@app.get("/api/homey-devices")
+async def api_homey_devices(request: Request):
+    """#1046: Homey-enheter EnergyWizard kan använda, med förslag på configutdrag.
+    Läser bara; nyckeln (HOMEY_API_KEY) lämnar aldrig servern."""
+    if (bad := _owner_guard(request)) is not None:
+        return bad
+    import homey_discovery
+    try:
+        res = await asyncio.to_thread(homey_discovery.scan)
+    except Exception:
+        res = {"configured": True, "reachable": False, "devices": []}
+    return {"ok": True, **res}
+
+
 @app.get("/api/system_test")
 async def api_system_test(request: Request):
     """"Testa ditt system": vilka tester som finns och hur det gick (smartbox/system_test.py). Motorn skriver förloppet i

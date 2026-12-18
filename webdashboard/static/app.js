@@ -4996,6 +4996,33 @@ async function mountFerroamp() {
   };
 }
 
+// #1046: Homey-enheter med förslag på configutdrag. Visas bara när HOMEY_URL/HOMEY_API_KEY finns.
+const HOMEY_SECTION = { heat_pump: "Värmepump", spa: "Spabad", battery: "Husbatteri", solar: "Solceller",
+                        charger: "Laddbox", ev: "Elbil" };
+async function mountHomey() {
+  const card = document.getElementById("homeycard");
+  const body = document.getElementById("homeybody");
+  if (!card || !body) return;
+  let d;
+  try { d = await api("api/homey-devices"); } catch (e) { return; }
+  if (!d.configured) { card.hidden = true; return; }
+  card.hidden = false;
+  if (!d.reachable) {
+    body.innerHTML = `<div class="note" style="line-height:1.5"><span>Homey svarar inte. Kontrollera HOMEY_URL och HOMEY_API_KEY i installationens miljö.</span></div>`;
+    return;
+  }
+  if (!d.devices.length) {
+    body.innerHTML = `<div class="note" style="line-height:1.5"><span>Homey svarar, men ingen enhet som EnergyWizard kan använda hittades (värmepump, laddbox, bil, sol, batteri eller spa).</span></div>`;
+    return;
+  }
+  body.innerHTML = `
+    <div class="note" style="line-height:1.5"><span>Homey-drivrutinerna är inte verifierade på riktig hårdvara. Lägg in utdraget i house_config.yaml; skrivningar är blockerade tills du själv sätter control_unverified: true, och skuggläget gäller först.</span></div>
+    ${d.devices.map((x) => `<div style="border-top:1px solid var(--line);padding:12px 0 4px">
+      <div style="font-weight:700"><span>${esc(HOMEY_SECTION[x.section] || x.section)}</span>: <span data-noi18n>${esc(x.name)}</span></div>
+      <div class="note" style="margin-top:4px"><span>${x.can_control ? "Kan styras via Homey (overifierat)" : "Bara läsning via Homey"}</span> · <span data-noi18n>${esc(x.capabilities.join(", "))}</span></div>
+      <pre style="white-space:pre-wrap;font-size:.85rem;margin-top:8px" data-noi18n>${esc(x.yaml)}</pre></div>`).join("")}`;
+}
+
 async function mountPumpControl() {
   const card = document.getElementById("pumpcontrolcard");
   const body = document.getElementById("pumpcontrolbody");
@@ -5156,6 +5183,10 @@ async function renderInstallningar() {
       <div style="font-size:1.1rem;font-weight:700">🔋 <span>Ferroamp EnergyHub</span>${helpBtn("sharp")}</div>
       <div id="ferroampbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
     </div>
+    <div class="card" style="margin-bottom:16px" id="homeycard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">🏠 <span>Homey</span>${helpBtn("sharp")}</div>
+      <div id="homeybody" style="margin-top:10px"><div class="note">Laddar…</div></div>
+    </div>
     <div class="card" style="margin-bottom:16px" id="pumpcontrolcard" hidden>
       <div style="font-size:1.1rem;font-weight:700">♨️ <span>Overifierad värmepump</span>${helpBtn("sharp")}</div>
       <div id="pumpcontrolbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
@@ -5245,6 +5276,7 @@ async function renderInstallningar() {
   mountGridRewards();
   mountPumpControl();
   mountFerroamp();
+  mountHomey();
   mountMqtt();
   if (window.I18N && I18N.lang !== "sv") {
     const mb = document.getElementById("missingbtn");
