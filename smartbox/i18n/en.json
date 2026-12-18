@@ -4527,5 +4527,6 @@
   "Ditt val": "Your choice",
   "Beter sig som huvudmätare: både köp och sälj i kurvan.": "Behaves like the main meter: both import and export in the curve.",
   "Störst kurva, men bara ett tecken. Kontrollera.": "Largest curve, but only one sign. Check it.",
-  "Beter sig som delmätare: kurvan är en del av husets total.": "Behaves like a sub-meter: the curve is part of the house total."
+  "Beter sig som delmätare: kurvan är en del av husets total.": "Behaves like a sub-meter: the curve is part of the house total.",
+  "Öppna i Home Assistant": "Open in Home Assistant"
 }

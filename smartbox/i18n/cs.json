@@ -4527,5 +4527,6 @@
   "Ditt val": "Vaše volba",
   "Beter sig som huvudmätare: både köp och sälj i kurvan.": "Chová se jako hlavní měřič: v křivce je odběr i dodávka.",
   "Störst kurva, men bara ett tecken. Kontrollera.": "Největší křivka, ale jen jedno znaménko. Zkontrolujte.",
-  "Beter sig som delmätare: kurvan är en del av husets total.": "Chová se jako podružný měřič: křivka je částí celku domu."
+  "Beter sig som delmätare: kurvan är en del av husets total.": "Chová se jako podružný měřič: křivka je částí celku domu.",
+  "Öppna i Home Assistant": "Otevřít v Home Assistantu"
 }
