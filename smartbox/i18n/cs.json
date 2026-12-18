@@ -4508,5 +4508,10 @@
   "Home Assistants MQTT-tjänst": "služba MQTT v Home Assistantu",
   "Home Assistants MQTT-integration": "integrace MQTT v Home Assistantu",
   "Hittade en broker i": "Nalezen broker v",
-  "Home Assistant har en MQTT-integration. Tryck Använd den under Home Assistant via MQTT, så söker vi där också.": "Home Assistant má integraci MQTT. Stiskněte Použít v části Home Assistant přes MQTT a budeme hledat i tam."
+  "Home Assistant har en MQTT-integration. Tryck Använd den under Home Assistant via MQTT, så söker vi där också.": "Home Assistant má integraci MQTT. Stiskněte Použít v části Home Assistant přes MQTT a budeme hledat i tam.",
+  "Bekräfta under Elpris och avgifter.": "Potvrďte v části Cena elektřiny a poplatky.",
+  "Elområde, förslag": "Cenová oblast, návrh",
+  "Hemmet ligger nära en gräns mellan elområden, så kolla elnätsfakturan.": "Domov leží blízko hranice cenových oblastí, zkontrolujte proto fakturu za distribuci.",
+  "Enligt prissensorn i Home Assistant.": "Podle cenového senzoru v Home Assistantu.",
+  "Enligt hemmets position i Home Assistant.": "Podle polohy domova v Home Assistantu."
 }
