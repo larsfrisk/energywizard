@@ -1,1 +1,0 @@
-- **CTC, Daikin och Mitsubishi känns igen med namngiven preset.** Skanningen kopplar märkets climate-entitet och givare (ute, framledning, retur, varmvatten, rum) på svenska och engelska namn, styr bara rumsbörvärdet och rör aldrig varmvatten. Preseten är overifierad mot riktig pump, så den börjar i skuggläge och aktiv styrning kräver din bekräftelse.
