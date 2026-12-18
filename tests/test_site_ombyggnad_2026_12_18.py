@@ -75,3 +75,20 @@ def test_klarsprak_inte_mpc_forst():
     assert "MPC" not in hero_sv and "MPC" not in hero_en
     assert "hittar själv din utrustning" in hero_sv
     assert "finds your equipment itself" in hero_en
+
+
+def test_engelska_sidan_anvander_engelska_bilder():
+    """Engelska sajten ska visa engelska skärmdumpar (docs/skarmdumpar/en/),
+    svenska sidan de svenska — aldrig tvärtom."""
+    import re
+
+    sv, en = _read("index.html"), _read("en/index.html")
+    en_refs = re.findall(r'src="(\.\./skarmdumpar/en/[^"]+\.png)"', en)
+    assert len(en_refs) >= 7, en_refs
+    for ref in en_refs:
+        assert (DOCS / "en" / ref).resolve().is_file(), ref
+    # ingen svensk bild kvar på engelska sidan
+    assert not re.search(r'src="\.\./skarmdumpar/(?!en/)[^"]+\.png"', en)
+    # svenska sidan pekar inte på engelska bilder
+    assert "skarmdumpar/en/" not in sv
+    assert re.search(r'src="skarmdumpar/[^"]+\.png"', sv)

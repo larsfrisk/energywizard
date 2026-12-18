@@ -229,7 +229,7 @@ async function mountSavings(slotId, tries = 0) {
 // Solprognos per dygn (smartbox/solar_days.py): samma timprognos som motorn planerar efter.
 function sunDaysHtml(sd) {
   if (!sd || sd.today_kwh == null) return "";
-  const f = (v) => v == null ? "–" : (v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(".", ","));
+  const f = (v) => v == null ? "–" : (v >= 10 ? v.toFixed(0) : fmt(v, 1, ""));
   const tile = (label, v, sub) => `<div class="stat" style="flex:1;min-width:110px;padding:10px 12px">
       <div class="note">${label}</div><div style="font-size:1.25rem;font-weight:700">${f(v)} <span class="note">kWh</span></div>
       ${sub ? `<div class="note">${sub}</div>` : ""}</div>`;
@@ -1579,7 +1579,7 @@ async function renderEkonomi() {
     const m = longView ? (picked ? picked.money : { cost: null, income: null, net: null, bought_kwh: null, sold_kwh: null, avg_paid: null, avg_sold: null, avg_net: null }) : d.money[econPeriod];
     const t = longView ? (picked ? picked.timing : { saved_kr: null, pct: null }) : (d.timing[econPeriod] || {});
     const sym = d.symbol || "kr";
-    const money = (v) => v == null ? "–" : `${v.toFixed(v >= 100 || v <= -100 ? 0 : 2).replace(".", ",")} ${sym}`;
+    const money = (v) => v == null ? "–" : `${fmt(v, v >= 100 || v <= -100 ? 0 : 2, "")} ${sym}`;
     const chip = (k, label) => `<button class="icobtn" data-econ="${k}"${k === econPeriod ? ` style="border-color:var(--acc);color:var(--acc)"` : ""}>${label}</button>`;
     const label = longView ? (picked ? picked.key : "") : { today: "idag", week: "senaste 7 dagarna", month: "den här månaden", all: "sedan start" }[econPeriod];
     const picker = longView ? `<div style="margin:0 0 12px"><label class="note" for="econhist">${econPeriod === "months" ? "Månad" : "År"}</label>
@@ -1601,10 +1601,10 @@ async function renderEkonomi() {
       return differs ? `<span>inklusive avgifter</span> · <span>spotpris</span> <span data-noi18n>${fmtKrOre(spot)}</span>` : "spotpris";
     };
     const paidTile = (icon, name, buy, spot) => statTile(`${icon} ${name}`, fmtKrOre(buy != null ? buy : spot) + "/kWh", paidSub(buy, spot));
-    const avgPaid = m.avg_paid == null ? "" : ` · <span>snittpris inklusive avgifter</span> <span data-noi18n>${m.avg_paid.toFixed(2).replace(".", ",")} ${sym}/kWh</span>`;
-    const avgSold = m.avg_sold == null ? "" : ` · <span>snittpris</span> <span data-noi18n>${m.avg_sold.toFixed(2).replace(".", ",")} ${sym}/kWh</span>`;
+    const avgPaid = m.avg_paid == null ? "" : ` · <span>snittpris inklusive avgifter</span> <span data-noi18n>${fmt(m.avg_paid, 2, "")} ${sym}/kWh</span>`;
+    const avgSold = m.avg_sold == null ? "" : ` · <span>snittpris</span> <span data-noi18n>${fmt(m.avg_sold, 2, "")} ${sym}/kWh</span>`;
     // Komplett pris: netto (köpt inkl. avgifter minus sålt) per köpt kWh. Saknas köpta kWh visas inget.
-    const avgNet = m.avg_net == null ? "" : ` · <span>snittpris efter såld el</span> <span data-noi18n>${m.avg_net.toFixed(2).replace(".", ",")} ${sym}/kWh</span>`;
+    const avgNet = m.avg_net == null ? "" : ` · <span>snittpris efter såld el</span> <span data-noi18n>${fmt(m.avg_net, 2, "")} ${sym}/kWh</span>`;
     return `
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${chip("today", "Idag")}${chip("week", "7 dagar")}${chip("month", "Månad")}${chip("all", "Totalt")}${chip("months", "Månader")}${chip("years", "År")}</div>
     ${picker}
@@ -4735,7 +4735,7 @@ function mountExplainBar() {
   if (!keys.length) { if (bar) bar.remove(); return; }
   if (!bar) { bar = document.createElement("div"); bar.id = "explainbar"; document.body.appendChild(bar); }
   const open = bar.dataset.open === "1";
-  bar.innerHTML = `<button type="button" id="explainbartoggle" aria-expanded="${open}" style="width:100%;background:#1D6FB8;color:#fff;border:0;padding:12px 16px;font-weight:700;font-size:1rem;text-align:left;cursor:pointer">💡 Förklaring ${open ? "▾" : "▴"}</button>
+  bar.innerHTML = `<button type="button" id="explainbartoggle" aria-expanded="${open}" style="width:100%;background:#1D6FB8;color:#fff;border:0;padding:12px 16px;font-weight:700;font-size:1rem;text-align:left;cursor:pointer">💡 ${window.I18N ? I18N.tr("Förklaring") : "Förklaring"} ${open ? "▾" : "▴"}</button>
     ${open ? `<div style="background:#123a5c;color:#eaf4ff;max-height:55vh;overflow:auto;padding:12px 16px">${keys.map((k) => { const h = EW_HELP[k]; return h ? `<div style="margin-bottom:14px"><b>${esc(h.title)}</b><div><b>Vad ska väljas:</b> ${esc(h.what)}</div><div><b>Exempel:</b> ${esc(h.example)}</div><div><b>Fel val:</b> ${esc(h.wrong)}</div><div><b>Om du lämnar tomt:</b> ${esc(h.empty)}</div></div>` : ""; }).join("")}</div>` : ""}`;
   bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:900;box-shadow:0 -2px 12px rgba(0,0,0,.25)";
   document.getElementById("explainbartoggle").onclick = () => { bar.dataset.open = open ? "" : "1"; mountExplainBar(); };
