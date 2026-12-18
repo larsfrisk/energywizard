@@ -236,12 +236,9 @@ summary { min-height:44px; }
 .w2-housechoice button{min-height:44px;padding:0 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
 .w2-housechoice button.on{border-color:var(--primary);background:var(--soft);color:var(--deep)}
 .w2-housechoice button:focus-visible{outline:3px solid var(--soft);outline-offset:1px}
-.w2-house .flowline{fill:none;stroke:var(--mut);stroke-width:2.4;opacity:.65}
 .w2-house .flowdot{fill:var(--primary)} .w2-house .flowdot.sell{fill:var(--ok)} .w2-house .flowdot.sun{fill:var(--amber)}
 .w2-house .box{fill:var(--card);stroke:var(--line);stroke-width:1.4} .w2-house .box.on{stroke:var(--primary);fill:var(--soft)}
-.w2-house .roof{fill:var(--soft);stroke:var(--deep);stroke-width:2;stroke-linejoin:round}
 .w2-house .wall{fill:var(--card);stroke:var(--deep);stroke-width:2}
-.w2-house .room{fill:var(--bg);stroke:var(--line);stroke-width:1.2} .w2-house .room.on{fill:var(--soft);stroke:var(--primary)}
 html.w2m .w2-housechoice button{padding:0 9px;font-size:.78rem}
 html.w2m .numfield > span { white-space:normal !important; }
 html.w2m .numfield input[type=number] { max-width:76px; }

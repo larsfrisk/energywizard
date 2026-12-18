@@ -2,7 +2,7 @@
 
 Statiska kontroller (samma stil som test_wd2_dashboard.py): tokens, platt utan
 glass/gradient, ingen sidscroll på mobil, skarp-knappen längst upp till höger,
-alla fyra husvarianter med val under bilden + paus, planklockans bågar/spel/panel,
+bara E/F på dator och G på mobil, med val under bilden + paus, planklockans bågar/spel/panel,
 och att inget befintligt WD-innehåll (sidor/inventarie) försvunnit.
 """
 import sys
@@ -65,11 +65,13 @@ def test_955_inventarie_bevarad_alla_sidor_och_oversikt():
         assert kept in app, kept
 
 
-def test_956_fyra_husvarianter_val_under_bilden_paus_persistens():
+def test_956_bara_ef_husvarianter_val_under_bilden_paus_persistens():
     wd2 = _read("webdashboard/static/wd2/wd2.js")
-    for variant in ("A Tvärsnitt", "B Flödesschema", "C Snett uppifrån", "D Planritning"):
-        assert variant in wd2, variant
-    assert 'houseVariant = "a"' in wd2  # A förvald/rekommenderas
+    for old in ("A Tvärsnitt", "B Flödesschema", "C Snett uppifrån", "D Planritning"):
+        assert old not in wd2, old
+    assert 'const HOUSE_VARIANTS = [["e", "E Energibalans"], ["f", "F Raka ledningar"]];' in wd2
+    assert 'houseVariant = "e"' in wd2  # E förvald; gamla A-D-val landar också på E
+    assert 'if (!["e", "f"].includes(houseVariant)) houseVariant = "e";' in wd2
     assert "data-house-variant" in wd2 and "w2-housechoice" in wd2
     # Valet ligger direkt under husbilden (svg först, sedan choice; G-mobilreturen
     # tidigare i filen har också ${choice}, därför sista förekomsten)
@@ -123,7 +125,7 @@ def test_skarptest_mobil_topbar_husbild_elbil():
     assert "html.w2m .grid.cargrid { grid-template-columns:1fr; }" in css
     assert "html.w2m .w2-housechoice { flex-wrap:nowrap; }" in css
     js = _read("webdashboard/static/wd2/wd2.js")
-    assert "stackN" in js and "198 + Math.max(0, stackN - 1) * 64 + 38" in js
+    assert "stackN" in js  # F:s sidboxar (bil/spa) staplas utanför huset
     app = _read("webdashboard/static/app.js")
     assert 'class="grid cargrid"' in app
     assert "(t1 - t0) / step > 5000" in app  # ogiltig pump-modes-data får inte låsa sidan
@@ -136,7 +138,7 @@ def test_husanimering_ef_dator_g_mobil_2026_12_18():
     wd2 = _read("webdashboard/static/wd2/wd2.js")
     for variant in ("E Energibalans", "F Raka ledningar"):
         assert variant in wd2, variant
-    assert '["a", "b", "c", "d", "e", "f"]' in wd2  # E/F sparas som val
+    assert '["e", "f"].includes(p.house_variant)' in wd2  # bara E/F sparas som val
     assert 'houseVariant === "e"' in wd2 and 'houseVariant === "f"' in wd2
     # Mobil får alltid G, oavsett sparad datorvariant
     assert 'classList.contains("w2m")' in wd2
@@ -148,9 +150,11 @@ def test_husanimering_ef_dator_g_mobil_2026_12_18():
     # Inga hårdkodade exempelvärden/namn från förslagsfilen
     for fake in ("Kia EV6", "2,4 kW", "eco 10"):
         assert fake not in wd2, fake
-    # Backend accepterar e/f (g är inte ett sparat val)
+    # Backend accepterar bara e/f (g är inte ett sparat val); gamla A-D läses som E
     app_py = _read("webdashboard/app.py")
-    assert 'HOUSE_VARIANTS = ("a", "b", "c", "d", "e", "f")' in app_py
+    assert 'HOUSE_VARIANTS = ("e", "f")' in app_py
+    assert 'in HOUSE_VARIANTS else "e"' in app_py
+    assert '"house_variant ska vara e eller f"' in app_py
     css = _read("webdashboard/static/wd2/wd2.css")
     assert ".w2-housewrap.w2-ef{max-width:760px" in css  # E/F inte jättestora på bred skärm
     assert ".w2-gtrack" in css and "w2flowdash" in css

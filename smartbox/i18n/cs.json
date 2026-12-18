@@ -1,9 +1,5 @@
 {
   "Husbild:": "Zobrazení domu:",
-  "A Tvärsnitt": "A Průřez",
-  "B Flödesschema": "B Schéma toků",
-  "C Snett uppifrån": "C Šikmo shora",
-  "D Planritning": "D Půdorys",
   "E Energibalans": "E Energetická bilance",
   "F Raka ledningar": "F Rovné vedení",
   "G In och ut": "G Dovnitř a ven",
@@ -4075,7 +4071,7 @@
   "Ta bort": "Odebrat",
   "Lägg till datum": "Přidat datum",
   "Logga in först": "Nejprve se přihlaste",
-  "house_variant ska vara a, b, c, d, e eller f": "house_variant musí být a, b, c, d, e nebo f",
+  "house_variant ska vara e eller f": "house_variant musí být e nebo f",
   "Att kryssa i utrustning du inte har, eller en givare som tillhör en annan enhet, ger fel planering. Avmarkera det som inte stämmer.": "Zaškrtnutí zařízení, které nemáte, nebo čidla patřícího jinému zařízení způsobí špatné plánování. Odškrtněte, co nesedí.",
   "Att slå på skarp styrning innan mätare och givare är kontrollerade kan ge fel styrning av värme och laddning.": "Zapnutí ostrého řízení před kontrolou měřičů a čidel může způsobit špatné řízení vytápění a nabíjení.",
   "Balboa/Gecko via Home Assistant: aktuell temperatur och effekt.": "Balboa/Gecko přes Home Assistant: aktuální teplota a výkon.",

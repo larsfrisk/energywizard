@@ -292,18 +292,18 @@
     }).join("")}</div>`;
   }
 
-  // ---------- Husbild #956: varianter, användarens val direkt under bilden ----------
-  // A Tvärsnitt (förvald/rekommenderas) · B Flödesschema · C Snett uppifrån · D Planritning
-  // E Energibalans · F Hus med raka ledningar (Emil 2026-12-18: E eller F valbar på dator).
+  // ---------- Husbild: användarens val direkt under bilden ----------
+  // Bara E Energibalans och F Hus med raka ledningar på dator (Emil 2026-12-18).
   // På mobil visas alltid G In och ut (stapellista, ingen sidscroll) i stället för vald variant.
   // Alla visar samtidigt det huset har: sol, elnät, värmepump, varmvatten, bil(ar), spabad, batteri.
   // Prickarna går åt elens håll; farten följer effekten (kW). Pausknapp + prefers-reduced-motion stoppar dem.
   // Valet sparas per användare i config (api/ui-prefs, ew_settings) med localStorage som reserv.
+  // Gamla sparade A-D-val landar på E, så ingen fastnar i en borttagen variant.
   let w2HouseTimer = null;
-  let houseVariant = "a", housePaused = false, housePrefLoaded = false;
-  try { houseVariant = localStorage.getItem("ew_house_variant") || "a"; housePaused = localStorage.getItem("ew_house_paused") === "1"; } catch (e) { /* privat läge */ }
-  if (!["a", "b", "c", "d", "e", "f"].includes(houseVariant)) houseVariant = "a";
-  const HOUSE_VARIANTS = [["a", "A Tvärsnitt"], ["b", "B Flödesschema"], ["c", "C Snett uppifrån"], ["d", "D Planritning"], ["e", "E Energibalans"], ["f", "F Raka ledningar"]];
+  let houseVariant = "e", housePaused = false, housePrefLoaded = false;
+  try { houseVariant = localStorage.getItem("ew_house_variant") || "e"; housePaused = localStorage.getItem("ew_house_paused") === "1"; } catch (e) { /* privat läge */ }
+  if (!["e", "f"].includes(houseVariant)) houseVariant = "e";
+  const HOUSE_VARIANTS = [["e", "E Energibalans"], ["f", "F Raka ledningar"]];
   function saveHousePref() {
     try { localStorage.setItem("ew_house_variant", houseVariant); localStorage.setItem("ew_house_paused", housePaused ? "1" : "0"); } catch (e) { /* */ }
     if (typeof api === "function") api("api/ui-prefs", { method: "POST", body: JSON.stringify({ house_variant: houseVariant, house_paused: housePaused }) }).catch(() => {});
@@ -313,7 +313,8 @@
     housePrefLoaded = true;
     try {
       const p = await api("api/ui-prefs");
-      if (p && ["a", "b", "c", "d", "e", "f"].includes(p.house_variant)) houseVariant = p.house_variant;
+      if (p && ["e", "f"].includes(p.house_variant)) houseVariant = p.house_variant;
+      else if (p && p.house_variant) houseVariant = "e";
       if (p && typeof p.house_paused === "boolean") housePaused = p.house_paused;
     } catch (e) { /* localStorage-värdet gäller */ }
   }
@@ -328,19 +329,7 @@
     const reduced = (() => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; } })();
     const animate = !housePaused && !reduced;
     let uid = 0;
-    // Flödeslinje med prickar: riktning rev=true vänder prickarna (t.ex. sälj till nätet), fart efter kW.
-    const flowLine = (x1, y1, x2, y2, n, rev, cls) => {
-      if (!n) return "";
-      const id = "hf" + (++uid), kw = Math.abs(n.w || 0) / 1000;
-      const dur = Math.max(0.9, 4.2 - kw * 0.4).toFixed(2), cnt = kw > 3 ? 3 : 2;
-      let dots = "";
-      if (animate && n.active) for (let j = 0; j < cnt; j++)
-        dots += `<circle class="flowdot ${cls || ""}" r="${(3 + Math.min(2, kw / 3)).toFixed(1)}"><animateMotion dur="${dur}s" begin="${(-j * dur / cnt).toFixed(2)}s" repeatCount="indefinite" keyPoints="${rev ? "1;0" : "0;1"}" keyTimes="0;1" calcMode="linear"><mpath href="#${id}"/></animateMotion></circle>`;
-      return `<path id="${id}" class="flowline" d="M${x1} ${y1} Q${(x1 + x2) / 2} ${y1} ${x2} ${y2}" ${n.active ? 'stroke="var(--primary)"' : ""}/>${dots}`;
-    };
     const pg = (n) => (n && n.page ? ` data-page="${E(n.page)}"` : "");
-    const label = (n, x, y, anchor) => n ? `<g class="n"${pg(n)}><title>${E(n.detail || n.label)}</title><text class="th" x="${x}" y="${y}" text-anchor="${anchor || "middle"}">${E(short(n.label, 18))}</text><text class="ts" x="${x}" y="${y + 17}" text-anchor="${anchor || "middle"}">${fw(n.w)}${n.detail ? " · " + E(short(String(n.detail).split(" · ")[0], 16)) : ""}</text></g>` : "";
-    const sell = nat && nat.w != null && nat.w < -50;
     // #901: förbrukningen under taket, och nät/sol/batteri var för sig så en urladdning
     // inte ser ut som att samma watt köps från nätet. Delarna är nodernas egna texter.
     const balanceBits = [];
@@ -400,7 +389,7 @@
       ? `<div class="w2-housechoice" role="group" aria-label="Husbild på mobil"><span class="lbl">Husbild:</span><button type="button" class="on" aria-pressed="true" title="G In och ut (mobil)">G In och ut</button>`
         + `<button type="button" data-house-pause aria-pressed="${housePaused}">${housePaused ? "▶ Starta" : "⏸ Pausa"}</button></div>`
       : `<div class="w2-housechoice" role="group" aria-label="Välj husbild"><span class="lbl">Husbild:</span>`
-        + HOUSE_VARIANTS.map(([v, t]) => `<button type="button" data-house-variant="${v}" class="${houseVariant === v ? "on" : ""}" aria-pressed="${houseVariant === v}" aria-label="${t}" title="${t}"><span class="vlet">${v.toUpperCase()}</span><span class="vname"> ${t.slice(2)}${v === "a" ? " ★" : ""}</span></button>`).join("")
+        + HOUSE_VARIANTS.map(([v, t]) => `<button type="button" data-house-variant="${v}" class="${houseVariant === v ? "on" : ""}" aria-pressed="${houseVariant === v}" aria-label="${t}" title="${t}"><span class="vlet">${v.toUpperCase()}</span><span class="vname"> ${t.slice(2)}</span></button>`).join("")
         + `<button type="button" data-house-pause aria-pressed="${housePaused}">${housePaused ? "▶ Starta" : "⏸ Pausa"}</button></div>`;
     const chips = nodes.filter((n) => n.key !== "hus").map((n) => `<span class="w2-chip${n.active ? " on" : ""}"><b>${E(n.label)}</b> ${E(n.detail || "–")}</span>`).join("");
     if (isMobile) {
@@ -422,7 +411,7 @@
         + `<div class="w2-gnote">Stapeln är andelen av hemmets effekt. Strecken rör sig in mot hemmet eller ut från det.</div></div>`;
       return `<div class="w2-housewrap">${g}${choice}</div>`;
     }
-    let W = 640; const stackN = cars.length + (spa ? 1 : 0); let H = houseVariant === 'a' ? Math.max(360, 198 + Math.max(0, stackN - 1) * 64 + 38) : houseVariant === 'c' ? Math.max(360, 190 + Math.max(0, stackN - 1) * 75 + 36) : houseVariant === 'd' ? Math.max(360, 80 + Math.max(0, stackN - 1) * 80 + 42) : 360;
+    let W = 696; const stackN = cars.length + (spa ? 1 : 0); let H = 360;
     let s = "";
     if (houseVariant === "e") {
       // E Energibalans: bandbredd = kW. In vänster, Hemmet mitten, ut höger;
@@ -497,53 +486,8 @@
           + `<text class="tn" x="600" y="${y + 39}" text-anchor="middle">${E(n.w != null && n.w > 50 ? fw(n.w) + (socOf(n) ? " · " + socOf(n) : "") : short(String(n.detail || "vilar"), 20))}</text></g>`;
       });
       s += `<text class="th" x="330" y="${H - 12}" text-anchor="middle">Hemmet ${hus && hus.w != null ? fw(hus.w) : "–"}${d && d.indoor_temp != null ? " · inne " + N(d.indoor_temp, 1) + " °C" : ""}</text>`;
-    } else if (houseVariant === "b") {
-
-      // B Flödesschema: källor vänster, Hemmet mitten, förbrukare höger.
-      const left = [sol, nat, bat].filter(Boolean), right = [pump, hw, spa, ...cars].filter(Boolean);
-      const pos = (arr, x) => arr.map((n, i) => ({ n, x, y: arr.length === 1 ? 170 : 60 + i * (220 / Math.max(1, arr.length - 1)) }));
-      const L = pos(left, 95), R = pos(right, 545);
-      L.forEach(({ n, x, y }) => { s += flowLine(x + 70, y, 285, 170, n, n === nat && sell || n === bat && (n.w || 0) > 30, n === sol ? "sun" : sell && n === nat ? "sell" : ""); });
-      R.forEach(({ n, x, y }) => { s += flowLine(355, 170, x - 70, y, n, false, ""); });
-      const box = ({ n, x, y }) => `<g class="n"${pg(n)}><rect class="box${n.active ? " on" : ""}" x="${x - 70}" y="${y - 27}" width="140" height="54" rx="14"/><text class="th" x="${x}" y="${y - 2}" text-anchor="middle">${E(short(n.label, 16))}</text><text class="ts" x="${x}" y="${y + 16}" text-anchor="middle">${fw(n.w)}</text></g>`;
-      s += L.map(box).join("") + R.map(box).join("");
-      s += `<rect class="box on" x="285" y="128" width="70" height="84" rx="14"/><path class="st" d="M300 168L320 150L340 168V196H300Z"/><text class="th" x="320" y="232" text-anchor="middle">Hemmet</text><text class="ts" x="320" y="249" text-anchor="middle">${hus ? fw(hus.w) : "–"}</text>`;
-    } else if (houseVariant === "d") {
-      // D Planritning: uppifrån, rum med etiketter, garage + altan.
-      s += `<rect class="wall" x="150" y="50" width="330" height="230" rx="6"/>`;
-      const rooms = [[pump, 150, 50, 165, 115], [hw, 315, 50, 165, 115], [bat, 150, 165, 165, 115]].filter(([n]) => n);
-      rooms.forEach(([n, x, y, w, h]) => { s += `<rect class="room${n.active ? " on" : ""}" x="${x}" y="${y}" width="${w}" height="${h}"/>` + label(n, x + w / 2, y + h / 2 - 4); });
-      s += `<rect class="room" x="315" y="165" width="165" height="115"/>${d && d.indoor_temp != null ? `<text class="th" x="397" y="218" text-anchor="middle">Inne ${N(d.indoor_temp, 1)} °C</text>` : ""}<text class="ts" x="397" y="237" text-anchor="middle">Hemmet ${hus ? fw(hus.w) : ""}</text>`;
-      if (sol) s += `<g class="n"${pg(sol)}><rect class="room${sol.active ? " on" : ""}" x="150" y="14" width="330" height="28"/><text class="th" x="315" y="33" text-anchor="middle">☀ Solpaneler ${fw(sol.w)}</text></g>` + flowLine(315, 42, 315, 90, sol, false, "sun");
-      if (nat) s += label(nat, 72, 160) + flowLine(120, 165, 150, 165, nat, sell, sell ? "sell" : "");
-      cars.forEach((n, i) => { const y = 80 + i * 80; s += `<rect class="room${n.active ? " on" : ""}" x="500" y="${y - 34}" width="128" height="68" rx="8"/>` + label(n, 564, y - 2) + flowLine(480, y, 500, y, n, false, ""); });
-      if (spa) { const y = 80 + cars.length * 80; s += `<rect class="room${spa.active ? " on" : ""}" x="500" y="${y - 34}" width="128" height="68" rx="20"/>` + label(spa, 564, y - 2) + flowLine(480, y, 500, y, spa, false, ""); }
-      [pump, hw, bat].filter(Boolean).forEach((n, i) => { s += flowLine(397, 222, [232, 397, 232][i], [107, 107, 222][i], n, n === bat && (n.w || 0) < -30, ""); });
-    } else if (houseVariant === "c") {
-      // C Snett uppifrån: takyta i perspektiv, gård med bil/spa, nät i hörnet.
-      s += `<polygon class="roof" points="190,150 330,80 500,150 360,220"/><polygon class="wall" points="190,150 360,220 360,300 190,230"/><polygon class="wall" points="360,220 500,150 500,230 360,300"/>`;
-      if (sol) s += `<g class="n"${pg(sol)}><polygon class="room${sol.active ? " on" : ""}" points="235,140 330,95 445,140 350,185"/><text class="th" x="340" y="138" text-anchor="middle">☀ Sol ${fw(sol.w)}</text></g>` + flowLine(340, 185, 340, 240, sol, false, "sun");
-      const inner = [pump, hw, bat].filter(Boolean);
-      inner.forEach((n, i) => { const x = 245 + i * 95, y = 262; s += label(n, x, y) + flowLine(340, 240, x, y - 22, n, n === bat && (n.w || 0) < -30, ""); });
-      s += `<text class="ts" x="340" y="322" text-anchor="middle">Hemmet ${hus ? fw(hus.w) : ""}${d && d.indoor_temp != null ? " · inne " + N(d.indoor_temp, 1) + " °C" : ""}</text>`;
-      if (nat) s += label(nat, 80, 120) + flowLine(130, 128, 220, 190, nat, sell, sell ? "sell" : "");
-      cars.forEach((n, i) => { const x = 545, y = 190 + i * 75; s += `<rect class="box${n.active ? " on" : ""}" x="${x - 62}" y="${y - 28}" width="124" height="56" rx="14"/>` + label(n, x, y - 2) + flowLine(470, 250, x - 62, y, n, false, ""); });
-      if (spa) { const x = 545, y = 190 + cars.length * 75; s += `<rect class="box${spa.active ? " on" : ""}" x="${x - 62}" y="${y - 28}" width="124" height="56" rx="24"/>` + label(spa, x, y - 2) + flowLine(470, 270, x - 62, y, spa, false, ""); }
-    } else {
-      // A Tvärsnitt (förvald): huset i genomskärning, allt synligt samtidigt utan klick.
-      s += `<path class="roof" d="M170 150L335 62L500 150L478 150L335 80L192 150Z"/><rect class="wall" x="195" y="150" width="280" height="150"/><path class="st" d="M335 150V300M195 225H475" opacity=".55"/>`;
-      s += `<text class="th" x="335" y="128" text-anchor="middle">Hemmet ${hus && hus.w != null ? fw(hus.w) : "–"}</text>`;
-      if (sol) s += `<g class="n"${pg(sol)}><path class="room${sol.active ? " on" : ""}" d="M205 132L320 70L338 82L223 144Z"/><text class="th" x="300" y="52" text-anchor="middle">☀ Sol ${fw(sol.w)}</text></g>` + flowLine(285, 120, 300, 190, sol, false, "sun");
-      const rooms = [[pump, 265, 182], [hw, 405, 182], [bat, 265, 258]].filter(([n]) => n);
-      rooms.forEach(([n, x, y]) => { s += label(n, x, y); });
-      s += d && d.indoor_temp != null ? `<text class="th" x="405" y="266" text-anchor="middle">Inne ${N(d.indoor_temp, 1)} °C</text>` : "";
-      if (nat) s += `<path class="st" d="M70 300L88 130M110 300L92 130M62 140H118M68 168H112"/><circle cx="118" cy="140" r="3" class="fillm"/>` + label(nat, 90, 322) + flowLine(118, 150, 230, 210, nat, sell, sell ? "sell" : "");
-      [pump, hw, bat].filter(Boolean).forEach((n) => { const t = rooms.find(([r]) => r === n); if (t) s += flowLine(335, 225, t[1], t[2] - 8, n, n === bat && (n.w || 0) < -30, ""); });
-      cars.forEach((n, i) => { const x = 560, y = 198 + i * 64; s += `<rect class="box${n.active ? " on" : ""}" x="${x - 66}" y="${y - 30}" width="132" height="60" rx="14"/>` + label(n, x, y - 4) + flowLine(475, 240, x - 66, y, n, false, ""); });
-      if (spa) { const x = 560, y = 198 + cars.length * 64; s += `<rect class="box${spa.active ? " on" : ""}" x="${x - 66}" y="${y - 30}" width="132" height="60" rx="24"/>` + label(spa, x, y - 4) + flowLine(475, 270, x - 66, y, spa, false, ""); }
-      s += `<line class="st" x1="30" y1="300" x2="475" y2="300" opacity=".5"/>`;
     }
-    return `<div class="w2-housewrap${houseVariant === "e" || houseVariant === "f" ? " w2-ef" : ""}"><svg class="w2-house" data-house-variant="${houseVariant}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Husets energiflöde, variant ${houseVariant.toUpperCase()}">${s}</svg>${balance}${choice}<div class="w2-chips">${chips}</div></div>`;
+    return `<div class="w2-housewrap w2-ef"><svg class="w2-house" data-house-variant="${houseVariant}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Husets energiflöde, variant ${houseVariant.toUpperCase()}">${s}</svg>${balance}${choice}<div class="w2-chips">${chips}</div></div>`;
   }
 
   function bindHouse() {
@@ -560,7 +504,7 @@
     };
     root.querySelectorAll("button[data-house-variant]").forEach((b) => (b.onclick = () => { houseVariant = b.dataset.houseVariant; saveHousePref(); rerender(); }));
     root.querySelectorAll("[data-house-pause]").forEach((b) => (b.onclick = () => { housePaused = !housePaused; saveHousePref(); rerender(); }));
-    // Dator <-> mobil: G-listan på mobil, vald E/F/A-D på dator, direkt vid växling.
+    // Dator <-> mobil: G-listan på mobil, vald E/F på dator, direkt vid växling.
     if (!bindHouse._resizeBound) {
       bindHouse._resizeBound = true;
       let wasMobile = document.documentElement.classList.contains("w2m");
