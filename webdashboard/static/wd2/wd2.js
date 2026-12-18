@@ -5,7 +5,8 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const E = (s) => (typeof esc === "function" ? esc(s) : String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])));
-  const N = (v, d) => (v == null || isNaN(v) ? "–" : Number(v).toLocaleString("sv-SE", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }));
+  // Talformat följer valt språk (engelska: punkt som decimaltecken, inte svenskt komma).
+  const N = (v, d) => (v == null || isNaN(v) ? "–" : Number(v).toLocaleString(({ en: "en-GB", cs: "cs-CZ" })[(window.I18N && I18N.lang) || "sv"] || "sv-SE", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }));
 
   // ---------- Linjeikoner (ingen emoji i menyn) ----------
   const P = {
