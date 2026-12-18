@@ -295,11 +295,61 @@ def nordpool_api_supported(c=None) -> bool:
             and c["currency"] in NORDPOOL_API_CURRENCIES)
 
 
+def fixed_only(c=None) -> bool:
+    """#1085: fast köppris och fast försäljningspris - spotpriset används inte alls."""
+    c = c or cost_settings()
+    return c.get("buy_mode") == "fixed" and c.get("sell_mode") == "fixed" and c.get("buy_fixed") is not None
+
+
+# #1085: plausibelt högsta fasta pris per kWh i valutan. 33 A$ när 0,33 menas ska fångas.
+PLAUSIBLE_MAX_PER_KWH = {"SEK": 15.0, "NOK": 15.0, "DKK": 15.0, "CZK": 40.0, "PLN": 8.0, "HUF": 600.0, "ISK": 200.0}
+
+
+def implausible_price(value, currency) -> float | None:
+    """Förslaget (värdet / 100) när ett fast pris är orimligt högt för valutan, annars None."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    limit = PLAUSIBLE_MAX_PER_KWH.get(str(currency or "").upper(), 3.0)
+    if v > limit:
+        return round(v / 100, 4)
+    return None
+
+
+def fetch_fixed_and_save(date_obj):
+    """#1085: fast avtal - dygnets kvartar får det fasta köppriset, så planen aldrig går på gårdagens profil."""
+    c = cost_settings()
+    if not fixed_only(c):
+        return False
+    tz = price_timezone()
+    start = datetime(date_obj.year, date_obj.month, date_obj.day, tzinfo=tz)
+    nxt = date_obj + timedelta(days=1)
+    end = datetime(nxt.year, nxt.month, nxt.day, tzinfo=tz)
+    t = start.astimezone(timezone.utc)
+    stop = end.astimezone(timezone.utc)
+    records = []
+    while t < stop:
+        records.append((t, t + timedelta(minutes=15), float(c["buy_fixed"])))
+        t += timedelta(minutes=15)
+    try:
+        with get_db() as conn:
+            with conn.cursor() as cur:
+                cur.executemany(_INSERT_MISSING_PRICE_INTERVALS, records)
+            conn.commit()
+    except Exception as e:
+        print(f"⚠️ Kunde inte spara det fasta priset för {date_obj}: {type(e).__name__}")
+        return False
+    return True
+
+
 def price_source() -> str:
     """Sverige: elprisetjustnu.se. Vald prissensor i HA: den (med Nord Pools portal som reserv). Andra länder
     utan vald sensor: Nord Pools portal där den täcker landet, annars HA:s prissensor."""
     if "PRICE_SOURCE" in os.environ:
         return PRICE_SOURCE
+    if fixed_only():                                    # #1085: fast avtal åt båda hållen, ingen spotkälla behövs
+        return "fixed"
     try:
         import ew_settings
         if ew_settings.get("price_ha_entity"):          # vald prissensor i HA (Inställningar / installationen)
@@ -851,13 +901,61 @@ def _amber_start(start, end):
     return start
 
 
+# #1085: en död prissensor ska inte skriva i loggen varje minut. Första felet och sedan en gång i timmen,
+# och efter SENSOR_DEAD_AFTER fel i rad sparas ett problem som Inställningar visar med ett byte till fast pris.
+SENSOR_DEAD_AFTER = 5
+_SENSOR_LOG_EVERY_S = 3600
+_sensor_fail: dict = {}
+
+
+def _sensor_failed(entity, status, now=None):
+    now = time.time() if now is None else now
+    st = _sensor_fail.setdefault(entity, {"count": 0, "since": now, "printed": 0.0})
+    st["count"] += 1
+    if st["count"] == 1 or now - st["printed"] >= _SENSOR_LOG_EVERY_S:
+        more = f" ({st['count']} gånger i rad)" if st["count"] > 1 else ""
+        print(f"⚠️ HA-prissensorn ({entity}) svarade {status}{more}.")
+        st["printed"] = now
+    if st["count"] == SENSOR_DEAD_AFTER:
+        try:
+            import ew_settings
+            ew_settings.update(price_sensor_problem={"entity": entity, "status": int(status),
+                                                     "since": datetime.fromtimestamp(st["since"], timezone.utc).isoformat()})
+        except Exception:
+            pass
+
+
+def _sensor_ok(entity):
+    if _sensor_fail.pop(entity, None) is None:
+        return
+    try:
+        import ew_settings
+        if (ew_settings.get("price_sensor_problem") or {}).get("entity") == entity:
+            ew_settings.update(price_sensor_problem=None)
+    except Exception:
+        pass
+
+
+def sensor_problem():
+    """Den sparade prissensorn som inte svarar, eller None. Gäller bara så länge sensorn faktiskt används."""
+    try:
+        import ew_settings
+        p = ew_settings.get("price_sensor_problem")
+    except Exception:
+        return None
+    if not isinstance(p, dict) or price_source() != "ha_nordpool" or p.get("entity") not in _price_entities():
+        return None
+    return p
+
+
 def _ha_state(entity):
     import homeassistant
     response = requests.get(f"{homeassistant._BASE}/states/{entity}", headers=homeassistant._HEADERS,
                             timeout=10, verify=homeassistant._VERIFY)
     if response.status_code != 200:
-        print(f"⚠️ HA-prissensorn ({entity}) svarade {response.status_code}.")
+        _sensor_failed(entity, response.status_code)
         return None
+    _sensor_ok(entity)
     try:
         return response.json()
     except ValueError as e:
@@ -980,6 +1078,8 @@ def _fetch_and_save(date_obj):
     """Hämtar och sparar ett dygns priser enligt konfigurerad PRICE_SOURCE, med automatisk
     fallback till elprisetjustnu.se samma cykel om den primära källan misslyckas - pris-
     optimeringen får aldrig stå helt utan källa bara för att HA-integrationen är otillgänglig."""
+    if price_source() == "fixed":
+        return fetch_fixed_and_save(date_obj)
     if price_source() == "nordpool_api":
         return fetch_nordpool_api_and_save(date_obj)
     if price_source() == "ha_nordpool":
@@ -1011,12 +1111,17 @@ def ensure_prices_exist():
                 key = f"{price_source()}:{c['country']}:{c['area']}"
                 if price_source() == "ha_nordpool":
                     key += ":" + repr((tuple(_price_entities()), c["timezone"], prices_include_vat()))
+                if price_source() == "fixed":
+                    key += ":" + repr((c["buy_fixed"], c["timezone"]))
                 try:
                     import ew_settings
                     if ew_settings.get("price_fetched_for") not in (None, key):
                         cur.execute("DELETE FROM elpriser WHERE time_end > %s", (now,))
                         conn.commit()
                         print(f"🔁 Elområde/källa ändrad ({ew_settings.get('price_fetched_for')} -> {key}) - hämtar om priserna.")
+                        if price_source() == "fixed":       # #1085: resten av dygnet får det nya fasta priset direkt
+                            fetch_fixed_and_save(today.date())
+                            fetch_fixed_and_save(tomorrow.date())
                     if ew_settings.get("price_fetched_for") != key:
                         ew_settings.update(price_fetched_for=key)
                 except Exception as e:

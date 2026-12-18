@@ -3058,7 +3058,17 @@ async function mountPriceSettings() {
     const estNames = { area: "elområde", buy_extra: "avgifter vid köp", vat_pct: "moms" };
     const estNote = est.length ? `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Uppskattning tills du sparar"))}</b>
       <div class="note">${esc(I18N.tr("Standardvärden används för"))}: ${est.map((k) => esc(I18N.tr(estNames[k] || k))).join(", ")}. ${esc(I18N.tr("Kontrollera mot elräkningen och tryck Spara, så räknas besparingen på dina riktiga avgifter."))}</div></div>` : "";
-    body.innerHTML = `${estNote}
+    // #1085: vad som faktiskt används, en död prissensor och fast pris som förslag utanför Nord Pool-området.
+    const num = (x) => String(x).replace(".", I18N.lang === "en" ? "." : ",");
+    const usedNow = d.source === "fixed"
+      ? `<div class="note" style="margin-bottom:10px"><b>${esc(I18N.tr("Elpris som används"))}:</b> ${esc(I18N.tr("fast"))} <span data-noi18n>${esc(num(d.buy_fixed))} ${esc(sym)}/kWh</span> ${esc(I18N.tr("vid köp"))} · <span data-noi18n>${esc(num(d.sell_fixed))} ${esc(sym)}/kWh</span> ${esc(I18N.tr("vid försäljning"))}</div>` : "";
+    const fixBtn = `<button type="button" class="icobtn" id="pfixednow" style="margin-top:8px;font-weight:700">${esc(I18N.tr("Byt till fast pris"))}</button>`;
+    const sensorWarn = d.sensor_problem ? `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Prissensorn svarar inte"))}</b>
+      <div class="note"><code data-noi18n>${esc(d.sensor_problem.entity)}</code> ${esc(I18N.tr("har slutat svara i Home Assistant, så planen går inte på riktiga priser just nu. Betalar du ett fast pris kan du byta till det."))}</div>${fixBtn}</div>`
+      : d.suggest_fixed ? `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Hur betalar du för elen?"))}</b>
+      <div class="note">${esc(I18N.tr("Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant. De flesta här har ett fast pris per kWh."))}</div>${fixBtn}</div>` : "";
+    body.innerHTML = `${sensorWarn}${usedNow}${estNote}
+      <div id="pimplausible"></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px"><span class="note">Land</span>
           <select id="pcountry">${Object.entries(d.countries).map(([k, v]) => `<option value="${esc(k)}"${k === d.country ? " selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
@@ -3079,7 +3089,7 @@ async function mountPriceSettings() {
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:0"><span class="note">Säljavtal</span><select id="psellmode"><option value="spot"${d.sell_mode !== "fixed" ? " selected" : ""}>Spotpris</option><option value="fixed"${d.sell_mode === "fixed" ? " selected" : ""}>Fast pris</option></select></label>
         ${field("psellfixed", `<span>Fast försäljningspris</span> (${esc(sym)}/kWh)`, d.sell_fixed ?? "", "Slutpris enligt avtal; justeringen ovan läggs till")}
       </div>
-      <div class="note">Även fasta priser och HDO kräver en fungerande spotprissensor för EnergyWizards planering och försäljningspris.</div>
+      <div class="note">Fast pris både vid köp och försäljning behöver ingen prissensor. Annars krävs en fungerande spotprissensor för planeringen och försäljningspriset.</div>
       <details id="phdodetails" style="margin-top:12px"${d.country !== "CZ" ? " hidden" : ""}${(d.hdo_entity || d.buy_mode === "hdo") && d.country === "CZ" ? " open" : ""}><summary><b>HDO-schema och distribution</b></summary>
         <label style="display:flex;flex-direction:column;margin-top:8px"><span class="note">HDO-schema från Home Assistant</span>
           <select id="phdo"><option value="">Av</option>${schedules.map(e => `<option value="${esc(e.entity_id)}"${e.entity_id === d.hdo_entity ? " selected" : ""}>${esc(e.name)} · ${esc(e.entity_id)}</option>`).join("")}${d.hdo_entity && !schedules.some(e => e.entity_id === d.hdo_entity) ? `<option value="${esc(d.hdo_entity)}" selected>${esc(d.hdo_entity)} (otillgänglig)</option>` : ""}</select></label>
@@ -3212,6 +3222,14 @@ async function mountPriceSettings() {
     };
     natnyttaScheduleWire(body, "psell");
     document.getElementById("phchoice").onchange = (e) => { document.getElementById("phown").style.display = e.target.value === "egen" ? "block" : "none"; };
+    const fixNow = document.getElementById("pfixednow");
+    if (fixNow) fixNow.onclick = () => {
+      Object.assign(d, { buy_mode: "fixed", sell_mode: "fixed", sensor_problem: null, suggest_fixed: false });
+      draw();
+      const f = document.getElementById("pbuyfixed");
+      if (f) { f.scrollIntoView({ block: "center" }); f.focus(); }
+    };
+    let confirmHigh = false;
     document.getElementById("psave").onclick = async () => {
       const v = (id) => (document.getElementById(id) || {}).value;
       const money = (id) => { const raw = String(v(id) ?? "").trim().replace(",", ".");
@@ -3225,10 +3243,28 @@ async function mountPriceSettings() {
           sell_vat: document.getElementById("psellvat").checked,
           sell_factor: v("psellfactor"), sell_negative_factor: v("psellnegativefactor"),
           tou_extra: v("ptou"), tou_hours: v("ptouh"), tou_months: v("ptoum"), tou_weekdays: document.getElementById("ptouwd").checked,
-          power_high: { choice: v("phchoice"), hours: v("phh"), months: v("phm"), weekdays: document.getElementById("phwd").checked } });
+          power_high: { choice: v("phchoice"), hours: v("phh"), months: v("phm"), weekdays: document.getElementById("phwd").checked },
+          confirm_high: confirmHigh });
         toast("Sparat - priser och kostnader räknas om inom en minut");
         mountPriceSettings();
-      } catch (e) { toast(e.message); }
+      } catch (e) {
+        const x = e.data || {};
+        const slot = document.getElementById("pimplausible");
+        if (x.suggest != null && slot && (x.field === "buy_fixed" || x.field === "sell_fixed")) {
+          // #1085: "Menar du 0,33?" med ett tryck åt båda hållen, inget sparas förrän användaren valt.
+          const id = x.field === "buy_fixed" ? "pbuyfixed" : "psellfixed";
+          slot.innerHTML = `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Menar du"))} <span data-noi18n>${esc(num(x.suggest))}</span>?</b>
+            <div class="note">${esc(I18N.tr("Priset är ovanligt högt för valutan. Skrev du cent eller öre i stället för hela valutan?"))}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <button type="button" class="icobtn" id="pimpyes" style="font-weight:700">${esc(I18N.tr("Ja, använd"))} <span data-noi18n>${esc(num(x.suggest))}</span></button>
+              <button type="button" class="icobtn" id="pimpno">${esc(I18N.tr("Nej, beloppet stämmer"))}</button></div></div>`;
+          document.getElementById("pimpyes").onclick = () => { document.getElementById(id).value = num(x.suggest); slot.innerHTML = ""; document.getElementById("psave").click(); };
+          document.getElementById("pimpno").onclick = () => { confirmHigh = true; slot.innerHTML = ""; document.getElementById("psave").click(); };
+          slot.scrollIntoView({ block: "center" });
+          return;
+        }
+        toast(e.message);
+      }
     };
   };
   draw();
@@ -6595,7 +6631,7 @@ function hideSetup() {
 async function postJSON(path, body) {
   const r = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || j.error || r.statusText || `Servern svarade med fel ${r.status}`);
+  if (!r.ok) { const err = new Error(j.detail || j.error || r.statusText || `Servern svarade med fel ${r.status}`); err.data = j; throw err; }
   return j;
 }
 
