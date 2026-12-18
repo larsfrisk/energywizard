@@ -4838,9 +4838,18 @@ async def api_storage_health():
         except Exception:
             pass
         day = datetime.now(installation_timezone()).date().isoformat()
-        samples = storage_watch.record(ew_settings.get("storage_samples"), day, info.get("db_total_gb"))
-        if samples != ew_settings.get("storage_samples"):
-            ew_settings.update(storage_samples=samples)
+        # Husfilen kan saknas (första installationen, smoke-test): då mäts
+        # disken ändå, bara tillväxtproven uteblir - aldrig 500 på Översikt.
+        try:
+            before = ew_settings.get("storage_samples")
+        except Exception:
+            before = None
+        samples = storage_watch.record(before, day, info.get("db_total_gb"))
+        if samples != before:
+            try:
+                ew_settings.update(storage_samples=samples)
+            except Exception:
+                pass
         return storage_watch.assess(info, samples)
 
     out = await run_in_threadpool(_load)
