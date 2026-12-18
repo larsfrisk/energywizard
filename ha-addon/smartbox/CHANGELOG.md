@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.333 (2026-12-18)
+- **Säkringskortet föreslår en undre gräns ur din egen mätare (#1013).** Står huvudsäkringen kvar på standardvärdet visar verifieringen den högsta uppmätta fasströmmen de senaste 30 dygnen och den minsta vanliga säkring som klarar den, så du vet vad du letar efter på mätarskåpet. Inget väljs åt dig.
+
 ## 1.2.332 (2026-12-18)
 - **Husbild E/F på dator, G på mobil.** Översiktens husbild har två nya val på dator: E Energibalans (bandens bredd är effekten, in och ut lika stora) och F Hus med raka ledningar (allt via elcentralen, oanvända ledningar borta). På mobil visas i stället G In och ut, en stapellista utan sidscroll. Valet sparas per användare som förut.
 
