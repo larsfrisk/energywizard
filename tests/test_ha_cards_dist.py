@@ -43,4 +43,4 @@ def test_dokumentationen_pekar_pa_energywizard_cards():
     assert "Manuellt" in readme
     root_readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "https://github.com/murre87/energywizard-cards" in root_readme
-    assert "Marknadsplatsen installerar inte arkiv med appar" in root_readme
+    assert "the Marketplace does not install app repositories" in root_readme
