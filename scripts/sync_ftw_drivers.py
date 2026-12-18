@@ -356,9 +356,15 @@ def update_doc_counts(count: int, date_str: str, check_only: bool) -> list[str]:
             ],
         ),
         (
-            ROOT / "README.md",
+            ROOT / "README.sv.md",
             [
                 (r"\d+ medföljande Sourceful FTW-drivrutiner", f"{count} medföljande Sourceful FTW-drivrutiner"),
+            ],
+        ),
+        (
+            ROOT / "README.md",
+            [
+                (r"\d+ bundled Sourceful FTW drivers", f"{count} bundled Sourceful FTW drivers"),
             ],
         ),
         (
