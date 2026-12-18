@@ -4569,5 +4569,11 @@
   "Välj bara mätaren som sitter på pumpens egen matning. Spärrade rader går inte att välja.": "Select only the meter on the pump's own supply. Blocked rows cannot be selected.",
   "husets huvudmätare – kan inte väljas här": "the house main meter – cannot be selected here",
   "fel sorts givare för pumpen": "wrong kind of sensor for the pump",
-  "Öppna i Home Assistant": "Open in Home Assistant"
+  "Öppna i Home Assistant": "Open in Home Assistant",
+  "Uppskattning tills du sparar": "Estimate until you save",
+  "Standardvärden används för": "Default values are used for",
+  "elområde": "price area",
+  "avgifter vid köp": "fees when buying",
+  "moms": "VAT",
+  "Kontrollera mot elräkningen och tryck Spara, så räknas besparingen på dina riktiga avgifter.": "Check against your electricity bill and press Save, so savings are calculated on your real fees."
 }

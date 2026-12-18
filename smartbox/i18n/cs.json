@@ -4569,5 +4569,11 @@
   "Välj bara mätaren som sitter på pumpens egen matning. Spärrade rader går inte att välja.": "Vyberte jen měřič na vlastním přívodu čerpadla. Blokované řádky nelze vybrat.",
   "husets huvudmätare – kan inte väljas här": "hlavní elektroměr domu – zde nelze vybrat",
   "fel sorts givare för pumpen": "špatný druh senzoru pro čerpadlo",
-  "Öppna i Home Assistant": "Otevřít v Home Assistantu"
+  "Öppna i Home Assistant": "Otevřít v Home Assistantu",
+  "Uppskattning tills du sparar": "Odhad, dokud neuložíte",
+  "Standardvärden används för": "Výchozí hodnoty se používají pro",
+  "elområde": "cenová oblast",
+  "avgifter vid köp": "poplatky při nákupu",
+  "moms": "DPH",
+  "Kontrollera mot elräkningen och tryck Spara, så räknas besparingen på dina riktiga avgifter.": "Zkontrolujte podle vyúčtování elektřiny a stiskněte Uložit, aby se úspora počítala z vašich skutečných poplatků."
 }
