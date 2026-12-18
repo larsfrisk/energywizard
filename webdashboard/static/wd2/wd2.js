@@ -347,7 +347,7 @@
     else if (hus && String(hus.detail || "").indexOf("sol okänd") >= 0) balanceBits.push("sol okänd");
     if (bat && bat.w != null && Math.abs(bat.w) > 30 && bat.detail) balanceBits.push(bat.detail);
     const balance = `<div class="w2-balance"><b>Hemmet ${hus && hus.w != null ? fw(hus.w) : "–"}</b>${balanceBits.length ? `<span>${E(balanceBits.join(" · "))}</span>` : ""}</div>`;
-    const W = 640; const stackN = cars.length + (spa ? 1 : 0); const H = houseVariant === 'a' ? Math.max(360, 198 + Math.max(0, stackN - 1) * 64 + 38) : houseVariant === 'c' ? Math.max(360, 190 + Math.max(0, stackN - 1) * 75 + 36) : houseVariant === 'd' ? Math.max(360, 80 + Math.max(0, stackN - 1) * 80 + 42) : 360;
+    const W = 640; const stackN = cars.length + (spa ? 1 : 0); const H = houseVariant === 'a' ? 392 + Math.ceil(Math.max(0, stackN - 1) / 3) * 110 : houseVariant === 'c' ? Math.max(360, 190 + Math.max(0, stackN - 1) * 75 + 36) : houseVariant === 'd' ? Math.max(360, 80 + Math.max(0, stackN - 1) * 80 + 42) : 360;
     let s = "";
     if (houseVariant === "b") {
       // B Flödesschema: källor vänster, Hemmet mitten, förbrukare höger.
@@ -381,18 +381,100 @@
       cars.forEach((n, i) => { const x = 545, y = 190 + i * 75; s += `<rect class="box${n.active ? " on" : ""}" x="${x - 62}" y="${y - 28}" width="124" height="56" rx="14"/>` + label(n, x, y - 2) + flowLine(470, 250, x - 62, y, n, false, ""); });
       if (spa) { const x = 545, y = 190 + cars.length * 75; s += `<rect class="box${spa.active ? " on" : ""}" x="${x - 62}" y="${y - 28}" width="124" height="56" rx="24"/>` + label(spa, x, y - 2) + flowLine(470, 270, x - 62, y, spa, false, ""); }
     } else {
-      // A Tvärsnitt (förvald): huset i genomskärning, allt synligt samtidigt utan klick.
-      s += `<path class="roof" d="M170 150L335 62L500 150L478 150L335 80L192 150Z"/><rect class="wall" x="195" y="150" width="280" height="150"/><path class="st" d="M335 150V300M195 225H475" opacity=".55"/>`;
-      s += `<text class="th" x="335" y="128" text-anchor="middle">Hemmet ${hus && hus.w != null ? fw(hus.w) : "–"}</text>`;
-      if (sol) s += `<g class="n"${pg(sol)}><path class="room${sol.active ? " on" : ""}" d="M205 132L320 70L338 82L223 144Z"/><text class="th" x="300" y="52" text-anchor="middle">☀ Sol ${fw(sol.w)}</text></g>` + flowLine(285, 120, 300, 190, sol, false, "sun");
-      const rooms = [[pump, 265, 182], [hw, 405, 182], [bat, 265, 258]].filter(([n]) => n);
-      rooms.forEach(([n, x, y]) => { s += label(n, x, y); });
-      s += d && d.indoor_temp != null ? `<text class="th" x="405" y="266" text-anchor="middle">Inne ${N(d.indoor_temp, 1)} °C</text>` : "";
-      if (nat) s += `<path class="st" d="M70 300L88 130M110 300L92 130M62 140H118M68 168H112"/><circle cx="118" cy="140" r="3" class="fillm"/>` + label(nat, 90, 322) + flowLine(118, 150, 230, 210, nat, sell, sell ? "sell" : "");
-      [pump, hw, bat].filter(Boolean).forEach((n) => { const t = rooms.find(([r]) => r === n); if (t) s += flowLine(335, 225, t[1], t[2] - 8, n, n === bat && (n.w || 0) < -30, ""); });
-      cars.forEach((n, i) => { const x = 560, y = 198 + i * 64; s += `<rect class="box${n.active ? " on" : ""}" x="${x - 66}" y="${y - 30}" width="132" height="60" rx="14"/>` + label(n, x, y - 4) + flowLine(475, 240, x - 66, y, n, false, ""); });
-      if (spa) { const x = 560, y = 198 + cars.length * 64; s += `<rect class="box${spa.active ? " on" : ""}" x="${x - 66}" y="${y - 30}" width="132" height="60" rx="24"/>` + label(spa, x, y - 4) + flowLine(475, 270, x - 66, y, spa, false, ""); }
-      s += `<line class="st" x1="30" y1="300" x2="475" y2="300" opacity=".5"/>`;
+      // A Tvärsnitt (förvald): huset i genomskärning med elstolpe, solpaneler på det vänsterlutande taket, rutor för det som finns
+      // (batteri, värmepump, varmvatten, inne) och bil(ar) med laddstolpe + spabad på gården. Fler än en sak utomhus ställs på rader under.
+      const hot = (n) => !!(n && n.active);
+      const dur = (w) => `animation-duration:${Math.max(0.3, 2.2 / (1 + Math.abs(w || 0) / 1500)).toFixed(2)}s;${animate ? "" : "animation-play-state:paused;"}`;
+      const mI = pump && /inne ([\d.,]+) °C/.exec(pump.detail || "");
+      const indoor = mI ? parseFloat(mI[1].replace(",", ".")) : d && d.indoor_temp;
+      const inner = [bat, pump, hw].filter(Boolean);
+      if (indoor != null && !isNaN(indoor)) inner.push({ key: "inne", label: "Inne", w: null, active: false, page: "", indoor });
+      const xmas = (() => { try {   // julafton i svensk tid
+        const q = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Stockholm", month: "numeric", day: "numeric" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+        return q.month === "12" && q.day === "24";
+      } catch (e) { return false; } })();
+      s += `<line class="st" x1="20" y1="330" x2="630" y2="330" stroke-width="1" opacity=".5"/>`;
+      // elnät: gitterstolpe + två ledningar (farten följer effekten)
+      const wire = hot(nat) ? `flow ${sell ? "rev sell" : "buy"}` : "wire";
+      const wsty = hot(nat) && nat.w != null ? ` style="${dur(nat.w)}"` : "";
+      s += `<g class="n"${pg(nat)}><rect x="30" y="60" width="100" height="270" fill="transparent"/>
+        <g class="st"><path d="M52 330L74 96M108 330L86 96M74 96H86M80 96V66M48 100H112M56 130H104"/>
+        <path d="M52 330L102.4 270M108 330L57.6 270M57.6 270L96.7 210M102.4 270L63.3 210M63.3 210L91.1 150M96.7 210L68.9 150M68.9 150L86 96M91.1 150L74 96"/>
+        <path d="M57.6 270H102.4M63.3 210H96.7M68.9 150H91.1" stroke-width="1"/></g>
+        <circle cx="112" cy="100" r="2.5" class="fillm"/><circle cx="104" cy="130" r="2.5" class="fillm"/></g>
+        <path class="${wire}"${wsty} d="M112 100Q145 190 200 232"/><path class="${wire}"${wsty} d="M104 130Q145 205 200 246"/>
+        <text class="th" x="80" y="352" text-anchor="middle">Elnät</text><text class="ts" x="80" y="371" text-anchor="middle">${nat ? E(short(nat.detail || fw(nat.w), 20)) : "–"}</text>`;
+      // tak med solpaneler som lutar åt vänster, och solen
+      s += `<path class="st" d="M180 200L340 115L500 200" stroke-width="2.2"/>`;
+      if (sol && sol.w != null) {
+        const P = (t) => [180 + 160 * t, 200 - 85 * t], o = [-5.8, -11.6], on = hot(sol), f1 = (v) => v.toFixed(1);
+        s += `<g class="n"${pg(sol)}>` + [[0.07, 0.35], [0.37, 0.65], [0.67, 0.95]].map(([a, b]) => {
+          const p1 = P(a), p2 = P(b), q = [p1, p2, [p2[0] + o[0], p2[1] + o[1]], [p1[0] + o[0], p1[1] + o[1]]];
+          const m1 = [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], m2 = [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2];
+          return `<polygon class="pan${on ? " on" : ""}" points="${q.map((p) => p.map(f1).join(",")).join(" ")}"/><path class="panl" d="M${m1.map(f1).join(" ")}L${m2.map(f1).join(" ")}"/>`;
+        }).join("") + `<circle class="sun${on ? " on" : ""}" cx="270" cy="46" r="11"/>
+          <path class="sunr${on ? " on" : ""}" d="M270 28V32M270 60V64M252 46H256M284 46H288M257 33L260 36M280 56L283 59M283 33L280 36M260 56L257 59"/>
+          <text class="th" x="292" y="51">Sol ${fw(sol.w)}</text></g>`;
+      }
+      // huset: väggar och rutor
+      s += `<rect class="st" x="200" y="200" width="280" height="130" stroke-width="2.2"/><path class="st" d="M340 200V330M200 265H480" stroke-width="1" opacity=".6"/>`;
+      inner.forEach((n, i) => {
+        const x = 200 + (i % 2) * 140, y = 200 + Math.floor(i / 2) * 65, ix = x + 10, iy = y + 14, tx = x + 54;
+        let ic = "", v = "", l3 = "";
+        if (n.key === "batteri") {
+          const m = /(\d+)\s*%/.exec(n.detail || ""), soc = m ? +m[1] : null;
+          ic = `<rect class="st" x="${ix}" y="${iy + 8}" width="32" height="20" rx="3"/><rect class="fillm" x="${ix + 32}" y="${iy + 13}" width="3" height="10" rx="1"/>
+            <rect class="${soc != null && soc < 20 ? "fillb" : "filla"}" x="${ix + 3}" y="${iy + 11}" width="${soc == null ? 0 : (26 * Math.min(100, soc) / 100).toFixed(1)}" height="14" rx="1.5"/>`;
+          v = soc == null ? "–" : soc + " %";
+          l3 = n.w > 30 ? "laddar " + fw(n.w) : n.w < -30 ? "ur " + fw(n.w) : "vilar";
+        } else if (n.key === "varmepump") {
+          ic = `<rect class="st" x="${ix}" y="${iy + 2}" width="34" height="32" rx="4"/><circle class="st" cx="${ix + 17}" cy="${iy + 18}" r="11" stroke-width="1"/>
+            <g class="${n.active && animate ? "w2spin" : ""}" style="transform-origin:${ix + 17}px ${iy + 18}px"><path class="st" d="M${ix + 17} ${iy + 9}V${iy + 27}M${ix + 8} ${iy + 18}H${ix + 26}" stroke-width="1.8"/></g>`;
+          v = E(short(String(n.detail || "–").split(" · ")[0], 12));
+          l3 = n.w ? fw(n.w) : "";
+        } else if (n.key === "varmvatten") {
+          ic = `<rect class="st" x="${ix + 5}" y="${iy}" width="22" height="36" rx="8"/><rect class="${n.active ? "fillb" : "fillc"}" x="${ix + 7}" y="${iy + 14}" width="18" height="20" rx="6" opacity=".6"/>`;
+          v = E(short(String(n.detail || "–").split(" · ")[0], 12));
+          l3 = n.active ? "värms" + (n.w ? " " + fw(n.w) : "") : "vilar";
+        } else {
+          ic = `<rect class="st" x="${ix + 12}" y="${iy + 1}" width="7" height="25" rx="3.5"/><rect class="fillw" x="${ix + 14}" y="${iy + 12}" width="3" height="14"/><circle class="fillw st" cx="${ix + 15.5}" cy="${iy + 30}" r="6"/>`;
+          v = N(n.indoor, 1) + " °C";
+          l3 = d && d.indoor_target != null ? "mål " + N(d.indoor_target, 1) : "";
+        }
+        s += `<g class="n"${pg(n)}><title>${E(n.detail || n.label)}</title><rect x="${x}" y="${y}" width="140" height="65" class="cell${n.active ? " on" : ""}"/>${ic}
+          <text class="ts" x="${tx}" y="${y + 20}">${E(n.label)}</text><text class="tv" x="${tx}" y="${y + 41}">${v}</text><text class="ts" x="${tx}" y="${y + 58}">${E(l3)}</text></g>`;
+      });
+      s += `<text class="th" x="340" y="352" text-anchor="middle">Hemmet</text><text class="ts" x="340" y="371" text-anchor="middle">${hus ? fw(hus.w) : "–"}</text>`;
+      // gården: bil(ar) med laddstolpe och spabad. Första sakerna står bredvid huset, resten på rader under.
+      [...cars, ...(spa ? [spa] : [])].forEach((n, k) => {
+        const row = k === 0 ? 0 : 1 + Math.floor((k - 1) / 3), sx = 490 - (k === 0 ? 0 : (k - 1) % 3) * 160, gy = 330 + row * 110, on = hot(n);
+        if (k > 0 && (k - 1) % 3 === 0) s += `<line class="st" x1="20" y1="${gy}" x2="630" y2="${gy}" stroke-width="1" opacity=".5"/>`;
+        if (n === spa) {
+          const cx = sx + 70;
+          s += `<g class="n"${pg(n)}><title>${E(n.detail || n.label)}</title><rect x="${sx}" y="${gy - 70}" width="150" height="70" fill="transparent"/>
+            <rect class="tub${on ? " on" : ""}" x="${sx + 10}" y="${gy - 34}" width="120" height="34" rx="10"/><ellipse class="water${on ? " on" : ""}" cx="${cx}" cy="${gy - 34}" rx="56" ry="7"/>
+            <circle class="fillm" cx="${sx + 38}" cy="${gy - 16}" r="2.5"/><circle class="fillm" cx="${cx}" cy="${gy - 16}" r="2.5"/><circle class="fillm" cx="${sx + 102}" cy="${gy - 16}" r="2.5"/>
+            ${on && animate ? [-24, 0, 24].map((q, j) => `<path class="steam" style="animation-delay:${j * 0.5}s" d="M${cx + q} ${gy - 44}q-5-6 0-12t0-12"/>`).join("") : ""}
+            <text class="th" x="${cx}" y="${gy + 22}" text-anchor="middle">${E(short(n.label, 16))}</text><text class="ts" x="${cx}" y="${gy + 41}" text-anchor="middle">${E(short(n.detail || "–", 22))}</text></g>`;
+          return;
+        }
+        const cx = sx + 16, port = `M${sx + 12} ${gy - 26}Q${sx + 10} ${gy - 8} ${sx + 18} ${gy - 18}`;
+        s += `<g class="n"${pg(n)}><title>${E(n.detail || n.label)}</title><rect x="${sx}" y="${gy - 70}" width="150" height="70" fill="transparent"/>
+          <rect class="st" x="${sx}" y="${gy - 46}" width="12" height="42" rx="3"/><circle class="fillm" cx="${sx + 6}" cy="${gy - 36}" r="2"/>
+          <path class="${on ? "flow buy" : "cab"}"${on && n.w != null ? ` style="${dur(n.w)}"` : ""} d="${port}"/>
+          <g transform="translate(${cx} ${gy}) scale(.94) translate(-538 -330)">${/tesla|model\s*3/i.test(n.label || "") ? `<path class="car${on ? " on" : ""}" d="M541.5 324.6C541 324 539.1 322.5 538.6 321.3C538 320 538 318.6 538 317.2C538 315.8 538 313.9 538.7 312.8C539.5 311.7 540.4 311.4 542.4 310.6C544.4 309.7 547.8 308.5 550.7 307.6C553.6 306.8 556.8 306 559.8 305.4C562.9 304.8 566.4 304.3 569 303.9C571.6 303.5 574.4 303.2 575.4 303C576.2 302.5 577.9 301.2 580 299.8C582.2 298.4 585.5 296 588.3 294.7C591 293.4 593.6 292.8 596.5 292C599.4 291.3 602.6 290.7 605.7 290.3C608.8 289.8 611.8 289.6 614.9 289.5C617.9 289.3 621 289.3 624 289.5C627.1 289.8 630.2 290.3 633.2 290.9C636.3 291.6 639.3 292.5 642.4 293.4C645.5 294.3 648.5 295.5 651.6 296.5C654.6 297.5 658.5 298.7 660.7 299.3C663 299.9 664.2 300 664.9 300.2L666.4 300C666.7 300.3 667.7 300.7 668.1 301.7C668.4 302.6 668.5 304.1 668.6 305.9C668.8 307.6 669 309.7 669 312.1C669 314.5 668.9 318.6 668.7 320.4C668.5 322.2 667.9 322.4 667.7 322.8L665.1 323.9L655.8 325A11.5 11.5 0 1 0 634.8 325L569.7 325A11.5 11.5 0 1 0 548.7 325L547.4 324.8Q544.2 324.8 541.5 324.6Z"/><path class="win" d="M580.4 301.5L591 294.4Q596.5 292.3 611.8 291.4L609 301.4Z"/><path class="win" d="M614.7 291.6Q625 291.5 637.8 293.6L647.4 297.2L641.5 300L611.6 301.3Z"/><path class="st" d="M575.6 305.5Q576.2 313.9 575.9 322.2M613.4 301.5L609.2 302.2Q610.1 312.1 609.9 321.7M641.9 302.6Q638.7 312.1 628.6 321.5M635.5 293.3L632.3 300.5" stroke-width=".8" opacity=".45"/><path class="st" d="M582.3 318.3Q603.9 317.4 625.9 317.8" stroke-width=".8" opacity=".4"/><path class="st" d="M602 305.7h5.5M631.8 304.3h5.5" stroke-width="1.1"/><path class="car" d="M581.4 301.8Q581.9 299.8 585.1 299.5Q587.4 299.5 587.6 301.1L587.2 302.4L582.3 302.6Z" stroke-width="1"/><path class="lamp" d="M541.5 311.4Q546.1 309.2 549.7 309.4L548.8 310.8Q545.2 310.8 541.5 312.3Z"/><path d="M664.2 302.4L666.5 302.8L666.8 305.9L664.9 305.5Z" fill="#E24B4A"/><circle class="fillm" cx="559.2" cy="320.4" r="9.9"/><circle class="hub" cx="559.2" cy="320.4" r="6.2"/><path class="st" d="M559.2 320.4l5.4 0M559.2 320.4l2.7 4.7M559.2 320.4l-2.7 4.7M559.2 320.4l-5.4 0M559.2 320.4l-2.7 -4.7M559.2 320.4l2.7 -4.7" stroke-width="1"/><circle class="fillm" cx="559.2" cy="320.4" r="1.6"/><circle class="fillm" cx="645.3" cy="320.4" r="9.9"/><circle class="hub" cx="645.3" cy="320.4" r="6.2"/><path class="st" d="M645.3 320.4l5.4 0M645.3 320.4l2.7 4.7M645.3 320.4l-2.7 4.7M645.3 320.4l-5.4 0M645.3 320.4l-2.7 -4.7M645.3 320.4l2.7 -4.7" stroke-width="1"/><circle class="fillm" cx="645.3" cy="320.4" r="1.6"/>` : `<path class="car${on ? " on" : ""}" d="M538 320L538 306Q538 300 546 298L570 294L584 280Q590 274 600 272L628 272Q640 273 648 283L656 296L664 298Q669 301 669 308L669 320L653 320A12 12 0 0 0 629 320L577 320A12 12 0 0 0 553 320Z"/>
+          <path class="win" d="M587 294L598 281Q601 278 606 278L626 278Q634 279 640 286L646 294Z"/><path class="st" d="M614 278V294" stroke-width="1"/><rect x="539" y="302" width="7" height="3" rx="1" class="lamp"/>
+          <circle class="fillm" cx="565" cy="320" r="10"/><circle class="hub" cx="565" cy="320" r="4.5"/><circle class="fillm" cx="641" cy="320" r="10"/><circle class="hub" cx="641" cy="320" r="4.5"/>`}</g>
+          <text class="th" x="${cx + 62}" y="${gy + 22}" text-anchor="middle">${E(short(n.label, 16))}</text><text class="ts" x="${cx + 62}" y="${gy + 41}" text-anchor="middle">${E(short(n.detail || "–", 22))}</text></g>`;
+      });
+      if (xmas) s += `<g class="w2sleigh"><g transform="translate(${W - 250} 14)">
+        <g fill="none" stroke="#BA7517" stroke-width="2" stroke-linecap="round">${[92, 140].map((x, i) => `<g transform="translate(${x} ${8 - i * 8})"><ellipse cx="20" cy="20" rx="14" ry="7" fill="#EF9F27" fill-opacity=".35"/><path d="M30 17L36 8M10 25L2 31M14 26L8 33M30 25L38 30M26 26L33 32"/><ellipse cx="39" cy="7" rx="5" ry="3.5" fill="#EF9F27" fill-opacity=".35"/><path d="M38 4L36 -4M36 0L33 -3M41 4L43 -4M43 0L46 -3" stroke-width="1.5"/></g>`).join("")}</g>
+        <circle cx="184" cy="7" r="2.5" fill="#E24B4A"/><circle cx="136" cy="15" r="2.5" fill="#E24B4A"/>
+        <path d="M62 32L96 32M96 32L136 28" stroke="var(--mut)" stroke-width="1" fill="none" opacity=".6"/>
+        <path d="M4 26L58 26L52 42L12 42Z" fill="#E24B4A" stroke="#A32D2D" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M0 48H64Q70 48 68 40M14 42V48M48 42V48" fill="none" stroke="var(--mut)" stroke-width="2" stroke-linecap="round"/>
+        <rect x="24" y="19" width="18" height="9" rx="2" fill="#E24B4A"/><circle cx="33" cy="14" r="5" fill="#F7C1C1"/><path d="M27 12L33 1L39 12Z" fill="#E24B4A"/><circle cx="33" cy="1" r="2" fill="#fff" stroke="var(--mut)" stroke-width=".5"/><rect x="22" y="22" width="22" height="3" rx="1.5" fill="#fff"/>
+      </g></g>`;
     }
     const chips = nodes.filter((n) => n.key !== "hus").map((n) => `<span class="w2-chip${n.active ? " on" : ""}"><b>${E(n.label)}</b> ${E(n.detail || "–")}</span>`).join("");
     const choice = `<div class="w2-housechoice" role="group" aria-label="Välj husbild"><span class="lbl">Husbild:</span>`

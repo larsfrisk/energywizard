@@ -48,7 +48,7 @@ def test_oversiktens_hustext_ligger_under_taket_och_delar_upp():
     root = Path(__file__).resolve().parents[1]
     js = (root / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
     css = (root / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
-    assert 'text-anchor="middle">Hemmet ${hus && hus.w != null ? fw(hus.w) : "–"}</text>' in js
+    assert 'text-anchor="middle">Hemmet</text>' in js and 'text-anchor="middle">${hus ? fw(hus.w) : "–"}</text>' in js  # vy A: Hemmet + förbrukning under huset
     assert "w2-balance" in js and "w2-balance" in css
     assert 'indexOf("sol okänd")' in js
     # Bilden först, sedan uppdelningen, sedan valet av husbild.

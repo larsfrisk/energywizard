@@ -122,7 +122,7 @@ def test_skarptest_mobil_topbar_husbild_elbil():
     assert "html.w2m .grid.cargrid { grid-template-columns:1fr; }" in css
     assert "html.w2m .w2-housechoice { flex-wrap:nowrap; }" in css
     js = _read("webdashboard/static/wd2/wd2.js")
-    assert "stackN" in js and "198 + Math.max(0, stackN - 1) * 64 + 38" in js
+    assert "stackN" in js and "392 + Math.ceil(Math.max(0, stackN - 1) / 3) * 110" in js  # vy A: tre per rad, bilden växer med raderna
     app = _read("webdashboard/static/app.js")
     assert 'class="grid cargrid"' in app
     assert "(t1 - t0) / step > 5000" in app  # ogiltig pump-modes-data får inte låsa sidan
