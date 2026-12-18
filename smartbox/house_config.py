@@ -363,6 +363,36 @@ def _shadow_guard_charger(drv):
     return drv
 
 
+def _mode_select_charger(drv, entities: dict):
+    """Start/stopp via lägesväljare (select) i stället för switch.
+
+    GARO via garo_wallbox har ingen start/stopp-switch: läget växlas med en
+    select (On/Off/Schedule). Den generiska drivrutinen (vendored) kan bara
+    switch/knappar, så omslaget sitter här i core: turn_on/turn_off sätter
+    select-alternativet (entities.mode_on/mode_off, lästa ur entitetens egna
+    options i discovery) och kör sedan drivrutens egen på/av (switch/knapp
+    om sådana också finns). set_limit_a(0) i drivrutinen anropar
+    self.turn_off(), så även den vägen stoppar laddningen.
+    """
+    select_e = (entities or {}).get("mode_select")
+    if not select_e:
+        return drv
+    mode_on = str(entities.get("mode_on") or "On")
+    mode_off = str(entities.get("mode_off") or "Off")
+    orig_on, orig_off = drv.turn_on, drv.turn_off
+
+    def turn_on():
+        homeassistant.set_select(select_e, mode_on)
+        orig_on()
+
+    def turn_off():
+        homeassistant.set_select(select_e, mode_off)
+        orig_off()
+
+    drv.turn_on, drv.turn_off = turn_on, turn_off
+    return drv
+
+
 def _build_charger_driver(charger_cfg: dict):
     driver_cls = CHARGER_DRIVER_REGISTRY.get(charger_cfg.get("driver"), NullChargerDriver)
     if driver_cls is HomeyChargerDriver:
@@ -375,6 +405,7 @@ def _build_charger_driver(charger_cfg: dict):
     if driver_cls is GenericChargerDriver:
         drv = GenericChargerDriver(id=charger_cfg.get("id", ""), entities=(charger_cfg.get("entities") or {}),
                                    current_limit_service=charger_cfg.get("current_limit_service"))
+        drv = _mode_select_charger(drv, charger_cfg.get("entities") or {})
         # #876: switch-only = ingen number-entitet och ingen giltig tjänst för strömgränsen;
         # motorn kan då bara slå på/av och laddaren drar full ström direkt. Attributen sätts
         # här, inte i drivrutinen: smartbox/drivers/ är vendored från energywizard-drivers
@@ -480,12 +511,36 @@ def has_heat_pump(cfg: dict) -> bool:
     return bool(hp.get("enabled")) and HEAT_PUMP_DRIVER_REGISTRY.get(hp.get("driver"), NullHeatPumpDriver) is not NullHeatPumpDriver
 
 
+class _ShadowGatedGenericClimate(GenericClimateHeatPumpDriver):
+    """generic_climate för en overifierad preset (CTC/Daikin/Mitsubishi via HA):
+    samma grind som ha_entities-drivrutinen har inbyggd - börvärdet journalförs
+    i skuggläge och skickas först efter ägarens uttryckliga bekräftelse
+    (pump_shadow). Läsning går som vanligt."""
+
+    def __init__(self, hp: dict):
+        super().__init__(entity_id=(hp.get("entities") or {}).get("climate"),
+                         entities=(hp.get("entities") or {}))
+        self._hp = dict(hp)
+
+    def set_room_temp(self, target_c: float) -> bool:
+        import pump_shadow
+        import shadow
+        if shadow.active() or not pump_shadow.allowed({**self._hp, "enabled": True}):
+            shadow.record("Värmepump (HA, overifierad preset)",
+                          f"{self._entity}={target_c}")
+            return True
+        return super().set_room_temp(target_c)
+
+
 def build_heat_pump_driver(cfg: dict) -> HeatPumpDriver:
     hp = (cfg.get("heat_pump") or {})
     if not hp.get("enabled"):
         return NullHeatPumpDriver()
     driver_cls = HEAT_PUMP_DRIVER_REGISTRY.get(hp.get("driver"), NullHeatPumpDriver)
     if driver_cls is GenericClimateHeatPumpDriver:
+        import pump_shadow
+        if pump_shadow.applies(hp):
+            return _ShadowGatedGenericClimate(hp)
         return GenericClimateHeatPumpDriver(entity_id=(hp.get("entities") or {}).get("climate"), entities=(hp.get("entities") or {}))
     if driver_cls is MyUplinkHeatPumpDriver:
         return MyUplinkHeatPumpDriver(entities=(hp.get("entities") or {}))

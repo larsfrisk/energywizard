@@ -13,7 +13,9 @@ via HA-entiteter) ska inte styras skarpt av misstag:
     ingenting (förskjutningen kan vara användarens egen) men varnar i loggen.
 
 Befintliga installationer påverkas inte: grinden gäller bara pumpar märkta
-``unverified: true`` eller med F730/F370-preset i house_config.yaml.
+``unverified: true`` eller med en overifierad preset (NIBE F730/F370, CTC,
+Daikin, Mitsubishi via HA) i house_config.yaml. För generic_climate-preseten
+är det house_config:s omslag som frågar allowed() före varje börvärde.
 """
 import time
 
@@ -23,7 +25,8 @@ KEY = "pump_control"
 # #1047/#1048: Thermia Sigrin (Genesis-plattformen) och Qvantum QE6 via
 # HA-entiteter är overifierade på riktig hårdvara - samma skugggrind som
 # NIBE-preseten, även om unverified-flaggan skulle tappas i config.
-PRESETS = ("nibe_f730", "nibe_f370", "thermia_sigrin", "qvantum_qe6")
+PRESETS = ("nibe_f730", "nibe_f370", "thermia_sigrin", "qvantum_qe6",
+           "ctc_ha", "daikin_ha", "mitsubishi_ha")
 
 
 def applies(heat_pump_cfg) -> bool:
