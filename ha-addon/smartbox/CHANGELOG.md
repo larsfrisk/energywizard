@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.336 (2026-12-18)
+- Home Assistant via MQTT föreslår nu brokern som Home Assistant redan använder (#1013). Som tillägg läses Mosquitto/MQTT-tjänsten från Supervisorn med användare och lösenord; utanför tillägget visas adressen från HA:s MQTT-integration. Inget sparas förrän ägaren trycker "Använd den", och lösenordet skickas aldrig till webbläsaren.
+
 ## 1.2.335 (2026-12-18)
 - **Översikten använder breda skärmar bättre (variant A).** Huset ligger till vänster och planklockan med elpriset till höger, så man ser både vad som händer just nu och vad som händer härnäst. Händelserna under klockan visar nästa pass i planen. "Följer enheterna planen idag?" ligger under i full bredd. På mobil och smala skärmar är översikten som förut.
 
