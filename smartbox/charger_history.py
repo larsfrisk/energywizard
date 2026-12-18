@@ -291,7 +291,7 @@ def _recv_result(ws, expect_id):
     raise HistoryError("statistik")
 
 
-def read_statistics(entity_ids, start_iso, end_iso, *, url, token, connect):
+def read_statistics(entity_ids, start_iso, end_iso, *, url, token, connect, period="month"):
     """(rader per statistic_id, enhet per statistic_id). Token stannar i auth-ramen.
 
     Enheten läses ur statistikens metadata. En sensor vars statistik saknar
@@ -331,7 +331,7 @@ def read_statistics(entity_ids, start_iso, end_iso, *, url, token, connect):
             "start_time": start_iso,
             "end_time": end_iso,
             "statistic_ids": sorted(units),
-            "period": "month",
+            "period": period,
             "types": ["change"],
         }))
         data = _recv_result(ws, 2) or {}

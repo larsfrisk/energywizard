@@ -622,6 +622,7 @@ async function renderOversikt() {
     <div id="updslot"></div>
     <div id="androidpromoslot"></div>
     <div id="meterslot"></div>
+    <div id="historyslot"></div>
     <div id="indoorslot"></div>
     <div id="plannerslot"></div>
     ${(d.ftw_problems || []).map((s) => `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
@@ -760,6 +761,7 @@ async function renderOversikt() {
       };
     }
   }
+  if (localStorage.getItem("ew_history_import_dismissed") !== "1") importedHistoryCard(fillBanner);
   if (d.planner_cloud && d.planner_cloud.active === false && (!d.planner_cloud.status || d.planner_cloud.status === "inactive") && localStorage.getItem("ew_planner_nudge_dismissed") !== "1") { // inte "aktivera" till den som redan är registrerad (payment_required/shadow)
     if (fillBanner("plannerslot", `<div class="card" id="plannercloudbanner" style="margin-bottom:16px;border-color:var(--acc,#10b981)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -3953,6 +3955,40 @@ function carSocSelect(c, i, cls) {
     <select class="${cls}" data-i="${i}">${opts}</select></label>`;
 }
 function say(text) { return window.I18N ? I18N.tr(text) : text; }
+
+// #1020: husets förbrukning ur Home Assistants timstatistik tills egen logg finns (14 dygn).
+function importedHistorySpark(daily) {
+  const vals = daily.map((r) => Number(r.kwh) || 0);
+  const max = Math.max(...vals, 0.001);
+  const w = 100 / vals.length;
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" style="width:100%;height:44px;display:block;margin-top:8px" aria-hidden="true">${vals.map((v, i) =>
+    `<rect x="${(i * w + w * 0.15).toFixed(2)}" y="${(30 - 28 * v / max).toFixed(2)}" width="${(w * 0.7).toFixed(2)}" height="${(28 * v / max).toFixed(2)}" rx="0.6" fill="var(--primary,#1D6FB8)" opacity="0.75"></rect>`).join("")}</svg>`;
+}
+
+async function importedHistoryCard(fillBanner) {
+  let h;
+  try { h = await api("api/history-import"); } catch (e) { return; }
+  if (!h || !h.ok || !Array.isArray(h.daily) || !h.daily.length) return;
+  const peaks = (h.peak_hours || []).map((x) => `${String(x).padStart(2, "0")}:00`).join(", ");
+  if (!fillBanner("historyslot", `<div class="card" id="historybanner" style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div style="flex:1 1 260px;min-width:0">
+          <b>📈 Ditt hus de senaste veckorna</b>
+          <div class="note" style="margin-top:4px;line-height:1.5"><span>Importerad historik ur Home Assistant, inte EnergyWizards egen mätning.</span>
+            <span>Köpt el i snitt</span> <b data-noi18n>${esc(fmt(h.avg_kwh_day, 1, ""))} kWh</b> <span>per dygn</span> (<span data-noi18n>${esc(h.days)}</span> <span>hela dygn</span>).
+            ${peaks ? `<span>Mest el går åt timmarna</span> <b data-noi18n>${esc(peaks)}</b>${h.peak_share_pct != null ? ` (<span data-noi18n>${esc(h.peak_share_pct)} %</span> <span>av dygnet</span>)` : ""}.` : ""}
+            <span>Besparingen visas först när EnergyWizard har styrt och mätt själv.</span></div>
+          ${importedHistorySpark(h.daily)}
+        </div>
+        <button class="icobtn" id="historydismiss">Visa inte igen</button>
+      </div>
+    </div>`)) return;
+  document.getElementById("historydismiss").onclick = () => {
+    localStorage.setItem("ew_history_import_dismissed", "1");
+    const slot = document.getElementById("historyslot");
+    if (slot) slot.innerHTML = "";
+  };
+}
 
 // #1025: "vi har sett att laddboxen laddar på L2 (1 fas) - stämmer det?" ur huvudmätarens fasströmmar.
 async function learnedPhasesNote() {

@@ -279,7 +279,7 @@
     // Promo/nudge-banners (app, moln, mätare, innegivare) efter hus/följsamhet så de
     // inte begraver status+KPI på första skärmen. Larm/skuggläge/uppdatering stannar överst.
     const twoEl = wrap.querySelector(".w2-devcard") || wrap.querySelector(".w2-two");
-    if (twoEl) ["androidpromoslot", "plannerslot", "meterslot", "indoorslot"].forEach((id) => {
+    if (twoEl) ["androidpromoslot", "plannerslot", "meterslot", "historyslot", "indoorslot"].forEach((id) => {
       const s = $(id); if (s) twoEl.insertAdjacentElement("afterend", s);
     });
     const slot = $("w2top");

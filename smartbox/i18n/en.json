@@ -4582,5 +4582,13 @@
   "laddar på": "charges on",
   "1 fas": "1 phase",
   "faser": "phases",
-  "Stämmer det inte med fasvalet nedan, ändra det.": "If that does not match the phase choice below, change it."
+  "Stämmer det inte med fasvalet nedan, ändra det.": "If that does not match the phase choice below, change it.",
+  "📈 Ditt hus de senaste veckorna": "📈 Your house over the last few weeks",
+  "Importerad historik ur Home Assistant, inte EnergyWizards egen mätning.": "Imported history from Home Assistant, not EnergyWizard's own measurement.",
+  "Köpt el i snitt": "Bought electricity on average",
+  "per dygn": "per day",
+  "hela dygn": "full days",
+  "Mest el går åt timmarna": "Most electricity is used in the hours",
+  "av dygnet": "of the day",
+  "Besparingen visas först när EnergyWizard har styrt och mätt själv.": "Savings are shown only once EnergyWizard has controlled and measured itself."
 }

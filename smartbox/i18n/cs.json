@@ -4582,5 +4582,13 @@
   "laddar på": "nabíjí na",
   "1 fas": "1 fáze",
   "faser": "fáze",
-  "Stämmer det inte med fasvalet nedan, ändra det.": "Pokud to neodpovídá volbě fází níže, změňte ji."
+  "Stämmer det inte med fasvalet nedan, ändra det.": "Pokud to neodpovídá volbě fází níže, změňte ji.",
+  "📈 Ditt hus de senaste veckorna": "📈 Váš dům za poslední týdny",
+  "Importerad historik ur Home Assistant, inte EnergyWizards egen mätning.": "Importovaná historie z Home Assistantu, ne vlastní měření EnergyWizardu.",
+  "Köpt el i snitt": "Nakoupená elektřina v průměru",
+  "per dygn": "za den",
+  "hela dygn": "celých dní",
+  "Mest el går åt timmarna": "Nejvíc elektřiny se spotřebuje v hodinách",
+  "av dygnet": "dne",
+  "Besparingen visas först när EnergyWizard har styrt och mätt själv.": "Úspora se zobrazí až poté, co EnergyWizard sám řídil a měřil."
 }
