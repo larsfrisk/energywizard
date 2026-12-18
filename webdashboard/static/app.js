@@ -5328,8 +5328,16 @@ async function runModbusScan() {
   if (!d.ok) { results.innerHTML = `<div class="placeholder">${d.error}</div>`; return; }
   if (!d.found.length) { results.innerHTML = `<div class="note">Ingen Husdata-värmepump hittades på nätverket.</div>`; return; }
   results.innerHTML = `<div class="card" style="margin-bottom:16px"><h2>📡 Hittat på nätverket</h2>` +
-    d.found.map(f => `<div class="note">Husdata-pump hittad på <b>${f.ip}</b> - lägg till <code>PUMP_IP=${f.ip}</code> i din .env och starta om smartbox.</div>`).join("") +
+    d.found.map(f => `<div class="note">Husdata-pump hittad på <b data-noi18n>${esc(f.ip)}</b>.</div>
+      <button class="icobtn husdata-use" data-ip="${esc(f.ip)}" style="margin:4px 0 8px">Använd den här pumpen</button>`).join("") +
     `</div>`;
+  // #1012: sparas direkt i installationen, ingen .env och ingen omstart.
+  results.querySelectorAll(".husdata-use").forEach(b => {
+    b.onclick = async () => {
+      try { const r = await postJSON("api/house-config/husdata", { ip: b.dataset.ip }); toast(r.message || "Sparat"); }
+      catch (e) { toast(e.message); }
+    };
+  });
 }
 
 // Sök i mitt hem A (#1012-#1018): kort med förslag först, ett kort per enhet,

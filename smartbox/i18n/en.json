@@ -4515,5 +4515,9 @@
   "Enligt prissensorn i Home Assistant.": "According to the price sensor in Home Assistant.",
   "Enligt hemmets position i Home Assistant.": "According to the home's location in Home Assistant.",
   "Hittade Home Assistant i nätet": "Found Home Assistant on the network",
-  "Öppna tokensidan i Home Assistant": "Open the token page in Home Assistant"
+  "Öppna tokensidan i Home Assistant": "Open the token page in Home Assistant",
+  "Använd den här pumpen": "Use this heat pump",
+  "Den här installationen sparar inte från webben. Lägg heat_pump.connection.modbus_host i house_config.yaml.": "This installation does not save from the web. Put heat_pump.connection.modbus_host in house_config.yaml.",
+  "En annan värmepump styrs redan. EnergyWizard tar inte över den, så det blir aldrig två som styr samma pump.": "Another heat pump is already controlled. EnergyWizard does not take it over, so two controllers never drive the same pump.",
+  "Ogiltig adress": "Invalid address"
 }
