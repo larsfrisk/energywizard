@@ -527,6 +527,27 @@ async def api_setup_password(request: Request):
     return await AUTH.login(request)
 
 
+@app.get("/api/setup/ha-suggest")
+async def api_setup_ha_suggest(request: Request):
+    """#1013: Home Assistant hittad i lokala nätet (Docker-drift), som förslag till adressfältet. Sparas aldrig här."""
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren"}, status_code=403)
+    if homeassistant.SUPERVISOR_TOKEN or homeassistant._ENV_URL or homeassistant.HA_IP:
+        return {"ok": True, "found": None}
+    import ha_locate
+    import home_search
+
+    def _look():
+        try:
+            mdns = home_search.probe_mdns(1.5)
+            ips = [d.get("ip") for d in mdns.get("devices") or [] if d.get("kind") == "home_assistant"]
+        except Exception:
+            ips = []
+        return ha_locate.find(ips)
+    return {"ok": True, "found": await asyncio.to_thread(_look)}
+
+
 @app.post("/api/setup/ha")
 async def api_setup_ha(request: Request):
     """Testar och sparar adress + token till Home Assistant (bara ägaren)."""

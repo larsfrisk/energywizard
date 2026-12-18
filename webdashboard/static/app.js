@@ -6400,6 +6400,7 @@ function setupHA(total, prev) {
   showSetup(2, total, "koppla Home Assistant",
     `<div class="note">EnergyWizard läser och styr allt via Home Assistant. Detta kan du ändra senare under Inställningar.${helpBtn("setup_ha")}</div>
      <input type="text" id="s_url" placeholder="Adress, t.ex. 192.168.1.10 eller http://homeassistant.local:8123" value="${esc(prev || "")}" required>
+     <div class="note" id="s_found" hidden></div>
      <input type="password" id="s_tok" placeholder="Token" required>
      <details class="note"><summary>Var hittar jag token?</summary>
        I Home Assistant: klicka på ditt namn längst ner till vänster, välj fliken <b>Säkerhet</b>,
@@ -6412,6 +6413,19 @@ function setupHA(total, prev) {
       document.getElementById("setupok").textContent = j.message || "Kopplat!";
       setTimeout(boot, 900);
     });
+  if (!prev) suggestHomeAssistant();
+}
+
+// #1013: hittas Home Assistant i nätet fylls adressen i, och länken går direkt till tokensidan.
+async function suggestHomeAssistant() {
+  let d;
+  try { d = await api("api/setup/ha-suggest"); } catch (e) { return; }
+  const f = d && d.found, url = document.getElementById("s_url"), box = document.getElementById("s_found");
+  if (!f || !url || !box || url.value) return;
+  url.value = f.url;
+  box.hidden = false;
+  box.innerHTML = `${esc(I18N.tr("Hittade Home Assistant i nätet"))}: <b data-noi18n>${esc(f.url)}</b>. ` +
+    `<a href="${esc(f.token_page)}" target="_blank" rel="noopener">${esc(I18N.tr("Öppna tokensidan i Home Assistant"))}</a>`;
 }
 
 function showRunningVersion(running, status = "unknown") {
