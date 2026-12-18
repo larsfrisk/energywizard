@@ -1518,7 +1518,23 @@ async def price_settings_get():
                                        ("buy_extra", "price_buy_extra", "PRICE_BUY_EXTRA"),
                                        ("vat_pct", "price_vat_pct", "PRICE_VAT_PCT"))
                  if nordpool._setting(key, env) is None]
+    # #1085: utanför Nord Pool-området utan hittad prissensor föreslås fast pris, och en prissensor som
+    # slutat svara visas med ett byte till fast pris i stället för tyst gårdagsprofil.
+    from starlette.concurrency import run_in_threadpool
+
+    def _suggest_fixed():
+        if c["country"] == "SE" or nordpool.nordpool_api_supported() or c.get("buy_mode") != "spot":
+            return False
+        if nordpool.explicit_price_entity():
+            return nordpool.sensor_problem() is not None
+        try:
+            return nordpool.auto_price_entity()[0] is None
+        except Exception:
+            return False
+
+    suggest_fixed = await run_in_threadpool(_suggest_fixed)
     return {"ok": True, **c, "estimated": estimated, "power_high": power_high, "source": nordpool.price_source(),
+            "sensor_problem": nordpool.sensor_problem(), "suggest_fixed": suggest_fixed,
             "ha_entity": ew_settings.get("price_ha_entity") or "sensor.nordpool",
             "countries": {k: {"name": v["name"], "vat_pct": v["vat_pct"], "currency": v["currency"], "symbol": nordpool.CURRENCY_SYMBOL.get(v["currency"], v["currency"]),
                                "timezone": v.get("timezone", "Europe/Stockholm"), "areas": v["areas"]}
@@ -2216,6 +2232,13 @@ async def price_settings_set(request: Request):
     if "ha_entity" in body:
         ent = str(body.get("ha_entity") or "").strip()
         upd["price_ha_entity"] = ent if re.fullmatch(r"(sensor|event)\.[a-z0-9_]+", ent) else None
+    if not body.get("confirm_high"):                 # #1085: 33 när 0,33 menas
+        currency = str(body.get("currency") or nordpool.COUNTRIES[country].get("currency") or "")
+        for field in ("buy_fixed", "sell_fixed"):
+            guess = nordpool.implausible_price(upd.get("price_" + field), currency)
+            if guess is not None:
+                return JSONResponse({"error": "Priset är ovanligt högt för valutan. Skrev du cent eller öre i stället för hela valutan?",
+                                     "field": field, "value": upd["price_" + field], "suggest": guess}, status_code=400)
     try:
         validate_result(nordpool.cost_settings(), upd)
     except ValueError as exc:

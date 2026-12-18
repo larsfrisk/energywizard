@@ -4590,5 +4590,19 @@
   "hela dygn": "celých dní",
   "Mest el går åt timmarna": "Nejvíc elektřiny se spotřebuje v hodinách",
   "av dygnet": "dne",
-  "Besparingen visas först när EnergyWizard har styrt och mätt själv.": "Úspora se zobrazí až poté, co EnergyWizard sám řídil a měřil."
+  "Besparingen visas först när EnergyWizard har styrt och mätt själv.": "Úspora se zobrazí až poté, co EnergyWizard sám řídil a měřil.",
+  "Elpris som används": "Používaná cena elektřiny",
+  "fast": "pevná",
+  "vid köp": "při nákupu",
+  "vid försäljning": "při prodeji",
+  "Byt till fast pris": "Přepnout na pevnou cenu",
+  "Prissensorn svarar inte": "Cenový senzor neodpovídá",
+  "har slutat svara i Home Assistant, så planen går inte på riktiga priser just nu. Betalar du ett fast pris kan du byta till det.": "přestal v Home Assistantu odpovídat, takže plán teď nepracuje se skutečnými cenami. Pokud platíte pevnou cenu, můžete na ni přepnout.",
+  "Hur betalar du för elen?": "Jak platíte za elektřinu?",
+  "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant. De flesta här har ett fast pris per kWh.": "Vaše země nemá spotovou cenu z Nord Poolu a v Home Assistantu nebyl nalezen žádný cenový senzor. Většina lidí zde platí pevnou cenu za kWh.",
+  "Fast pris både vid köp och försäljning behöver ingen prissensor. Annars krävs en fungerande spotprissensor för planeringen och försäljningspriset.": "Pevná cena pro nákup i prodej nepotřebuje cenový senzor. Jinak je pro plánování a prodejní cenu potřeba funkční senzor spotové ceny.",
+  "Menar du": "Mysleli jste",
+  "Priset är ovanligt högt för valutan. Skrev du cent eller öre i stället för hela valutan?": "Cena je na danou měnu neobvykle vysoká. Nezadali jste haléře/centy místo celé měny?",
+  "Ja, använd": "Ano, použít",
+  "Nej, beloppet stämmer": "Ne, částka je správná"
 }
