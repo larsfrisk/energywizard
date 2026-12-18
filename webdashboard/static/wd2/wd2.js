@@ -205,7 +205,7 @@
     const dh = main.querySelector(".dhead");
     if (!dh || currentPage !== "oversikt" || $("w2top")) return;
     await loadHousePref();
-    const [d, sav, jour, cons, flow] = await Promise.all([ok(api("api/overview")), ok(api("api/savings")), ok(api("api/control-journal?back=0")), ok(api("api/consumption")), ok(api("api/flow"))]);
+    const [d, sav, jour, cons, flow, pc, plan] = await Promise.all([ok(api("api/overview")), ok(api("api/savings")), ok(api("api/control-journal?back=0")), ok(api("api/consumption")), ok(api("api/flow")), ok(api("api/planclock")), ok(api("api/plan"))]);
     // Dubbelkörning (t.ex. hash + klick samtidigt): första körningen har redan bytt ut kortet,
     // andra ska inte bygga ett andra huvud eller flytta slotar ur dokumentet.
     if (!d || !d.ok || currentPage !== "oversikt" || !dh.isConnected || $("w2top")) return;
@@ -221,7 +221,17 @@
     const card = dh.closest(".card");
     const wrap = document.createElement("div");
     wrap.id = "w2top";
-    wrap.innerHTML = head + kpiHtml(d, sav, jour, cons, unit) + `<div class="w2-two"><div class="card"><h2>Huset just nu</h2><div id="w2house">${flow && flow.ok ? houseSvg(flow, d) : `<div class="note">Ingen flödesdata just nu.</div>`}</div></div><div class="card"><h2>Följer enheterna planen idag?</h2>${deviceHtml(jour)}</div></div>`;
+    // Bred skärm A (Emil 2026-12-18): huset till vänster (vad händer just nu),
+    // planklocka + elpris till höger (vad händer härnäst). Enhetskortet flyttar
+    // under raden i full bredd så inget innehåll tappas. På smal skärm/mobil
+    // staplas allt och planklockan döljs (den finns på Plan-sidan; klockans
+    // touch-action:none ska inte låsa scrollen på telefon).
+    const clockTag = d.mode === "CHEAP" ? ["ok", "Billigt nu"] : d.mode === "EXPENSIVE" ? ["warn", "Dyrt nu"] : ["na", "Normalt nu"];
+    const clockCard = `<div class="card w2-clockcard"><div class="w2-cardhead"><h2>Planklocka · i dag</h2><span class="pill ${clockTag[0]}">${clockTag[1]}</span></div>`
+      + `<div id="w2clock">${pc && pc.ok && pc.slots && pc.slots.length ? "" : `<div class="note">Ingen plan att visa just nu.</div>`}</div>${planEventsHtml(plan)}</div>`;
+    wrap.innerHTML = head + kpiHtml(d, sav, jour, cons, unit)
+      + `<div class="w2-two"><div class="card"><h2>Huset just nu</h2><div id="w2house">${flow && flow.ok ? houseSvg(flow, d) : `<div class="note">Ingen flödesdata just nu.</div>`}</div></div>${clockCard}</div>`
+      + `<div class="card w2-devcard"><h2>Följer enheterna planen idag?</h2>${deviceHtml(jour)}</div>`;
     if (card) { card.replaceWith(wrap); } else main.prepend(wrap);
     const savSlot = $("savingsslot");
     const kpisEl = wrap.querySelector(".w2-kpis");
@@ -235,7 +245,7 @@
     }
     // Promo/nudge-banners (app, moln, mätare, innegivare) efter hus/följsamhet så de
     // inte begraver status+KPI på första skärmen. Larm/skuggläge/uppdatering stannar överst.
-    const twoEl = wrap.querySelector(".w2-two");
+    const twoEl = wrap.querySelector(".w2-devcard") || wrap.querySelector(".w2-two");
     if (twoEl) ["androidpromoslot", "plannerslot", "meterslot", "indoorslot"].forEach((id) => {
       const s = $(id); if (s) twoEl.insertAdjacentElement("afterend", s);
     });
@@ -245,6 +255,12 @@
     }));
     document.querySelectorAll(".card .dhead").forEach((x) => x.closest(".card") && x.closest(".card").remove());
     bindHouse();
+    // Samma dragbara planklocka som Plan-sidan (EWPlanClock, api/planclock):
+    // klocka + prisstaplar + Körs/Härnäst. Ingen ny plan räknas här.
+    const clockEl = $("w2clock");
+    if (clockEl && pc && pc.ok && pc.slots && pc.slots.length && window.EWPlanClock) {
+      try { window.EWPlanClock.mount(clockEl, pc, { lang: (window.I18N && I18N.lang) || "sv", unit }); } catch (e) { /* noten under räcker */ }
+    }
     clearInterval(w2HouseTimer);
     w2HouseTimer = setInterval(async () => {
       if (!$("w2house") || currentPage !== "oversikt") { clearInterval(w2HouseTimer); return; }
@@ -277,6 +293,16 @@
     const k4 = avg == null ? `<div class="v">–</div><div class="s">Samlar dagens journal…</div>` : `<div class="v ${bad ? "warn" : "good"}">${avg} <small>%</small></div><div class="s">${bad ? bad + " enhet" + (bad > 1 ? "er" : "") + " avviker" : "Alla enheter följer planen"}</div>`;
     const t = (l, b) => `<div class="w2-kpi"><div class="l">${l}</div>${b}</div>`;
     return `<div class="w2-kpis">${t("Ditt snittpris", k1)}${t("Komfort inne", k2)}${t("Effekt nu", k3)}${t("Följsamhet idag", k4)}</div>`;
+  }
+
+  // Händelserna bredvid planklockan (variant A): nästa pass ur api/plan,
+  // samma poster som Plan-sidans lista. Inga påhittade tider - saknas plan
+  // visas ingenting här (klockkortets not säger det).
+  function planEventsHtml(plan) {
+    const items = (plan && plan.ok && Array.isArray(plan.items)) ? plan.items.slice(0, 5) : [];
+    if (!items.length) return "";
+    return `<div class="w2-events">${items.map((i) => `<div class="ev"><time>${i.active ? "Nu" : E(i.when || "")}</time>`
+      + `<div><span>${E(i.title || "")}</span>${i.detail ? `<span class="sub">${String(i.detail).split(" · ").map((p) => `<span>${E(p)}</span>`).join(" · ")}</span>` : ""}</div></div>`).join("")}</div>`;
   }
 
   function deviceHtml(jour) {

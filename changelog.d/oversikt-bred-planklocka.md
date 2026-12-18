@@ -1,0 +1,1 @@
+- **Översikten använder breda skärmar bättre (variant A).** Huset ligger till vänster och planklockan med elpriset till höger, så man ser både vad som händer just nu och vad som händer härnäst. Händelserna under klockan visar nästa pass i planen. "Följer enheterna planen idag?" ligger under i full bredd. På mobil och smala skärmar är översikten som förut.

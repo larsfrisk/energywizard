@@ -62,6 +62,24 @@ html.w2m #w2-skeleton { padding:12px 10px 44px; }
 .w2-bar { height:6px; border-radius:6px; background:var(--line); margin-top:8px; overflow:hidden; }
 .w2-bar > i { display:block; height:100%; background:var(--primary); border-radius:6px; }
 .w2-two { display:grid; grid-template-columns:1fr; gap:16px; margin-bottom:16px; }
+/* Bred skärm A (Emil 2026-12-18): hus vänster 53 %, planklocka + elpris höger 47 %.
+   Under 1200 px staplas korten och planklockan döljs (finns på Plan-sidan;
+   dess touch-action:none ska inte låsa scrollen på smal skärm/mobil). */
+.w2-clockcard { display:none; }
+.w2-devcard { margin-bottom:16px; }
+.w2-cardhead { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.w2-cardhead h2 { margin:0; }
+.w2-events { display:grid; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.w2-events .ev { display:grid; grid-template-columns:118px 1fr; gap:12px; align-items:baseline; min-width:0; }
+.w2-events time { font-weight:800; color:var(--deep); font-variant-numeric:tabular-nums; }
+.w2-events .sub { display:block; color:var(--mut); font-size:.84rem; margin-top:1px; }
+/* Klockan något mindre på Översikten än på Plan-sidan, så korten balanserar. */
+.w2-clockcard .ewpc { max-width:340px; }
+.w2-clockcard .ewpc-strip, .w2-clockcard .ewpc-panel { max-width:460px; }
+@media (min-width:1200px) {
+  html:not(.w2m) .w2-two { grid-template-columns:53fr 47fr; align-items:start; }
+  html:not(.w2m) .w2-clockcard { display:block; min-width:0; }
+}
 .w2-house { width:100%; height:auto; display:block; margin:0 auto; }
 .w2-house .st { stroke:var(--mut); fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .w2-house text { font-family:Inter, system-ui, sans-serif; }

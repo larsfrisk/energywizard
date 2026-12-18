@@ -81,3 +81,25 @@ def test_oversikt_beslutstexten_dubbleras_inte_i_just_nu():
     assert '#flowslot .flow-notes > div[style*="display:grid"] { display:none; }' in css
     # Dubbelkörning av enhance bygger inte ett andra huvud
     assert 'dh.isConnected' in js and '$("w2top")' in js
+
+
+def test_oversikt_bred_skarm_a_hus_vanster_planklocka_hoger():
+    """Emil 2026-12-18 variant A: bred skärm hus vänster, planklocka + elpris höger.
+
+    Enhetskortet flyttar under raden (inget innehåll tappas), planklockan är
+    samma EWPlanClock som Plan-sidan och döljs på smal skärm/mobil."""
+    js = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
+    css = (ROOT / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
+    # Hus före planklocka i samma rad, enhetskortet efter raden
+    assert js.index('<div class="w2-two"><div class="card"><h2>Huset just nu</h2>') < js.index("${clockCard}</div>") < js.index("Följer enheterna planen idag?")
+    assert "Planklocka · i dag" in js
+    assert 'class="card w2-clockcard"' in js and 'class="card w2-devcard"' in js
+    # Riktig data: api/planclock monteras med EWPlanClock, händelser ur api/plan
+    assert 'api("api/planclock")' in js and 'api("api/plan")' in js
+    assert "window.EWPlanClock.mount(clockEl, pc" in js
+    assert "planEventsHtml(plan)" in js and "Ingen plan att visa just nu." in js
+    # 53/47 bara på bred skärm och aldrig i mobilläge; klockan dold annars
+    assert "@media (min-width:1200px)" in css
+    assert "html:not(.w2m) .w2-two { grid-template-columns:53fr 47fr;" in css
+    assert ".w2-clockcard { display:none; }" in css
+    assert "html:not(.w2m) .w2-clockcard { display:block;" in css
