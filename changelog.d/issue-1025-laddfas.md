@@ -1,1 +1,0 @@
-- Bilkortet visar nu vilken fas laddboxen faktiskt laddar på, mätt ur huvudmätarens fasströmmar de senaste 14 dygnen (#1025), till exempel "laddar på L2 (1 fas, ~3,3 kW)". Det är ett förslag bredvid fasvalet; inget ändras av sig självt.

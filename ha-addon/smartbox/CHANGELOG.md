@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.349 (2026-12-18)
+- Sajten har en ny del "Installera" (#1023). Tre frågor (Home Assistant, MQTT, nätverk) skriver en docker-compose.yml åt dig, med host-nätverk från början så att sökningen i hemmet ser utrustningen på ditt nätverk. Kör du Home Assistant OS får du i stället en knapp till tillägget. Automatisk uppdatering är avslagen tills du själv väljer den.
+- Bilkortet visar nu vilken fas laddboxen faktiskt laddar på, mätt ur huvudmätarens fasströmmar de senaste 14 dygnen (#1025), till exempel "laddar på L2 (1 fas, ~3,3 kW)". Det är ett förslag bredvid fasvalet; inget ändras av sig självt.
+
 ## 1.2.348 (2026-12-18)
 - Elpris och avgifter säger nu rakt ut när elområde, avgifter vid köp eller moms är landets standardvärde och inte något du sparat (#1022): "Uppskattning tills du sparar", med vad som ska kontrolleras mot elräkningen.
 
