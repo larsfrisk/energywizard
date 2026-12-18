@@ -9,9 +9,9 @@ Skriver aldrig något som kan fälla loopen: alla fel i beat() sväljs.
 
 Stillestånd: en vakttråd (watch/start_watch) ser efter livstecknet var 30:e sekund. Är det äldre än STALL_S (15 min, med
 marginal över HEALTHCHECK:ens 10) och ingen uppgift är markerad som upptagen, rapporterar den EN gång per stillestånd var
-huvudtråden står (fil, rad och funktion, aldrig värden) och, när livstecknet kommer tillbaka, att det löst sig. Den
-startar inte om något: en omstart kan ge loopar om orsaken är Home Assistant eller databasen, och först när vi sett hur
-ofta det händer på riktigt går det att bestämma om och hur en omstart ska ske.
+huvudtråden står (fil, rad och funktion, aldrig värden) och, när livstecknet kommer tillbaka, att det löst sig. Rapporten
+startar inte om något. Står loopen still i HARD_S (30 min) anropas on_hard en gång; motorn (main.py) aviserar då och avslutar
+sig med kod 70 så att omstartspolicyn (Docker, run.sh i tillägget) startar en ny (den 10 dec stod motorn still i 4 h 40 min).
 
 Paus och klockhopp (#643, #716-#720): stod hela processen still (containern frystes, datorn sov, en virtuell maskin
 pausades) eller hoppade klockan fram (NTP rättar en dator utan batteriklocka) ser livstecknet gammalt ut fast loopen
@@ -38,6 +38,10 @@ import traceback
 PATH = os.environ.get("EW_HEARTBEAT_FILE", "/tmp/ew_heartbeat.json")
 MAX_AGE_S = 600           # ett varv tar normalt några sekunder; tio minuter utan livstecken är inte normalt
 STALL_S = 900             # vakttråden rapporterar först efter så här länge (marginal över HEALTHCHECK:ens MAX_AGE_S)
+# Robusthetsgenomgången 2026-12-18: motorn stod still 4 h 40 min den 10 dec. Rapporten ensam räddade inget, och Docker
+# startar inte om en ohälsosam container av sig själv. Efter HARD_S oförändrat livstecken (och ingen uppgift markerad som
+# upptagen) anropas on_hard en gång: motorn aviserar och avslutar processen så att omstartspolicyn startar en ny.
+HARD_S = 1800
 WATCH_EVERY_S = 30
 JUMP_S = 60               # väggklockan och den monotona klockan får skilja så här mycket per varv innan det räknas som hopp
 _LIBRARY = ("/site-packages/", "/lib/python")
@@ -122,13 +126,15 @@ def _read_beat(path: str | None = None) -> dict | None:
 
 
 def watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = WATCH_EVERY_S, path: str | None = None,
-          clock=time.time, sleep=time.sleep, main_frame=_main_frame, stop=lambda: False, mono=None) -> None:
+          clock=time.time, sleep=time.sleep, main_frame=_main_frame, stop=lambda: False, mono=None,
+          on_hard=None, hard_s: float = HARD_S) -> None:
     """Se efter livstecknet tills stop() är sann. on_stall({text, where, stack}) en gång per stillestånd, on_recover(text) när
     det löst sig. Fel i anropen eller i själva kontrollen får aldrig fälla vakttråden. mono (time.monotonic): stilleståndet
     mäts som samma livstecken observerat oförändrat i stall_s monoton tid, och en paus/ett klockhopp (paused()) startar om
     observationsfönstret i stället för att bara hoppa över ett varv - annars rapporteras en loop som vaknat mitt i ett långt
     varv som stillastående på en slumpmässig rad (#723 m.fl.). Utan mono gäller väggklockans ålder som förut."""
     stalled = False
+    hard_fired = False
     prev = None
     seen_t = None          # livstecknets tidsstämpel senast vi såg den ändras
     seen_since = None      # monoton tid då det nuvarande livstecknet först observerades oförändrat
@@ -152,6 +158,7 @@ def watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = 
                 if skip or beat_t != seen_t or seen_since is None:
                     # Paus/klockhopp, eller ett nytt livstecken: börja om observationen härifrån.
                     seen_t, seen_since = beat_t, cur_mono
+                    hard_fired = False
                     if stalled and beat_t is not None:
                         stalled = False
                         if on_recover:
@@ -163,6 +170,11 @@ def watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = 
                 else:
                     unchanged = cur_mono - seen_since if seen_since is not None else 0.0
                     ok = unchanged < stall_s
+                    if on_hard and not hard_fired and unchanged >= hard_s:
+                        hard_fired = True
+                        where, stack = describe_stack(main_frame())
+                        on_hard({"text": f"motorn har inte gett livstecken på {unchanged:.0f} s", "where": where,
+                                 "stack": stack})
                     text = (f"livstecken för {max(0.0, now - beat_t):.0f} s sedan" if ok and beat_t is not None else
                             f"motorn har inte gett livstecken på {unchanged:.0f} s (gräns {stall_s:.0f} s)")
             if not ok and not stalled:
@@ -177,11 +189,12 @@ def watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = 
             pass
 
 
-def start_watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = WATCH_EVERY_S) -> threading.Thread:
+def start_watch(on_stall, on_recover=None, stall_s: float = STALL_S, every_s: float = WATCH_EVERY_S,
+                on_hard=None, hard_s: float = HARD_S) -> threading.Thread:
     """Startar vakttråden (daemon). Skriver ett färskt livstecken först, så att en fil från en tidigare process (omstart i samma
     container) inte räknas som ett stillestånd direkt."""
     beat("start")
-    t = threading.Thread(target=watch, args=(on_stall, on_recover, stall_s, every_s), kwargs={"mono": time.monotonic},
+    t = threading.Thread(target=watch, args=(on_stall, on_recover, stall_s, every_s), kwargs={"mono": time.monotonic, "on_hard": on_hard, "hard_s": hard_s},
                          name="ew-heartbeat-watch", daemon=True)
     t.start()
     return t

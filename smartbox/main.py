@@ -280,6 +280,8 @@ _SUMMARY_MISSING = decision_summary.missing_devices(
     heat_pump=not isinstance(heat_pump_driver, house_config.NullHeatPumpDriver),
     hot_water=not isinstance(hot_water_driver, house_config.NullHeatPumpDriver), spa=HAS_SPA)
 _spa_filter = spa_filter.Policy(((house_cfg.get("spa") or {}).get("filter")))
+import contact_watch as _contact_watch_mod   # larm när bil/laddbox/sol/elmätare tystnar (robusthet 2026-12-18)
+_contact_watch = _contact_watch_mod.ContactWatch()
 if _spa_filter.enabled:
     print(f"Spabadets filtercykel: {'styr' if _spa_filter.control else 'skugga'}")
 battery_driver = _build_or_null("Batteriet", house_config.build_battery_driver, house_config.NullBatteryDriver)
@@ -465,6 +467,15 @@ def _on_sigterm(signum, frame):
     # docker stop / Watchtower-uppdatering: släpp batteriet innan vi går ner, så det aldrig
     # blir kvar i "ladda ur" eller "håll" utan att någon styr det (FTW:s dead-man-princip).
     _battery_to_auto("motorn stängs av")
+    # En exportgräns EnergyWizard satt (minuspris) släpps också, så solen inte står strypt om motorn inte kommer
+    # tillbaka (robusthetsgenomgången 2026-12-18). Laddboxar och spabad lämnas: en laddbox på 0 A eller full ström,
+    # eller ett spabad ur Eco, kan vara fel för huset utan motorn - deras senaste läge är det säkraste.
+    try:
+        if last_sent_solar_limit is not None and float(last_sent_solar_limit) < 100:
+            solar_driver.set_export_limit_pct(100)
+            print("☀️ Motorn stängs av: släpper solens exportgräns till 100 %.")
+    except Exception:
+        pass
     if hasattr(battery_driver, 'close'):
         try:
             battery_driver.close()
@@ -1536,7 +1547,26 @@ def _on_loop_recover(text):
     print(f"✅ Huvudloopen ger livstecken igen ({text}).")
 
 
-heartbeat.start_watch(_on_loop_stall, _on_loop_recover)
+def _on_loop_hard_stall(info):
+    """30 min utan livstecken (4 h 40 min den 10 dec): avisera och avsluta, så startar omstartspolicyn en ny motor.
+    Anropas från vakttråden; huvudtråden står still och kan inte städa själv."""
+    print(f"🔴 Huvudloopen har stått still i 30 min ({info['where'] or 'okänt'}) - startar om motorn.")
+    try:
+        _t = threading.Thread(target=lambda: notifier.send_emil(
+            "🔴 EnergyWizard startar om", "Motorn hade stått still i 30 minuter och startar om av sig själv. "
+            "Styrningen fortsätter när den är igång igen.", key="system"), daemon=True)
+        _t.start()
+        _t.join(20)
+    except Exception:
+        pass
+    try:
+        telemetry.report_error(house_cfg, "main_loop_restart@" + (info["where"] or "okant"), "LoopRestart")
+    except Exception:
+        pass
+    os._exit(70)
+
+
+heartbeat.start_watch(_on_loop_stall, _on_loop_recover, on_hard=_on_loop_hard_stall)
 
 def _run_fast_tick(now):
     """SNABB TASK – var 10:e sekund: HA-tillstånd, batteri-keepalive, mätare och säkringsskyddets nödbroms."""
@@ -1689,8 +1719,31 @@ def _evaluate_away_recovery(now, cfg, away_mode_enabled, away_return_date, indoo
     return away_recovering, away_mode_enabled
 
 
+_hold_was_connected = {}          # bil-id -> var kabeln i förra varvet (Pausa släpps när kabeln dras ur)
+
+
+def _release_hold_on_unplug(all_overrides):
+    """Pausa på en bil gällde för alltid, även efter att kabeln dragits ur (robusthetsgenomgången 2026-12-18).
+    Nu släpps den när kabeln dras ur: nästa inkoppling följer planen igen. Bara på övergången i -> ur, så en paus
+    som sätts medan bilen redan är urkopplad gäller till nästa urdragning."""
+    if time.time() - _CN_STARTED <= 180:                 # laddarnas läge är känt först efter ett par varv
+        return
+    for _c in car_ids:
+        try:
+            now_conn = bool(ev_connection_state[_c]['connected'])
+            was = _hold_was_connected.get(_c)
+            _hold_was_connected[_c] = now_conn
+            if was and not now_conn and str(all_overrides.get(f"{_c}_hold", "off")).lower() == "on":
+                logger.set_override(f"{_c}_hold", "off")
+                all_overrides[f"{_c}_hold"] = "off"
+                print(f"🔌 {(CAR_SPECS.get(_c) or {}).get('name') or _c}: kabeln drogs ur - Pausa släpptes, planen tar över vid nästa inkoppling.")
+        except Exception as _he:
+            print(f"⚠️ Pausa-kontrollen ({_c}): {_he}")
+
+
 def _process_charge_now_timeouts(all_overrides, car_soc):
     """#394: 'Ladda nu till X %' - avsluta vid målet, urdragen kabel eller efter 24 h."""
+    _release_hold_on_unplug(all_overrides)
     for _c in car_ids:
         try:
             _cn_known = time.time() - _CN_STARTED > 180          # laddarnas läge är känt först efter ett par varv
@@ -2304,6 +2357,14 @@ while True:
                     spa_offline_since = None
                     spa_reboot_stage = 0
 
+            # Tappad kontakt för bil, laddbox, sol och elmätare (Teslan var borta 82 h i december utan larm).
+            try:
+                for _ct, _cm, _ck in _contact_watch.update(house_cfg, homeassistant.states_snapshot(fetch=False), now):
+                    print(f"{_ct}: {_cm}")
+                    notifier.send_emil(_ct, _cm, key=_ck)
+            except Exception as _cwe:
+                print(f"⚠️ Kontaktvakten: {type(_cwe).__name__}")
+
             # Handshake och Bilallokering (Steg 4:4 - generisk, se smartbox/ev_handshake.py)
             physical_charger_connected = {p: charger_connected(d) for p, d in physical_charger_data.items()}
 
@@ -2604,7 +2665,9 @@ while True:
                         _lon = homeassistant._get_numeric_attribute(_ents["tracker"], "longitude")
                     else:
                         _lat, _lon = trackers.get(f"{_cid}_lat"), trackers.get(f"{_cid}_lon")
-                    _dist = calc_distance(weather.LATITUDE, weather.LONGITUDE, _lat, _lon)
+                    # Okänd position (trackern unavailable) = hemma, som i appens uppföljning ovan. Förut gav
+                    # calc_distance 999 km och schemat hoppades tyst över (robusthetsgenomgången 2026-12-18).
+                    _dist = 0.0 if (_lat is None or _lon is None) else calc_distance(weather.LATITUDE, weather.LONGITUDE, _lat, _lon)
                     _raw_climate = homeassistant._states_cache.get(_cent) or {}
                     _age_min = _ev_stop_mod.age_min(_raw_climate.get("last_reported") or _raw_climate.get("last_updated"), now)
                     _cstate = {"climate_state": homeassistant._get_raw_state(_cent),
@@ -2777,6 +2840,25 @@ while True:
                                     ai_thoughts.append(f"❄️ Höst: återställer värmestopp till {_wv:.1f}°C.")
                         except ValueError:
                             pass
+                        logger.set_override("winter_heat_stop", "auto")
+
+            # Byte BORT från en sommarstrategi lämnade pumpen i Endast varmvatten (läge 4) eller med sänkt värmestopp
+            # (robusthetsgenomgången 2026-12-18). Det EnergyWizard självt satt återställs en gång när strategin byts.
+            if not control_owners.pump_self() and pump_data is not None:
+                if summer_strategy != "hot_water" and pump_operating_mode_from_pump == 4 and last_sent_operating_mode == 4:
+                    if heat_pump_driver.set_operating_mode(1):
+                        ai_thoughts.append("🌞 Sommarstrategin byttes: pumpen tillbaka från Endast varmvatten till Auto.")
+                        pump_operating_mode_from_pump = 1
+                        last_sent_operating_mode = 1
+                _saved_ws = all_overrides.get("winter_heat_stop", "auto")
+                if summer_strategy != "heat_stop" and _saved_ws not in ("auto", ""):
+                    try:
+                        _wv = float(_saved_ws)
+                        if _heat_stop_reg is None or abs(_heat_stop_reg - _wv) <= 0.05 or heat_pump_driver.set_heating_start_temp(_wv):
+                            ai_thoughts.append(f"🌞 Sommarstrategin byttes: värmestoppet tillbaka till {_wv:.1f}°C.")
+                            logger.set_override("winter_heat_stop", "auto")
+                            all_overrides["winter_heat_stop"] = "auto"
+                    except ValueError:
                         logger.set_override("winter_heat_stop", "auto")
 
             outdoor_temp = pump_data.get("outdoor_temp") if pump_data else None
