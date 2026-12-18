@@ -1513,7 +1513,12 @@ async def price_settings_get():
     power_high = {"choice": w["source"], "hours": f"{w['hours'][0]}-{w['hours'][1]}" if w["source"] == "egen" else "7-20",
                   "months": f"{w['months'][0]}-{w['months'][1]}" if w["source"] == "egen" else "11-3",
                   "weekdays": w["weekdays"] if w["source"] == "egen" else True}
-    return {"ok": True, **c, "power_high": power_high, "source": nordpool.price_source(),
+    # #1022: värden ingen skrivit in är landets standard, en uppskattning - visas märkta, aldrig som fakta.
+    estimated = [k for k, key, env in (("area", "price_area", "PRICE_AREA"),
+                                       ("buy_extra", "price_buy_extra", "PRICE_BUY_EXTRA"),
+                                       ("vat_pct", "price_vat_pct", "PRICE_VAT_PCT"))
+                 if nordpool._setting(key, env) is None]
+    return {"ok": True, **c, "estimated": estimated, "power_high": power_high, "source": nordpool.price_source(),
             "ha_entity": ew_settings.get("price_ha_entity") or "sensor.nordpool",
             "countries": {k: {"name": v["name"], "vat_pct": v["vat_pct"], "currency": v["currency"], "symbol": nordpool.CURRENCY_SYMBOL.get(v["currency"], v["currency"]),
                                "timezone": v.get("timezone", "Europe/Stockholm"), "areas": v["areas"]}

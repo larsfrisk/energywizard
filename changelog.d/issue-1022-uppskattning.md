@@ -1,0 +1,1 @@
+- Elpris och avgifter säger nu rakt ut när elområde, avgifter vid köp eller moms är landets standardvärde och inte något du sparat (#1022): "Uppskattning tills du sparar", med vad som ska kontrolleras mot elräkningen.

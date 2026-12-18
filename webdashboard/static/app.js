@@ -3051,7 +3051,12 @@ async function mountPriceSettings() {
   const oreVal = (v) => v == null || v === "" ? "" : String(Math.round(Number(v) * 100000) / 1000).replace(".", ",");
   const draw = () => {
     const c = d.countries[d.country] || d.countries.SE, sym = d.symbol;
-    body.innerHTML = `
+    // #1022: det ingen skrivit in är en uppskattning (landets standard) - säg det, med vad som ska rättas.
+    const est = d.estimated || [];
+    const estNames = { area: "elområde", buy_extra: "avgifter vid köp", vat_pct: "moms" };
+    const estNote = est.length ? `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Uppskattning tills du sparar"))}</b>
+      <div class="note">${esc(I18N.tr("Standardvärden används för"))}: ${est.map((k) => esc(I18N.tr(estNames[k] || k))).join(", ")}. ${esc(I18N.tr("Kontrollera mot elräkningen och tryck Spara, så räknas besparingen på dina riktiga avgifter."))}</div></div>` : "";
+    body.innerHTML = `${estNote}
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px"><span class="note">Land</span>
           <select id="pcountry">${Object.entries(d.countries).map(([k, v]) => `<option value="${esc(k)}"${k === d.country ? " selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>
