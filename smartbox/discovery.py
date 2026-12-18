@@ -52,10 +52,10 @@ CAR_EVIDENCE = re.compile(r"range|räckvidd|odometer|mätarställning|plugged|pl
                           r"charge ?limit|charging ?(rate|power|current)|laddgräns|laddström|tire|däck|fuel|bränsle", re.I)
 SOLAR = re.compile(r"solar|solcell\w*|solpanel\w*|sol(el|ar)?\b|pv\b|photovolt|inverter|växelriktare|produktion|production|yield", re.I)
 INVERTER_MAKERS = re.compile(r"solaredge|huawei|fronius|sma\b|growatt|enphase|goodwe|solis|sungrow|deye|victron|ferroamp|solax|kostal|apsystems|fox ?ess", re.I)
-HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|sigrin|calibra|ivt|ctc|bosch|daikin|mitsubishi|panasonic|vaillant|viessmann|heat ?pump|värmepump|bergvärme|luft.?vatten|ecoforest|qvantum|nordic", re.I)
+HEATPUMP = re.compile(r"husdata|h60|h66|nibe|thermia|sigrin|calibra|ivt|ctc|bosch|daikin|altherma|onecta|mitsubishi|melcloud|ecodan|ecozenith|ecoair|ecoheat|panasonic|vaillant|viessmann|heat ?pump|värmepump|bergvärme|luft.?vatten|ecoforest|qvantum|nordic", re.I)
 SPA = re.compile(r"balboa|gecko|spa\b|spabad|jacuzzi|hot ?tub|bubbelpool|lay-?z|intex|softub|arctic spa|bwa", re.I)
 CFOS_POWERBRAIN = re.compile(r"c[ _-]?fos|power[ _-]?brain", re.I)
-CHARGER_MAKERS = re.compile(r"easee|zaptec|wallbox|charge ?amps|garo|ctek|go-?e|webasto|ensto|defa", re.I)
+CHARGER_MAKERS = re.compile(r"easee|zaptec|wallbox|charge ?amps|garo|ctek|go-?e|webasto|ensto|defa|nex ?blue", re.I)
 # #1029: bilmärket kan stå bara i entitets-id/namn (Zeekr-integrationen ger t.ex.
 # sensor.zeekr_<vin>_battery_level med tom tillverkare/modell i HA:s register).
 # Bara entydiga EV-märken som helt ord, aldrig "mini"/"smart"/"vw" (för lätta att träffa fel).
@@ -98,6 +98,56 @@ GRID = re.compile(r"tibber pulse|(?<![a-z0-9])p1\b|(?<![a-z0-9])han\b|power ?met
 # drivrutin idag. Ett hittat märke som inte finns här flaggas som "ingen
 # drivrutin än" istället för att tyst väljas fel eller gömmas.
 _HEATPUMP_BRAND_TO_DRIVER = {"husdata": "thermia_husdata", "thermia": "thermia_husdata"}
+
+# Namngivna preset för märken som når HA som climate + givare, byggda mot
+# integrationernas publika dokumentation (2026-12-17), INTE mot riktig hårdvara:
+# - CTC: ingen officiell HA-integration; community-integrationerna (CTC Local
+#   Easyconf / CTC Heat Pump BMS, Modbus TCP) exponerar climate för värmekretsen
+#   plus givare för ute/framledning/retur/varmvatten/gradminuter.
+# - Daikin: HA:s inbyggda Daikin AC (climate, inne-/utegivare, uppskattad effekt)
+#   och Onecta/Altherma-vägen (climate för rum resp. leaving water, water_heater
+#   för varmvatten). Leaving-water-climate är framledning, aldrig rumsbörvärde.
+# - Mitsubishi Electric: HA:s MELCloud/MELCloud Home (climate per zon, givare för
+#   rum/ute/systemets fram-/returledning/tank, water_heater för varmvatten).
+#   Climate-börvärdet gäller bara i Room-läge, inte Flow/Curve.
+# Preseten styr därför bara rumsbörvärdet via generic_climate, läser givarna som
+# faktiskt finns på enheten och rör aldrig varmvatten eller av/på. Overifierad:
+# skuggläge först (pump_shadow), aktiv styrning kräver ägarens bekräftelse.
+_HEATPUMP_PRESETS = (
+    {"preset": "ctc_ha", "brand": "CTC",
+     "match": re.compile(r"\bctc\b|ecozenith|ecoair|ecoheat|ecopart|ecologic", re.I),
+     "name_sv": "CTC via Home Assistant", "name_en": "CTC via Home Assistant",
+     "note_sv": "CTC-preset via Home Assistant (t.ex. CTC Local Easyconf/BMS): styr bara "
+                "rumsbörvärdet via climate-entiteten och läser givarna som finns; varmvatten styrs inte. "
+                "Overifierad mot en riktig CTC-pump – skuggläge först, aktiv styrning kräver din bekräftelse.",
+     "note_en": "CTC preset via Home Assistant (e.g. CTC Local Easyconf/BMS): controls only the room "
+                "setpoint through the climate entity and reads the sensors that exist; hot water is not "
+                "controlled. Unverified on a real CTC pump – shadow mode first, active control needs your confirmation."},
+    {"preset": "daikin_ha", "brand": "Daikin",
+     "match": re.compile(r"\bdaikin\b|altherma|\bonecta\b", re.I),
+     "name_sv": "Daikin via Home Assistant", "name_en": "Daikin via Home Assistant",
+     "note_sv": "Daikin-preset via Home Assistant (Daikin AC/Onecta/Altherma): styr bara rumsbörvärdet "
+                "via climate-entiteten och läser givarna som finns; en leaving-water-climate (framledning) "
+                "väljs aldrig som rum, och varmvatten styrs inte. Overifierad mot en riktig Daikin-pump – "
+                "skuggläge först, aktiv styrning kräver din bekräftelse.",
+     "note_en": "Daikin preset via Home Assistant (Daikin AC/Onecta/Altherma): controls only the room "
+                "setpoint through the climate entity and reads the sensors that exist; a leaving-water "
+                "climate (flow temperature) is never picked as the room, and hot water is not controlled. "
+                "Unverified on a real Daikin pump – shadow mode first, active control needs your confirmation."},
+    {"preset": "mitsubishi_ha", "brand": "Mitsubishi",
+     "match": re.compile(r"\bmitsubishi\b|melcloud|ecodan", re.I),
+     "name_sv": "Mitsubishi via Home Assistant", "name_en": "Mitsubishi via Home Assistant",
+     "note_sv": "Mitsubishi-preset via Home Assistant (MELCloud/MELCloud Home/Ecodan): styr bara "
+                "rumsbörvärdet i zon 1 via climate-entiteten och läser givarna som finns; börvärdet gäller "
+                "bara när zonen står i Room-läge (inte Flow/Curve), varmvatten styrs inte och MELClouds "
+                "systemvida av/på rörs inte. Overifierad mot en riktig Mitsubishi-pump – skuggläge först, "
+                "aktiv styrning kräver din bekräftelse.",
+     "note_en": "Mitsubishi preset via Home Assistant (MELCloud/MELCloud Home/Ecodan): controls only the "
+                "zone 1 room setpoint through the climate entity and reads the sensors that exist; the "
+                "setpoint only applies while the zone is in Room mode (not Flow/Curve), hot water is not "
+                "controlled and MELCloud's system-wide power is never touched. Unverified on a real "
+                "Mitsubishi pump – shadow mode first, active control needs your confirmation."},
+)
 _SOLAR_BRAND_TO_DRIVER = {"solaredge": "solaredge"}
 _SOLAREDGE_LEGACY_LIMIT = "number.solaredge_modbus_active_power_limit"   # drivers/solar_solaredge.py:s hårdkodade entitet
 _SPA_BRAND_TO_DRIVER = {"gecko": "gecko", "balboa": "balboa", "bwa": "balboa"}
@@ -465,6 +515,107 @@ def _qvantum_entities(ents) -> dict:
     return out
 
 
+def _heatpump_preset_for(head) -> dict | None:
+    """Namngiven preset (CTC/Daikin/Mitsubishi) ur enhetens tillverkare/modell/namn, annars None."""
+    blob = _candidate(head)
+    # Mitsubishi Heavy Industries är ett annat bolag/integration än MELCloud -
+    # den får generisk climate utan MELCloud-presetens löften.
+    if re.search(r"mitsubishi heavy", blob, re.I):
+        return None
+    return next((p for p in _HEATPUMP_PRESETS if p["match"].search(blob)), None)
+
+
+def _preset_blob(x) -> str:
+    return f"{x.get('n') or ''} {x['e'].split('.', 1)[-1].replace('_', ' ')}".lower()
+
+
+# Börvärden, beräknade värden och gränser är aldrig mätgivare.
+_NOT_MEASURED = re.compile(r"target|setpoint|börvärde|desired|calculated|beräknad|limit|gräns|\bmax\b|\bmin\b", re.I)
+
+
+def _heatpump_preset_entities(ents) -> dict:
+    """Entiteterna generic_climate faktiskt läser/styr, ur SAMMA enhets entiteter
+    och deras namn på svenska/engelska (integrationernas dokumenterade givare).
+    Inget gissas: saknas en givare utelämnas nyckeln. En climate för framledning
+    (leaving water/flow) eller varmvatten väljs aldrig som rumsbörvärde."""
+    out, used = {}, set()
+
+    def pick(cands, score):
+        ranked = sorted(((score(x), i, x) for i, x in enumerate(cands) if x["e"] not in used),
+                        key=lambda t: (-t[0], t[1]))
+        if not ranked or ranked[0][0] < 0:
+            return None
+        used.add(ranked[0][2]["e"])
+        return ranked[0][2]["e"]
+
+    def climate_score(x):
+        b = _preset_blob(x)
+        if re.search(r"leaving water|flow temp|framledning|hot water|varmvatten|\bdhw\b|tank", b):
+            return -1                      # framledning/varmvatten, inte rum
+        s = 0
+        if re.search(r"\broom\b|\brum\b|rumstemperatur", b):
+            s += 3
+        if re.search(r"zone ?1|zon ?1", b):
+            s += 3
+        if re.search(r"zone ?2|zon ?2", b):
+            s -= 2
+        return s
+
+    climate = pick([x for x in ents if x["e"].startswith("climate.")], climate_score)
+    if climate:
+        out["climate"] = climate
+
+    temps = [x for x in ents if x["e"].startswith("sensor.") and _is_temperature(x)
+             and not _NOT_MEASURED.search(_preset_blob(x))]
+
+    def temp_role(pattern, prefer=None, avoid=None):
+        def score(x):
+            b = _preset_blob(x)
+            if not re.search(pattern, b) or (avoid and re.search(avoid, b)):
+                return -1
+            s = 0
+            if prefer and re.search(prefer, b):
+                s += 2
+            if re.search(r"zone ?2|zon ?2", b):
+                s -= 1
+            return s
+        return pick(temps, score)
+
+    # Ordningen hindrar överlapp: varmvatten/ute före framledning/retur/rum.
+    roles = (
+        ("water_temp", r"tank water|hot water|varmvatten|\bdhw\b|tank temp",
+         r"upper|övre|top|topp", r"return|retur|flow|framledning"),
+        ("outdoor_temp", r"outside|outdoor|utomhus|utetemperatur|ute ?temp", None, None),
+        ("forward_temp", r"system flow|flow temp|supply|framledning|leaving water",
+         r"system|leaving|framledning", r"return|retur|boiler|panna|mixing|condensing|hot water|varmvatten|\bdhw\b|tank"),
+        ("return_temp", r"return|retur", r"system", r"boiler|panna|mixing|condensing"),
+        ("indoor_temp", r"room temp|rumstemp|inside temp|indoor temp|inomhustemp",
+         r"zone ?1|zon ?1", None),
+    )
+    for key, pattern, prefer, avoid in roles:
+        hit = temp_role(pattern, prefer, avoid)
+        if hit:
+            out[key] = hit
+
+    dm = pick([x for x in ents if x["e"].startswith("sensor.")
+               and re.search(r"degree ?minutes|gradminuter", _preset_blob(x))], lambda x: 0)
+    if dm:
+        out["degree_minutes"] = dm
+
+    def power_score(x):
+        b = _preset_blob(x)
+        # Elpatron/tillsats är inte kompressorns effekt; energi (kWh) är inte effekt.
+        if x.get("u") not in ("W", "kW") or not re.search(r"power|effekt", b) \
+                or re.search(r"immersion|booster|elpatron|tillsats|heater|energy|energi|max|limit|rated|demand", b):
+            return -1
+        return 1 if "estimated" in b or "uppskattad" in b else 0
+
+    power = pick([x for x in ents if x["e"].startswith("sensor.")], power_score)
+    if power:
+        out["power_w"] = power
+    return out
+
+
 def _is_temperature(x) -> bool:
     return x.get("dc") == "temperature" or x.get("u") in ("°C", "°F")
 
@@ -775,6 +926,115 @@ def _battery_control_preset(ents, all_ents=None):
                 "note": "Sigenergy: styrningen är inte verifierad mot en riktig anläggning. Slå på skuggläget först, "
                         "och rapportera fel i ett ärende. EnergyWizard slår på Remote EMS och väntar på bekräftelse "
                         "innan ett läge väljs."}
+    # --- SAJ, AlphaESS, Deye/Sunsynk och SMA (2026-12-17). Läges-/entitetsnamnen är integrationernas egna,
+    # lästa i deras publika dokumentation samma dag, aldrig gissade. Bara lägen som entiteten faktiskt
+    # erbjuder föreslås, och varje preset säger rakt ut att den är overifierad mot riktig hårdvara.
+    # Saknas styrentiteterna returneras inget här och skuggreceptet (#395) står kvar som förut. ---
+    blob = " ".join([_candidate(x) for x in ents] + [x["e"] for x in ents])
+    sw = lambda e, on: {"service": "switch.turn_on" if on else "switch.turn_off", "data": {"entity_id": e}}
+    # SAJ H2/HS2 (Ampere.StoragePro är samma plattform) via stanus74/home-assistant-saj-h2-modbus (HACS):
+    # Passive Mode med switch.saj_passive_charge_control / switch.saj_passive_discharge_control och
+    # number.saj_passive_bat_charge_power / _discharge_power i promille av märkeffekten (0-1000).
+    # wills106/solax-modbus har ingen SAJ-plugin. Passivt läge löper inte ut av sig självt - EnergyWizard
+    # måste aktivt slå av brytarna (auto), vilket integrationen då återgår till egenförbrukning från.
+    # Effekten sätts till 1000 (full effekt): promille kan inte översättas till planens watt utan
+    # märkeffekten, så planens effekt följs inte. "Håll" = båda börvärdena 0 med laddbrytaren på.
+    if re.search(r"\bsaj\b|ampere", blob, re.I):
+        chg_sw = _find(ents, "switch", re.compile(r"passive charge control$", re.I))
+        dis_sw = _find(ents, "switch", re.compile(r"passive discharge control$", re.I))
+        if chg_sw and dis_sw:
+            chg_num = _find(ents, "number", re.compile(r"passive (?:bat|battery) charge power(?: \(input\))?$", re.I))
+            dis_num = _find(ents, "number", re.compile(r"passive (?:bat|battery) discharge power(?: \(input\))?$", re.I))
+            modes = {"auto": [sw(chg_sw["e"], False), sw(dis_sw["e"], False)],
+                     "charge": ([{"number": chg_num["e"], "value": 1000}] if chg_num else [])
+                               + [sw(dis_sw["e"], False), sw(chg_sw["e"], True)],
+                     "discharge": ([{"number": dis_num["e"], "value": 1000}] if dis_num else [])
+                                  + [sw(chg_sw["e"], False), sw(dis_sw["e"], True)]}
+            if chg_num and dis_num:
+                modes["hold"] = [{"number": chg_num["e"], "value": 0}, {"number": dis_num["e"], "value": 0},
+                                 sw(dis_sw["e"], False), sw(chg_sw["e"], True)]
+            return {"name": "saj_h2_modbus", "entities": {}, "modes": modes,
+                    "note": "SAJ H2/HS2 via SAJ H2 Modbus-integrationens Passive Mode: laddning/urladdning på full "
+                            "effekt (1000 promille av märkeffekten), planens effekt i watt följs inte. Passivt läge "
+                            "löper inte ut av sig självt. Inte verifierat mot en riktig SAJ (HS3 är inte provad alls) "
+                            "- börja i skuggläge och rapportera fel i ett ärende."}
+    # AlphaESS SMILE/Storion via senalse/ha-alphaess-modbus (lokalt Modbus): dispatch-brytarna
+    # "Force Charging" / "Force Discharging" (effekt, varaktighet och cutoff-SOC ställs i integrationen),
+    # plus "Force Charging Hold" som håller laddningen igång efter varaktigheten. wills106-pluginen
+    # (plugin_alphaess) exponerar bara tidsfönster, inga dispatch-brytare, och får därför ingen styrning här.
+    # Ingen ren "håll" finns. Omskrivning var tionde minut ifall dispatch-varaktigheten löpt ut.
+    if re.search(r"alpha ?ess|storion", blob, re.I):
+        chg_sw = _find(ents, "switch", re.compile(r"force charging$", re.I))
+        dis_sw = _find(ents, "switch", re.compile(r"force discharging$", re.I))
+        if chg_sw and dis_sw:
+            hold_sw = _find(ents, "switch", re.compile(r"force charging hold$", re.I))
+            out = {"name": "alphaess_modbus", "entities": {}, "keepalive_s": 600,
+                   "modes": {"auto": [sw(chg_sw["e"], False), sw(dis_sw["e"], False)]
+                                     + ([sw(hold_sw["e"], False)] if hold_sw else []),
+                             "charge": [sw(dis_sw["e"], False)]
+                                       + ([sw(hold_sw["e"], True)] if hold_sw else []) + [sw(chg_sw["e"], True)],
+                             "discharge": [sw(chg_sw["e"], False), sw(dis_sw["e"], True)]},
+                   "note": "AlphaESS via ha-alphaess-modbus dispatch-brytare (Force Charging/Force Discharging). "
+                           "Effekt, varaktighet och cutoff-SOC ställs i integrationen; ingen ren 'håll' finns. "
+                           "Inte verifierat mot ett riktigt AlphaESS-batteri - börja i skuggläge."}
+            for key, rx in (("charge_power", r"force charging power$"), ("discharge_power", r"force discharging power$")):
+                num = _find(ents, "number", re.compile(rx, re.I))
+                if num and num.get("u") in ("W", "kW"):
+                    out["entities"][key] = num["e"]
+            return out
+    # Deye/Sunsynk: två dokumenterade HA-vägar. "Work Mode" (deye-modbus-ha m.fl.) med Selling First /
+    # Zero Export To Load / Zero Export To CT, och Kellerzas Sunsynk-add-on med "Load Limit" =
+    # Allow Export / Essentials / Zero Export. Bara alternativ selecten erbjuder mappas. Urladdning =
+    # export tillåts (Selling First/Allow Export); den faktiska batteriurladdningen styrs också av
+    # växelriktarens Time-of-Use-program. Laddning från nätet föreslås INTE: den kräver att
+    # Time-of-Use-programmet skrivs om, vilket EnergyWizard inte gör. "Håll" går via
+    # Battery Max Discharge current = 0 A, och auto återställer värdet som gällde vid upptäckten.
+    if re.search(r"deye|sunsynk", blob, re.I):
+        for sel_rx, auto_opts, dis_opts in (
+                (r"work mode$", ("Zero Export To CT", "Zero Export to CT"), ("Selling First",)),
+                (r"load limit$", ("Zero Export",), ("Allow Export",))):
+            sel = _find(ents, "select", re.compile(sel_rx, re.I))
+            if not sel or not isinstance(sel.get("options"), list):
+                continue
+            offered = {str(o).lower(): o for o in sel["options"] if isinstance(o, str)}
+            auto = next((offered[o.lower()] for o in auto_opts if o.lower() in offered), None)
+            if not auto:
+                continue
+            discharge = next((offered[o.lower()] for o in dis_opts if o.lower() in offered), None)
+            sel_call = lambda opt: {"service": "select.select_option",
+                                    "data": {"entity_id": sel["e"], "option": opt}}
+            modes = {"auto": [sel_call(auto)]}
+            if discharge:
+                modes["discharge"] = [sel_call(discharge)]
+            dis_cur = _find(ents, "number", re.compile(
+                r"battery max discharg(?:e|ing) current$", re.I))
+            try:
+                restore_a = float(str(dis_cur.get("st")).replace(",", ".")) if dis_cur else 0
+            except (TypeError, ValueError):
+                restore_a = 0
+            if dis_cur and dis_cur.get("u") == "A" and restore_a > 0:
+                modes["auto"] = [{"number": dis_cur["e"], "value": restore_a}, sel_call(auto)]
+                if discharge:
+                    modes["discharge"] = [{"number": dis_cur["e"], "value": restore_a}, sel_call(discharge)]
+                modes["hold"] = [{"number": dis_cur["e"], "value": 0}, sel_call(auto)]
+            return {"name": "deye_sunsynk_ha", "entities": {"mode_select": sel["e"]}, "modes": modes,
+                    "note": "Deye/Sunsynk: urladdning tillåter export (Selling First/Allow Export), men den "
+                            "faktiska batteriurladdningen styrs också av växelriktarens Time-of-Use-program - "
+                            "kontrollera även att Solar Sell är på om batteriet ska sälja. Laddning från nätet "
+                            "föreslås inte, den kräver omskrivet Time-of-Use-program. 'Håll' sätter max "
+                            "urladdningsström till 0 A och auto återställer värdet från upptäckten; ändrar du "
+                            "strömgränsen själv, kör guiden igen. Inte verifierat mot en riktig Deye/Sunsynk "
+                            "- börja i skuggläge."}
+    # SMA (Sunny Boy Storage, Sunny Island, Tripower Smart Energy): HA:s inbyggda SMA Solar-integration
+    # och SMA Devices Plus är bara avläsning, inga skrivbara entiteter (kontrollerat 2026-12-14).
+    # Styrning finns via Modbus direkt mot växelriktaren, men inte via Home Assistant - ärlig notis
+    # i stället för gissade lägen, som Felicity ovan.
+    if re.search(r"\bsma\b|sunny (?:boy storage|island)|tripower smart energy", blob, re.I) \
+            and _find(ents, "sensor", re.compile(r"battery.*(?:state of charge|soc|charge)", re.I)):
+        return {"name": "sma_monitor", "entities": {}, "modes": {},
+                "note": "SMA: Home Assistants SMA-integration kan bara läsa, inte styra batteriet. EnergyWizard "
+                        "läser laddnivå och effekt och låter växelriktaren/Home Manager styra (samarbete). "
+                        "Kontrollera effektens tecken (+ ska vara laddning, annars power_invert: true)."}
     # FoxESS via nathanmarlor/foxess_modbus (lokalt, Modbus): "Work Mode" har Force Charge/Force
     # Discharge när integrationens fjärrstyrning är påslagen, och effekten sätts i kW.
     work = _find(ents, "select", re.compile(r"work mode$", re.I))
@@ -1136,6 +1396,258 @@ def _zaptec_charger_entities(ents):
     if power:
         out["power"] = power["e"]
     return out
+
+
+def _pick_suffix(ents, domain, suffixes, units=None):
+    """Första entiteten i domänen vars entity-id eller namn slutar på ett av suffixen.
+
+    Namnen följer HA:s språk, så listorna bär engelska integrationsnamn (ur
+    integrationens dokumentation) plus svenska begrepp för samma sak
+    (laddning/laddeffekt/max laddström, samma ord som Zaptec-mallen ovan).
+    Suffixmatchning är avsiktlig: sensor.*_max_icp_current ska aldrig bli
+    strömgräns bara för att den innehåller "current".
+    """
+    for suffix in suffixes:
+        rx = re.compile(r"(?:^|_)" + re.escape(suffix) + r"$", re.I)
+        hit = next((e for e in ents if e["e"].startswith(domain + ".")
+                    and (units is None or e.get("u") in units)
+                    and any(rx.search(re.sub(r"[ -/]+", "_", value))
+                            for value in (e["e"].split(".", 1)[1], e.get("n") or ""))), None)
+        if hit:
+            return hit
+    return None
+
+
+def _preset(name, entities, note, complete=True):
+    return {"name": name, "entities": entities, "note": note, "complete": complete}
+
+
+def _wallbox_charger_preset(ents):
+    """Wallbox (Pulsar m.fl.) via HA:s officiella wallbox-integration (MyWallbox-moln).
+
+    Dokumenterade entiteter: sensor Status description, sensor Charging power
+    (kW), number Max charging current (A, kräver rättigheter) och en switch
+    för pause/resume (switch.*_pause_resume). Max ICP current är
+    lastbalanseringens tak, aldrig laddgränsen. Molnet uppdateras var 90:e
+    sekund enligt dokumentationen.
+    """
+    status = _pick_suffix(ents, "sensor", ["status_description", "status"])
+    switch = _pick_suffix(ents, "switch", ["pause_resume"])
+    if not (status and switch):
+        return None
+    out = {"status": status["e"], "switch": switch["e"]}
+    limit = _pick_suffix(ents, "number", ["max_charging_current", "max_laddström"], {"A"})
+    power = _pick_suffix(ents, "sensor", ["charging_power", "laddeffekt"], {"W", "kW"})
+    if limit:
+        out["current_limit"] = limit["e"]
+    if power:
+        out["power"] = power["e"]
+    missing = [label for key, label in (("current_limit", "max laddström"), ("power", "laddeffekt"))
+               if key not in out]
+    note = ("Wallbox via HA-integrationen (moln, uppdateras ungefär var 90:e sekund): "
+            "switchen pausar/återupptar och strömgränsen är max laddström. "
+            + (f"Saknas i HA: {', '.join(missing)} (gränsen kräver rättigheter på kontot). " if missing else "")
+            + "Paus kan avsluta laddboxens eget schema/Eco-Smart tills Resume schedule trycks i HA. "
+              "Inte provad på riktig hårdvara - börja i skuggläge.")
+    return _preset("wallbox", out, note)
+
+
+def _nexblue_charger_preset(ents):
+    """NexBlue via HA:s officiella nexblue-integration (moln, uppdateras varje minut).
+
+    Dokumenterade entiteter: sensor Charging state, sensor Charging power
+    (kW), en laddningsswitch och number Current limit (dynamisk gräns
+    6-32 A). Gränsen kan enligt dokumentationen bara ändras under pågående
+    laddning, ligger kvar efter sessionen och rensas när boxen startar om;
+    den är unavailable om boxen inte rapporterar någon dynamisk gräns.
+    Sensor Max charging current är konfigurerat tak, inte den dynamiska
+    gränsen, och väljs aldrig som current_limit. Zen är en smartmätare,
+    ingen laddbox.
+    """
+    status = _pick_suffix(ents, "sensor", ["charging_state", "laddningsstatus", "charging_status"])
+    switch = _pick_suffix(ents, "switch", ["charging", "laddning"])
+    if not (status and switch):
+        return None
+    out = {"status": status["e"], "switch": switch["e"]}
+    limit = _pick_suffix(ents, "number", ["current_limit", "strömgräns"], {"A"})
+    power = _pick_suffix(ents, "sensor", ["charging_power", "laddeffekt"], {"W", "kW"})
+    if limit:
+        out["current_limit"] = limit["e"]
+    if power:
+        out["power"] = power["e"]
+    missing = [label for key, label in (("current_limit", "strömgräns"), ("power", "laddeffekt"))
+               if key not in out]
+    note = ("NexBlue via HA-integrationen (moln): strömgränsen är den dynamiska gränsen och kan "
+            "enligt dokumentationen bara ändras under pågående laddning. "
+            + (f"Saknas i HA: {', '.join(missing)}. " if missing else "")
+            + "Inte provad på riktig hårdvara - börja i skuggläge.")
+    return _preset("nexblue", out, note)
+
+
+def _chargeamps_charger_preset(ents):
+    """Charge Amps (Halo/Aura/Dawn) via hass-chargeamps (HACS, moln, API-nyckel).
+
+    Integrationens README: sensorer Status/Power (W)/Total Energy, switchar
+    som slår på/av uttagen, number för max strömgräns (A). Äldre versioner
+    saknar number-entiteten; då finns tjänsten chargeamps.set_max_current,
+    men den kräver chargepoint+connector i configen och kan inte skrivas
+    av skanningen - det sägs rakt ut i notisen i stället för att gissas.
+    Twin-uttagsvalet (Aura/Halo schuko) är overifierat.
+    """
+    status = _pick_suffix(ents, "sensor", ["status"])
+    switches = [e for e in ents if e["e"].startswith("switch.")]
+    switch = _pick_suffix(ents, "switch", ["charging", "laddning", "enable", "connector_1"]) \
+        or next((e for e in switches if re.search(r"_1$", e["e"])), None) \
+        or (switches[0] if switches else None)
+    if not (status and switch):
+        return None
+    out = {"status": status["e"], "switch": switch["e"]}
+    limit = _pick_suffix(ents, "number",
+                         ["max_current", "maximum_current", "max_charge_current",
+                          "current_limit", "max_laddström"], {"A"})
+    power = _pick_suffix(ents, "sensor", ["power", "laddeffekt", "effekt"], {"W", "kW"})
+    if limit:
+        out["current_limit"] = limit["e"]
+    if power:
+        out["power"] = power["e"]
+    note = "Charge Amps via HA-integrationen (moln): switchen slår på/av uttaget. "
+    if not limit:
+        note += ("Ingen number-entitet för strömgräns hittades: äldre integration sätter gränsen med "
+                 "tjänsten chargeamps.set_max_current, som måste läggas in för hand i configen "
+                 "(current_limit_service med chargepoint och connector). Utan den kan EnergyWizard "
+                 "bara slå på/av. ")
+    if len(switches) > 1:
+        note += "Flera uttag hittades - kontrollera att vald switch är rätt uttag. "
+    note += "Inte provad på riktig hårdvara - börja i skuggläge."
+    return _preset("chargeamps", out, note)
+
+
+def _garo_charger_preset(ents):
+    """GARO GLB via garo_wallbox (HACS, lokalt). Entity Pro stöds inte av den.
+
+    README: sensorer för laddstatus/ström/effekt/energi, select för laddläge
+    (On/Off/Schedule, t.ex. select.garage_charger), number för
+    strömgräns (t.ex. number.garage_charger_current_limit) och switch för
+    charge limiter. Limiter-switchen är INTE start/stopp och mappas aldrig
+    som switch - start/stopp är lägesväljaren, som core växlar via
+    entities.mode_select (house_config). Alternativtexterna läses ur
+    entitetens egna options när HA rapporterar dem.
+    """
+    status = _pick_suffix(ents, "sensor", ["charging_status", "laddningsstatus", "status"])
+    selects = [e for e in ents if e["e"].startswith("select.")]
+    mode = next((e for e in selects
+                 if {str(o).strip().lower() for o in (e.get("options") or [])} & {"on", "always_on", "på"}
+                 and {str(o).strip().lower() for o in (e.get("options") or [])} & {"off", "always_off", "av"}),
+                None) or _pick_suffix(ents, "select", ["charge_mode", "mode", "laddläge", "läge"])
+    limit = _pick_suffix(ents, "number",
+                         ["current_limit", "charge_current_limit", "strömgräns", "laddbegränsning"], {"A"})
+    power = _pick_suffix(ents, "sensor", ["charging_power", "laddeffekt", "power", "effekt"], {"W", "kW"})
+    if not status:
+        return None
+    out = {"status": status["e"]}
+    if limit:
+        out["current_limit"] = limit["e"]
+    if power:
+        out["power"] = power["e"]
+    if not mode:
+        return _preset("garo_wallbox", out,
+                       "GARO via garo_wallbox: ingen lägesväljare (On/Off/Schedule) hittades, så "
+                       "EnergyWizard kan läsa status/gräns men inte starta/stoppa. Charge limiter-"
+                       "switchen är inte start/stopp och väljs medvetet inte. Entity Pro stöds inte "
+                       "av garo_wallbox-integrationen.",
+                       complete=False)
+    options = [str(o) for o in (mode.get("options") or [])]
+    out["mode_select"] = mode["e"]
+    out["mode_on"] = next((o for o in options if o.strip().lower() in ("on", "always_on", "på")), "On")
+    out["mode_off"] = next((o for o in options if o.strip().lower() in ("off", "always_off", "av")), "Off")
+    missing = [label for key, label in (("current_limit", "strömgräns"), ("power", "laddeffekt"))
+               if key not in out]
+    note = ("GARO via garo_wallbox (lokalt): start/stopp växlar lägesväljaren On/Off och "
+            "strömgränsen är number-entiteten. Charge limiter-switchen rörs inte. "
+            + (f"Saknas i HA: {', '.join(missing)}. " if missing else "")
+            + "Stäng av laddboxens eget schema så två styrningar inte slåss. "
+              "Inte provad på riktig hårdvara - börja i skuggläge.")
+    return _preset("garo_wallbox", out, note)
+
+
+def _defa_charger_preset(ents):
+    """DEFA Power/eRange via ha-defa-power (HACS, CloudCharge-moln).
+
+    README lovar start/stopp, strömgräns (min 6 A, hård gräns), eco-läge och
+    scheman, men namnger inga entiteter. Ur HA-forumet (integrations-
+    författaren) är entitetsnycklarna charging_state och ampere kända.
+    Eco-/schema-switchar är inte start/stopp: en laddningsswitch krävs med
+    känt suffix, annars föreslås ingen styrning alls i stället för en
+    gissning. Fasval går inte via integrationen (bara installatörsappen).
+    """
+    status = _pick_suffix(ents, "sensor",
+                          ["charging_state", "laddningsstatus", "charging_status", "status"])
+    if not status:
+        return None
+    out = {"status": status["e"]}
+    limit = _pick_suffix(ents, "number",
+                         ["ampere", "current_limit", "charging_current_limit",
+                          "strömgräns", "max_laddström"], {"A"})
+    power = _pick_suffix(ents, "sensor", ["charging_power", "laddeffekt", "power", "effekt"], {"W", "kW"})
+    if limit:
+        out["current_limit"] = limit["e"]
+    if power:
+        out["power"] = power["e"]
+    switch = _pick_suffix(ents, "switch", ["charging", "laddning", "charge"])
+    if not switch:
+        return _preset("defa_power", out,
+                       "DEFA via ha-defa-power (moln): status"
+                       + (" och strömgräns" if limit else "")
+                       + " hittades, men ingen laddningsswitch med känt namn - integrationens "
+                         "dokumentation namnger inte entiteterna, och eco-/schema-switchar är inte "
+                         "start/stopp, så EnergyWizard gissar inte. Ingen styrning föreslås förrän "
+                         "start/stopp-entiteten är bekräftad på riktig box.",
+                       complete=False)
+    out["switch"] = switch["e"]
+    missing = [label for key, label in (("current_limit", "strömgräns"), ("power", "laddeffekt"))
+               if key not in out]
+    note = ("DEFA via ha-defa-power (moln): strömgränsen har hård undre gräns 6 A och fasval "
+            "går inte via integrationen. "
+            + (f"Saknas i HA: {', '.join(missing)}. " if missing else "")
+            + "Stäng av eco-läge/schema i DEFA-appen så två styrningar inte slåss. "
+              "Inte provad på riktig hårdvara - börja i skuggläge.")
+    return _preset("defa_power", out, note)
+
+
+# Märke -> preset. Ordningen spelar roll: en GARO-enhet kan heta "Garo
+# Wallbox" och ska aldrig träffa Wallbox-preseten. GARO/DEFA får aldrig
+# falla tillbaka på generisk switch-gissning (charge limiter respektive
+# eco-switch är inte start/stopp), så de returnerar ett ofullständigt
+# preset med ärlig notis även när entiteter saknas.
+_BRAND_CHARGER_PRESETS = (
+    (re.compile(r"\bgaro\b", re.I), _garo_charger_preset, True),
+    (re.compile(r"\bdefa\b", re.I), _defa_charger_preset, True),
+    (re.compile(r"charge ?amps", re.I), _chargeamps_charger_preset, False),
+    (re.compile(r"nex ?blue", re.I), _nexblue_charger_preset, False),
+    (re.compile(r"\bwallbox\b", re.I), _wallbox_charger_preset, False),
+)
+
+
+def _brand_charger_preset(head, ents):
+    """Namngivet laddbox-preset för märket, eller None (generisk väg gäller)."""
+    candidate = _candidate(head)
+    for brand_rx, preset_fn, no_fallback in _BRAND_CHARGER_PRESETS:
+        if not _has(candidate, brand_rx):
+            continue
+        if preset_fn is _nexblue_charger_preset and _has(
+                candidate, re.compile(r"\bzen\b|smart ?meter", re.I)) \
+                and not _pick_suffix(ents, "sensor", ["charging_state"]):
+            return {"name": "nexblue_zen", "entities": {}, "skip": True,
+                    "note": "NexBlue Zen är en smartmätare, ingen laddbox.", "complete": False}
+        preset = preset_fn(ents)
+        if preset or not no_fallback:
+            return preset
+        return _preset(preset_fn.__name__.strip("_").replace("_charger_preset", ""), {},
+                       "Laddboxen hittades men entiteterna räckte inte till ett säkert "
+                       "styrförslag, och EnergyWizard gissar inte vilken switch som är "
+                       "start/stopp. Kontrollera integrationen i Home Assistant.",
+                       complete=False)
+    return None
 
 
 # HA kan läsa de här märkena men inte styra batteriet. Guiden namnger FTW-drivrutinen
@@ -1505,12 +2017,34 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                                           f"{', '.join(sorted(bt))}. NIBE-preset: styr via "
                                           "kurvförskjutning, skuggläge tills du bekräftar aktiv styrning."})
             elif driver is None:
-                # Känt märke saknas, men finns en climate-entitet kan grundläggande
-                # prisstyrning ändå fungera via GenericClimateHeatPumpDriver - föreslå
-                # det istället för en ren återvändsgränd.
-                climate_e = next((e for e in ents if e["e"].startswith("climate.")), None)
-                if climate_e:
-                    heat_pump["generic_suggestion"] = {"driver": "generic_climate", "entities": {"climate": climate_e["e"]}}
+                preset = _heatpump_preset_for(head)
+                if preset:
+                    # Namngiven preset (CTC/Daikin/Mitsubishi): märkets givare kopplas
+                    # namngivet, men styrningen är generisk climate och overifierad -
+                    # förslaget kräver fortfarande användarens kryss, och preset +
+                    # unverified följer med till house_config (skuggläge först).
+                    mapped = _heatpump_preset_entities(ents)
+                    heat_pump.update({"preset": preset["preset"], "unverified": True,
+                                      "preset_name_sv": preset["name_sv"],
+                                      "preset_name_en": preset["name_en"],
+                                      "note": preset["note_sv"], "note_en": preset["note_en"]})
+                    if mapped.get("climate"):
+                        heat_pump["generic_suggestion"] = {
+                            "driver": "generic_climate", "preset": preset["preset"],
+                            "unverified": True, "entities": mapped}
+                    else:
+                        heat_pump["entities"] = mapped
+                        heat_pump["note"] += (" Ingen climate-entitet för rumsbörvärdet hittades på enheten, "
+                                               "så ingen styrning föreslås – bara givarna ovan läses.")
+                        heat_pump["note_en"] += (" No climate entity for the room setpoint was found on the "
+                                                  "device, so no control is suggested – only the sensors above are read.")
+                else:
+                    # Känt märke saknas, men finns en climate-entitet kan grundläggande
+                    # prisstyrning ändå fungera via GenericClimateHeatPumpDriver - föreslå
+                    # det istället för en ren återvändsgränd.
+                    climate_e = next((e for e in ents if e["e"].startswith("climate.")), None)
+                    if climate_e:
+                        heat_pump["generic_suggestion"] = {"driver": "generic_climate", "entities": {"climate": climate_e["e"]}}
             break
     if heat_pump is None:
         # #1047/#1048: Qvantum/Sigrin-entiteter utan avslöjande enhet fångas på
@@ -1628,9 +2162,14 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         preset_entities = (_cfos_charger_entities(ents) if is_cfos else None) or sungrow_entities or zaptec_entities
         if is_cfos and not preset_entities:
             continue  # do not classify a cFos meter/hub or guess incomplete control mappings
+        brand_preset = _brand_charger_preset(head, ents) if not is_ocpp and not preset_entities else None
+        if brand_preset and brand_preset.get("skip"):
+            continue  # t.ex. NexBlue Zen: smartmätare, ingen laddbox
         status_e = next((e for e in ents if e["e"].startswith("sensor.") and _has(e.get("n"), re.compile("status", re.I))), None)
         if preset_entities:
             status_e = next(e for e in ents if e["e"] == preset_entities["status"])
+        elif brand_preset and brand_preset["entities"].get("status"):
+            status_e = next(e for e in ents if e["e"] == brand_preset["entities"]["status"])
         if not status_e:
             # Ingen statussensor = sannolikt integrationens egen konto-/hubb-enhet (t.ex.
             # Easees molnkonto som en egen "enhet" i HA:s register), inte en fysisk laddare -
@@ -1655,6 +2194,20 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                 charger["note"] = ("Zaptec via HA-integrationen: strömgränsen är max laddström. "
                                    + (f"Saknas i HA (aktivera entiteten där): {', '.join(missing)}. " if missing else "")
                                    + "Börja i skuggläge.")
+            chargers.append(charger)
+            continue
+        if brand_preset:
+            # Namngivet märkesspecifikt preset (Wallbox/NexBlue/Charge Amps/GARO/DEFA).
+            # Ofullständigt preset (complete=False) får medvetet ingen
+            # generic_suggestion: styrning som inte kan stoppa laddningen
+            # ska aldrig erbjudas som om den kunde det.
+            charger["preset"] = brand_preset["name"]
+            charger["note"] = brand_preset["note"]
+            if brand_preset["complete"]:
+                charger["generic_suggestion"] = {"driver": "generic", "preset": brand_preset["name"],
+                                                 "entities": brand_preset["entities"]}
+            elif brand_preset["entities"]:
+                charger["entities"] = brand_preset["entities"]
             chargers.append(charger)
             continue
         if driver == "easee":

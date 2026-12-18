@@ -3994,6 +3994,57 @@ async def api_pump_control_set(request: Request):
     return {"ok": True, **st}
 
 
+@app.get("/api/ferroamp-commissioning")
+async def api_ferroamp_commissioning(request: Request):
+    """#1049: Ferroamp EnergyHub-kortet i Inställningar (driftsättning utan YAML)."""
+    if (bad := _owner_guard(request)) is not None:
+        return bad
+    import ferroamp_commissioning
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+    except Exception:
+        cfg = {}
+    return {"ok": True, "writable": _config_writable(), **ferroamp_commissioning.status(cfg)}
+
+
+@app.post("/api/ferroamp-commissioning")
+async def api_ferroamp_commissioning_set(request: Request):
+    if (bad := _owner_guard(request)) is not None:
+        return bad
+    if not _config_writable():
+        return JSONResponse({"detail": "Den här installationen sparar inte från webben. Ladda ner filen i stället."},
+                            status_code=409)
+    import tempfile
+    import yaml as _yaml
+    import ferroamp_commissioning
+    body = await request.json() or {}
+    try:
+        with open(HOUSE_CONFIG_FILE, encoding="utf-8") as current:
+            existing = _yaml.safe_load(current) or {}
+        if not isinstance(existing, dict):
+            raise ValueError("Configuration must be a mapping")
+    except Exception:
+        return JSONResponse({"detail": "Konfigurationen kunde inte läsas."}, status_code=409)
+    updated, error = ferroamp_commissioning.apply(existing, body)
+    if error:
+        return JSONResponse({"detail": error}, status_code=400)
+    yaml_text = _yaml.safe_dump(updated, allow_unicode=True, sort_keys=False)
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", encoding="utf-8") as candidate:
+            candidate.write(yaml_text)
+            candidate.flush()
+            checked = house_config.load_house_config(candidate.name)
+            house_config.build_battery_driver(checked)
+            house_config.build_solar_driver(checked)
+    except Exception:
+        return JSONResponse({"detail": "Konfigurationen kunde inte uppdateras. Den befintliga filen har inte ändrats."},
+                            status_code=409)
+    with open(HOUSE_CONFIG_FILE, "w", encoding="utf-8") as f:
+        f.write(yaml_text)
+    return {"ok": True, **ferroamp_commissioning.status(updated),
+            "message": "Sparat. Motorn startar om och läser in den nya inställningen inom en minut."}
+
+
 @app.get("/api/system_test")
 async def api_system_test(request: Request):
     """"Testa ditt system": vilka tester som finns och hur det gick (smartbox/system_test.py). Motorn skriver förloppet i
@@ -4832,6 +4883,11 @@ def _build_house_config_yaml(sel: dict) -> str:
             # #900: F-serie-preset, overifierad modell - skuggläge tills ägaren
             # uttryckligen bekräftar aktiv styrning (pump_shadow).
             lines += [f"  preset: {hp['preset']}   # NIBE F-serie via HA-entiteter, kurvförskjutning styr",
+                      "  unverified: true   # skuggläge som standard, bekräfta i Inställningar -> Styrning"]
+        elif hp.get("preset") in ("ctc_ha", "daikin_ha", "mitsubishi_ha") and hp.get("unverified") is True:
+            # Namngiven men overifierad preset via HA-climate: preset + unverified
+            # måste följa med, annars tappar pumpen skugglägesgrinden (pump_shadow).
+            lines += [f"  preset: {hp['preset']}   # namngiven preset via HA-climate, overifierad på riktig pump",
                       "  unverified: true   # skuggläge som standard, bekräfta i Inställningar -> Styrning"]
         if hp_driver in ("generic_climate", "ha_entities"):
             lines += ["  entities:"]

@@ -4934,6 +4934,68 @@ function collectMeter() {
     })).filter(o => o.name || o.entities.length),
   };
 }
+// #1049: Ferroamp-styrning nåbar utan YAML. Samma intyg som YAML-vägen, skuggläge först,
+// och live_control_confirmed sätts aldrig härifrån.
+async function mountFerroamp() {
+  const card = document.getElementById("ferroampcard");
+  const body = document.getElementById("ferroampbody");
+  if (!card || !body) return;
+  let d;
+  try { d = await api("api/ferroamp-commissioning"); } catch (e) { return; }
+  if (!d.present && !d.offer) { card.hidden = true; return; }
+  card.hidden = false;
+  const chk = (id, on, text) => `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px">
+      <input type="checkbox" id="${id}"${on ? " checked" : ""}><span>${text}</span></label>`;
+  const state = !d.present ? "Ingen Ferroamp i installationen än. Fyll i adressen så läser EnergyWizard batteriet."
+    : d.can_control ? "Styrning är påslagen och intygad. EnergyWizard skickar bara kommandon när skuggläget är av."
+    : "Läser batteriet. Styrning är av tills intygen nedan är gjorda.";
+  const tr0 = d.transport === "mqtt" ? "mqtt" : "modbus";
+  body.innerHTML = `
+    <div class="note" style="line-height:1.5"><span>Drivrutinen är inte verifierad på riktig hårdvara. Börja alltid i skuggläge: planen räknas och journalförs, men inget skickas till batteriet förrän skuggläget stängs av.</span></div>
+    <div class="note" style="margin-top:8px;line-height:1.5"><span>${state}</span></div>
+    <label style="display:block;margin-top:12px"><span>EnergyHubens adress (Modbus TCP, port 502)</span><br>
+      <input type="text" id="fahost" value="${esc(d.host || "")}" placeholder="192.168.1.50" style="width:14em"></label>
+    <div class="seg" style="margin-top:10px">${[["modbus", "Modbus"], ["mqtt", "MQTT"]].map(([v, l]) =>
+      `<button type="button" data-fatransport="${v}" class="${tr0 === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    <label style="display:block;margin-top:10px" id="famqttrow"${tr0 === "mqtt" ? "" : " hidden"}><span>MQTT-brokerns adress</span><br>
+      <input type="text" id="famqtthost" value="${esc(d.mqtt_host || "")}" style="width:14em"></label>
+    ${chk("fadefault", d.default_mode_verified, "Standardläget är verifierat på plats: batteriet går tillbaka till eget läge när EnergyWizard släpper (Modbus).")}
+    ${chk("famqttok", d.mqtt_control_verified, "MQTT-styrningen är verifierad på plats (bara vid MQTT).")}
+    ${chk("faexclusive", d.exclusive_owner_confirmed, "Inget annat system styr batteriet samtidigt (Ferroamps eget schema, HA-automation, annan app).")}
+    <div class="seg" style="margin-top:12px">${[["samarbete", "Läs bara"], ["styr", "EnergyWizard styr"]].map(([v, l]) =>
+      `<button type="button" data-facontrol="${v}" class="${d.control === "styr" ? (v === "styr" ? "on" : "") : (v === "samarbete" ? "on" : "")}" style="min-height:48px">${l}</button>`).join("")}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:12px">
+      <button type="button" class="icobtn" id="fasave" style="font-weight:700"${d.writable ? "" : " disabled"}>Spara</button>
+      <span id="famsg" class="note">${d.writable ? "" : "Den här installationen sparar inte från webben."}</span></div>`;
+  let transport = tr0, control = d.control === "styr" ? "styr" : "samarbete";
+  body.querySelectorAll("button[data-fatransport]").forEach((b) => b.onclick = () => {
+    transport = b.dataset.fatransport;
+    body.querySelectorAll("button[data-fatransport]").forEach((x) => x.classList.toggle("on", x === b));
+    document.getElementById("famqttrow").hidden = transport !== "mqtt";
+  });
+  body.querySelectorAll("button[data-facontrol]").forEach((b) => b.onclick = () => {
+    control = b.dataset.facontrol;
+    body.querySelectorAll("button[data-facontrol]").forEach((x) => x.classList.toggle("on", x === b));
+  });
+  document.getElementById("fasave").onclick = async (ev) => {
+    ev.target.disabled = true;
+    const msg = document.getElementById("famsg");
+    try {
+      const r = await postJSON("api/ferroamp-commissioning", {
+        host: document.getElementById("fahost").value.trim(), transport, control,
+        mqtt_host: document.getElementById("famqtthost").value.trim(),
+        default_mode_verified: document.getElementById("fadefault").checked,
+        mqtt_control_verified: document.getElementById("famqttok").checked,
+        exclusive_owner_confirmed: document.getElementById("faexclusive").checked });
+      toast(r.message || "Sparat");
+      mountFerroamp();
+    } catch (e) {
+      msg.textContent = window.I18N ? I18N.tr(e.message) : e.message;
+      ev.target.disabled = false;
+    }
+  };
+}
+
 async function mountPumpControl() {
   const card = document.getElementById("pumpcontrolcard");
   const body = document.getElementById("pumpcontrolbody");
@@ -5090,6 +5152,10 @@ async function renderInstallningar() {
         <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="shadowtoggle"><span class="slider"></span></label></div>
       <div id="shadowlist" style="margin-top:10px"></div>
     </div>
+    <div class="card" style="margin-bottom:16px" id="ferroampcard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">🔋 <span>Ferroamp EnergyHub</span>${helpBtn("sharp")}</div>
+      <div id="ferroampbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
+    </div>
     <div class="card" style="margin-bottom:16px" id="pumpcontrolcard" hidden>
       <div style="font-size:1.1rem;font-weight:700">♨️ <span>Overifierad värmepump</span>${helpBtn("sharp")}</div>
       <div id="pumpcontrolbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
@@ -5178,6 +5244,7 @@ async function renderInstallningar() {
   mountMeterEditor();
   mountGridRewards();
   mountPumpControl();
+  mountFerroamp();
   mountMqtt();
   if (window.I18N && I18N.lang !== "sv") {
     const mb = document.getElementById("missingbtn");
@@ -5759,7 +5826,9 @@ async function runDiscovery(ev, cached) {
 
   const driverTag = (item, genericKey) => {
     if (item.driver_known) return `<span class="tag">drivrutin: ${item.driver}</span>`;
-    const base = `<span class="tag warn">hittades (${item.maker || "okänt märke"}) - ingen drivrutin än, bidra gärna</span>`;
+    const base = item.preset_name_sv
+      ? `<span class="tag warn">${esc(item.preset_name_sv)} - namngiven preset, overifierad, skuggläge först</span>`
+      : `<span class="tag warn">hittades (${item.maker || "okänt märke"}) - ingen drivrutin än, bidra gärna</span>`;
     if (!item.generic_suggestion || !genericKey) return base;
     return base + `<label style="display:block;margin-top:4px;font-size:.8rem">
       <input type="checkbox" class="generic-pick" data-key="${genericKey}"> Använd generisk styrning (grundläggande, inte märkets fulla funktioner)</label>`;
@@ -5942,12 +6011,20 @@ async function runDiscovery(ev, cached) {
       const item = itemForKey(cb.dataset.key);
       if (!item || !item.generic_suggestion) return;
       if (cb.checked) {
-        item._original_driver_state = { driver: item.driver, entities: item.entities };
+        item._original_driver_state = { driver: item.driver, entities: item.entities,
+                                        preset: item.preset, unverified: item.unverified };
         item.driver = item.generic_suggestion.driver;
         item.entities = item.generic_suggestion.entities;
+        // Namngiven overifierad preset (CTC/Daikin/Mitsubishi): preset +
+        // unverified måste följa med till house_config, annars försvinner
+        // skugglägesgrinden när förslaget väljs.
+        if (item.generic_suggestion.preset) item.preset = item.generic_suggestion.preset;
+        if (item.generic_suggestion.unverified) item.unverified = true;
       } else if (item._original_driver_state) {
         item.driver = item._original_driver_state.driver;
         item.entities = item._original_driver_state.entities;
+        item.preset = item._original_driver_state.preset;
+        item.unverified = item._original_driver_state.unverified;
       }
     };
   });

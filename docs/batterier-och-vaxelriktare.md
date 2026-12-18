@@ -26,7 +26,7 @@ bör köras i skuggläge först.
 | 8 | GoodWe ET/EH + Lynx | HA:s inbyggda goodwe | ✅ | ✅ Inverter operation mode (eco_charge/eco_discharge) | `goodwe` | Ny 2026-11-05, ej verifierad |
 | 9 | FoxESS H3 + ECS | nathanmarlor/foxess_modbus, FoxESS Cloud | ✅ | ✅ Work Mode + Force Charge/Discharge | `foxess_h3_smart` | Förinställning |
 | 10 | Solis RHI / S6 hybrid | Pho3niX90/solis_modbus | ✅ | ✅ RC Force Charge/Discharge | `solis`, `solis_string` | Förinställning |
-| 11 | Ferroamp EnergyHub + ESO/ESM | (egen) | ✅ | ⚠️ egen Modbus-drivrutin, bara med opt-in i YAML | `ferroamp`, `ferroamp_modbus` | Egen drivrutin, **ej verifierad på riktig hårdvara** (0 verifierade hus) – skuggläge först, se nedan |
+| 11 | Ferroamp EnergyHub + ESO/ESM | (egen) | ✅ | ⚠️ egen Modbus-drivrutin, opt-in i Inställningar (Ferroamp-kortet) eller YAML | `ferroamp`, `ferroamp_modbus` | Egen drivrutin, **ej verifierad på riktig hårdvara** (0 verifierade hus) – skuggläge först, se nedan |
 | 12 | Tesla Powerwall 2/3 | teslemetry / tesla_fleet | ✅ | ⚠️ bara självförbrukning ↔ backup (ingen tvingad urladdning i Teslas API) | – | Ny 2026-11-05 |
 | 13 | Deye / Sunsynk | davidrapan/ha-solarman | ✅ | – (styrs via FTW-vägen) | `deye` (har styrning) | Styrning via `driver: ftw` (val i guiden), ej verifierad |
 | 14 | SMA Sunny Tripower Smart Energy / Sunny Boy Storage | sma / pysmaplus | ✅ | ⏳ | `sma`, `sma_pv` (ingen styrning) | Läsning – styrning kräver SMA:s Modbus-register, planeras |
@@ -47,7 +47,7 @@ bör köras i skuggläge först.
 | – | VARTA storage | – | ✅ via FTW (`varta`) | – | `varta` | Läser batteri och mätare direkt via Modbus TCP. |
 | – | OpenDTU / Hoymiles (bara sol) | – | ✅ via FTW (`opendtu`, `opendtu_mqtt`) | – | `opendtu`, `opendtu_mqtt` | Läser solproduktionen direkt via HTTP eller MQTT. |
 
-## Ferroamp EnergyHub – egen drivrutin, overifierad, opt-in i YAML
+## Ferroamp EnergyHub – egen drivrutin, overifierad, opt-in i Inställningar eller YAML
 
 Ferroamp styrs inte via Home Assistant utan med EnergyWizards egen drivrutin
 `ferroamp_modbus` lokalt via Modbus TCP (dokumenterad registermappning, se
@@ -55,7 +55,8 @@ Ferroamp styrs inte via Home Assistant utan med EnergyWizards egen drivrutin
 (ladda/ladda ur/släppa till standardläge, plus exportgräns för sol), men den är
 **inte verifierad på riktig hårdvara** (0 verifierade hus). Kör därför i
 skuggläge först. Modbus måste vara påslaget av Ferroamp support, och
-installationen sätts i dag upp för hand i YAML – guiden föreslår profilen,
+installationen sätts upp i Inställningar → Styrning (Ferroamp-kortet: adress,
+Modbus/MQTT och intygen) eller för hand i YAML – guiden föreslår profilen,
 men driftsättningen (verifiera att standardläget verkligen släpper
 styrningen på just din firmware) görs på plats innan styrning slås på:
 
