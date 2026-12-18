@@ -1,1 +1,0 @@
-- **Husbild E/F på dator, G på mobil.** Översiktens husbild har två nya val på dator: E Energibalans (bandens bredd är effekten, in och ut lika stora) och F Hus med raka ledningar (allt via elcentralen, oanvända ledningar borta). På mobil visas i stället G In och ut, en stapellista utan sidscroll. Valet sparas per användare som förut.
