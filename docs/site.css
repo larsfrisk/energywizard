@@ -50,6 +50,12 @@ body.site a:focus-visible, body.site summary:focus-visible { outline:2px solid v
 .hero-pic .back { opacity:.92; margin-bottom:-90px; }
 .hero-pic .back.l { transform:rotate(-6deg); margin-right:-26px; }
 .hero-pic .back.r { transform:rotate(6deg); margin-left:-26px; }
+.hero-pic:has(.hero-art) { align-self:center; padding-bottom:56px; }
+.hero-art { margin:0; width:100%; }
+.hero-art img { width:100%; height:auto; display:block; border-radius:20px; border:1px solid var(--line); box-shadow:0 18px 44px rgba(20,36,51,.14); background:var(--panel); }
+@media (min-width:921px) {
+  .hero-in:has(.hero-art) { grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); }
+}
 
 /* fungerar med */
 .works { border-bottom:1px solid var(--line); background:var(--soft); }
@@ -159,6 +165,7 @@ body.site .grid.cols-2 { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   .hero-pic .phone { width:min(180px,29vw); }
   .hero-pic .front { width:min(210px,34vw); margin-bottom:-30px; }
   .hero-pic .back { margin-bottom:-60px; }
+  .hero-pic:has(.hero-art) { padding-bottom:36px; }
   .row2, .row2.rev { grid-template-columns:1fr; gap:34px; padding:52px 0; }
   .row2.rev .row-pic { order:0; }
   body.site .cta-pair, .eq-grid, body.site .grid.cols-2 { grid-template-columns:1fr; }

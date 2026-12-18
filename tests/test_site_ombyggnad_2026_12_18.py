@@ -92,3 +92,12 @@ def test_engelska_sidan_anvander_engelska_bilder():
     # svenska sidan pekar inte på engelska bilder
     assert "skarmdumpar/en/" not in sv
     assert re.search(r'src="skarmdumpar/[^"]+\.png"', sv)
+
+
+def test_svenska_heron_visar_hembatteribilden():
+    """Emils valda hero-bild (svensk text) på svenska sidan; engelska
+    sidan behåller sina engelska mobilbilder."""
+    sv, en = _read("index.html"), _read("en/index.html")
+    assert 'src="hero-hembatteri.webp"' in sv
+    assert (DOCS / "hero-hembatteri.webp").is_file()
+    assert "hero-hembatteri" not in en
