@@ -1,1 +1,0 @@
-- Förkontrollen i Sök i mitt hem säger nu också om HA-token gäller, om klockan går fel mot Home Assistant och om en nyare version finns, med länk direkt till rätt sida i Home Assistant (#1016). Docker-nätvarningen visar raderna att klistra in i docker-compose.yml, och supportpaketet får med förkontrollen (den skickades tom tidigare).

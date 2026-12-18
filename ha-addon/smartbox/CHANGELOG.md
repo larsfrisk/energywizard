@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.346 (2026-12-18)
+- Förkontrollen i Sök i mitt hem säger nu också om HA-token gäller, om klockan går fel mot Home Assistant och om en nyare version finns, med länk direkt till rätt sida i Home Assistant (#1016). Docker-nätvarningen visar raderna att klistra in i docker-compose.yml, och supportpaketet får med förkontrollen (den skickades tom tidigare).
+
 ## 1.2.345 (2026-12-18)
 - **Hus-ID i …-menyn hittas nu.** På telefon låg hus-ID:t längst ner i sidomenyn, under vecket, så det syntes inte när man öppnade …-menyn. Nu ligger det överst i menyn, fylls i varje gång menyn öppnas och kopieras vid tryck även när webbläsaren saknar clipboard-API.
 - **Inställningar: systemet föreslår, du bekräftar.** Värmepumpens elmätare börjar med frågan om pumpen har en egen mätare (Nej/vet inte föreslås), husets huvudmätare är spärrad i pumplistan, prisavgifter visas i öre/kWh och faktorn förklaras på plats. Förklaring-balken skymmer inte längre innehållet.
