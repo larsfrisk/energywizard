@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.328 (2026-12-18)
+- **Börvärdesmodellen lär sig även med kurvförskjutning (#1054).** Pumpar som styrs med kurvförskjutning (t.ex. NIBE F1245 via Home Assistant) har inget rumsbörvärde att läsa tillbaka, så modellen fick 0 träningsperioder. Nu används EnergyWizards eget beslutade börvärde när pumpens saknas. Innetemperaturer på exakt 20,0 °C räknas också igen; bara perioder där pumpens fasta 20,0 står still hela tiden hoppas över.
+
 ## 1.2.327 (2026-12-18)
 - **Batteristyrning för SAJ, AlphaESS och Deye/Sunsynk via Home Assistant.** Guiden känner nu igen SAJ H2/HS2 med SAJ H2 Modbus-integrationens Passive Mode (ladda/ladda ur/håll/auto), AlphaESS med ha-alphaess-modbus dispatch-brytare Force Charging/Force Discharging, och Deye/Sunsynk via Work Mode eller Load Limit (auto, urladdning till nätet och håll via urladdningsströmmen; laddning från nätet föreslås inte eftersom den kräver omskrivet Time-of-Use-program). Saknas styrentiteterna står skuggreceptet kvar som förut. SMA kan Home Assistant bara läsa, så där säger guiden det rakt ut i stället för att föreslå styrning. Inget av detta är verifierat mot riktig hårdvara än - börja i skuggläge.
 - **Homey syns i Inställningar (#1046).** Med HOMEY_URL och HOMEY_API_KEY satta visar ett nytt kort under Inställningar → Styrning vilka Homey-enheter EnergyWizard kan använda (värmepump, spa, batteri, sol, laddbox, bil), vad som går att styra och ett färdigt utdrag till house_config.yaml. Lås och larm visas aldrig och nyckeln lämnar aldrig servern. Docker-installationen skickar nu HOMEY_URL/HOMEY_API_KEY till motorn, vilket saknades. Homey är fortfarande overifierat på riktig hårdvara: skrivning kräver control_unverified och skuggläget gäller först.
