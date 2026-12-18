@@ -109,3 +109,28 @@ def test_motorn_golvvakt_på_två_kallaste_och_ml():
     # ML: 6 h till billigt, kallaste 20,6 -> inte 15 (gamla regeln gav 15)
     a = GlobalPriorityManager().evaluate({**base, "indoor_low2": 20.6, "heat_ml_w": SANT, "heat_horizon": (6.0, 0.0)})
     assert 15.0 < a["pump_target_temp"] <= 21.0 and any("ML:" in l for l in a["log"])
+
+
+def test_1054_fast_pumpvarde_20_hoppas_over_men_riktiga_20_grader_raknas():
+    rows = _syntetiskt()
+    w, n = heat_ml.fit(rows)
+    # Riktig givare som ibland visar exakt 20,0: ingen period förloras för det.
+    rows_med_20 = [(t, 20.0 if i % 7 == 0 else tin, sp, tout, sol) for i, (t, tin, sp, tout, sol) in enumerate(rows)]
+    _, n20 = heat_ml.fit(rows_med_20)
+    assert n20 == n
+    # Pumpens fasta 20,0 hela tiden (Thermia/Husdata utan rumsgivare): inga perioder.
+    frusen = [(t, 20.0, sp, tout, sol) for (t, tin, sp, tout, sol) in rows]
+    assert heat_ml.fit(frusen) == (None, 0)
+
+
+def test_1054_fragan_anvander_eget_borvarde_nar_pumpen_saknar_rumsborvarde(monkeypatch):
+    import logger
+    get_db = MagicMock()
+    cursor = get_db.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+    cursor.fetchall.return_value = []
+    monkeypatch.setattr(logger, "get_db", get_db)
+    heat_ml._model.update(at=None)
+    heat_ml.model(datetime(2026, 12, 18, 12))
+    sql = cursor.execute.call_args_list[-1][0][0]
+    assert "coalesce(room_temp_setpoint, target_room_temp)" in sql
+    assert "nullif(indoor_temp, 20)" not in sql
