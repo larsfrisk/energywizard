@@ -3009,6 +3009,54 @@ async def api_charger_history():
     return await run_in_threadpool(_load)
 
 
+@app.get("/api/history-import")
+async def api_history_import():
+    """#1020: husets förbrukning ur Home Assistants timstatistik, dag 1.
+
+    Bara läsning. Visas tills EnergyWizard har loggat 14 dygn själv, och är
+    alltid märkt som importerad historik ur Home Assistant."""
+    import time
+    from datetime import datetime
+
+    import charger_history
+    import history_import
+    from starlette.concurrency import run_in_threadpool
+
+    def _logged_days():
+        try:
+            with ENGINE.connect() as c:
+                first = c.execute(text("SELECT min(timestamp) FROM sensor_log")).scalar()
+        except Exception:
+            return None
+        if first is None:
+            return 0
+        if first.tzinfo is None:
+            first = first.replace(tzinfo=installation_timezone())
+        return max(0, (datetime.now(installation_timezone()) - first).days)
+
+    def _load():
+        logged = _logged_days()
+        if logged is not None and logged >= 14:
+            return {"ok": False, "why": "own_log", "logged_days": logged}
+        tz = installation_timezone()
+        today = datetime.now(tz).date()
+
+        def compute():
+            url = charger_history.ws_url(homeassistant._BASE)
+            token = homeassistant.SUPERVISOR_TOKEN or homeassistant.HA_TOKEN
+            if not url or not token:
+                return {"ok": False, "why": "no_home_assistant"}
+            return history_import.fetch(
+                url=url, token=token, connect=charger_history._connect, tz=tz, today=today,
+                prefs_reader=lambda: _ha_ws_result("energy/get_prefs"))
+
+        out = dict(history_import.cached(today.isoformat(), compute, time.time()))
+        out["logged_days"] = logged
+        return out
+
+    return await run_in_threadpool(_load)
+
+
 @app.get("/api/easee-history")
 async def api_easee_history(request: Request, refresh: int = 0):
     """Laddboxens egen månadshistorik från Easee. Lösenord och token lämnar inte svaret (#605)."""
