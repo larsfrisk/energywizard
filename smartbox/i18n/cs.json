@@ -4551,5 +4551,22 @@
   "Ditt val": "Vaše volba",
   "Beter sig som huvudmätare: både köp och sälj i kurvan.": "Chová se jako hlavní měřič: v křivce je odběr i dodávka.",
   "Störst kurva, men bara ett tecken. Kontrollera.": "Největší křivka, ale jen jedno znaménko. Zkontrolujte.",
-  "Beter sig som delmätare: kurvan är en del av husets total.": "Chová se jako podružný měřič: křivka je částí celku domu."
+  "Beter sig som delmätare: kurvan är en del av husets total.": "Chová se jako podružný měřič: křivka je částí celku domu.",
+  "öre/kWh": "öre/kWh",
+  "Nätöverföring + energiskatt + elhandlarens påslag. Står det 62,7 öre på fakturan skriver du 62,7 här.": "Přenos + energetická daň + přirážka dodavatele. Pokud je na faktuře 62,7 öre, napište sem 62,7.",
+  "Utöver spotpriset, t.ex. nätnytta. 2,1 öre betyder 2,1 här, inte 0,021.": "Nad spotovou cenu, např. síťový přínos. 2,1 öre znamená zde 2,1, ne 0,021.",
+  "1 = oförändrat. 0,9 = du får 90 % av spotpriset.": "1 = beze změny. 0,9 = dostanete 90 % spotové ceny.",
+  "1 = oförändrat, även när spotpriset är under noll.": "1 = beze změny, i když je spotová cena pod nulou.",
+  "Faktorn multiplicerar spotpriset när du säljer. De flesta ska ha 1. Tillägget ovan läggs på efteråt. Fast säljpris påverkas inte.": "Koeficient násobí spotovou cenu při prodeji. Většina má mít 1. Příplatek výše se přičte potom. Pevná prodejní cena není ovlivněna.",
+  "Systemet föreslår den här som husets huvudmätare, och den är redan vald. Stämmer det behöver du inte göra något.": "Systém toto navrhuje jako hlavní elektroměr domu a už je vybraný. Pokud je to správně, nemusíte nic dělat.",
+  "Har värmepumpen en egen elmätare?": "Má tepelné čerpadlo vlastní elektroměr?",
+  "Systemet föreslår": "Systém navrhuje",
+  "om du är osäker. Då märks pumpens effekt som uppskattad. Husets huvudmätare kan aldrig väljas här – den mäter hela huset, inte bara pumpen.": "pokud si nejste jistí. Výkon čerpadla se pak označí jako odhad. Hlavní elektroměr domu zde nelze nikdy vybrat – měří celý dům, ne jen čerpadlo.",
+  "Just nu är husets huvudmätare vald även för pumpen. Det är fel. Bekräfta förslaget Nej och tryck Spara mätare, så rättas det.": "Právě teď je hlavní elektroměr domu vybraný i pro čerpadlo. To je špatně. Potvrďte návrh Ne a stiskněte Uložit měřiče, tím se to opraví.",
+  "Nej / vet inte": "Ne / nevím",
+  "Ja, en totalmätare": "Ano, jeden celkový měřič",
+  "Ja, per fas (summeras bara komplett)": "Ano, po fázích (sčítá se jen kompletní)",
+  "Välj bara mätaren som sitter på pumpens egen matning. Spärrade rader går inte att välja.": "Vyberte jen měřič na vlastním přívodu čerpadla. Blokované řádky nelze vybrat.",
+  "husets huvudmätare – kan inte väljas här": "hlavní elektroměr domu – zde nelze vybrat",
+  "fel sorts givare för pumpen": "špatný druh senzoru pro čerpadlo"
 }

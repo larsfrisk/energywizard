@@ -4551,5 +4551,22 @@
   "Ditt val": "Your choice",
   "Beter sig som huvudmätare: både köp och sälj i kurvan.": "Behaves like the main meter: both import and export in the curve.",
   "Störst kurva, men bara ett tecken. Kontrollera.": "Largest curve, but only one sign. Check it.",
-  "Beter sig som delmätare: kurvan är en del av husets total.": "Behaves like a sub-meter: the curve is part of the house total."
+  "Beter sig som delmätare: kurvan är en del av husets total.": "Behaves like a sub-meter: the curve is part of the house total.",
+  "öre/kWh": "öre/kWh",
+  "Nätöverföring + energiskatt + elhandlarens påslag. Står det 62,7 öre på fakturan skriver du 62,7 här.": "Grid transfer + energy tax + the supplier's markup. If the bill says 62.7 öre, enter 62.7 here.",
+  "Utöver spotpriset, t.ex. nätnytta. 2,1 öre betyder 2,1 här, inte 0,021.": "On top of the spot price, e.g. grid benefit. 2.1 öre means 2.1 here, not 0.021.",
+  "1 = oförändrat. 0,9 = du får 90 % av spotpriset.": "1 = unchanged. 0.9 = you get 90% of the spot price.",
+  "1 = oförändrat, även när spotpriset är under noll.": "1 = unchanged, even when the spot price is below zero.",
+  "Faktorn multiplicerar spotpriset när du säljer. De flesta ska ha 1. Tillägget ovan läggs på efteråt. Fast säljpris påverkas inte.": "The factor multiplies the spot price when you sell. Most people should use 1. The extra above is added afterwards. A fixed selling price is not affected.",
+  "Systemet föreslår den här som husets huvudmätare, och den är redan vald. Stämmer det behöver du inte göra något.": "The system suggests this as the house main meter, and it is already selected. If that is right, you do not need to do anything.",
+  "Har värmepumpen en egen elmätare?": "Does the heat pump have its own electricity meter?",
+  "Systemet föreslår": "The system suggests",
+  "om du är osäker. Då märks pumpens effekt som uppskattad. Husets huvudmätare kan aldrig väljas här – den mäter hela huset, inte bara pumpen.": "if you are unsure. The pump power is then marked as estimated. The house main meter can never be selected here – it measures the whole house, not just the pump.",
+  "Just nu är husets huvudmätare vald även för pumpen. Det är fel. Bekräfta förslaget Nej och tryck Spara mätare, så rättas det.": "Right now the house main meter is also selected for the pump. That is wrong. Confirm the No suggestion and press Save meters to fix it.",
+  "Nej / vet inte": "No / don't know",
+  "Ja, en totalmätare": "Yes, one total meter",
+  "Ja, per fas (summeras bara komplett)": "Yes, per phase (summed only when complete)",
+  "Välj bara mätaren som sitter på pumpens egen matning. Spärrade rader går inte att välja.": "Select only the meter on the pump's own supply. Blocked rows cannot be selected.",
+  "husets huvudmätare – kan inte väljas här": "the house main meter – cannot be selected here",
+  "fel sorts givare för pumpen": "wrong kind of sensor for the pump"
 }
