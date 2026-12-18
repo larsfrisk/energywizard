@@ -268,6 +268,35 @@ spa:
 #     charge: "..."
 #     discharge: "..."
 
+# --- Homey i stället för Home Assistant (#1046, fas 1, overifierat) ---
+# Finns enheterna i Homey anges driver: homey + device_id (Homeys enhets-id)
+# i respektive sektion ovan. Anslutningen sätts BARA i miljön, aldrig här:
+#   HOMEY_URL=http://192.168.1.50        # Homeys lokala adress
+#   HOMEY_API_KEY=...                    # Homeys API-nyckel (hemlig, loggas aldrig)
+# Läsning fungerar direkt. Skrivning är blockerad tills control_unverified: true
+# sätts per sektion (styrningen är inte provad mot en riktig Homey än) - börja
+# i skuggläge och kontrollera loggen. Lås/larm/garageport rörs aldrig.
+# heat_pump: {enabled: true, driver: homey, device_id: "<id>", control_unverified: false}
+# evs:
+#   - id: min_bil
+#     driver: homey
+#     device_id: "<bilens id>"
+#     battery_kwh: 60
+#     charger: {id: min_laddare, driver: homey, device_id: "<laddboxens id>", phases: 3,
+#               control_unverified: false}
+# solar: {enabled: true, driver: homey, device_id: "<id>", nominal_w: 10000,
+#         control_unverified: false}   # nominal_w krävs för exportstrypning
+# spa: {enabled: true, driver: homey, device_id: "<id>", control_unverified: false}
+# battery:
+#   enabled: true
+#   driver: homey
+#   device_id: "<id>"
+#   capacity_kwh: 10
+#   control: samarbete               # styr + control_unverified: true krävs för skrivning
+#   control_unverified: false
+#   power_invert: false              # true om enheten visar + vid urladdning
+#   # homey_auto_mode: homey         # valfri: target_power_mode-värdet som släpper till Homey
+
 # --- Laddplanering i kyla (valfri, standard av) ---
 # Värme är en last som växer när det blir kallare. Det som blir kvar åt bilen i varje 15-minutersruta är
 # (effekttak - husets last), så i kyla räcker effekten kortare och fler rutor behövs - energin är densamma.

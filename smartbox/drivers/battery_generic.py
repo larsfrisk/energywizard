@@ -48,6 +48,11 @@ T.ex. Solax (Gen4-6) via wills106/homeassistant-solax-modbus:
 Effekt: antingen en tecknad sensor (power, + = laddar) eller två positiva (power_charge och
 power_discharge, som Growatt via Solax Modbus har).
 
+Flera banker (#1050, t.ex. två Sungrow via mkaiser-paketet): soc/power/charge_power/discharge_power
+som listor i samma bankordning, bank_kwh med varje banks storlek och alla bankernas selectar i varje
+läge under modes. Effekten fördelas efter bank_kwh (lika utan), kapad mot varje entitets eget max,
+effekterna skrivs före lägena och en delvis misslyckad skrivning rullar tillbaka alla banker till auto.
+
 Batterier där fjärrstyrningen först måste slås på med en brytare (Sigenergy: "Remote EMS", TypQxQ/Sigenergy-Local-Modbus)
 anger brytaren som enable_switch. EnergyWizard slår på den EN gång, väntar tills HA visar att den står på (högst
 enable_wait_s, standard 30 s, ingen omskrivning) och väljer först då läge. En fast väntetid är ingen bekräftelse:
@@ -281,6 +286,87 @@ class GenericBatteryDriver(BatteryDriver):
                 pass
         return round(value, 3) if unit == "kw" else int(round(value))
 
+    @staticmethod
+    def _cap_w(entity: str) -> float:
+        """Entitetens eget max i watt (max-attributet står i entitetens enhet, W eller kW).
+        Saknas/ogiltigt max = inget känt tak (inf), aldrig ett gissat tak."""
+        top = homeassistant.get_attribute(entity, "max")
+        if isinstance(top, bool) or not isinstance(top, (int, float, str)):
+            return math.inf
+        try:
+            top = float(top)
+        except ValueError:
+            return math.inf
+        if not math.isfinite(top) or top <= 0:
+            return math.inf
+        unit = homeassistant.get_attribute(entity, "unit_of_measurement")
+        return top * 1000.0 if isinstance(unit, str) and unit.strip().lower() == "kw" else top
+
+    def _distribute(self, entities: list, watts: float) -> list:
+        """Fördela total effekt på flera banker (#1050): efter bank_kwh-vikter (samma ordning som
+        entiteterna), lika annars. Waterfill mot varje entitets eget max: en bank som slår i taket
+        lämnar resten till de övriga i stället för att totalen tyst krymper. Överstiger totalen
+        summan av taken skrivs taken - samma tysta kapning som skalärformen alltid gjort."""
+        weights = []
+        raw = self._e.get("bank_kwh")
+        if isinstance(raw, (list, tuple)) and len(raw) >= len(entities):
+            for v in raw[:len(entities)]:
+                try:
+                    weights.append(float(v))
+                except (TypeError, ValueError):
+                    weights = []
+                    break
+            if weights and not all(math.isfinite(w) and w > 0 for w in weights):
+                weights = []
+        if not weights:
+            weights = [1.0] * len(entities)
+        caps = [self._cap_w(e) for e in entities]
+        alloc = [0.0] * len(entities)
+        remaining = abs(float(watts))
+        active = list(range(len(entities)))
+        while active and remaining > 1e-9:
+            total_w = sum(weights[i] for i in active)
+            capped = [i for i in active if alloc[i] + remaining * weights[i] / total_w >= caps[i]]
+            if not capped:
+                for i in active:
+                    alloc[i] += remaining * weights[i] / total_w
+                break
+            for i in capped:
+                remaining -= caps[i] - alloc[i]
+                alloc[i] = caps[i]
+                active.remove(i)
+        out = []
+        for i, v in enumerate(alloc):
+            w = int(round(v))
+            if math.isfinite(caps[i]):
+                w = min(w, int(caps[i]))        # avrundning får aldrig skriva över entitetens tak
+            out.append(max(0, w))
+        return out
+
+    def _write_modes(self, option) -> tuple:
+        """Skriv ett läge: dict = flera selectar (alla försöks, även om en fallerar - anroparen
+        rullar tillbaka), sträng = mode_select. Returnerar (allt_ok, något_skrevs)."""
+        if isinstance(option, dict):
+            results = [bool(homeassistant.set_select(entity, opt, **self._fkw()))
+                       for entity, opt in option.items()]
+            return all(results), any(results)
+        ok = bool(self.set_mode(option))
+        return ok, ok
+
+    def _rollback_auto(self, intent: str) -> None:
+        """Delvis misslyckad flerbanks-skrivning lämnar aldrig en bank i tvångsläge och en annan
+        inte: alla banker tillbaka till auto. Bästa försök - resultatet ändrar inte False-svaret."""
+        if intent == "auto":
+            return
+        auto = self._modes.get("auto")
+        if isinstance(auto, dict) and (auto.get("service") or auto.get("number")):
+            return                                       # stegform (tjänst/nummer) är inga selectar att rulla tillbaka
+        if isinstance(auto, (dict, str)) and auto:
+            self._write_modes(auto)
+            btn = self._e.get("mode_apply_button")
+            if btn:
+                homeassistant.press_button(btn)
+
     def refresh(self, now: float | None = None) -> bool:
         import time as _t
         if not self._keepalive or not self._last or self._last[0] not in self._keepalive_intents():
@@ -374,27 +460,50 @@ class GenericBatteryDriver(BatteryDriver):
             return False
         if not self._ensure_enabled():
             return False
-        ok = True
-        if self._rc_select and intent in ("charge", "discharge", "hold"):
+        num = self._e.get("charge_power" if intent == "charge" else "discharge_power" if intent == "discharge" else "")
+        if self._rc_select and intent in ("charge", "discharge", "hold") and not isinstance(num, (list, tuple)):
             return self._apply_solis_rc(intent, power_w)
-        if power_w is not None:
-            num = self._e.get("charge_power" if intent == "charge" else "discharge_power" if intent == "discharge" else "")
-            if num:
-                ok = homeassistant.set_number(num, self._power_value(num, abs(power_w)), **self._fkw())
+        # Flera banker (#1050): charge/discharge_power är en lista, läget flera selectar. Effekterna
+        # skrivs FÖRST (fördelade efter bank_kwh, kapade per entitet) och lägena sedan, så ingen bank
+        # går i tvångsläge med gammal effekt. Fallerar någon skrivning delvis rullas alla banker
+        # tillbaka till auto och svaret är False - aldrig halvt styrt.
+        multi = isinstance(num, (list, tuple)) or (isinstance(option, dict)
+                                                   and not (option.get("service") or option.get("number"))
+                                                   and len(option) > 1)
+        ok = True
+        wrote = False
+        if power_w is not None and num:
+            if isinstance(num, (list, tuple)):
+                entities = self._as_list(num)
+                results = [bool(homeassistant.set_number(e, self._power_value(e, w), **self._fkw()))
+                           for e, w in zip(entities, self._distribute(entities, abs(power_w)))]
+                ok = all(results) if results else False
+                wrote = any(results)
+            else:
+                ok = bool(homeassistant.set_number(num, self._power_value(num, abs(power_w)), **self._fkw()))
+                wrote = ok
+        if not ok:
+            if multi:
+                self._rollback_auto(intent)
+            return False
         if isinstance(option, list) or (isinstance(option, dict) and (option.get("service") or option.get("number"))):
             # Ett eller flera steg i tur och ordning (2026-11-06): tjänsteanrop {service, data, power_field} (t.ex.
             # huawei_solar.forcible_charge, eller sonnenbatterie: först manuellt läge, sedan charge_battery) och
             # nummerfält {number, sign | value} (t.ex. Victrons ESS-börvärde: +effekt = ladda från nätet).
             for step in (option if isinstance(option, list) else [option]):
                 ok = ok and self._step(step, power_w)
-        elif isinstance(option, dict):                   # flera val i tur och ordning (t.ex. Solax)
-            for entity, opt in option.items():
-                ok = ok and homeassistant.set_select(entity, opt, **self._fkw())
+        elif isinstance(option, (dict, str)):            # flera val (t.ex. Solax, Sungrow dual) eller mode_select
+            modes_ok, modes_wrote = self._write_modes(option)
+            ok = ok and modes_ok
+            wrote = wrote or modes_wrote
         else:
-            ok = ok and self.set_mode(option)
+            ok = False
         btn = self._e.get("mode_apply_button")
         if ok and btn:
             ok = bool(homeassistant.press_button(btn))
+            wrote = True
+        if not ok and multi and wrote:
+            self._rollback_auto(intent)
         return ok
 
     def _apply_solis_rc(self, intent: str, power_w: float | None) -> bool:
