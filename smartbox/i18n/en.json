@@ -4575,5 +4575,12 @@
   "elområde": "price area",
   "avgifter vid köp": "fees when buying",
   "moms": "VAT",
-  "Kontrollera mot elräkningen och tryck Spara, så räknas besparingen på dina riktiga avgifter.": "Check against your electricity bill and press Save, so savings are calculated on your real fees."
+  "Kontrollera mot elräkningen och tryck Spara, så räknas besparingen på dina riktiga avgifter.": "Check against your electricity bill and press Save, so savings are calculated on your real fees.",
+  "Uppmätt ur elmätaren": "Measured from the electricity meter",
+  "andra laddboxen": "the second charger",
+  "laddboxen": "the charger",
+  "laddar på": "charges on",
+  "1 fas": "1 phase",
+  "faser": "phases",
+  "Stämmer det inte med fasvalet nedan, ändra det.": "If that does not match the phase choice below, change it."
 }

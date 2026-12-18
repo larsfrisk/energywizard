@@ -5472,6 +5472,15 @@ async def api_configured_cars(request: Request):
     return {"cars": cars, "chargers": chargers}
 
 
+@app.get("/api/house-config/charger-phases-learned")
+async def api_charger_phases_learned(request: Request):
+    """#1025: laddfaserna mätta ur huvudmätarens fasströmmar senaste 14 dygnen. Bara förslag."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    import phase_learn
+    return {"ok": True, "learned": await asyncio.to_thread(phase_learn.suggest)}
+
+
 @app.post("/api/house-config/car-phases")
 async def api_set_car_phases(request: Request):
     """Fasval 1/3 för generic bil (Emil 2026-12-17: användaren väljer själv)."""
