@@ -49,26 +49,53 @@
 
   // ---------- Meny ----------
   function navItem(p, cur) { return `<button class="navitem${p.id === cur ? " on" : ""}" data-page="${E(p.id)}">${ico(PAGE_ICON[p.id])}<span>${E(p.name)}</span></button>`; }
+  // Mobil toppbar A (Emil 2026-12-18): hus-ID:t bor i …-menyn på mobil
+  // (dolt i toppbaren så titeln syns hel). Det låg förut längst ner i
+  // sidomenyn, under vecket, så Emil hittade det inte — nu överst i menyn.
+  // Knappen finns alltid i DOM:en och synkas från #house-id varje gång
+  // menyn öppnas, så den syns även om menyn ritades innan inloggningen
+  // hann fylla i ID:t. Tryck kopierar direkt (inte via den dolda
+  // toppbarknappen) med fallback när clipboard-API:t saknas.
+  function syncHouseId() {
+    const wh = $("w2-houseid"); if (!wh) return;
+    const hid = $("house-id");
+    const hidText = hid && !hid.hidden ? hid.textContent.trim() : "";
+    wh.querySelector("span").textContent = hidText;
+    wh.classList.toggle("w2-houseid-empty", !hidText);
+  }
+  function copyHouseId() {
+    const hid = $("house-id");
+    const id = hid ? hid.textContent.trim().replace(/^hus\s+/i, "") : "";
+    if (!id) return;
+    const done = () => { if (typeof toast === "function") toast("Hus-ID kopierat: " + id); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(id).then(done, () => fallbackCopy(id, done));
+    } else fallbackCopy(id, done);
+  }
+  function fallbackCopy(text, done) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { /* toast uteblir = ärligt */ }
+    ta.remove();
+  }
   window.renderSidebar = function () {
     const pages = allPages();
     const groups = navGroups(pages);
     const head = groups.length > 1;
     const nav = $("sidebar");
-    // Mobil toppbar A (Emil 2026-12-18): hus-ID:t bor i …-menyn på mobil
-    // (dolt i toppbaren så titeln syns hel); tryck kopierar som förut.
-    const hid = $("house-id");
-    const hidText = hid && !hid.hidden ? hid.textContent.trim() : "";
-    nav.innerHTML = groups.map((g) => (head ? `<div class="navgroup">${E(g.name)}</div>` : "") + g.pages.map((p) => navItem(p, currentPage)).join("")).join("")
+    nav.innerHTML = `<button type="button" class="w2-sub-mobile w2-sub-btn w2-houseid w2-houseid-empty" id="w2-houseid" title="Husets ID — tryck för att kopiera (används vid ärenden)"><span></span></button>`
+      + groups.map((g) => (head ? `<div class="navgroup">${E(g.name)}</div>` : "") + g.pages.map((p) => navItem(p, currentPage)).join("")).join("")
       + `<div class="sub"><a class="w2-sub-mobile" href="mobile/">${ico("phone")}<span>Mobilappen</span></a>`
       + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-themebtn">${ico("moon")}<span>Växla tema</span></button>`
       + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-logoutbtn">${ico("out")}<span>Logga ut</span></button>`
-      + (hidText ? `<button type="button" class="w2-sub-mobile w2-sub-btn w2-houseid" id="w2-houseid" title="Husets ID — tryck för att kopiera (används vid ärenden)"><span>${E(hidText)}</span></button>` : "")
       + `<a href="./">${ico("back")}<span>Klassisk vy (wd)</span></a>`
       + `<a href="${typeof SPONSOR_URL !== "undefined" ? SPONSOR_URL : "https://github.com/sponsors/murre87"}" target="_blank" rel="noopener"><span>Sponsra EnergyWizard</span></a></div>`;
     nav.querySelectorAll(".navitem[data-page]").forEach((b) => (b.onclick = () => openPage(b.dataset.page)));
     const wt = $("w2-themebtn"); if (wt) wt.onclick = () => toggleTheme();
     const wl = $("w2-logoutbtn"); if (wl) wl.onclick = () => $("logoutbtn").click();
-    const wh = $("w2-houseid"); if (wh) wh.onclick = () => { const h = $("house-id"); if (h) h.click(); };
+    const wh = $("w2-houseid"); if (wh) wh.onclick = copyHouseId;
+    syncHouseId();
     renderBnav();
   };
 
@@ -88,7 +115,7 @@
       const b = BNAV.find((x) => x.id === btn.dataset.b);
       closeSheet();
       if (b.id === "oversikt") return openPage(has("oversikt") ? "oversikt" : b.ids.find(has));
-      if (b.id === "mer") { $("sidebar").classList.toggle("open"); $("sidebarbackdrop").classList.toggle("open"); return; }
+      if (b.id === "mer") { syncHouseId(); $("sidebar").classList.toggle("open"); $("sidebarbackdrop").classList.toggle("open"); return; }
       const mine = pages.filter((p) => b.ids.includes(p.id));
       const sh = $("sheet");
       sh.innerHTML = `<div class="panel"><h3>${E(b.name)}</h3>${mine.map((p) => navItem(p, currentPage)).join("")}</div>`;
@@ -141,7 +168,7 @@
   moreBtn.className = "icobtn w2-morebtn";
   moreBtn.setAttribute("aria-label", "Fler åtgärder");
   moreBtn.innerHTML = ico("more");
-  moreBtn.onclick = () => { $("sidebar").classList.toggle("open"); $("sidebarbackdrop").classList.toggle("open"); };
+  moreBtn.onclick = () => { syncHouseId(); $("sidebar").classList.toggle("open"); $("sidebarbackdrop").classList.toggle("open"); };
   const topbar = document.querySelector(".topbar");
   if (topbar) topbar.appendChild(moreBtn);
   const hdrTemps = document.createElement("div");

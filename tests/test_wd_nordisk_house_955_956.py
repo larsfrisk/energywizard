@@ -174,6 +174,14 @@ def test_mobil_toppbar_a_2026_12_18():
     # Hus-ID dolt i toppbaren på mobil, finns i …-menyn med kopiering
     assert "html.w2m #house-id { display:none; }" in css
     assert 'id="w2-houseid"' in wd2 and '$("house-id")' in wd2
+    # Emil 2026-12-18 kväll: hus-ID:t hittades inte i …-menyn (låg längst
+    # ner under vecket). Nu överst i menyn, alltid i DOM:en, synkas från
+    # #house-id när menyn öppnas och kopieras direkt med fallback.
+    assert wd2.index('id="w2-houseid"') < wd2.index("groups.map")
+    assert "function syncHouseId()" in wd2 and wd2.count("syncHouseId();") >= 3
+    assert "navigator.clipboard.writeText(id)" in wd2
+    assert "fallbackCopy" in wd2 and 'execCommand("copy")' in wd2
+    assert ".w2-houseid-empty { display:none !important; }" in css
     # Piller + kort Skarp-etikett på mobil, full text på dator
     assert "html.w2m #cloudbtn, html.w2m #sharpbtn { border-radius:99px" in css
     assert "html.w2m #sharpbtn .tb-full { display:none; }" in css
