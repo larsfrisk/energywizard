@@ -57,3 +57,18 @@ def test_no_card_without_husdata():
     cfg = {**CFG, "heat_pump": {"enabled": True, "driver": "shelly"}}
     ids = [i["id"] for i in v.build_items(cfg, {}, indoor_labels=["Hall"])]
     assert "husdata_karta" not in ids and len(ids) == 14
+
+
+def test_compose_skickar_pump_ip_till_webben():
+    """Emil 2026-12-18: PUMP_IP fanns bara i smartbox-tjänsten och
+    modbus_host saknades i hans config, så webbprocessen kunde inte läsa
+    H66:an, husdata_karta blev blockerande och "Verifiera igen" kom
+    tillbaka trots giltigt kvitto. Webben (och appen) ska få samma
+    pumpadress som motorn."""
+    from pathlib import Path
+    compose = (Path(__file__).parent.parent / "docker-compose.yml").read_text(encoding="utf-8")
+    for service in ("smartbox", "ewapp", "webdashboard"):
+        block = compose.split(f"\n  {service}:\n", 1)[1]
+        block = block.split("\n  #", 1)[0]
+        assert "PUMP_IP=${PUMP_IP" in block, service
+        assert "PUMP_IP_FALLBACK=${PUMP_IP_FALLBACK" in block, service
