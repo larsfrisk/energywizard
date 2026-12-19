@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-18",
- "installations": 106,
+ "updated": "2026-12-19",
+ "installations": 107,
  "equipment": {
   "heatpump": [
    {
     "name": "NIBE",
-    "n": 26
+    "n": 25
    },
    {
     "name": "Thermia",
@@ -32,10 +32,6 @@
    {
     "name": "Gecko",
     "n": 3
-   },
-   {
-    "name": "Bestway",
-    "n": 1
    }
   ],
   "solar": [
@@ -98,11 +94,15 @@
     "n": 5
    },
    {
-    "name": "Solis",
-    "n": 4
+    "name": "Growatt",
+    "n": 3
    },
    {
-    "name": "Growatt",
+    "name": "Solis",
+    "n": 3
+   },
+   {
+    "name": "Victron",
     "n": 3
    },
    {
@@ -111,10 +111,6 @@
    },
    {
     "name": "SolaX",
-    "n": 2
-   },
-   {
-    "name": "Victron",
     "n": 2
    },
    {
@@ -128,12 +124,16 @@
    {
     "name": "SolarEdge",
     "n": 1
+   },
+   {
+    "name": "Sonnen",
+    "n": 1
    }
   ],
   "charger": [
    {
     "name": "Easee",
-    "n": 23
+    "n": 22
    },
    {
     "name": "Zaptec",
@@ -167,22 +167,22 @@
    },
    {
     "name": "Volkswagen",
-    "n": 7
+    "n": 8
    },
    {
     "name": "Volvo",
-    "n": 7
-   },
-   {
-    "name": "Kia",
-    "n": 6
-   },
-   {
-    "name": "Nissan",
-    "n": 4
+    "n": 8
    },
    {
     "name": "Škoda",
+    "n": 6
+   },
+   {
+    "name": "Kia",
+    "n": 5
+   },
+   {
+    "name": "Nissan",
     "n": 4
    },
    {
@@ -206,10 +206,6 @@
     "n": 1
    },
    {
-    "name": "Cupra",
-    "n": 1
-   },
-   {
     "name": "Mazda",
     "n": 1
    }
@@ -217,18 +213,18 @@
   "meter": [
    {
     "name": "Tibber",
-    "n": 34
+    "n": 33
    },
    {
     "name": "HomeWizard",
-    "n": 11
-   },
-   {
-    "name": "Solis",
-    "n": 2
+    "n": 12
    },
    {
     "name": "Victron",
+    "n": 3
+   },
+   {
+    "name": "Remne",
     "n": 2
    },
    {
@@ -252,7 +248,11 @@
     "n": 1
    },
    {
-    "name": "Remne",
+    "name": "Solis",
+    "n": 1
+   },
+   {
+    "name": "Sonnen",
     "n": 1
    },
    {
