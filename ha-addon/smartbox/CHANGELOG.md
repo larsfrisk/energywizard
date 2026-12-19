@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.367 (2026-12-19)
+- **Zaptec Go hittas med zaptec-integrationen v0.8.x (#1115).** Driftläget heter nu "Charger mode" i integrationen, och laddboxen föreslås igen med laddningsswitch, max laddström och laddeffekt. Lägena connected_requesting, connected_charging och connected_finished förstås som väntar på start, laddar och klar. Overifierat mot riktig Zaptec: börja i skuggläge.
+- **Färre falska felärenden när HA startar om (#629).** En tom "400: Bad Request" från HA medan HA startar eller stänger av (tjänsten finns inte än) loggas nu som driftvarning, inte som fel. Kör HA normalt är det fortfarande ett fel. Termostater (climate och varmvatten) får inte heller en temperatur utanför sitt min/max-intervall; värdet skickas inte och ändras aldrig.
+
 ## 1.2.366 (2026-12-19)
 - **OCPP-laddboxen kommer tillbaka efter omstart och testet säger sanningen.** Servern försöker igen om porten är upptagen, kända boxar syns som offline med åtgärd i stället för att försvinna, gammal session/gräns glöms vid återanslutning, och systemtestet skiljer på offline laddbox, okänd status och ingen bil inkopplad.
 - **Ingen värmepump, ingen måltemp-spam.** Hus utan läsbar värmepump loggar inte längre "Sätter pumpens måltemp" varje minut, och misslyckade skrivningar provas igen med paus i stället för varje minut.

@@ -1,1 +1,0 @@
-- **Zaptec Go hittas med zaptec-integrationen v0.8.x (#1115).** Driftläget heter nu "Charger mode" i integrationen, och laddboxen föreslås igen med laddningsswitch, max laddström och laddeffekt. Lägena connected_requesting, connected_charging och connected_finished förstås som väntar på start, laddar och klar. Overifierat mot riktig Zaptec: börja i skuggläge.

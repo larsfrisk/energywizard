@@ -1,1 +1,0 @@
-- **Färre falska felärenden när HA startar om (#629).** En tom "400: Bad Request" från HA medan HA startar eller stänger av (tjänsten finns inte än) loggas nu som driftvarning, inte som fel. Kör HA normalt är det fortfarande ett fel. Termostater (climate och varmvatten) får inte heller en temperatur utanför sitt min/max-intervall; värdet skickas inte och ändras aldrig.
