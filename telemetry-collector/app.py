@@ -1445,14 +1445,15 @@ def _clean_ha_snapshot(text: str) -> str:
     t = re.sub(r"(?i)\b(pass(?:word|wd)?|lösen(?:ord)?|token|secret|api[_-]?key|access[_-]?key|"
                r"private[_-]?key|pin|client[_-]?secret|refresh[_-]?token|cookie|session)"
                r"(\s*[=:]\s*|\"\s*:\s*\")([^\s,;\"'&}]+)", r"\1\2<dolt>", t)
-    t = re.sub(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>)]+", "<adress>", t)
+    t = re.sub(r"\b[a-z][a-z0-9+.-]{0,30}://[^\s\"'<>)]{1,500}", "<adress>", t)
     t = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b", "<ip>", t)
-    t = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "<e-post>", t)
+    t = re.sub(r"[^\s@]{1,64}@[^\s@]{1,255}", "<e-post>", t)
     t = re.sub(r"\b[0-9a-f]{32,}\b", "<hemlighet>", t, flags=re.I)
     # Känsliga domäner ska redan vara borta från huset; ta bort raderna här också.
-    t = "\n".join(ln for ln in t.splitlines()
-                  if not re.match(r"\s*(person|device_tracker|zone|camera|lock|alarm_control_panel|"
-                                  r"calendar|todo|notify|tts|stt|conversation|assist_satellite|image|siren)\.", ln))
+    _sensitive = ("person.", "device_tracker.", "zone.", "camera.", "lock.",
+                  "alarm_control_panel.", "calendar.", "todo.", "notify.", "tts.",
+                  "stt.", "conversation.", "assist_satellite.", "image.", "siren.")
+    t = "\n".join(ln for ln in t.splitlines() if not ln.lstrip().startswith(_sensitive))
     return t
 
 
