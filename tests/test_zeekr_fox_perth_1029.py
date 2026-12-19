@@ -169,3 +169,21 @@ def test_profiler_zeekr_och_fox_a_overifierade():
     # Fox-växelriktaren ensam ska inte matcha laddboxprofilen.
     inv = home_search.match_profile({"name": "FoxESS", "maker": "FoxESS", "model": "H3-10"})
     assert inv is None or inv["id"] != "fox_a_charger"
+
+
+def test_fox_laddbox_blir_aldrig_husbatteri_1085():
+    """#1085 (Pavan): Fox-laddboxen blev husbatteri utan laddnivå och effekt, så systemtestet
+    visade "ingen sensor vald" och 0/2 batteriläsningar."""
+    with patch("discovery._check_configured_heat_pump", return_value=None):
+        r = discover_house(FOX_CHARGER + ZEEKR)
+    assert r["chargers"] and r["battery"] is None
+    # Även när laddboxen saknar status-sensor och därför inte känns igen som laddbox.
+    bare = [e for e in FOX_CHARGER if not e["e"].startswith("sensor.foxess_ev_charger_status")]
+    with patch("discovery._check_configured_heat_pump", return_value=None):
+        assert discover_house(bare)["battery"] is None
+
+
+def test_fox_vaxelriktare_med_batteri_hittas_fortfarande_bredvid_laddboxen():
+    with patch("discovery._check_configured_heat_pump", return_value=None):
+        r = discover_house(FOX_CHARGER + FOX_INVERTER_CLOUD)
+    assert r["battery"]["soc_entity"] == "sensor.foxess_bat_soc"

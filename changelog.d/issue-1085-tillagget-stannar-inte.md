@@ -1,2 +1,3 @@
 - Tillägget stängs inte längre när man sparar utrustning i webben (#1085, Pavan). Motorn startar om sig själv för att läsa in en ny husfil, och förut avslutade det hela tillägget. Webben gav då "Bad Gateway", och tillägget stod stoppat tills någon startade om det för hand. Nu startas bara motorn om, och webben är kvar.
 - Systemtestet och laddboxtestet visas nu på engelska och tjeckiska i stället för på svenska. Det gäller till exempel "Styrning: inget kunde provas", "Laddbox (…), drivrutinens läsning" och "Hoppades över: bilen laddar redan".
+- Sök i mitt hem tar inte längre en Fox-laddbox för ett husbatteri. Det gav "ingen sensor vald" för batteriets laddnivå och 0 av 2 batteriläsningar i systemtestet (#1085).

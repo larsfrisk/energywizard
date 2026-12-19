@@ -2138,6 +2138,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
 
     # --- Laddare: enhet vars tillverkare/modell/namn matchar kända laddarmärken ---
     chargers = []
+    charger_device_ids = set()       # #1085: en laddbox blir aldrig husbatteri
     for device_id, ents in by_device.items():
         head = ents[0]
         is_ocpp = (
@@ -2195,6 +2196,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                                    + (f"Saknas i HA (aktivera entiteten där): {', '.join(missing)}. " if missing else "")
                                    + "Börja i skuggläge.")
             chargers.append(charger)
+            charger_device_ids.add(device_id)
             continue
         if brand_preset:
             # Namngivet märkesspecifikt preset (Wallbox/NexBlue/Charge Amps/GARO/DEFA).
@@ -2209,6 +2211,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             elif brand_preset["entities"]:
                 charger["entities"] = brand_preset["entities"]
             chargers.append(charger)
+            charger_device_ids.add(device_id)
             continue
         if driver == "easee":
             charger.update(_easee_mapping(ents, status_e))
@@ -2261,6 +2264,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                     suggested["current_limit"] = number_e["e"]
                 charger["generic_suggestion"] = {"driver": "generic", "entities": suggested}
         chargers.append(charger)
+        charger_device_ids.add(device_id)
 
     # --- Husbatteri: känt märke, ELLER en battery-%-sensor på en enhet som inte redan
     # är en bil (viktig avgränsning - en bils batteriprocent ska aldrig feltolkas som
@@ -2268,9 +2272,14 @@ def discover_house(entities: list[dict] | None = None) -> dict:
     # underhåller redan den kompatibiliteten) - föreslår alltid "generic".
     battery, battery_candidates = None, []
     for device_id, ents in by_device.items():
-        if device_id in car_device_ids:
+        if device_id in car_device_ids or device_id in charger_device_ids:
             continue
         head = ents[0]
+        # #1085 (Pavan): en Fox A-series-laddbox som inte hittades som laddbox (t.ex. utan status-sensor) blev
+        # husbatteri utan laddnivå och effekt. Laddboxmodell utan växelriktartecken är aldrig ett husbatteri.
+        _blob = " ".join(f"{_candidate(e)} {e['e'].replace('_', ' ')}" for e in ents)
+        if _has(_blob, FOX_MAKER) and _has(_blob, FOX_CHARGER_MODEL) and not _has(_blob, FOX_INVERTER_EVIDENCE):
+            continue
         maker = head.get("m") or ""
         _has_bat_power = any(x["e"].startswith("sensor.") and x.get("dc") == "power" and _has(x.get("n"), re.compile(r"battery|batteri", re.I))
                              for x in ents)
