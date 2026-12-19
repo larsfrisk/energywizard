@@ -372,7 +372,15 @@ def maybe_send_daily(cfg: dict, now: datetime | None = None) -> None:
         return
     # Startrapporten skickas innan något är uppmätt: skicka en gång till när temperaturerna finns (sedan dygnsvis).
     first_temps = not _state_sent["with_temps"] and _state.get("indoor_source") is not None
-    if not first_temps and _last_snapshot is not None and now - _last_snapshot < SNAPSHOT_EVERY:
+    # Första veckan, tills huset styr skarpt: rapportera varje timme så
+    # nyinstallationsmejlet ser var användaren står (funnel.py). Sedan dygnsvis.
+    interval = SNAPSHOT_EVERY
+    try:
+        import funnel
+        interval = timedelta(seconds=funnel.onboarding_report_interval(now.timestamp()))
+    except Exception:
+        pass
+    if not first_temps and _last_snapshot is not None and now - _last_snapshot < interval:
         return
     _state_sent["with_temps"] = _state_sent["with_temps"] or first_temps
     _last_snapshot = now                              # sätts direkt: en långsam HA ska inte ge flera trådar

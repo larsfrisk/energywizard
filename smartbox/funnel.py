@@ -271,6 +271,20 @@ def derive_steps(cfg: dict | None, settings: dict | None, now: float | None = No
         pass
 
 
+def onboarding_report_interval(now: float | None = None) -> float:
+    """Sekunder mellan telemetrirapporter: varje timme första veckan tills
+    huset styr skarpt, så samlarens nyinstallationsmejl (efter 1 timme, sedan
+    uppföljning 1/7 dygn) ser färska funnelsteg och kan hjälpa fastnade
+    användare igång. Därefter dygnsvis som förut."""
+    now = time.time() if now is None else now
+    st = _load()
+    start = st.get("installed_at")
+    if isinstance(start, (int, float)) and now - start < 7 * 86400 \
+            and "sharp" not in (st.get("steps") or {}):
+        return 3600.0
+    return 86400.0
+
+
 def mode(settings: dict | None = None) -> str:
     """Läget, alltid angivet: 'shadow' eller 'sharp'. Aldrig okänt."""
     try:
