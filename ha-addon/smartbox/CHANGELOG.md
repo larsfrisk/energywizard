@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.365 (2026-12-19)
+- **Tomt husbatteri på 0 % hittas nu automatiskt.** Ett husbatteri som står på exakt 0 % på kvällen föreslås med en knapp när batteriets ladd-/urladdningseffekt finns i Home Assistant, i stället för att tyst utebli som en död sensor. Unknown föreslås fortfarande aldrig.
+
 ## 1.2.364 (2026-12-19)
 - **Husbatteriets sensorer kopplas automatiskt.** Är husbatteriet sparat utan laddnivå- och effektsensorer men Home Assistant har dem (t.ex. FoxESS Cloud med Bat SoC och Bat Charge/Discharge Power) visar Översikt ett kort med de verkliga värdena och en knapp som kopplar sensorerna - ingen ny skanning behövs. Skanningen väljer nu riktig laddnivå bland Bat SoC/SoC1/SoC2/SoH/minSoC, och systemtestet varnar i stället för att fela när batteriet styrs av ett annat system (samarbete).
 
