@@ -35,12 +35,24 @@ def _mod(monkeypatch, name, **attrs):
 
 
 # --- Entitetsföljaren: datetime från main kraschade tick (Anton) ---
-def test_entity_follow_datetime_now():
+def test_entity_follow_datetime_now(monkeypatch):
+    # Stubba ew_settings: riktiga update skriver /data/energywizard.json,
+    # som inte är skrivbar i CI (PermissionError) och förorenar lokalt.
+    saved = {}
+    _mod(monkeypatch, "ew_settings",
+         get=lambda k, d=None: saved.get(k, d),
+         update=lambda **v: saved.update(v))
     import entity_follow as ef
     ef._state["at"] = 0.0
     now = datetime(2026, 12, 19, 3, 0, tzinfo=timezone.utc)
     out = ef.tick({}, now, fetch=lambda: [{"entity_id": "sensor.a", "id": "1"}])
     assert out == []
+    # går inställningarna inte att spara kraschar tick ändå inte (CI: /data)
+    def _boom(**v):
+        raise PermissionError("/data")
+    sys.modules["ew_settings"].update = _boom
+    ef._state["at"] = 0.0
+    assert ef.tick({}, now, fetch=lambda: [{"entity_id": "sensor.a", "id": "1"}]) == []
     # icke-dict i inställningarna kraschar inte heller
     known, aliases, found = ef.detect({"sensor.a"}, {"sensor.b": "1"}, "trasig", 42)
     assert found == []

@@ -107,7 +107,13 @@ def tick(cfg, now=None, fetch=_fetch_registry) -> list[tuple[str, str]]:
     known, aliases, found = detect(config_entities(cfg), registry_map(entries),
                                    ew_settings.get("entity_registry_ids"),
                                    ew_settings.get("entity_aliases"))
-    ew_settings.update(entity_registry_ids=known, entity_aliases=aliases)
+    try:
+        ew_settings.update(entity_registry_ids=known, entity_aliases=aliases)
+    except OSError:
+        # Alias är en cache, inte styrning: går inställningarna inte att
+        # spara (t.ex. /data ej skrivbar) ska tick ändå inte krascha
+        # motorvarvet varje timme. Nästa timme försöker den igen.
+        pass
     return found
 
 
