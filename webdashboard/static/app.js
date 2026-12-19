@@ -3570,12 +3570,16 @@ async function mountPriceSettings() {
     document.getElementById("phchoice").onchange = (e) => { document.getElementById("phown").style.display = e.target.value === "egen" ? "block" : "none"; };
     const fixNow = document.getElementById("pfixednow");
     if (fixNow) fixNow.onclick = () => {
+      // #1085 ett tryck: finns fasta priser redan sparade byter knappen direkt och sparar.
+      // Saknas priserna kan inget gissas - då öppnas fälten så användaren skriver dem.
+      const saved = d.buy_fixed != null && d.buy_fixed !== "" && d.sell_fixed != null && d.sell_fixed !== "";
       Object.assign(d, { buy_mode: "fixed", sell_mode: "fixed", sensor_problem: null, suggest_fixed: false });
       draw();
+      if (saved) { document.getElementById("psave").click(); return; }
       const f = document.getElementById("pbuyfixed");
       if (f) { f.scrollIntoView({ block: "center" }); f.focus(); }
     };
-    let confirmHigh = false;
+    const confirmHigh = new Set();
     document.getElementById("psave").onclick = async () => {
       const v = (id) => (document.getElementById(id) || {}).value;
       const money = (id) => { const raw = String(v(id) ?? "").trim().replace(",", ".");
@@ -3590,22 +3594,29 @@ async function mountPriceSettings() {
           sell_factor: v("psellfactor"), sell_negative_factor: v("psellnegativefactor"),
           tou_extra: v("ptou"), tou_hours: v("ptouh"), tou_months: v("ptoum"), tou_weekdays: document.getElementById("ptouwd").checked,
           power_high: { choice: v("phchoice"), hours: v("phh"), months: v("phm"), weekdays: document.getElementById("phwd").checked },
-          confirm_high: confirmHigh });
+          confirm_high: [...confirmHigh] });
         toast("Sparat - priser och kostnader räknas om inom en minut");
         mountPriceSettings();
       } catch (e) {
         const x = e.data || {};
         const slot = document.getElementById("pimplausible");
-        if (x.suggest != null && slot && (x.field === "buy_fixed" || x.field === "sell_fixed")) {
+        const implIds = { buy_fixed: "pbuyfixed", sell_fixed: "psellfixed", buy_extra: "pbuy", sell_extra: "psell",
+          tou_extra: "ptou", distribution_nt: "pnt", distribution_vt: "pvt", buy_nt: "pbuynt", buy_vt: "pbuyvt" };
+        if (x.suggest != null && slot && implIds[x.field]) {
           // #1085: "Menar du 0,33?" med ett tryck åt båda hållen, inget sparas förrän användaren valt.
-          const id = x.field === "buy_fixed" ? "pbuyfixed" : "psellfixed";
+          // Gäller även avgiftsfälten (33 i avgift är samma fel som 33 i fast pris).
+          const id = implIds[x.field];
           slot.innerHTML = `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Menar du"))} <span data-noi18n>${esc(num(x.suggest))}</span>?</b>
             <div class="note">${esc(I18N.tr("Priset är ovanligt högt för valutan. Skrev du cent eller öre i stället för hela valutan?"))}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
               <button type="button" class="icobtn" id="pimpyes" style="font-weight:700">${esc(I18N.tr("Ja, använd"))} <span data-noi18n>${esc(num(x.suggest))}</span></button>
               <button type="button" class="icobtn" id="pimpno">${esc(I18N.tr("Nej, beloppet stämmer"))}</button></div></div>`;
-          document.getElementById("pimpyes").onclick = () => { document.getElementById(id).value = num(x.suggest); slot.innerHTML = ""; document.getElementById("psave").click(); };
-          document.getElementById("pimpno").onclick = () => { confirmHigh = true; slot.innerHTML = ""; document.getElementById("psave").click(); };
+          document.getElementById("pimpyes").onclick = () => {
+            // Köp-/säljavgift visas i öre för SEK: förslaget är i kronor, fältet ska ha öre.
+            const shown = ore() && (x.field === "buy_extra" || x.field === "sell_extra") ? x.suggest * 100 : x.suggest;
+            document.getElementById(id).value = num(Math.round(shown * 100000) / 100000);
+            slot.innerHTML = ""; document.getElementById("psave").click(); };
+          document.getElementById("pimpno").onclick = () => { confirmHigh.add(x.field); slot.innerHTML = ""; document.getElementById("psave").click(); };
           slot.scrollIntoView({ block: "center" });
           return;
         }

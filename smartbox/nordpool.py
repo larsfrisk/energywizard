@@ -333,7 +333,7 @@ def implausible_price(value, currency) -> float | None:
     except (TypeError, ValueError):
         return None
     limit = PLAUSIBLE_MAX_PER_KWH.get(str(currency or "").upper(), 3.0)
-    if v > limit:
+    if abs(v) > limit:                      # även -33 när -0,33 menas (avgift/ersättning)
         return round(v / 100, 4)
     return None
 

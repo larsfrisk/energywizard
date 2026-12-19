@@ -1,0 +1,1 @@
+- **Avgifter får samma rimlighetskoll som fast pris (#1085).** Skriver du 33 i avgiftsfältet när 0,33 menas frågar EnergyWizard "Menar du 0,33?" i stället för att spara tyst och förstöra kostnaderna. "Byt till fast pris" byter och sparar direkt med ett tryck när fasta priser redan finns sparade.
