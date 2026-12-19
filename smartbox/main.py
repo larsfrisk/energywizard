@@ -2138,6 +2138,11 @@ while True:
             telemetry.maybe_poll_log_request(house_cfg)     # #559: fullständig logg bara om en administratör bett om den
             telemetry.maybe_poll_ha_support(house_cfg)      # HA-ögonblicksbild bara medan ägarens supportåtkomst gäller
             try:
+                import genomlysning
+                genomlysning.maybe_send(house_cfg)           # #986: anonym felrapportering, högst en gång per dygn
+            except Exception:
+                pass
+            try:
                 shadow.maybe_nudge(house_cfg)               # #862: påminn hushåll i skuggläge efter 3 dygn
             except Exception:
                 pass
