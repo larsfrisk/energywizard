@@ -2,6 +2,13 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.366 (2026-12-19)
+- **OCPP-laddboxen kommer tillbaka efter omstart och testet säger sanningen.** Servern försöker igen om porten är upptagen, kända boxar syns som offline med åtgärd i stället för att försvinna, gammal session/gräns glöms vid återanslutning, och systemtestet skiljer på offline laddbox, okänd status och ingen bil inkopplad.
+- **Ingen värmepump, ingen måltemp-spam.** Hus utan läsbar värmepump loggar inte längre "Sätter pumpens måltemp" varje minut, och misslyckade skrivningar provas igen med paus i stället för varje minut.
+- **Ingen fantomvärme i varma hus (#1085-helheten).** Hus utan värmepump planerar/loggar/grafar ingen måltemp, okänd utetemperatur är aldrig svensk vår, och över 24,5 °C ute skickas ingen värmebeställning till en AC som sparats som värmepump.
+- **Priset hittar landet själv (#1085).** Nytt hus ärver land/tidszon/valuta från Home Assistant, ingen prissensor provas där ingen finns, misslyckad probe väntar 15 minuter, och orimliga lagrade priser styr aldrig.
+- **Fryst solgivare är okänd, exportgolvet märks uppskattat.** Entitetsföljarfel loggas högst en gång i timmen, och systemtestets värdebärande texter finns på engelska/tjeckiska med test som stoppar svenska läckor.
+
 ## 1.2.365 (2026-12-19)
 - **Tomt husbatteri på 0 % hittas nu automatiskt.** Ett husbatteri som står på exakt 0 % på kvällen föreslås med en knapp när batteriets ladd-/urladdningseffekt finns i Home Assistant, i stället för att tyst utebli som en död sensor. Unknown föreslås fortfarande aldrig.
 
