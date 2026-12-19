@@ -528,7 +528,7 @@ def _ha_device(kind: str, item: dict) -> dict:
         elif isinstance(value, list):
             entities += [v for v in value if isinstance(v, str)]
     for key in ("entity", "power_entity", "soc_entity", "status_entity",
-                "climate_entity"):
+                "climate_entity", "plugged_in_entity"):
         if isinstance(item.get(key), str):
             entities.append(item[key])
     driver = str(item.get("driver") or "")
@@ -553,8 +553,10 @@ def _ha_device(kind: str, item: dict) -> dict:
             "source": "ha", "can_read": True, "can_control": can_control,
             "local": not cloud, "cloud": cloud,
             "interval_s": item.get("interval_s"),
-            "live_value": item.get("power_w") or item.get("state"),
-            "unit": item.get("unit") or ("W" if item.get("power_w") else None),
+            "live_value": (item.get("power_w") or item.get("state")
+                           or item.get("soc_state")),
+            "unit": item.get("unit") or ("W" if item.get("power_w")
+                                         else "%" if item.get("soc_state") else None),
             "missing": list(item.get("missing") or []),
             "detail": driver,
             "entities": sorted(set(entities)),

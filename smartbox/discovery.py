@@ -1755,6 +1755,9 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             "device_name": ents[0].get("dn") or maker, "maker": maker or None,
             "model": model or None, "battery_kwh_suggestion": kwh_suggestion,
             "soc_entity": cands[0]["e"] if cands else None,
+            # Levande laddnivå följer med så skanningskortet visar värdet
+            # ("25 %") i stället för "inget värde ännu" (Pavan/Zeekr).
+            "soc_state": _soc_option(cands[0])["state"] if cands else None,
             "soc_candidates": [_soc_option(x) for x in cands],
             "plugged_in_entity": plugged["e"] if plugged else None,
             "climate_entity": climate["e"] if climate else None,

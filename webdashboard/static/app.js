@@ -6323,6 +6323,38 @@ function mountInstallGuide(d) {
   paint();
 }
 
+// #983 + Pavan/Zeekr: förifyll skanningsbilarna från house_config så
+// skanningen aldrig föreslår generisk 60 kWh över en konfigurerad bil.
+// En manuell bil saknar sensor per definition: hittar skanningen samma
+// bil i Home Assistant ska sensorn stå kvar att spara (uppgradering),
+// inte raderas. Skyddet som raderar gäller konfigurerade HA-bilar
+// utan sensor (odlans Kia med död SOC-sensor).
+function applyConfiguredCars(cars, rows) {
+  const used = new Set();
+  const match = (c, r) => {
+    used.add(r.id);
+    c.configured_id = r.id; c.configured_kwh = r.battery_kwh;
+    if (r.plugged_in) c.plugged_in_entity = r.plugged_in;
+    if (r.manual || r.driver === "manual") {
+      c.configured_manual = true;   // skanningens sensor behålls
+    } else if (!r.soc) { c.soc_candidates = []; c.soc_entity = null; }
+    else c.soc_entity = r.soc;
+  };
+  (cars || []).forEach((c) => {
+    // Befintlig bil känns igen på gemensam givare, eller 1-mot-1 (#983).
+    const r = (rows || []).find((row) => !used.has(row.id) && [row.soc, row.plugged_in, row.climate].some(
+      (e) => e && (e === c.soc_entity || e === c.plugged_in_entity || e === c.climate_entity)));
+    if (r) match(c, r);
+  });
+  const restCars = (cars || []).filter((c) => !c.configured_id);
+  const restRows = (rows || []).filter((row) => !used.has(row.id));
+  if (restCars.length === 1 && restRows.length === 1) match(restCars[0], restRows[0]);
+  else if (restCars.length === 1 && restCars[0].soc_entity) {
+    const manuals = restRows.filter((row) => row.manual || row.driver === "manual");
+    if (manuals.length === 1) match(restCars[0], manuals[0]);
+  }
+}
+
 async function runDiscovery(ev, cached) {
   const results = document.getElementById("discoverResults");
   let d = cached ? cached.d : null;
@@ -6336,20 +6368,7 @@ async function runDiscovery(ev, cached) {
   // konfigurerad bil — förifyll id/batteri/kabel från house_config.
   try {
     const conf = await api("api/house-config/cars");
-    const rows = (conf && conf.cars) || [];
-    const used = new Set();
-    d.cars.forEach((c) => {
-      // Befintlig bil känns igen på gemensam givare, eller 1-mot-1 (#983).
-      let r = rows.find((row) => !used.has(row.id) && [row.soc, row.plugged_in, row.climate].some(
-        (e) => e && (e === c.soc_entity || e === c.plugged_in_entity || e === c.climate_entity)));
-      if (!r && rows.length === 1 && d.cars.length === 1) r = rows[0];
-      if (!r) return;
-      used.add(r.id);
-      c.configured_id = r.id; c.configured_kwh = r.battery_kwh;
-      if (r.plugged_in) c.plugged_in_entity = r.plugged_in;
-      if (!r.soc) { c.soc_candidates = []; c.soc_entity = null; }
-      else c.soc_entity = r.soc;
-    });
+    applyConfiguredCars(d.cars, (conf && conf.cars) || []);
   } catch (e) { /* skanningen visas ändå */ }
 
   const driverTag = (item, genericKey) => {
@@ -6376,7 +6395,7 @@ async function runDiscovery(ev, cached) {
     html += `<div class="note" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
       <label><input type="checkbox" class="car-pick" data-i="${i}" checked> <b data-noi18n>${esc(c.device_name)}</b></label> ${driverTag(c)}<br>
       id: <input type="text" class="car-id" data-i="${i}" value="${esc(c.configured_id || c.driver)}" style="width:100px"> &nbsp;
-      batteri (kWh): <input type="number" class="car-kwh" data-i="${i}" value="${esc(c.configured_kwh || c.battery_kwh_suggestion || "")}" placeholder="fyll i" style="width:88px">${helpBtn("cars")} ${c.configured_id ? `<span class="note">redan konfigurerad — värdena behålls</span>` : `<span class="note">förslag från skanningen — kontrollera batteristorleken</span>`}<br>
+      batteri (kWh): <input type="number" class="car-kwh" data-i="${i}" value="${esc(c.configured_kwh || c.battery_kwh_suggestion || "")}" placeholder="fyll i" style="width:88px">${helpBtn("cars")} ${c.configured_manual && c.soc_entity ? `<span class="note">manuell bil — laddnivån hämtas nu från Home Assistant i stället för det handskrivna värdet</span>` : c.configured_id ? `<span class="note">redan konfigurerad — värdena behålls</span>` : `<span class="note">förslag från skanningen — kontrollera batteristorleken</span>`}<br>
       ${carSocSelect(c, i, "car-soc")}${(c.soc_candidates || []).length > 1 ? `<div class="note">Välj bilens laddnivå, inte 12 V-batteriet.</div>` : ""}
       <span style="font-size:.8rem"><span>Kabel</span>: ${esc(c.plugged_in_entity || "-")} · <span>Klimat</span>: ${esc(c.climate_entity || "-")}</span>
       <div class="car-learned" data-i="${i}"></div>

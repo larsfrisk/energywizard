@@ -192,6 +192,15 @@ def merge_setup_config(existing: dict, generated: dict, *,
             # Gäller även när skanningen föreslår flera bilar: den första
             # generiska är den befintliga bilen, inte en ny.
             old = unmatched_old[0]
+        if old is None and len(gen_cars) == 1:
+            # Pavan/Zeekr: en enda manuell bil + en enda ikryssad skanningsbil
+            # med laddnivåsensor är samma bil, även bredvid andra bilar.
+            # Sensorn får inte redan tillhöra en annan konfigurerad bil.
+            gen_soc = (car.get("entities") or {}).get("soc")
+            manuals = [o for o in unmatched_old if o.get("driver") == "manual"]
+            claimed_soc = {(o.get("entities") or {}).get("soc") for o in old_list}
+            if gen_soc and len(manuals) == 1 and gen_soc not in claimed_soc:
+                old = manuals[0]
         if old is None:
             if car.get("id") in claimed:
                 continue   # samma befintliga bil föreslagen två gånger: en rad räcker
@@ -204,14 +213,29 @@ def merge_setup_config(existing: dict, generated: dict, *,
         claimed.add(old.get("id"))
         merged = merge(old, car)
         merged["id"] = old.get("id")
+        # Pavan/Zeekr: en manuell bil saknar sensor per definition. Hittar
+        # skanningen samma bil i Home Assistant med laddnivåsensor och
+        # användaren kryssar i den ska bilen uppgraderas till sensorn -
+        # annars raderade skyddet nedan sensorn och systemtestet sa för
+        # alltid "ingen sensor vald". Id/namn/storlek/laddbox behålls,
+        # den handskrivna laddnivån tas bort.
+        gen_entities = car.get("entities") if isinstance(car.get("entities"), dict) else {}
+        upgrade_manual = old.get("driver") == "manual" and bool(gen_entities.get("soc"))
         # Befintlig bil vinner alltid över skanningens gissningar - även vid
         # samma id, där merge() annars lät 60 kWh, fel SOC-entitet och fel
         # plugged_in skriva över kia_optima.
         for key in ("battery_kwh", "name", "max_charge_kw", "entities", "charger", "manual_soc"):
+            if upgrade_manual and key in ("entities", "manual_soc"):
+                continue
             if old.get(key) is not None:
                 merged[key] = deepcopy(old[key])
+        if upgrade_manual:
+            merged["entities"] = {**(old.get("entities") or {}),
+                                  **deepcopy(gen_entities)}
+            merged.pop("manual_soc", None)
+            merged["driver"] = car.get("driver") or "generic_ev"
         # Drivrutin: generisk får aldrig ersätta en känd, men generisk -> känd är en förbättring.
-        if old.get("driver") and not (old["driver"] == "generic_ev" and car.get("driver") not in (None, "generic_ev")):
+        elif old.get("driver") and not (old["driver"] == "generic_ev" and car.get("driver") not in (None, "generic_ev")):
             merged["driver"] = old["driver"]
         merged_cars.append(merged)
     merged_cars.extend(deepcopy(car) for car in unmatched_old)
