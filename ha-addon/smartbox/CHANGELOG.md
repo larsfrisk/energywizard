@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.357 (2026-12-19)
+- Tillägget stängs inte längre när man sparar utrustning i webben (#1085, Pavan). Motorn startar om sig själv för att läsa in en ny husfil, och förut avslutade det hela tillägget. Webben gav då "Bad Gateway", och tillägget stod stoppat tills någon startade om det för hand. Nu startas bara motorn om, och webben är kvar.
+- Systemtestet och laddboxtestet visas nu på engelska och tjeckiska i stället för på svenska. Det gäller till exempel "Styrning: inget kunde provas", "Laddbox (…), drivrutinens läsning" och "Hoppades över: bilen laddar redan".
+- Sök i mitt hem tar inte längre en Fox-laddbox för ett husbatteri. Det gav "ingen sensor vald" för batteriets laddnivå och 0 av 2 batteriläsningar i systemtestet (#1085).
+
 ## 1.2.356 (2026-12-19)
 - Tar Home Assistant inte längre emot EnergyWizards token visar Översikten nu ett kort (#1021). Kortet länkar till sidan i Home Assistant där man skapar en ny token, och har en ruta där den nya token klistras in, provas och sparas med samma adress som förut. Står token i .env sägs det i stället. Som tillägg sköter Home Assistant token, och då visas inget kort. Förut syntes felet bara i loggen.
 
