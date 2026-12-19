@@ -1,0 +1,1 @@
+- **Manuell bil uppgraderas med hittad laddnivåsensor.** Hittar skanningen samma bil i Home Assistant (t.ex. Zeekr hos Pavan i Perth) går sensorn nu att spara i stället för att raderas av skyddet för konfigurerade bilar; id, batteristorlek och laddbox behålls och det handskrivna värdet tas bort. Skanningskortet visar också bilens laddnivå i procent.
