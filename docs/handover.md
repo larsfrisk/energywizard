@@ -14,14 +14,13 @@ Emil: "en PR, merga när CI grön, deploya nuc+Anton. Rör ej Pavan #1085."
   charging/completed). Core-PR #1116 (gren claude/project-thread-lao91m): Zaptec
   "Charger mode" i upptäckten, bump v0.3.18, tom 400 under HA-omstart = ⚠️,
   climate/water_heater min_temp/max_temp-skydd, denna handover.
-- Kvar om sessionen tar slut: (1) merga #1116 när CI är grön. (2) Vänta på
-  bilden (docker.yml + tillagg.sh ger nästa version efter 1.858). (3) NUC:
-  `docker compose pull smartbox webdashboard ewapp && docker compose up -d` i
-  produktionskatalogen; den står på en cursor/-gren med oincheckade ändringar
-  (bl.a. telemetry-collector) – rör inte de ändringarna, bilderna är :latest från
-  ghcr så ingen git-ändring behövs. Verifiera version i WD och att inga ❌ dyker upp.
-  (4) Anton (odlan): watchtower där drar nya bilden inom 6 h; verifiera versionen
-  efteråt. Ingen ssh behövs. (5) Stäng #1115 när mergad; #629 öppen en vecka till.
+- 19:55: #1116 mergad, bild 1.2.367 publicerad, #1115 stängd (Fixes).
+- Kvar om sessionen tar slut: (1) NUC: `docker compose pull smartbox webdashboard
+  ewapp && docker compose up -d` i produktionskatalogen (den står på en cursor/-gren
+  med oincheckade ändringar och ligger långt efter main – använd INTE ew_deploy.sh,
+  bara pull+recreate av ghcr :latest). Verifiera 1.2.367 och inga ❌. (2) Anton
+  (odlan): watchtower drar bilden inom 6 h; verifiera versionen efteråt, ingen ssh.
+  (3) #629 öppen en vecka till; stäng om inga nya ❌ på 1.2.367+.
 - Ej rört: #1085 Pavan (väntar verifiering).
 
 ## Arbetssätt
