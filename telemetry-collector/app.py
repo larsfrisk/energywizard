@@ -20,8 +20,12 @@ import news  # noqa: E402  (veckobrevet: anmälan, bekräftelse, avregistrering)
 ENV_ERROR_TYPES = {"DiskFull", "PoolTimeout", "OperationalError", "TooManyConnections", "AdminShutdown",
                    "CannotConnectNow", "ConnectionTimeout", "InsufficientResources", "OutOfMemory",
                    "QueryCanceled", "LockNotAvailable"}
+import hashlib
+import hmac
 import json
+import logging
 import os
+import re
 import smtplib
 import sqlite3
 from contextlib import asynccontextmanager, contextmanager
@@ -240,6 +244,14 @@ def _db():
         except Exception:
             pass
         conn.execute("CREATE INDEX IF NOT EXISTS idx_errors_house_time ON errors (house, received_at)")
+        # #986: anonym felrapportering. Eget slumpat id (inte telemetrins hus-id), nyckel för signaturen
+        # (sparas vid första rapporten), och rapporterna själva. Ingen IP, inga namn. Rensas efter 90 dagar.
+        conn.execute("""CREATE TABLE IF NOT EXISTS gl_ids (
+            id TEXT PRIMARY KEY, key TEXT, first_seen TEXT, last_seen TEXT)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS gl_reports (
+            n INTEGER PRIMARY KEY AUTOINCREMENT, received_at TEXT, id TEXT, version TEXT,
+            price_area TEXT, equipment TEXT, findings TEXT)""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_gl_reports ON gl_reports (id, received_at)")
         try:                                                # 2026-12-01: besparingen per hus (dygnsrapporten)
             cols = {r[1] for r in conn.execute("PRAGMA table_info(driver_snapshots)").fetchall()}
             if "savings" not in cols:
@@ -514,6 +526,131 @@ async def ingest_error(request: Request):
                 (now, house, version, module, error_type, support_txt),
             )
     return {"ok": True}
+
+
+# ---- #986 Anonym felrapportering ---------------------------------------------------------------------------------
+GL_RETENTION_DAYS = 90
+GL_MAX_BODY = 8192
+GL_MAX_FINDINGS = 30
+GL_PER_ID_PER_DAY = 3            # klienten skickar en gång per dygn; lite marginal för omstarter
+GL_NEW_IDS_PER_HOUR = 300        # skydd mot skräp: nya id:n per timme totalt
+GL_EQUIPMENT = {"heat_pump", "spa", "solar", "battery", "ev", "lamps", "meter", "notify", "ha"}
+GL_KEYS = {"id", "key", "findings", "equipment", "version", "price_area"}
+_GL_ID = re.compile(r"^[0-9a-f]{32}$")
+_GL_KEY = re.compile(r"^[0-9a-f]{64}$")
+_GL_CODE = re.compile(r"^[a-z][a-z0-9_]{2,47}$")
+_GL_VERSION = re.compile(r"^[0-9A-Za-z._+-]{0,40}$")
+_GL_AREA = re.compile(r"^([A-Z0-9-]{2,8})?$")
+
+
+def _gl_validate(body):
+    """Exakt schemat ur #986, inget annat. (fel, rensad rapport)."""
+    if not isinstance(body, dict) or not set(body) <= GL_KEYS or not {"id", "findings", "equipment", "version", "price_area"} <= set(body):
+        return "schema", None
+    if not isinstance(body["id"], str) or not _GL_ID.match(body["id"]):
+        return "id", None
+    if "key" in body and (not isinstance(body["key"], str) or not _GL_KEY.match(body["key"])):
+        return "key", None
+    f, eq = body["findings"], body["equipment"]
+    if not isinstance(f, list) or len(f) > GL_MAX_FINDINGS:
+        return "findings", None
+    for x in f:
+        if not isinstance(x, dict) or set(x) != {"code", "equipment"} or not isinstance(x["code"], str) \
+                or not _GL_CODE.match(x["code"]) or x["equipment"] not in GL_EQUIPMENT:
+            return "findings", None
+    if not isinstance(eq, list) or len(eq) > len(GL_EQUIPMENT) or any(e not in GL_EQUIPMENT for e in eq):
+        return "equipment", None
+    if not isinstance(body["version"], str) or not _GL_VERSION.match(body["version"]):
+        return "version", None
+    if not isinstance(body["price_area"], str) or not _GL_AREA.match(body["price_area"]):
+        return "price_area", None
+    return None, {"findings": [{"code": x["code"], "equipment": x["equipment"]} for x in f],
+                  "equipment": sorted(set(eq)), "version": body["version"], "price_area": body["price_area"]}
+
+
+class _NoGlAccessLog(logging.Filter):
+    """Ingen IP-loggning för felrapporterna: uvicorns åtkomstlogg skriver klientens adress."""
+    def filter(self, record):
+        args = record.args if isinstance(record.args, tuple) else ()
+        return not any(isinstance(a, str) and a.startswith("/ingest/genomlysning") for a in args)
+
+
+logging.getLogger("uvicorn.access").addFilter(_NoGlAccessLog())
+
+
+@app.post("/ingest/genomlysning")
+async def ingest_genomlysning(request: Request):
+    """Anonym felrapport (#986). Läser aldrig klientens adress. Signatur: HMAC-SHA256 över råa kroppen med nyckeln
+    som skickades i id:ts första rapport (tillit vid första kontakt). Okänt id utan nyckel: 409, klienten skickar
+    nyckeln nästa gång."""
+    raw = await request.body()
+    if len(raw) > GL_MAX_BODY:
+        return JSONResponse({"error": "too_large"}, status_code=413)
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        return JSONResponse({"error": "json"}, status_code=422)
+    err, clean = _gl_validate(body)
+    if err:
+        return JSONResponse({"error": err}, status_code=422)
+    sig = request.headers.get("x-ew-signature") or ""
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
+    with _db() as c:
+        cutoff = (now_dt - timedelta(days=GL_RETENTION_DAYS)).isoformat()
+        c.execute("DELETE FROM gl_reports WHERE received_at < ?", (cutoff,))
+        c.execute("DELETE FROM gl_ids WHERE last_seen < ?", (cutoff,))
+        row = c.execute("SELECT key FROM gl_ids WHERE id = ?", (body["id"],)).fetchone()
+        if row:
+            key = row[0]
+        else:
+            if "key" not in body:
+                return JSONResponse({"error": "unknown_id"}, status_code=409)
+            hour_ago = (now_dt - timedelta(hours=1)).isoformat()
+            if c.execute("SELECT COUNT(*) FROM gl_ids WHERE first_seen >= ?", (hour_ago,)).fetchone()[0] >= GL_NEW_IDS_PER_HOUR:
+                return JSONResponse({"error": "rate"}, status_code=429)
+            key = body["key"]
+        want = hmac.new(bytes.fromhex(key), raw, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(want, sig):
+            return JSONResponse({"error": "signature"}, status_code=401)
+        if not row:
+            c.execute("INSERT INTO gl_ids (id, key, first_seen, last_seen) VALUES (?, ?, ?, ?)", (body["id"], key, now, now))
+        day_ago = (now_dt - timedelta(days=1)).isoformat()
+        if c.execute("SELECT COUNT(*) FROM gl_reports WHERE id = ? AND received_at >= ?",
+                     (body["id"], day_ago)).fetchone()[0] >= GL_PER_ID_PER_DAY:
+            return {"ok": True, "deduped": True}
+        c.execute("UPDATE gl_ids SET last_seen = ? WHERE id = ?", (now, body["id"]))
+        c.execute("INSERT INTO gl_reports (received_at, id, version, price_area, equipment, findings) VALUES (?, ?, ?, ?, ?, ?)",
+                  (now, body["id"], clean["version"], clean["price_area"], json.dumps(clean["equipment"]),
+                   json.dumps(clean["findings"])))
+    return {"ok": True}
+
+
+@app.get("/api/genomlysning")
+async def genomlysning_groups(request: Request, days: int = 7):
+    """Aggregerat per feltyp: antal hus (slumpade id:n) och utrustningstyp. Aldrig vilka id:n."""
+    if not _token_ok(request):
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    days = max(1, min(int(days), GL_RETENTION_DAYS))
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    houses, groups, versions = set(), {}, {}
+    with _db() as c:
+        rows = c.execute("SELECT id, version, findings FROM gl_reports WHERE received_at >= ? ORDER BY n",
+                         (since,)).fetchall()
+    for hid, version, findings in rows:
+        houses.add(hid)
+        try:
+            items = json.loads(findings or "[]")
+        except ValueError:
+            items = []
+        for x in items:
+            k = (x.get("code"), x.get("equipment"))
+            groups.setdefault(k, set()).add(hid)
+            versions.setdefault(k, set()).add(version)
+    out = [{"code": k[0], "equipment": k[1], "houses": len(v), "versions": sorted(versions[k])[-5:]}
+           for k, v in groups.items()]
+    out.sort(key=lambda g: (-g["houses"], g["code"]))
+    return {"days": days, "houses_reporting": len(houses), "groups": out, "retention_days": GL_RETENTION_DAYS}
 
 
 @app.get("/api/recent")

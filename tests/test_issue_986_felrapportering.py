@@ -95,6 +95,40 @@ def test_okant_id_hos_samlaren_skickar_nyckeln_igen(settings):
 
 
 # ---- Samlaren ---------------------------------------------------------------------------------------------------
+class _Req:
+    def __init__(self, raw=b"", headers=None):
+        self._raw, self.headers, self.cookies = raw, headers or {}, {}
+
+    async def body(self):
+        return self._raw
+
+
+class _Client:
+    """Anropar samlarens funktioner direkt (CI har inte httpx för TestClient)."""
+    def __init__(self, mod):
+        self.mod = mod
+
+    def post(self, raw, sig):
+        import asyncio
+        r = asyncio.run(self.mod.ingest_genomlysning(_Req(raw, {"x-ew-signature": sig})))
+        return _Resp(r)
+
+    def groups(self, token=None):
+        import asyncio
+        return _Resp(asyncio.run(self.mod.genomlysning_groups(_Req(headers={"X-Stats-Token": token} if token else {}), days=7)))
+
+
+class _Resp:
+    def __init__(self, r):
+        if isinstance(r, dict):
+            self.status_code, self._j = 200, r
+        else:
+            self.status_code, self._j = r.status_code, json.loads(r.body)
+
+    def json(self):
+        return self._j
+
+
 @pytest.fixture
 def collector(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEMETRY_DB_PATH", str(tmp_path / "t.sqlite3"))
@@ -102,14 +136,12 @@ def collector(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("collector_986", ROOT / "telemetry-collector" / "app.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    from fastapi.testclient import TestClient
-    return TestClient(mod.app), mod
+    return _Client(mod), mod
 
 
 def _post(client, body, key):
     raw = json.dumps(body).encode()
-    return client.post("/ingest/genomlysning", content=raw, headers={
-        "Content-Type": "application/json", "X-EW-Signature": hmac.new(bytes.fromhex(key), raw, hashlib.sha256).hexdigest()})
+    return client.post(raw, hmac.new(bytes.fromhex(key), raw, hashlib.sha256).hexdigest())
 
 
 BODY = {"id": "a" * 32, "findings": [{"code": "spa_enabled_without_entities", "equipment": "spa"}],
@@ -121,8 +153,8 @@ def test_samlaren_tar_emot_och_aggregerar_utan_id(collector):
     c, _ = collector
     assert _post(c, BODY | {"key": KEY}, KEY).json() == {"ok": True}
     assert _post(c, dict(BODY, id="c" * 32, key="d" * 64), "d" * 64).status_code == 200
-    assert c.get("/api/genomlysning").status_code == 403
-    g = c.get("/api/genomlysning", headers={"X-Stats-Token": "hemlig"}).json()
+    assert c.groups().status_code == 403
+    g = c.groups("hemlig").json()
     assert g["houses_reporting"] == 2 and g["retention_days"] == 90
     assert g["groups"] == [{"code": "spa_enabled_without_entities", "equipment": "spa", "houses": 2, "versions": ["1.2.3"]}]
     assert "a" * 32 not in json.dumps(g)

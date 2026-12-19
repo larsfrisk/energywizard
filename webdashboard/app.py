@@ -2012,6 +2012,38 @@ async def support_diag_set(request: Request):
     return {"ok": True, "enabled": support_bundle.enabled(), "message": "Sparat"}
 
 
+@app.get("/api/genomlysning")
+async def genomlysning_get():
+    """#986: anonym felrapportering — på/av och exakt nästa rapport (utan id, nyckel och signatur)."""
+    import ew_settings
+    import genomlysning
+    st = ew_settings.load()
+    return {"ok": True, "enabled": genomlysning.enabled(st), "shown": genomlysning.shown(st),
+            "payload": genomlysning.preview(st), "last_sent": st.get("genomlysning_last_sent"),
+            "retention_days": genomlysning.RETENTION_DAYS}
+
+
+@app.post("/api/genomlysning")
+async def genomlysning_set(request: Request):
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren kan ändra felrapporteringen"}, status_code=403)
+    import genomlysning
+    body = await request.json()
+    genomlysning.set_enabled(bool(body.get("enabled")))
+    if body.get("enabled"):
+        genomlysning.mark_shown()          # påslaget i kortet där innehållet visas
+    return {"ok": True, "enabled": genomlysning.enabled(), "message": "Sparat"}
+
+
+@app.post("/api/genomlysning/seen")
+async def genomlysning_seen():
+    """Kortet med exakt innehåll har visats. Först därefter får motorn skicka."""
+    import genomlysning
+    genomlysning.mark_shown()
+    return {"ok": True}
+
+
 def _notify_categories():
     """#984: kategorier för utrustning huset inte har märks present:false."""
     import notify_prefs

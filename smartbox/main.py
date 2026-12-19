@@ -2095,6 +2095,11 @@ while True:
             telemetry.maybe_send_daily(house_cfg)           # daglig "aktiv"-signal
             telemetry.maybe_poll_log_request(house_cfg)     # #559: fullständig logg bara om en administratör bett om den
             try:
+                import genomlysning
+                genomlysning.maybe_send(house_cfg)           # #986: anonym felrapportering, högst en gång per dygn
+            except Exception:
+                pass
+            try:
                 shadow.maybe_nudge(house_cfg)               # #862: påminn hushåll i skuggläge efter 3 dygn
             except Exception:
                 pass

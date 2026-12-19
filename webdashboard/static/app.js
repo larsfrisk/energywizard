@@ -2911,6 +2911,29 @@ async function answerLogRequest(decision) {
   } catch (e) { toast(e.message || "Kunde inte svara på begäran"); }
 }
 
+// #986: anonym felrapportering. Kortet visar exakt nästa rapport; först när det visats får motorn skicka.
+async function mountGenomlysning() {
+  const cb = document.getElementById("gltoggle"), pre = document.getElementById("glpayload"), sent = document.getElementById("glsent");
+  if (!cb || !pre) return;
+  const draw = (d) => {
+    cb.checked = !!d.enabled;
+    pre.textContent = d.payload ? JSON.stringify(d.payload, null, 2) : "{}";
+    if (sent) sent.textContent = !d.enabled ? "Avstängd. Ingenting skickas." : d.last_sent ? "Senast skickad: " + String(d.last_sent).slice(0, 16).replace("T", " ") + " UTC." : d.payload ? "Inte skickad än." : "Motorn har inte räknat fram någon rapport än.";
+  };
+  try {
+    const d = await api("api/genomlysning");
+    draw(d);
+    if (d.payload && !d.shown) postJSON("api/genomlysning/seen", {}).catch(() => {});
+  } catch (e) { pre.textContent = "{}"; }
+  cb.onchange = async () => {
+    try {
+      await postJSON("api/genomlysning", { enabled: cb.checked });
+      toast(cb.checked ? "Felrapporteringen är på" : "Felrapporteringen är av");
+      draw(await api("api/genomlysning"));
+    } catch (e) { cb.checked = !cb.checked; toast(e.message); }
+  };
+}
+
 async function mountSupportDiag() {
   const cb = document.getElementById("supporttoggle");
   if (!cb) return;
@@ -5646,6 +5669,15 @@ async function renderInstallningar() {
         <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supportapproval"><span class="slider"></span></label></div>
       <div id="supportreq"></div>
     </div>
+    <div class="card" style="margin-bottom:16px" id="glcard">
+      <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
+        <div style="font-size:1.1rem;font-weight:700">📊 Anonym felrapportering</div>
+        <div class="note" style="margin-top:4px;line-height:1.5">En gång per dygn skickas bara felkoder ur en fast lista, vilka typer av utrustning du har, versionen och elområdet. Aldrig entitetsnamn, adress, temperaturer, priser, förbrukning eller vem du är. Avsändaren är ett slumpat id som inte hör ihop med något annat. Stänger du av raderas id:t här. Utvecklaren sparar rapporterna i 90 dagar.</div></div>
+        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="gltoggle"><span class="slider"></span></label></div>
+      <div class="note" style="margin-top:10px">Exakt det som skickas nästa gång:</div>
+      <pre id="glpayload" data-noi18n style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;margin:6px 0 0">…</pre>
+      <div class="note" id="glsent" style="margin-top:6px"></div>
+    </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
       <div class="note" style="margin-top:4px">Gäller hela installationen och alla enheter som inte valt eget språk.</div>
@@ -5714,6 +5746,7 @@ async function renderInstallningar() {
   mountNotifyPrefs();
   mountNotifyLog();
   mountSupportDiag();
+  mountGenomlysning();
   mountShadow();
   mountControlOwners();
   mountMeterEditor();
@@ -6906,7 +6939,9 @@ function setupHA(total, prev) {
        scrolla längst ner till <b>Långlivade åtkomsttoken</b> och tryck <b>Skapa token</b>. Kopiera den och klistra in här.
      </details>
      <details class="note"><summary>Vad skickas till utvecklaren?</summary>
-       <p style="margin:6px 0">En gång per dygn: vilken utrustning du har (drivrutin, märke och modell), priskälla och land, ungefärliga storlekar, inne-/utetemperatur i hela grader. Vid fel: var i koden + feltyp. Om felsökningsutdrag är på (standard) skickas också ett sanerat loggutdrag utan entiteter/IP. Du kan stänga av utdraget under Inställningar. Felen blir auto-ärenden på GitHub. Aldrig namn, adress eller entitets-id.</p><p style="margin:6px 0">Grundtelemetrin är på i EnergyWizards byggen. Koden är AGPL-3.0.</p></details>`,
+       <p style="margin:6px 0">En gång per dygn: vilken utrustning du har (drivrutin, märke och modell), priskälla och land, ungefärliga storlekar, inne-/utetemperatur i hela grader. Vid fel: var i koden + feltyp. Om felsökningsutdrag är på (standard) skickas också ett sanerat loggutdrag utan entiteter/IP. Du kan stänga av utdraget under Inställningar. Felen blir auto-ärenden på GitHub. Aldrig namn, adress eller entitets-id.</p><p style="margin:6px 0">Grundtelemetrin är på i EnergyWizards byggen. Koden är AGPL-3.0.</p>
+       <p style="margin:6px 0">Anonym felrapportering är också på: en gång per dygn bara felkoder ur en fast lista, typer av utrustning, version och elområde, från ett slumpat id som inte hör ihop med något annat. Ingenting skickas förrän du sett exakt innehåll under Inställningar → Appen, där du också stänger av den med ett tryck. Exempel:</p>
+       <pre data-noi18n style="white-space:pre-wrap;font-size:.8rem;margin:6px 0">{"findings": [{"code": "spa_enabled_without_entities", "equipment": "spa"}], "equipment": ["heat_pump", "spa"], "version": "1.2.3", "price_area": "SE3"}</pre></details>`,
     "Testa och spara", async () => {
       const j = await postJSON("api/setup/ha", { url: document.getElementById("s_url").value, token: document.getElementById("s_tok").value });
       document.getElementById("setupok").textContent = j.message || "Kopplat!";
