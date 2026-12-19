@@ -15,7 +15,10 @@ Förslag görs bara när det är entydigt:
   (id/namn/batteristorlek/laddbox behålls, handskriven laddnivå tas bort),
 - en konfigurerad bil utan laddnivåsensor + en hittad bil -> koppla sensorn,
 - annars en hittad bil som inte finns i installationen -> lägg till den
-  (batteristorlek föreslås när den är känd, annars frågar kortet).
+  (batteristorlek föreslås när den är känd, annars frågar kortet),
+- ett sparat husbatteri utan laddnivå-/effektsensorer (Pavan/FoxESS
+  2026-12-19: skanningen sparade batteriet tomt) + ett hittat husbatteri
+  med levande laddnivå -> koppla sensorerna med en knapp.
 
 En död sensor (0/unknown, #983) föreslås aldrig. En sensor som redan ägs
 av en konfigurerad bil föreslås aldrig igen, så ett färdigt hus ser inget
@@ -117,7 +120,60 @@ def proposals(cfg: dict, discovery_result: dict, dismissed=None) -> list:
         out.append(proposal)
         if len(out) >= 3:
             break
+    battery = _battery_proposal(cfg, discovery_result, dismissed)
+    if battery:
+        out.append(battery)
     return out
+
+
+def _battery_proposal(cfg: dict, discovery_result: dict, dismissed: set):
+    """Sparat husbatteri utan sensorer + hittat batteri med levande laddnivå.
+
+    Bara när det sparade batteriet saknar laddnivå (Pavans fall) eller
+    effekt, och den hittade laddnivån är levande och inte redan ägs av en
+    bil. Ingenting styrs: sensorerna kopplas, läget (samarbete/styr) och
+    storleken i installationen behålls."""
+    bat = cfg.get("battery") if isinstance(cfg.get("battery"), dict) else {}
+    if not bat.get("enabled"):
+        return None
+    entities = bat.get("entities") if isinstance(bat.get("entities"), dict) else {}
+    has_power = any(entities.get(k) for k in ("power", "power_charge", "power_discharge"))
+    if entities.get("soc") and has_power:
+        return None
+    found = (discovery_result or {}).get("battery")
+    if not isinstance(found, dict) or not found.get("soc_entity"):
+        return None
+    soc = _live_soc(found)
+    if soc is None or found["soc_entity"] in _owned_soc(cfg):
+        return None
+    if entities.get("soc") and entities["soc"] != found["soc_entity"]:
+        return None  # en annan sensor är vald med flit: byt aldrig tyst
+    suggestion = found.get("generic_suggestion") or {}
+    found_entities = dict(suggestion.get("entities") or {})
+    found_entities.setdefault("soc", found["soc_entity"])
+    if found.get("power_entity") and not any(
+            k in found_entities for k in ("power", "power_charge", "power_discharge")):
+        found_entities["power"] = found["power_entity"]
+    # Bara läsande sensorer kopplas automatiskt; lägesväljare/lägen ur
+    # förslaget följer bara med om installationen saknar dem helt.
+    attach = {k: v for k, v in found_entities.items()
+              if k in ("soc", "power", "power_charge", "power_discharge")
+              and not entities.get(k)}
+    if not attach:
+        return None
+    proposal = {
+        "kind": "attach_battery_sensors", "target_id": "battery",
+        "target_name": bat.get("name") or found.get("device_name") or "Husbatteri",
+        "found_name": found.get("device_name") or found.get("maker") or "Husbatteri",
+        "maker": found.get("maker"), "model": None,
+        "soc_entity": found["soc_entity"], "soc_now": soc,
+        "power_entity": attach.get("power") or attach.get("power_charge"),
+        "entities": attach, "battery_kwh": bat.get("capacity_kwh"),
+        "charger_id": None, "driver": bat.get("driver") or "generic",
+    }
+    proposal["fingerprint"] = _fingerprint(
+        "attach_battery_sensors", "battery", found["soc_entity"])
+    return None if proposal["fingerprint"] in dismissed else proposal
 
 
 def _slug(text: str) -> str:
@@ -140,6 +196,19 @@ def apply(cfg: dict, proposal: dict, battery_kwh=None) -> dict:
     Förslaget ska vara omräknat på servern ur en färsk sökning, aldrig
     klientens kopia. Returnerar bilen som sparades."""
     kind = proposal.get("kind")
+    if kind == "attach_battery_sensors":
+        bat = cfg.get("battery") if isinstance(cfg.get("battery"), dict) else None
+        if not bat or not bat.get("enabled"):
+            raise ValueError("Husbatteriet finns inte längre i installationen.")
+        current = bat.get("entities") if isinstance(bat.get("entities"), dict) else {}
+        attach = {k: v for k, v in (proposal.get("entities") or {}).items()
+                  if k in ("soc", "power", "power_charge", "power_discharge") and v}
+        if not attach.get("soc") and not current.get("soc"):
+            raise ValueError("Ingen laddnivåsensor att koppla.")
+        bat["entities"] = {**current, **attach}
+        if not bat.get("driver"):
+            bat["driver"] = "generic"
+        return bat
     entities = {"soc": proposal["soc_entity"]}
     if proposal.get("plugged_in_entity"):
         entities["plugged_in"] = proposal["plugged_in_entity"]

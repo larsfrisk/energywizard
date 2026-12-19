@@ -730,8 +730,8 @@ def _today_energy(entities: list[dict], device) -> dict | None:
     return max(cands, key=_solar_rank) if cands else None
 
 
-_CHG_W = re.compile(r"(storage|battery|batteri|batt)\w*[ _](charging|charge|laddning|laddar)[ _]power$|(storage|battery)_charging_power$", re.I)
-_DIS_W = re.compile(r"(storage|battery|batteri|batt)\w*[ _](discharging|discharge|urladdning|laddar[ _]ur)[ _]power$|(storage|battery)_discharging_power$", re.I)
+_CHG_W = re.compile(r"(storage|battery|batteri|batt|bat)\w*[ _](charging|charge|laddning|laddar)[ _]power$|(storage|battery)_charging_power$", re.I)
+_DIS_W = re.compile(r"(storage|battery|batteri|batt|bat)\w*[ _](discharging|discharge|urladdning|laddar[ _]ur)[ _]power$|(storage|battery)_discharging_power$", re.I)
 _NOT_W = re.compile(r"max|limit|rate|setpoint|target|total|energy|kwh", re.I)
 
 
@@ -2296,15 +2296,38 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                 or _has(head.get("dn"), NOT_CAR_OR_HOME_BATTERY)):
             continue
         is_known_brand = _has(_candidate(head), BATTERY_MAKERS)
-        soc_e = next((x for x in ents if x["e"].startswith("sensor.") and x.get("u") == "%"
-                      and (x.get("dc") == "battery" or _has(x.get("n"), re.compile(r"battery|batteri|state of charge|soc\b", re.I)))), None)
+        # Pavan/FoxESS Cloud 2026-12-19: enheten har Bat SoC + Bat SoC1/SoC2
+        # (unknown vid ett batteri) + Bat SoH + minSoC, alla i %. Första
+        # %-träffen kunde bli en unknown-SoC1 (hela enheten hoppades över
+        # nedan) eller SoH/minSoC (fel värde som laddnivå). Rangordna:
+        # riktig laddnivå först, hälsa/gränser aldrig, unknown aldrig.
+        def _soc_rank(x):
+            blob = f"{x.get('n') or ''} {x['e'].replace('_', ' ')}"
+            if _has(blob, re.compile(r"soh|state of health|min ?soc|max ?soc|reserve|target|limit", re.I)):
+                return None
+            if not (x.get("dc") == "battery" or _has(blob, re.compile(r"battery|batteri|state of charge|\bsoc\b|bat soc", re.I))):
+                return None
+            try:
+                value = float(str(x.get("st")).replace(",", "."))
+            except (TypeError, ValueError):
+                return None
+            if not 0 <= value <= 100:
+                return None
+            exact = _has(blob, re.compile(r"bat soc$|battery soc$|state of charge$|battery level$|laddniv", re.I))
+            return (0 if exact else 1, 0 if value > 0 else 1)
+        _soc_cands = [(r, x) for x in ents if x["e"].startswith("sensor.") and x.get("u") == "%"
+                      for r in [_soc_rank(x)] if r is not None]
+        soc_e = min(_soc_cands, key=lambda t: t[0])[1] if _soc_cands else None
+        # Effekt: bara batteriets egen (battery/bat/storage). Aldrig PV/grid/
+        # last/generation/reactive som batteriets effekt (#1029, Pavan:
+        # "Generation Power" passerade det gamla fallback-filtret).
         power_e = next((x for x in ents if x["e"].startswith("sensor.") and x.get("dc") == "power"
-                        and _has(x.get("n"), re.compile(r"battery|batteri", re.I))), None) \
-            or next((x for x in ents if x["e"].startswith("sensor.") and x.get("dc") == "power"
-                     # Aldrig PV/grid/last/laddbox som batteriets effekt (#1029: Foxcloud
-                     # PV Power blev batteri-effekt och hade förgiftat solbalansen).
-                     and not _has(f"{x['e']} {x.get('n') or ''}",
-                                  re.compile(r"\bpv\b|solar|grid|feed|load|consumption|charging|charger", re.I))), None)
+                        and _has(f"{x['e'].replace('_', ' ')} {x.get('n') or ''}",
+                                 re.compile(r"battery|batteri|\bbat\b|storage", re.I))
+                        # Delad ladd-/urladdningseffekt hanteras av _split_battery_power;
+                        # en kombinerad "Charge/Discharge power" (Huawei) är en ensam givare.
+                        and not _has(f"{x['e'].replace('_', ' ')} {x.get('n') or ''}",
+                                     re.compile(r"(bat|battery|batteri|storage) (charge|discharge) power$|charging|charger|max|limit|target", re.I))), None)
         # Ett eget batteri-%-värde räcker INTE ensamt (bekräftat live: en vanlig
         # temperatur-/fuktgivare med eget myntcellsbatteri gav en falsk träff) - kräver
         # också en effektsensor, om inget känt husbatterimärke redan matchat.
@@ -2314,11 +2337,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         # (på en egen enhet, inte ens växelriktarens - ett antagande om samma enhet
         # höll INTE) oavsett om man faktiskt har batteri - state blir "unknown" utan
         # ett. Ett SOC-värde vi inte ens kan läsa är inget att visa som "hittat".
-        if soc_e and soc_e.get("st") in (None, "unknown", "unavailable"):
-            continue
         battery = {
             "device_name": head.get("dn") or maker, "maker": maker or None,
             "soc_entity": soc_e["e"] if soc_e else None, "power_entity": power_e["e"] if power_e else None,
+            "soc_state": soc_e.get("st") if soc_e else None,
+            "power_state": power_e.get("st") if power_e else None,
             "driver": None, "driver_known": False,
         }
         if soc_e or power_e:

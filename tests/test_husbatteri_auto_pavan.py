@@ -1,0 +1,104 @@
+"""Pavan/FoxESS 2026-12-19: husbatteriet sparades utan sensorer.
+
+FoxESS Cloud (macxq/foxess-ha) har Bat SoC + Bat SoC1/SoC2 (unknown vid
+ett batteri) + Bat SoH + minSoC, alla i %, och Bat Charge/Discharge
+Power i kW. Skanningen ska välja riktig laddnivå och delad effekt, och
+auto-hitta ska föreslå att koppla sensorerna till det sparade tomma
+batteriet med en knapp - användaren ska inte skanna igen själv.
+Systemtestet ska varna, inte fela, i samarbetsläge.
+"""
+import copy
+import json
+from pathlib import Path
+
+import auto_found
+import system_check
+from discovery import discover_house
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _e(eid, name, dc=None, u=None, st="1"):
+    return {"e": eid, "n": name, "a": None, "d": "dev_foxinv",
+            "dn": "60BH1234567", "m": "FoxESS", "mo": "H3-10",
+            "dc": dc, "u": u, "st": st}
+
+
+FOX_CLOUD = [
+    _e("sensor.foxess_bat_soc1", "FoxESS - Bat SoC1", "battery", "%", "unknown"),
+    _e("sensor.foxess_bat_soh", "FoxESS - Bat SoH", "battery", "%", "100"),
+    _e("sensor.foxess_bat_minsoc", "FoxESS - Bat minSoC", None, "%", "10"),
+    _e("sensor.foxess_generation_power", "FoxESS - Generation Power", "power", "kW", "3.1"),
+    _e("sensor.foxess_bat_soc", "FoxESS - Bat SoC", "battery", "%", "64"),
+    _e("sensor.foxess_bat_charge_power", "FoxESS - Bat Charge Power", "power", "kW", "1.2"),
+    _e("sensor.foxess_bat_discharge_power", "FoxESS - Bat Discharge Power", "power", "kW", "0"),
+    _e("sensor.foxess_pv_power", "FoxESS - PV Power", "power", "kW", "3.1"),
+    _e("select.foxess_work_mode", "FoxESS - Work Mode", st="Self-Use"),
+]
+
+PAVAN_CFG = {"evs": [], "battery": {
+    "enabled": True, "driver": "generic", "capacity_kwh": 10,
+    "control": "samarbete", "entities": {}}}
+
+
+def test_skanningen_valjer_riktig_laddniva_och_delad_effekt():
+    b = discover_house(copy.deepcopy(FOX_CLOUD))["battery"]
+    assert b["soc_entity"] == "sensor.foxess_bat_soc"
+    assert b["soc_state"] == "64"
+    ents = b["generic_suggestion"]["entities"]
+    assert ents["soc"] == "sensor.foxess_bat_soc"
+    assert ents["power_charge"] == "sensor.foxess_bat_charge_power"
+    assert ents["power_discharge"] == "sensor.foxess_bat_discharge_power"
+    assert "power" not in ents  # aldrig Generation/PV som batteriets effekt
+
+
+def test_auto_hitta_foreslar_koppla_sensorerna_en_knapp():
+    found = discover_house(copy.deepcopy(FOX_CLOUD))
+    proposals = auto_found.proposals(copy.deepcopy(PAVAN_CFG), found)
+    assert len(proposals) == 1
+    p = proposals[0]
+    assert p["kind"] == "attach_battery_sensors" and p["soc_now"] == 64
+    cfg = copy.deepcopy(PAVAN_CFG)
+    bat = auto_found.apply(cfg, p)
+    assert bat["entities"]["soc"] == "sensor.foxess_bat_soc"
+    assert bat["entities"]["power_charge"] == "sensor.foxess_bat_charge_power"
+    assert bat["control"] == "samarbete" and bat["capacity_kwh"] == 10
+    # Färdigt hus: inget nytt kort.
+    assert auto_found.proposals(cfg, found) == []
+
+
+def test_fardigt_eller_avstangt_batteri_far_inget_kort():
+    found = discover_house(copy.deepcopy(FOX_CLOUD))
+    done = copy.deepcopy(PAVAN_CFG)
+    done["battery"]["entities"] = {"soc": "sensor.foxess_bat_soc",
+                                   "power_charge": "sensor.foxess_bat_charge_power"}
+    assert auto_found.proposals(done, found) == []
+    off = copy.deepcopy(PAVAN_CFG)
+    off["battery"]["enabled"] = False
+    assert auto_found.proposals(off, found) == []
+    # En annan vald sensor byts aldrig tyst.
+    other = copy.deepcopy(PAVAN_CFG)
+    other["battery"]["entities"] = {"soc": "sensor.annan_soc"}
+    assert auto_found.proposals(other, found) == []
+
+
+def test_systemtestet_varnar_i_samarbete_felar_i_styr():
+    for control, want in (("samarbete", system_check.WARN),
+                          ("av", system_check.WARN),
+                          ("styr", system_check.FAIL)):
+        cfg = copy.deepcopy(PAVAN_CFG)
+        cfg["battery"]["control"] = control
+        notes = system_check.context_notes(cfg)
+        row = next(r for label, r in notes if label == "Batteri")
+        assert row["status"] == want, control
+
+
+def test_kort_och_oversattningar_finns():
+    app_js = (ROOT / "webdashboard/static/app.js").read_text(encoding="utf-8")
+    assert "attach_battery_sensors" in app_js
+    assert "Vi hittade ditt husbatteri i Home Assistant" in app_js
+    assert "Koppla sensorerna" in app_js
+    for lang in ("en", "cs"):
+        catalog = json.loads((ROOT / f"smartbox/i18n/{lang}.json").read_text(encoding="utf-8"))
+        for text in ("Vi hittade ditt husbatteri i Home Assistant", "Koppla sensorerna"):
+            assert catalog.get(text), (lang, text)
