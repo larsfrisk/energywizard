@@ -95,17 +95,14 @@ SMTP_FROM = os.environ.get("SMTP_FROM", "").strip() or SMTP_USER
 ALERT_EMAIL_TO = os.environ.get("ALERT_EMAIL_TO", "").strip()
 
 
-def _send_new_install_email(house: str, version: str) -> None:
+def _send_alert_email(subject: str, body: str) -> bool:
+    """Skicka ett larmmejl till Emil. True bara om SMTP verkligen tog emot det
+    (annars ska avsändaren försöka igen, aldrig markera som skickat)."""
     if not (SMTP_HOST and ALERT_EMAIL_TO):
-        return
+        return False
     try:
-        msg = MIMEText(
-            f"Ny EnergyWizard-installation upptäckt.\n\n"
-            f"Husidentifierare (hashad): {house}\n"
-            f"Version: {version}\n"
-            f"Tid: {datetime.now(timezone.utc).isoformat()}\n"
-        )
-        msg["Subject"] = "🔆 Ny EnergyWizard-installation"
+        msg = MIMEText(body)
+        msg["Subject"] = subject
         msg["From"] = SMTP_FROM
         msg["To"] = ALERT_EMAIL_TO
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as s:
@@ -113,8 +110,20 @@ def _send_new_install_email(house: str, version: str) -> None:
             if SMTP_USER:
                 s.login(SMTP_USER, SMTP_PASSWORD)
             s.send_message(msg)
+        return True
     except Exception as e:
-        print(f"❌ Kunde inte skicka ny-installation-mejl: {e}")
+        print(f"❌ Kunde inte skicka larmmejl ({subject}): {e}")
+        return False
+
+
+def _send_new_install_email(house: str, version: str) -> bool:
+    # Kvar för bakåtkompatibilitet; nyinstallationsmejlet skickas numera av
+    # _new_install_tick efter en timme, med funnel/utrustning/loggnummer.
+    return _send_alert_email(
+        "🔆 Ny EnergyWizard-installation",
+        f"Ny EnergyWizard-installation upptäckt.\n\n"
+        f"Husidentifierare (hashad): {house}\nVersion: {version}\n"
+        f"Tid: {datetime.now(timezone.utc).isoformat()}\n")
 
 
 HA_NOTIFY_URL = os.environ.get("HA_NOTIFY_URL", "").strip().rstrip("/")
@@ -240,10 +249,12 @@ async def _lifespan(_app):
     import asyncio
     await _print_welcome()
     task = asyncio.create_task(_news_loop())
+    task2 = asyncio.create_task(_new_install_loop())
     try:
         yield
     finally:
         task.cancel()
+        task2.cancel()
 
 
 app = FastAPI(title="EnergyWizard Telemetri-samlare", lifespan=_lifespan)
@@ -262,6 +273,24 @@ def _db():
             version TEXT, module TEXT, error_type TEXT, ts TEXT)""")
         conn.execute("""CREATE TABLE IF NOT EXISTS known_houses (
             house TEXT PRIMARY KEY, first_seen TEXT)""")
+        # Nyinstallationsmejl (Emil 2026-12-19): mejlet väntar en timme så det
+        # kan visa var användaren fastnat, och följs upp efter 1 och 7 dygn om
+        # huset inte gått skarpt. En rad per hus+steg = aldrig dubbla mejl.
+        _had_mail_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='new_install_mails'").fetchone()
+        conn.execute("""CREATE TABLE IF NOT EXISTS new_install_mails (
+            house TEXT, stage TEXT, claimed_at TEXT, sent_at TEXT,
+            status TEXT, log_request_id INTEGER, ref TEXT,
+            PRIMARY KEY (house, stage))""")
+        if not _had_mail_table:
+            # Befintliga hus ska inte få ett mejlregn vid driftsättningen:
+            # allt som redan var äldre än en timme markeras som avklarat.
+            _cut = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+            for _stage in ("h1", "d1", "d7"):
+                conn.execute(
+                    "INSERT OR IGNORE INTO new_install_mails (house, stage, claimed_at, sent_at, status) "
+                    "SELECT house, ?, ?, ?, 'legacy' FROM known_houses WHERE first_seen < ?",
+                    (_stage, _cut, _cut, _cut))
         # Installationsfunnel + kommandokvitto (2026-12-17, smartbox/funnel.py):
         # senaste rapporten per hus (steg -> sekunder sedan mätstart, räknare per
         # kommandotyp/utfall). Bara namn ur fasta listor lagras, se _clean_funnel.
@@ -495,6 +524,348 @@ def _store_funnel(c, house: str, version: str, raw) -> None:
          json.dumps(steps), json.dumps(commands)))
 
 
+
+# ---- Nyinstallationsmejl som hjälper fastnade användare (Emil 2026-12-19) ----
+# Syftet är inte att räkna installationer utan att få folk igång: mejlet
+# väntar en timme, visar land/ort, vald utrustning, funnelsteg med tider,
+# fel och exakt var det stoppar — och begär loggen automatiskt vid strul
+# (huset svarar självt, eller ägaren godkänner om hen ställt in det kravet).
+# Följs upp efter 1 dygn och 7 dygn om huset ännu inte styr skarpt, så ingen
+# blir kvar i skuggläge för alltid utan att någon märker det.
+NEW_INSTALL_STAGES = (("h1", timedelta(hours=1)), ("d1", timedelta(days=1)),
+                      ("d7", timedelta(days=7)))
+NEW_INSTALL_LOG_WAIT = timedelta(minutes=30)
+_STAGE_LABEL = {"h1": "efter 1 timme", "d1": "uppföljning efter 1 dygn",
+                "d7": "uppföljning efter 7 dygn"}
+
+
+def _parse_ts(v):
+    try:
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def _sv_time(d) -> str:
+    if not d:
+        return "okänd tid"
+    try:
+        from zoneinfo import ZoneInfo
+        return d.astimezone(ZoneInfo("Europe/Stockholm")).strftime("%Y-%m-%d %H:%M")
+    except Exception:
+        return d.strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _age_text(delta: timedelta) -> str:
+    mins = max(0, int(delta.total_seconds() // 60))
+    if mins < 120:
+        return f"{mins} min"
+    if mins < 60 * 48:
+        return f"{mins // 60} h {mins % 60:02d} min"
+    return f"{mins // 1440} dygn {(mins % 1440) // 60} h"
+
+
+def _house_facts(c, house: str, first_seen) -> dict:
+    """Allt mejlet behöver, ur det samlaren redan har. Inga nya data samlas in."""
+    snap = c.execute(
+        "SELECT received_at, version, drivers FROM driver_snapshots "
+        "WHERE house = ? AND drivers != ? ORDER BY id DESC LIMIT 1",
+        (house, PING_MARK)).fetchone()
+    ping = c.execute(
+        "SELECT received_at, version FROM driver_snapshots WHERE house = ? "
+        "ORDER BY id DESC LIMIT 1", (house,)).fetchone()
+    funnel = c.execute(
+        "SELECT received_at, version, mode, steps, commands FROM funnel_reports WHERE house = ?",
+        (house,)).fetchone()
+    steps, commands, mode = {}, {}, ""
+    if funnel:
+        try:
+            steps = json.loads(funnel[3] or "{}")
+            commands = json.loads(funnel[4] or "{}")
+        except ValueError:
+            steps, commands = {}, {}
+        mode = funnel[2] or ""
+    tags = [t.strip() for t in str(snap[2]).split(",") if t.strip()] if snap else []
+    if not mode:
+        mode = "shadow" if "mode:shadow" in tags else ("sharp" if "mode:sharp" in tags else "")
+    errors = c.execute(
+        "SELECT module, error_type, COUNT(*) FROM errors WHERE house = ? AND received_at >= ? "
+        "GROUP BY module, error_type ORDER BY COUNT(*) DESC LIMIT 8",
+        (house, (first_seen or datetime.min.replace(tzinfo=timezone.utc)).isoformat())).fetchall()
+    return {
+        "house": house, "first_seen": first_seen,
+        "version": (snap[1] if snap else (ping[1] if ping else "")) or "",
+        "last_seen": _parse_ts(snap[0]) if snap else (_parse_ts(ping[0]) if ping else None),
+        "ping_only": snap is None,
+        "tags": tags, "steps": steps, "commands": commands, "mode": mode,
+        "errors": [(m, t, n) for m, t, n in errors],
+        "error_total": sum(n for _m, _t, n in errors),
+    }
+
+
+def _assess_new_install(f: dict, now: datetime) -> dict:
+    """Var stoppar det, och vad hjälper? Ren funktion, testbar utan databas."""
+    steps, tags = f["steps"], f["tags"]
+    health = [t for t in tags if t.startswith("entityhealth:")]
+    cmd_bad = sum(int(r.get(o, 0)) for r in f["commands"].values()
+                  for o in ("rejected", "timeout"))
+    cmd_ok = sum(int(r.get("confirmed", 0)) for r in f["commands"].values())
+    sharp = f["mode"] == "sharp" or "sharp" in steps
+    silent_h = ((now - f["last_seen"]).total_seconds() / 3600) if f["last_seen"] else None
+    # Nästa saknade steg i ordning = där användaren står just nu.
+    if f["ping_only"]:
+        stuck, help_sv, help_en = (
+            "bara livstecken (telemetrin av eller gammal version)",
+            "Vi kan inte se utrustning eller fel. Be användaren uppdatera och "
+            "skicka loggen med knappen i appen om hen vill ha hjälp.",
+            "We cannot see equipment or errors. Ask the user to update and "
+            "send the log with the button in the app if they want help.")
+    elif "equipment_saved" not in steps:
+        stuck, help_sv, help_en = (
+            "utrustning ej sparad",
+            "Troligen fast i guiden/Sök i mitt hem. Fråga vad hen har för "
+            "utrustning och om sökningen hittar den; loggen visar vad som provades.",
+            "Probably stuck in the guide/Search my home. Ask what equipment "
+            "they have and whether the search finds it; the log shows what was tried.")
+    elif "meter_selected" not in steps:
+        stuck, help_sv, help_en = (
+            "huvudmätare ej vald",
+            "Utan mätare kan systemet inte räkna rätt. Fråga om hen har Tibber "
+            "Pulse/HomeWizard P1 eller en mätare i Home Assistant att välja.",
+            "Without a meter the system cannot calculate correctly. Ask about "
+            "Tibber Pulse/HomeWizard P1 or a meter in Home Assistant to pick.")
+    elif "verification_approved" not in steps and not sharp:
+        stuck, help_sv, help_en = (
+            "verifiering ej godkänd (ännu inte skarpt)",
+            "Hjälp hen igenom verifieringen: öppna den, se vilka punkter som "
+            "blockerar, godkänn. Det är steget mellan skuggläge och skarp styrning.",
+            "Help them through verification: open it, see which items block, "
+            "approve. That is the step between shadow mode and sharp control.")
+    elif sharp and "first_command_ok" not in steps and cmd_ok == 0:
+        stuck, help_sv, help_en = (
+            "skarpt men inget bekräftat kommando än",
+            "Styrningen är på men inget kommando har bekräftats. Kolla loggen "
+            "för avvisade anrop och om enheterna svarar i Home Assistant.",
+            "Control is on but no command has been confirmed. Check the log "
+            "for rejected calls and whether devices answer in Home Assistant.")
+    elif sharp:
+        stuck, help_sv, help_en = ("igång skarpt", "Inget att göra. 🎉", "Nothing to do. 🎉")
+    else:
+        stuck, help_sv, help_en = (
+            "i skuggläge",
+            "Påminn om skuggrapporten och hjälp hen ta steget till skarpt när "
+            "siffrorna ser rimliga ut — annars blir det aldrig betalt värde.",
+            "Remind them about the shadow report and help them go sharp when "
+            "the numbers look reasonable — otherwise the value never lands.")
+    trouble = bool(
+        f["error_total"] or health or cmd_bad > cmd_ok
+        or (not sharp and "equipment_saved" not in steps and not f["ping_only"])
+        or (silent_h is not None and silent_h > 36))
+    if sharp and not (f["error_total"] or health or cmd_bad > cmd_ok):
+        status = "ok"
+    elif trouble:
+        status = "stuck"
+    else:
+        status = "shadow"
+    return {"sharp": sharp, "stuck": stuck, "help_sv": help_sv, "help_en": help_en,
+            "health": health, "cmd_ok": cmd_ok, "cmd_bad": cmd_bad,
+            "silent_h": silent_h, "trouble": trouble, "status": status}
+
+
+def _new_install_mail(f: dict, a: dict, stage: str, now: datetime,
+                      log_line: str) -> tuple[str, str]:
+    tags = f["tags"]
+    def tag(prefix):
+        return next((t[len(prefix):] for t in tags if t.startswith(prefix)), "")
+    place = " · ".join(x for x in (tag("city:"), tag("country:"), tag("area:")) if x) or "okänd plats"
+    equipment = [t for t in tags if not t.startswith(
+        ("mode:", "size:", "temp:", "indoor:", "country:", "area:", "city:", "price:", "entityhealth:"))]
+    sizes = [t[5:] for t in tags if t.startswith("size:")]
+    icon = {"ok": "✅", "shadow": "🌗", "stuck": "🆘"}[a["status"]]
+    subject = (f"{icon} Ny EnergyWizard-installation — {a['stuck']} "
+               f"({place}, hus {f['house'][:8]}, {_STAGE_LABEL[stage]})")
+    lines = [
+        f"Ny installation, {_STAGE_LABEL[stage]}. Syfte: hjälpa användaren igång "
+        f"innan hen fastnar i skuggläge.",
+        "",
+        f"Läge: {a['stuck']}",
+        f"Nästa hjälp: {a['help_sv']}",
+        "",
+        f"Hus (hash): {f['house']}",
+        f"Plats: {place}" + (f" · pris: {tag('price:')}" if tag("price:") else ""),
+        f"Version: {f['version'] or 'okänd'}",
+        f"Först sedd: {_sv_time(f['first_seen'])} (för {_age_text(now - f['first_seen'])} sedan)",
+        f"Senast hörd: {_sv_time(f['last_seen'])}"
+        + (f" — tyst i {a['silent_h']:.0f} h, kan ha stängt av/avinstallerat"
+           if a["silent_h"] and a["silent_h"] > 36 else ""),
+        f"Läge i systemet: {f['mode'] or 'okänt'}",
+        "",
+        "Vald utrustning (det användaren sparat):",
+        "  " + (", ".join(equipment) if equipment else "inget sparat än"),
+    ]
+    if sizes:
+        lines.append("Storlekar: " + ", ".join(sizes))
+    if a["health"]:
+        lines += ["", "Entitetshälsa (givare som strular):",
+                  "  " + ", ".join(a["health"])]
+    lines += ["", "Installationssteg (tid från installation):"]
+    for step in FUNNEL_STEPS:
+        if step in f["steps"]:
+            lines.append(f"  ✓ {FUNNEL_STEP_LABELS[step]} — efter "
+                         f"{_age_text(timedelta(seconds=int(f['steps'][step])))}")
+        else:
+            lines.append(f"  · {FUNNEL_STEP_LABELS[step]} — ej nått")
+    if a["cmd_ok"] or a["cmd_bad"]:
+        lines.append(f"Kommandon: {a['cmd_ok']} bekräftade, {a['cmd_bad']} avvisade/timeout")
+    if f["errors"]:
+        lines += ["", f"Fel sedan installation ({f['error_total']} st):"]
+        lines += [f"  {m} / {t} × {n}" for m, t, n in f["errors"]]
+    lines += ["", log_line, "",
+              "Ingen kontaktväg till användaren finns i telemetrin. Om hen dyker "
+              "upp i en grupp/ärende, klistra in detta (byt språk efter land):",
+              "---",
+              f"Hej! Jag ser att din EnergyWizard-installation står vid steget "
+              f"\"{a['stuck']}\". {a['help_sv']} Skriv vad du har för utrustning "
+              f"så hjälper jag dig vidare — hus {f['house'][:8]} räcker som referens.",
+              "---",
+              f"Hi! I can see your EnergyWizard install is at the step "
+              f"\"{a['stuck']}\". {a['help_en']} Tell me what equipment you have "
+              f"and I will help you onward — house {f['house'][:8]} is enough as a reference.",
+              "---"]
+    return subject, "\n".join(lines) + "\n"
+
+
+def _request_log_for_new_install(c, house: str, now: datetime) -> int | None:
+    """Begär loggen automatiskt vid strul. Huset svarar självt, eller ägaren
+    godkänner/avvisar om hen ställt in godkännandekravet — det respekteras."""
+    _expire_log_requests(c, now)
+    row = c.execute("SELECT id FROM log_requests WHERE house = ? AND status = 'pending' "
+                    "ORDER BY id DESC LIMIT 1", (house,)).fetchone()
+    if row:
+        return int(row[0])
+    cur = c.execute(
+        "INSERT INTO log_requests (created_at, house, admin, status, ref) "
+        "VALUES (?, ?, '(automatisk, ny installation)', 'pending', '')",
+        (now.isoformat(), house))
+    c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+              (now.isoformat(), "(automatisk, ny installation)", "log-request",
+               f"{house[:8]} begärd (ny installation fastnat)"))
+    return int(cur.lastrowid)
+
+
+def _new_install_tick(now: datetime | None = None, send=None) -> list[str]:
+    """En kontroll: skicka förfallna nyinstallationsmejl. Returnerar åtgärder
+    (för tester/logg). Mejlet markeras skickat bara om SMTP tog emot det."""
+    now = now or datetime.now(timezone.utc)
+    send = send or _send_alert_email
+    actions = []
+    with _db() as c:
+        houses = c.execute("SELECT house, first_seen FROM known_houses").fetchall()
+        sent_rows = {(r[0], r[1]): r for r in c.execute(
+            "SELECT house, stage, sent_at, status, log_request_id, ref, claimed_at "
+            "FROM new_install_mails").fetchall()}
+    for house, first_seen_raw in houses:
+        house = str(house or "").lower()
+        first_seen = _parse_ts(first_seen_raw)
+        if not first_seen or not _hex_id(house, 16):
+            continue
+        due = [stage for stage, wait in NEW_INSTALL_STAGES if now >= first_seen + wait]
+        if not due:
+            continue
+        # Bara senaste förfallna steget mejlas; äldre markeras överhoppade så
+        # en samlare som varit nere inte skickar tre mejl på rad.
+        stage = due[-1]
+        for old in due[:-1]:
+            if (house, old) not in sent_rows:
+                with _db() as c:
+                    c.execute("INSERT OR IGNORE INTO new_install_mails "
+                              "(house, stage, claimed_at, sent_at, status) VALUES (?, ?, ?, ?, 'skipped')",
+                              (house, old, now.isoformat(), now.isoformat()))
+        row = sent_rows.get((house, stage))
+        if row and row[2]:
+            # Loggen kan ha kommit efter mejlet: skicka numret i efterhand.
+            if row[4] and not row[5] and row[3] == "stuck":
+                with _db() as c:
+                    lr = c.execute("SELECT status, ref FROM log_requests WHERE id = ?",
+                                   (row[4],)).fetchone()
+                if lr and lr[0] == "fulfilled" and lr[1]:
+                    if send(f"📋 Logg inkommen för ny installation {house[:8]}: {lr[1]}",
+                            f"Loggen för hus {house} har kommit in.\n"
+                            f"Loggnummer: {lr[1]} (läs i /admin/logs, sparas 7 dygn)\n"):
+                        with _db() as c:
+                            c.execute("UPDATE new_install_mails SET ref = ? WHERE house = ? AND stage = ?",
+                                      (lr[1], house, stage))
+                        actions.append(f"logref:{house[:8]}:{lr[1]}")
+            continue
+        with _db() as c:
+            f = _house_facts(c, house, first_seen)
+        a = _assess_new_install(f, now)
+        # Uppföljningar mejlas bara om det fortfarande behövs, eller om huset
+        # gått skarpt efter att ha varit fast (så Emil ser att det löste sig).
+        if stage != "h1" and a["status"] == "ok":
+            prev = sent_rows.get((house, "h1")) or sent_rows.get((house, "d1"))
+            if not prev or prev[3] == "ok":
+                with _db() as c:
+                    c.execute("INSERT OR IGNORE INTO new_install_mails "
+                              "(house, stage, claimed_at, sent_at, status) VALUES (?, ?, ?, ?, 'ok')",
+                              (house, stage, now.isoformat(), now.isoformat()))
+                continue
+        # Vid strul: begär loggen först och vänta max 30 min på den, så
+        # loggnumret hinner med i samma mejl. Godkännandekrav respekteras av huset.
+        log_line, log_id, log_ref = "Logg: ingen begärd (inget strul syns).", None, ""
+        if a["trouble"] and not f["ping_only"]:
+            with _db() as c:
+                recent = c.execute(
+                    "SELECT ref FROM support_bundles WHERE house = ? AND received_at >= ? "
+                    "ORDER BY received_at DESC LIMIT 1",
+                    (house, (now - timedelta(days=7)).isoformat())).fetchone()
+                if recent:
+                    log_ref = recent[0]
+                    log_line = f"Logg: redan inkommen, nummer {log_ref} (läs i /admin/logs)."
+                else:
+                    log_id = _request_log_for_new_install(c, house, now)
+                    lr = c.execute("SELECT created_at, status, ref FROM log_requests WHERE id = ?",
+                                   (log_id,)).fetchone()
+            if log_id and not log_ref:
+                created, status, ref = _parse_ts(lr[0]), lr[1], lr[2]
+                if status == "fulfilled" and ref:
+                    log_ref = ref
+                    log_line = f"Logg: inkommen, nummer {ref} (läs i /admin/logs, sparas 7 dygn)."
+                elif status == "denied":
+                    log_line = "Logg: ägaren avvisade begäran. Respektera det; fråga i stället."
+                elif created and now - created < NEW_INSTALL_LOG_WAIT:
+                    actions.append(f"waiting-log:{house[:8]}:{stage}")
+                    continue            # vänta på loggen, mejla i nästa kontroll
+                else:
+                    log_line = ("Logg: begärd automatiskt, väntar ännu (huset svarar "
+                                "vid nästa kontakt, eller ägaren ska godkänna). "
+                                "Numret mejlas när den kommer.")
+        subject, body = _new_install_mail(f, a, stage, now, log_line)
+        if not send(subject, body):
+            actions.append(f"mail-failed:{house[:8]}:{stage}")
+            continue                    # inte markerat: försök igen nästa kontroll
+        with _db() as c:
+            c.execute(
+                "INSERT INTO new_install_mails (house, stage, claimed_at, sent_at, status, log_request_id, ref) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(house, stage) DO UPDATE SET "
+                "sent_at = excluded.sent_at, status = excluded.status, "
+                "log_request_id = excluded.log_request_id, ref = excluded.ref",
+                (house, stage, now.isoformat(), now.isoformat(), a["status"], log_id, log_ref))
+        actions.append(f"sent:{house[:8]}:{stage}:{a['status']}")
+    return actions
+
+
+async def _new_install_loop():
+    import asyncio
+    while True:
+        try:
+            await asyncio.to_thread(_new_install_tick)
+        except Exception as e:
+            print(f"❌ Nyinstallationsmejl-loopen: {e}")
+        await asyncio.sleep(60)
+
+
 @app.post("/ingest/drivers")
 async def ingest_drivers(request: Request):
     body = await request.json()
@@ -540,8 +911,8 @@ async def ingest_drivers(request: Request):
                 c.execute("INSERT INTO known_houses (house, first_seen) VALUES (?, ?)",
                           (house, datetime.now(timezone.utc).isoformat()))
                 is_new_house = True
-    if is_new_house:
-        _send_new_install_email(house, version)
+    # Inget mejl direkt: _new_install_tick skickar efter en timme, när
+    # funnel/utrustning hunnit visa om användaren kommit igång eller fastnat.
     if switched_to_live:
         _notify_shadow_to_live(house, version, raw_drivers)
     return {"ok": True}
