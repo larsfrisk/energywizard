@@ -418,6 +418,7 @@ class GlobalPriorityManager:
                 delattr(self, k)
 
     def evaluate(self, state: dict) -> dict:
+        nordpool.set_cost_settings_override(state.get('cost_settings'))
         now = state.get('now') or datetime.now(timezone.utc)
         # FIX: gör now tz-AWARE så jämförelsen mot tz-aware pump_mode_lock_until (Prio 8, från DB)
         # aldrig kraschar. Produktionen skickar alltid aware now; detta skyddar default/test-vägen.

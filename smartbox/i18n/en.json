@@ -4763,5 +4763,8 @@
   "Klart. Laddnivån hämtas nu automatiskt från Home Assistant. Motorn läser in det inom en minut.": "Done. The charge level is now read automatically from Home Assistant. The engine picks it up within a minute.",
   "Bilen hittades inte längre i Home Assistant. Öppna bilens app så laddnivån visas där, och försök igen.": "The car was no longer found in Home Assistant. Open the car's app so the charge level shows there, then try again.",
   "Kunde inte läsa Home Assistant just nu. Försök igen om en stund.": "Could not read Home Assistant right now. Try again in a while.",
-  "Ogiltigt förslag": "Invalid suggestion"
+  "Ogiltigt förslag": "Invalid suggestion",
+  "EnergyWizard letar efter din utrustning — värmepump, laddbox, bil, solceller och elmätare — och föreslår vad som ska styras. Du bekräftar förslagen innan något sparas.": "EnergyWizard looks for your equipment — heat pump, charger, car, solar panels and electricity meter — and suggests what to control. You confirm the suggestions before anything is saved.",
+  "Ja, sök i mitt lokala nätverk. Sökningen läser bara och ändrar inget.": "Yes, search my local network. The search only reads and changes nothing.",
+  "Söker efter din utrustning. Det kan ta en minut...": "Searching for your equipment. This can take a minute..."
 }

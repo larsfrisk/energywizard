@@ -5174,8 +5174,11 @@ function mountExplainBar() {
   if (!keys.length) { if (bar) bar.remove(); document.body.style.paddingBottom = ""; return; }
   // Oförändrade nycklar: bygg inte om balken (det tappade fokus och
   // skymde innehåll vid varje DOM-ändring). Bara platsreserven uppdateras.
+  const bnav = document.getElementById("bnav");
+  const bnavH = bnav && getComputedStyle(bnav).display !== "none" ? bnav.offsetHeight : 0;
   if (bar && bar.dataset.keys === keys.join(",")) {
-    requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + 8) + "px"; });
+    bar.style.bottom = bnavH + "px";
+    requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + bnavH + 8) + "px"; });
     return;
   }
   if (!bar) { bar = document.createElement("div"); bar.id = "explainbar"; document.body.appendChild(bar); }
@@ -5183,9 +5186,10 @@ function mountExplainBar() {
   bar.innerHTML = `<button type="button" id="explainbartoggle" aria-expanded="${open}" style="width:100%;background:#1D6FB8;color:#fff;border:0;padding:12px 16px;font-weight:700;font-size:1rem;text-align:left;cursor:pointer">💡 ${window.I18N ? I18N.tr("Förklaring") : "Förklaring"} ${open ? "▾" : "▴"}</button>
     ${open ? `<div style="background:#123a5c;color:#eaf4ff;max-height:55vh;overflow:auto;padding:12px 16px">${keys.map((k) => { const h = EW_HELP[k]; return h ? `<div style="margin-bottom:14px"><b>${esc(h.title)}</b><div><b>Vad ska väljas:</b> ${esc(h.what)}</div><div><b>Exempel:</b> ${esc(h.example)}</div><div><b>Fel val:</b> ${esc(h.wrong)}</div><div><b>Om du lämnar tomt:</b> ${esc(h.empty)}</div></div>` : ""; }).join("")}</div>` : ""}`;
   bar.dataset.keys = keys.join(",");
-  bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:900;box-shadow:0 -2px 12px rgba(0,0,0,.25)";
-  // Balken får aldrig skymma innehåll eller bottenmenyn: reservera plats.
-  requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + 8) + "px"; });
+  // Balken ligger OVANFÖR mobilens bottenmeny (#bnav), aldrig över den
+  // (Emils foto 2026-12-19: menyn syntes halvt bakom balken).
+  bar.style.cssText = `position:fixed;left:0;right:0;bottom:${bnavH}px;z-index:900;box-shadow:0 -2px 12px rgba(0,0,0,.25)`;
+  requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + bnavH + 8) + "px"; });
   document.getElementById("explainbartoggle").onclick = () => { bar.dataset.open = open ? "" : "1"; bar.dataset.keys = ""; mountExplainBar(); const t = document.getElementById("explainbartoggle"); if (t) t.focus(); };
 }
 if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
@@ -5654,9 +5658,9 @@ async function renderInstallningar() {
     </div>
     <div class="card" style="margin-bottom:16px" id="homesearchcard">
       <div style="font-size:1.1rem;font-weight:700">🔎 <span>Sök i mitt hem</span>${helpBtn("discovery")}</div>
-      <div class="note" style="margin-top:4px"><span>En knapp söker i Home Assistant, MQTT, Modbus och lokala nätverket samtidigt, och provkör de 98 FTW-drivrutinerna läsande mot enheter som svarar. Samma enhet blir ett kort med förslag först. Bara ägaren får styra, övriga vägar är läsning och reserv.</span></div>
+      <div class="note" style="margin-top:4px"><span>EnergyWizard letar efter din utrustning — värmepump, laddbox, bil, solceller och elmätare — och föreslår vad som ska styras. Du bekräftar förslagen innan något sparas.</span></div>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="homesearchconsent">
-        <span>Vi letar bara i ditt lokala nätverk, läser bara och ändrar inget.</span></label>
+        <span>Ja, sök i mitt lokala nätverk. Sökningen läser bara och ändrar inget.</span></label>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <button class="icobtn" id="homesearchbtn">Sök i mitt hem</button>
         <button class="icobtn" id="homesearchdemo">Prova demohuset</button>
@@ -5922,6 +5926,10 @@ let _homeSearch = null;
 function wireHomeSearch() {
   const btn = document.getElementById("homesearchbtn");
   if (!btn) return;
+  const consent = document.getElementById("homesearchconsent");
+  const syncConsent = () => { btn.disabled = !(consent && consent.checked); btn.style.opacity = btn.disabled ? ".5" : ""; };
+  if (consent) consent.onchange = syncConsent;
+  syncConsent();
   btn.onclick = async () => {
     if (btn.disabled) return;
     const box = document.getElementById("homesearchresults");
@@ -5929,7 +5937,7 @@ function wireHomeSearch() {
       box.innerHTML = `<div class="note">Kryssa i att vi får leta i ditt lokala nätverk först. Vi läser bara och ändrar inget.</div>`;
       return;
     }
-    box.innerHTML = `<div class="placeholder">Söker i Home Assistant, MQTT, Modbus och lokala nätverket, och provkör FTW-drivrutiner läsande mot det som svarar. Det kan ta en minut...</div>`;
+    box.innerHTML = `<div class="placeholder">Söker efter din utrustning. Det kan ta en minut...</div>`;
     btn.disabled = true;
     try {
       _homeSearch = await postJSON("api/home-search", { consent: true });
