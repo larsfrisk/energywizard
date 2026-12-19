@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.364 (2026-12-19)
+- **Husbatteriets sensorer kopplas automatiskt.** Är husbatteriet sparat utan laddnivå- och effektsensorer men Home Assistant har dem (t.ex. FoxESS Cloud med Bat SoC och Bat Charge/Discharge Power) visar Översikt ett kort med de verkliga värdena och en knapp som kopplar sensorerna - ingen ny skanning behövs. Skanningen väljer nu riktig laddnivå bland Bat SoC/SoC1/SoC2/SoH/minSoC, och systemtestet varnar i stället för att fela när batteriet styrs av ett annat system (samarbete).
+
 ## 1.2.363 (2026-12-19)
 - Anonym felrapportering (#986). En gång per dygn skickas bara felkoder ur en fast lista, typer av utrustning, version och elområde, från ett eget slumpat id. Den är på från början, men ingenting skickas förrän du sett exakt innehåll under Inställningar → Appen, där du också stänger av den med ett tryck (då raderas id:t). Samlaren kräver exakt schema och signatur, loggar ingen IP-adress för rapporterna och raderar dem efter 90 dagar.
 
