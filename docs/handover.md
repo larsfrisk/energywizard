@@ -8,6 +8,22 @@ skrivs aldrig här. De finns i Emils privata handover och i projektets minne.
 > ("lös alla issues i en lämplig prioordning, 1 och en, merga själv").
 > Stoppar han igen: starta ingen ny loop utan ny order.
 
+## Pågående 2026-12-19 kväll (#1115 Zaptec Go + #629 HTTPError, Emils order 19:19)
+Emil: "en PR, merga när CI grön, deploya nuc+Anton. Rör ej Pavan #1085."
+- Gjort: drivers #31 mergad, v0.3.18 taggad (Zaptec connected_* → awaiting_start/
+  charging/completed). Core-PR #1116 (gren claude/project-thread-lao91m): Zaptec
+  "Charger mode" i upptäckten, bump v0.3.18, tom 400 under HA-omstart = ⚠️,
+  climate/water_heater min_temp/max_temp-skydd, denna handover.
+- Kvar om sessionen tar slut: (1) merga #1116 när CI är grön. (2) Vänta på
+  bilden (docker.yml + tillagg.sh ger nästa version efter 1.858). (3) NUC:
+  `docker compose pull smartbox webdashboard ewapp && docker compose up -d` i
+  produktionskatalogen; den står på en cursor/-gren med oincheckade ändringar
+  (bl.a. telemetry-collector) – rör inte de ändringarna, bilderna är :latest från
+  ghcr så ingen git-ändring behövs. Verifiera version i WD och att inga ❌ dyker upp.
+  (4) Anton (odlan): watchtower där drar nya bilden inom 6 h; verifiera versionen
+  efteråt. Ingen ssh behövs. (5) Stäng #1115 när mergad; #629 öppen en vecka till.
+- Ej rört: #1085 Pavan (väntar verifiering).
+
 ## Arbetssätt
 - Verifiera live före varje påstående – mergat/deployat ändras ofta.
 - Rapportera gjort / halvt / ej gjort separat, på svenska, direkt och praktiskt.
