@@ -74,6 +74,24 @@ Prioordning: fel → plug and play → drivrutiner → designval (beslutskort) �
 - #1025 öppen: laddfasen mäts ur huvudmätarens fasströmmar och visas som förslag i
   bilkortet (`smartbox/phase_learn.py`). Kvar: kapacitet ur laddsessioner, tider ur
   kalender, värmetröghet, typskylt-foto.
+- Senare samma kväll (alla mergade, CI grön):
+  - Stängda som redan byggda: #955, #956, #957, #958 (Nordisk blå + husbild E/F/G),
+    #901, #881. #1065 stängd (vy A borttagen).
+  - #1023 del (#1088): "Installera" på sajten skriver docker-compose.yml ur tre frågor,
+    HA OS hänvisas till tillägget, autouppdatering av som standard. Kvar: Unraid/
+    TrueNAS/Portainer/Proxmox, uppdatering+rollback i UI, kanalval, kompatibilitetskoll.
+  - #1020 del (#1089): Översikt visar köpt el ur HA:s energipanel (timstatistik 30 dygn)
+    tills egen logg har 14 dygn, märkt importerad, inga kronor. Ej provat mot riktig HA.
+  - #1085 (#1090): fast köp+sälj = priskälla "fixed" utan HA-sensor; död prissensor
+    loggas högst 1 gång/timme och visar "Byt till fast pris"; "Menar du 0,33?".
+    Öppen tills Pavans hus verifierat.
+  - #869 stängd (#1091): motorn loggar vilken husfil den läser; `.env.example` har
+    HOUSE_CONFIG_HOST_PATH.
+  - #1021 del (#1095, ersatte #1092): diskvakt på Översikt (85 %/3 GB, 95 %/1 GB),
+    dygn kvar ur databastillväxt, raderar inget.
+  - Drivers #1046–#1050, #715, #395: koden finns, statuskommentar skriven, öppna tills
+    hårdvara bevisat.
+  - #986: beslutskort till Emil (bygga anonym felrapportering, 90 eller 30 dagar, eller vänta).
 
 ## Halvt – påstå aldrig mer än detta
 - #1046–#1050: ingen ny drivrutin är hårdvaruverifierad; all ny styrning är
