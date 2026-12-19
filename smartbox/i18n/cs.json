@@ -4709,5 +4709,22 @@
   "Känner ingen privat LAN-adress att söka på ännu.": "Zatím neznám žádnou soukromou LAN adresu k prohledání.",
   "Fyll i Home Assistant- eller pumpadressen först, så söker vi på samma nät.": "Nejdřív vyplňte adresu Home Assistantu nebo tepelného čerpadla a prohledáme stejnou síť.",
   "Hörs inga kan installationen sitta i ett Docker-nät som inte hör dem, det betyder inte att de saknas. mDNS hörs inte alltid genom Docker-nät; tomt svar är inte bevis för att enheter saknas.": "Pokud nejsou slyšet žádná, instalace může být v Docker síti, která je neslyší; neznamená to, že chybí. mDNS není přes Docker sítě vždy slyšet; prázdná odpověď není důkaz, že zařízení chybí.",
-  "manuell bil — laddnivån hämtas nu från Home Assistant i stället för det handskrivna värdet": "manuální auto — úroveň nabití se nyní bude načítat z Home Assistant místo ručně zadané hodnoty"
+  "manuell bil — laddnivån hämtas nu från Home Assistant i stället för det handskrivna värdet": "manuální auto — úroveň nabití se nyní bude načítat z Home Assistant místo ručně zadané hodnoty",
+  "Vi hittade din bil i Home Assistant": "Našli jsme vaše auto v Home Assistant",
+  "Laddnivån kan nu hämtas automatiskt i stället för värdet du skriver in själv.": "Úroveň nabití lze nyní načítat automaticky místo hodnoty, kterou zadáváte sami.",
+  "Bilen saknar laddnivå i EnergyWizard, men Home Assistant har den.": "Auto nemá v EnergyWizard úroveň nabití, ale Home Assistant ji má.",
+  "Bilen finns i Home Assistant men är inte tillagd i EnergyWizard ännu.": "Auto je v Home Assistant, ale v EnergyWizard ještě není přidané.",
+  "Laddnivå just nu": "Úroveň nabití nyní",
+  "Sensor": "Senzor",
+  "behålls": "zůstává",
+  "kopplas till bilen": "bude připojena k autu",
+  "Batteristorlek (kWh)": "Velikost baterie (kWh)",
+  "Ingenting ändras förrän du trycker på knappen. Skuggläge och styrning påverkas inte av det här valet.": "Nic se nezmění, dokud nestisknete tlačítko. Stínový režim ani řízení tato volba neovlivní.",
+  "Använd den här bilen": "Použít toto auto",
+  "Nej tack": "Ne, děkuji",
+  "Ange bilens batteristorlek i kWh.": "Zadejte velikost baterie auta v kWh.",
+  "Klart. Laddnivån hämtas nu automatiskt från Home Assistant. Motorn läser in det inom en minut.": "Hotovo. Úroveň nabití se nyní načítá automaticky z Home Assistant. Motor ji převezme během minuty.",
+  "Bilen hittades inte längre i Home Assistant. Öppna bilens app så laddnivån visas där, och försök igen.": "Auto už v Home Assistant nebylo nalezeno. Otevřete aplikaci auta, aby se tam úroveň nabití zobrazila, a zkuste to znovu.",
+  "Kunde inte läsa Home Assistant just nu. Försök igen om en stund.": "Home Assistant se právě nepodařilo načíst. Zkuste to za chvíli znovu.",
+  "Ogiltigt förslag": "Neplatný návrh"
 }

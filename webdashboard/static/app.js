@@ -592,6 +592,75 @@ function rightNowCard() {
   </div>`;
 }
 
+// Auto-hitta (Pavan 2026-12-19): systemet har självt sökt i Home Assistant
+// och hittat en bil som inte är sparad. Kortet visar de verkliga värdena
+// och en verifieringsknapp - användaren ska aldrig behöva skanna igen.
+function autoFoundCard(p) {
+  const lead = p.kind === "upgrade_manual"
+    ? "Laddnivån kan nu hämtas automatiskt i stället för värdet du skriver in själv."
+    : p.kind === "attach_soc"
+      ? "Bilen saknar laddnivå i EnergyWizard, men Home Assistant har den."
+      : "Bilen finns i Home Assistant men är inte tillagd i EnergyWizard ännu.";
+  const name = p.target_name || p.found_name || "Bil";
+  const kwhRow = p.battery_kwh != null
+    ? `<div><span>Batteri</span>: <b>${esc(String(p.battery_kwh))} kWh</b> <span>behålls</span></div>`
+    : `<div style="margin-top:6px"><label><span>Batteristorlek (kWh)</span>
+        <input type="number" min="1" max="300" step="0.1" class="autofound-kwh"
+          style="width:110px;margin-left:6px"></label></div>`;
+  const chargerRow = p.charger_id
+    ? `<div><span>Laddbox</span>: <b>${esc(p.charger_id)}</b> <span>${p.kind === "add_car" ? "kopplas till bilen" : "behålls"}</span></div>` : "";
+  return `<div class="card autofound-card" data-fingerprint="${esc(p.fingerprint)}"
+      style="margin-bottom:16px;border:1.5px solid var(--primary,#1D6FB8)">
+    <div style="font-size:1.05rem;font-weight:700">🚗 <span>Vi hittade din bil i Home Assistant</span></div>
+    <div class="note" style="margin-top:4px">${lead}</div>
+    <div style="margin-top:8px;line-height:1.6">
+      <div><span>Bil</span>: <b>${esc(name)}</b></div>
+      <div><span>Laddnivå just nu</span>: <b>${esc(String(p.soc_now))} %</b></div>
+      <div><span>Sensor</span>: <code>${esc(p.soc_entity)}</code></div>
+      ${kwhRow}${chargerRow}
+    </div>
+    <div class="note" style="margin-top:6px">Ingenting ändras förrän du trycker på knappen. Skuggläge och styrning påverkas inte av det här valet.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button type="button" class="icobtn autofound-accept" style="font-weight:700">✓ <span>Använd den här bilen</span></button>
+      <button type="button" class="icobtn autofound-dismiss" style="opacity:.8">Nej tack</button>
+    </div>
+    <div class="autofound-error"></div>
+  </div>`;
+}
+
+function mountAutoFound() {
+  const slot = document.getElementById("autofoundslot");
+  if (!slot) return;
+  api("api/auto-found").then((r) => {
+    if (!r || !r.proposals || !r.proposals.length || !slot.isConnected) return;
+    slot.innerHTML = r.proposals.map(autoFoundCard).join("");
+    slot.querySelectorAll(".autofound-card").forEach((card) => {
+      const fingerprint = card.dataset.fingerprint;
+      card.querySelector(".autofound-dismiss").onclick = async () => {
+        try { await postJSON("api/auto-found/dismiss", { fingerprint }); } catch (e) { /* kortet tas bort ändå */ }
+        card.remove();
+      };
+      card.querySelector(".autofound-accept").onclick = async (ev) => {
+        const btn = ev.currentTarget;
+        const kwhInput = card.querySelector(".autofound-kwh");
+        const battery_kwh = kwhInput ? Number(kwhInput.value) : null;
+        if (kwhInput && !(battery_kwh > 0)) { toast("Ange bilens batteristorlek i kWh."); kwhInput.focus(); return; }
+        btn.disabled = true;
+        try {
+          const res = await postJSON("api/auto-found/accept", { fingerprint, battery_kwh });
+          toast(res.message || "Klart.");
+          card.remove();
+          setTimeout(() => renderOversikt(), 1200);
+        } catch (e) {
+          btn.disabled = false;
+          card.querySelector(".autofound-error").innerHTML =
+            `<div class="note" style="margin-top:8px">⚠️ ${esc(e.message)}</div>${sendLogBtn()}`;
+        }
+      };
+    });
+  }).catch(() => {});
+}
+
 async function renderOversikt() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
@@ -618,6 +687,7 @@ async function renderOversikt() {
   main.innerHTML = `
     <div id="shadowslot"></div>
     <div id="shadowreportslot"></div>
+    <div id="autofoundslot"></div>
     <div id="alertslot"></div>
     <div id="diskslot"></div>
     <div id="tokenslot"></div>
@@ -661,6 +731,7 @@ async function renderOversikt() {
     <div id="timelineslot"></div>
     <div class="note" style="margin-top:10px">Senast mätt: ${esc(String(d.sthlm_time || "").slice(0, 16))}</div>`;
   mountFlow("flowslot");
+  mountAutoFound();
   mountSavings("savingsslot");
   mountPlan("planslot");
   const fillBanner = (id, html) => {                     // platsen finns från början, så sidan inte hoppar och rubriken inte begravs

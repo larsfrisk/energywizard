@@ -4709,5 +4709,22 @@
   "Känner ingen privat LAN-adress att söka på ännu.": "No private LAN address to search yet.",
   "Fyll i Home Assistant- eller pumpadressen först, så söker vi på samma nät.": "Fill in the Home Assistant or heat pump address first, and we will search the same network.",
   "Hörs inga kan installationen sitta i ett Docker-nät som inte hör dem, det betyder inte att de saknas. mDNS hörs inte alltid genom Docker-nät; tomt svar är inte bevis för att enheter saknas.": "If none are heard, the installation may be in a Docker network that cannot hear them; that does not mean they are missing. mDNS is not always heard through Docker networks; an empty answer is not proof that devices are missing.",
-  "manuell bil — laddnivån hämtas nu från Home Assistant i stället för det handskrivna värdet": "manual car — the charge level will now come from Home Assistant instead of the value you typed in"
+  "manuell bil — laddnivån hämtas nu från Home Assistant i stället för det handskrivna värdet": "manual car — the charge level will now come from Home Assistant instead of the value you typed in",
+  "Vi hittade din bil i Home Assistant": "We found your car in Home Assistant",
+  "Laddnivån kan nu hämtas automatiskt i stället för värdet du skriver in själv.": "The charge level can now be read automatically instead of the value you type in yourself.",
+  "Bilen saknar laddnivå i EnergyWizard, men Home Assistant har den.": "The car has no charge level in EnergyWizard, but Home Assistant has it.",
+  "Bilen finns i Home Assistant men är inte tillagd i EnergyWizard ännu.": "The car is in Home Assistant but is not added in EnergyWizard yet.",
+  "Laddnivå just nu": "Charge level now",
+  "Sensor": "Sensor",
+  "behålls": "is kept",
+  "kopplas till bilen": "will be connected to the car",
+  "Batteristorlek (kWh)": "Battery size (kWh)",
+  "Ingenting ändras förrän du trycker på knappen. Skuggläge och styrning påverkas inte av det här valet.": "Nothing changes until you press the button. Shadow mode and control are not affected by this choice.",
+  "Använd den här bilen": "Use this car",
+  "Nej tack": "No thanks",
+  "Ange bilens batteristorlek i kWh.": "Enter the car's battery size in kWh.",
+  "Klart. Laddnivån hämtas nu automatiskt från Home Assistant. Motorn läser in det inom en minut.": "Done. The charge level is now read automatically from Home Assistant. The engine picks it up within a minute.",
+  "Bilen hittades inte längre i Home Assistant. Öppna bilens app så laddnivån visas där, och försök igen.": "The car was no longer found in Home Assistant. Open the car's app so the charge level shows there, then try again.",
+  "Kunde inte läsa Home Assistant just nu. Försök igen om en stund.": "Could not read Home Assistant right now. Try again in a while.",
+  "Ogiltigt förslag": "Invalid suggestion"
 }

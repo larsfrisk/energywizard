@@ -5778,6 +5778,83 @@ async def api_remove_manual_car(request: Request):
     return _manual_car_save(request, mutate)
 
 
+# Auto-hitta (Pavan 2026-12-19): systemet söker själv läsande i Home
+# Assistant när appen öppnas och visar det som hittats men inte sparats som
+# ett kort med verifieringsknapp på Översikt. Användaren ska aldrig behöva
+# veta att hen ska skanna igen. Sökningen cachas 10 minuter så Översikt
+# inte belastar HA; ingenting sparas förrän knappen trycks.
+_auto_found_cache = {"at": 0.0, "result": None}
+
+
+def _auto_found_proposals(fresh: bool = False) -> list:
+    import auto_found
+    if fresh or _auto_found_cache["result"] is None \
+            or time.time() - _auto_found_cache["at"] > 600:
+        _auto_found_cache.update(at=time.time(), result=discovery.discover_house())
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+    except Exception:
+        cfg = {}
+    return auto_found.proposals(
+        cfg, _auto_found_cache["result"],
+        dismissed=ew_settings.get("auto_found_dismissed") or [])
+
+
+@app.get("/api/auto-found")
+async def api_auto_found(request: Request):
+    """Hittat men inte sparat, med verkliga värden för verifieringskortet."""
+    if AUTH.session(request)[0] != "owner":
+        return {"ok": True, "proposals": []}
+    try:
+        found = await asyncio.to_thread(_auto_found_proposals)
+    except Exception as e:
+        # Kortet får aldrig fälla Översikt; HA nere = inget kort just nu.
+        print(f"⚠️ Auto-hitta: {type(e).__name__}", flush=True)
+        return {"ok": True, "proposals": [], "checked": False}
+    return {"ok": True, "proposals": found, "checked": True,
+            "writable": _config_writable()}
+
+
+@app.post("/api/auto-found/accept")
+async def api_auto_found_accept(request: Request):
+    """Verifieringsknappen: räkna om förslaget ur en färsk sökning på
+    servern (klientens kopia litas aldrig på) och spara det."""
+    body = await request.json()
+    try:
+        found = await asyncio.to_thread(_auto_found_proposals, True)
+    except Exception:
+        return JSONResponse({"error": "Kunde inte läsa Home Assistant just nu. Försök igen om en stund."},
+                            status_code=409)
+    proposal = next((p for p in found if p["fingerprint"] == body.get("fingerprint")), None)
+    if proposal is None:
+        return JSONResponse({"error": "Bilen hittades inte längre i Home Assistant. Öppna bilens app så laddnivån visas där, och försök igen."},
+                            status_code=409)
+    import auto_found
+    def mutate(cfg):
+        car = auto_found.apply(cfg, proposal, battery_kwh=body.get("battery_kwh"))
+        return {"ok": True, "car": {"id": car.get("id"), "name": car.get("name")},
+                "message": "Klart. Laddnivån hämtas nu automatiskt från Home Assistant. Motorn läser in det inom en minut."}
+    result = _manual_car_save(request, mutate)
+    if isinstance(result, dict) and result.get("ok"):
+        _auto_found_cache["result"] = None
+    return result
+
+
+@app.post("/api/auto-found/dismiss")
+async def api_auto_found_dismiss(request: Request):
+    """Nej tack: kom ihåg valet för just den sensorn, tjata inte igen."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren"}, status_code=403)
+    body = await request.json()
+    fingerprint = str(body.get("fingerprint") or "")
+    if not re.fullmatch(r"[0-9a-f]{16}", fingerprint):
+        return JSONResponse({"error": "Ogiltigt förslag"}, status_code=400)
+    dismissed = list(ew_settings.get("auto_found_dismissed") or [])
+    if fingerprint not in dismissed:
+        ew_settings.update(auto_found_dismissed=(dismissed + [fingerprint])[-50:])
+    return {"ok": True}
+
+
 @app.get("/api/ocpp")
 async def api_ocpp_status(request: Request):
     """Inbyggd OCPP-server: anslutna laddboxar + adressen att skriva i boxen.
