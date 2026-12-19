@@ -1,4 +1,4 @@
-# Handover – EnergyWizard (uppdaterad 2026-12-18 15:30)
+# Handover – EnergyWizard (uppdaterad 2026-12-19 19:40)
 
 Läs den här filen först om du tar över. Repot är **publikt**: privata uppgifter
 (serveradresser, SSH, IP utanför hemmanätet, andra användares namn, tokens)
@@ -7,6 +7,22 @@ skrivs aldrig här. De finns i Emils privata handover och i projektets minne.
 > Issues-arbetet stoppades 15:24 och startades igen på Emils order 15:34
 > ("lös alla issues i en lämplig prioordning, 1 och en, merga själv").
 > Stoppar han igen: starta ingen ny loop utan ny order.
+
+## Pågående 2026-12-19 kväll (#1115 Zaptec Go + #629 HTTPError, Emils order 19:19)
+Emil: "en PR, merga när CI grön, deploya nuc+Anton. Rör ej Pavan #1085."
+- Gjort: drivers #31 mergad, v0.3.18 taggad (Zaptec connected_* → awaiting_start/
+  charging/completed). Core-PR #1116 (gren claude/project-thread-lao91m): Zaptec
+  "Charger mode" i upptäckten, bump v0.3.18, tom 400 under HA-omstart = ⚠️,
+  climate/water_heater min_temp/max_temp-skydd, denna handover.
+- Kvar om sessionen tar slut: (1) merga #1116 när CI är grön. (2) Vänta på
+  bilden (docker.yml + tillagg.sh ger nästa version efter 1.858). (3) NUC:
+  `docker compose pull smartbox webdashboard ewapp && docker compose up -d` i
+  produktionskatalogen; den står på en cursor/-gren med oincheckade ändringar
+  (bl.a. telemetry-collector) – rör inte de ändringarna, bilderna är :latest från
+  ghcr så ingen git-ändring behövs. Verifiera version i WD och att inga ❌ dyker upp.
+  (4) Anton (odlan): watchtower där drar nya bilden inom 6 h; verifiera versionen
+  efteråt. Ingen ssh behövs. (5) Stäng #1115 när mergad; #629 öppen en vecka till.
+- Ej rört: #1085 Pavan (väntar verifiering).
 
 ## Arbetssätt
 - Verifiera live före varje påstående – mergat/deployat ändras ofta.
@@ -60,8 +76,13 @@ Deploy av dessa på Emils NUC och hos Anton är **inte verifierad**.
 Prioordning: fel → plug and play → drivrutiner → designval (beslutskort) → sådant som kräver Emil/andra.
 - Stängda som redan fixade (#990/#999/#1009/#1011): #971, #978, #119, #983, #981, #980, #1010, #984.
 - #629: PR #1073 skickar inte värden HA ändå avvisar (number utanför min/max, okänt
-  select-alternativ; climate rörs inte). Öppet tills telemetriloggen lästs – nyckel och
-  värden `energywizzard.profitalgos.com` måste läggas i molnmiljön (Emil, ej gjort än).
+  select-alternativ). 2026-12-19: telemetriloggen läst (11 rapporter, 3 hus, 14 dygn).
+  Tom "400: Bad Request" kom varje gång när HA startade om (tjänsten inte registrerad):
+  nu ⚠️ om /api/config inte är RUNNING eller HA föll senaste 10 min. Climate/water_heater
+  utanför min_temp/max_temp skickas inte (Balboa 10,0 mot 26,5–40, aldrig klampat).
+  Stängs när inga nya ❌ syns på 1.859+ under en vecka.
+- #1115 Zaptec Go (custom-components/zaptec v0.8.8): driftläget "Charger mode" hittas,
+  connected_* översätts (drivers v0.3.18). Overifierat mot hårdvara, skuggläge först.
 - #1013 stängd: #1061, #1070, #1071 (elområde, ingen tyst SE3), #1074 (Docker hittar HA).
 - #1012 stängd: #1075 Husdata sparas med ett tryck, aldrig över annan pumpdrivrutin.
 - #1014 stängd: #1076 "Prova mot gårdagen" i guidens mätarsteg.

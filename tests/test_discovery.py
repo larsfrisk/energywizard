@@ -701,3 +701,32 @@ def test_zaptec_engelska_namn_och_saknad_grans_namnges():
     assert ents["power"] == "sensor.garage_total_charge_power"
     assert "current_limit" not in ents
     assert "max laddström" in charger["note"]
+
+
+def test_zaptec_go_v088_charger_mode_hittas_1115():
+    """#1115: custom-components/zaptec v0.8.8 kallar driftläget "Charger mode" (sensor.<laddbox>_charger_mode).
+    Ingen sensor har "status" i namnet, så laddboxen hoppades över som en kontoenhet (laddare=[])."""
+    dev = {"a": "Uppfart", "d": "dev_zaptec_go", "dn": "Uppfart", "m": "Zaptec", "mo": "Zaptec Go", "dc": None}
+    zaptec = [
+        {**dev, "e": "sensor.uppfart_charger_mode", "n": "Charger mode", "u": None, "st": "disconnected"},
+        {**dev, "e": "switch.uppfart_charging", "n": "Charging", "u": None, "st": "unavailable"},
+        {**dev, "e": "number.uppfart_charger_max_current", "n": "Charger max current", "u": "A", "st": "12"},
+        {**dev, "e": "sensor.uppfart_charge_power", "n": "Charge power", "dc": "power", "u": "W", "st": "0"},
+    ]
+    chargers = discover_house(zaptec)["chargers"]
+    assert len(chargers) == 1
+    assert chargers[0]["status_entity"] == "sensor.uppfart_charger_mode"
+    assert chargers[0]["generic_suggestion"] == {"driver": "generic", "entities": {
+        "status": "sensor.uppfart_charger_mode", "switch": "switch.uppfart_charging",
+        "current_limit": "number.uppfart_charger_max_current", "power": "sensor.uppfart_charge_power",
+    }}
+    assert "Saknas" not in chargers[0]["note"]
+
+
+def test_zaptec_charger_mode_lagen_normaliseras_1115():
+    """#1115: generiska drivrutinen översätter Zaptecs connected_*-lägen (drivers v0.3.18)."""
+    from drivers.charger_generic import normalize_status
+    assert normalize_status("connected_requesting") == "awaiting_start"
+    assert normalize_status("connected_charging") == "charging"
+    assert normalize_status("connected_finished") == "completed"
+    assert normalize_status("disconnected") == "disconnected"

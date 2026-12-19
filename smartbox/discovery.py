@@ -1365,7 +1365,8 @@ ZAPTEC = re.compile(r"zaptec", re.I)
 def _zaptec_charger_entities(ents):
     """Zaptec Go/Go 2/Pro via custom-components/zaptec (molnintegrationen i HA).
 
-    Kontraktet på laddbox-enheten: driftläge (sensor), laddningsswitch, max
+    Kontraktet på laddbox-enheten: driftläge (sensor; "Charger mode" i v0.8.x,
+    tidigare "Charger operation mode", #1115), laddningsswitch, max
     laddström (number, A - Zaptecs maxChargeCurrent, den externa överstyrningen)
     och total laddeffekt (sensor, W). Namnen följer HA:s språk, så matcha både
     engelska entity-id-suffix och svenska namn (laddeffekt/laddström/driftläge).
@@ -1384,7 +1385,7 @@ def _zaptec_charger_entities(ents):
             if hit:
                 return hit
         return None
-    status = pick("sensor", ["charger_operation_mode", "operation_mode", "driftläge", "status"])
+    status = pick("sensor", ["charger_operation_mode", "operation_mode", "charger_mode", "driftläge", "status"])
     switch = pick("switch", ["charging", "laddning"])
     if not (status and switch):
         return None
