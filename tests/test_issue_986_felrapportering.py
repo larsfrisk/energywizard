@@ -64,7 +64,7 @@ def test_skickar_exakt_det_som_visats_en_gang_per_dygn(settings):
     assert len(hid) == 32 and hid != ew_settings.get("telemetry_id")
     assert body == genomlysning.preview()
     assert sig == hmac.new(bytes.fromhex(key), raw, hashlib.sha256).hexdigest()
-    for bad in ("storgatan", "bp6013", "kia", "set_temperature", "76", "sensor."):
+    for bad in ("storgatan", "bp6013", "kia", "set_temperature", '"count"', '"service"', "sensor.", "climate"):
         assert bad not in raw.decode().lower()
     r, sent = _send(T0 + timedelta(hours=5))
     assert r == "sent_recently" and sent == []
@@ -165,6 +165,8 @@ def test_samlaren_kraver_signatur_och_schema(collector):
     assert _post(c, BODY, KEY).status_code == 409                          # okänt id utan nyckel
     assert _post(c, BODY | {"key": KEY}, "e" * 64).status_code == 401      # fel signatur
     assert _post(c, BODY | {"key": KEY}, KEY).status_code == 200
+    raw = json.dumps(BODY).encode()
+    assert c.post(raw, "å" * 64).status_code == 401                       # icke-ASCII i signaturen ger inget 500
     assert _post(c, BODY, "e" * 64).status_code == 401                     # någon annan kan inte skriva som id:t
     assert _post(c, BODY | {"key": "e" * 64}, "e" * 64).status_code == 401  # och kan inte byta nyckeln
     for bad in (BODY | {"entity": "sensor.x"},

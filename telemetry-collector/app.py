@@ -611,7 +611,7 @@ async def ingest_genomlysning(request: Request):
                 return JSONResponse({"error": "rate"}, status_code=429)
             key = body["key"]
         want = hmac.new(bytes.fromhex(key), raw, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(want, sig):
+        if not _ct_eq(want, sig):
             return JSONResponse({"error": "signature"}, status_code=401)
         if not row:
             c.execute("INSERT INTO gl_ids (id, key, first_seen, last_seen) VALUES (?, ?, ?, ?)", (body["id"], key, now, now))
