@@ -61,6 +61,10 @@ _STATUS = {
     "chargingsuspended(vehicle)": "completed", "chargingissuspended(vehicleside)": "completed",
     "chargingcompleted": "completed", "chargingiscompleted": "completed",
     "disabled": "offline", "fault": "offline",
+    # Zaptec Go/Go 2/Pro via custom-components/zaptec: sensorn "Charger mode" (v0.8.x, tidigare
+    # "Charger operation mode") ger connected_* (EnergyWizard #1115).
+    "connected_requesting": "awaiting_start", "connected_charging": "charging",
+    "connected_finished": "completed",
 }
 
 

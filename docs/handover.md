@@ -1,4 +1,4 @@
-# Handover – EnergyWizard (uppdaterad 2026-12-18 15:30)
+# Handover – EnergyWizard (uppdaterad 2026-12-19 19:40)
 
 Läs den här filen först om du tar över. Repot är **publikt**: privata uppgifter
 (serveradresser, SSH, IP utanför hemmanätet, andra användares namn, tokens)
@@ -60,8 +60,13 @@ Deploy av dessa på Emils NUC och hos Anton är **inte verifierad**.
 Prioordning: fel → plug and play → drivrutiner → designval (beslutskort) → sådant som kräver Emil/andra.
 - Stängda som redan fixade (#990/#999/#1009/#1011): #971, #978, #119, #983, #981, #980, #1010, #984.
 - #629: PR #1073 skickar inte värden HA ändå avvisar (number utanför min/max, okänt
-  select-alternativ; climate rörs inte). Öppet tills telemetriloggen lästs – nyckel och
-  värden `energywizzard.profitalgos.com` måste läggas i molnmiljön (Emil, ej gjort än).
+  select-alternativ). 2026-12-19: telemetriloggen läst (11 rapporter, 3 hus, 14 dygn).
+  Tom "400: Bad Request" kom varje gång när HA startade om (tjänsten inte registrerad):
+  nu ⚠️ om /api/config inte är RUNNING eller HA föll senaste 10 min. Climate/water_heater
+  utanför min_temp/max_temp skickas inte (Balboa 10,0 mot 26,5–40, aldrig klampat).
+  Stängs när inga nya ❌ syns på 1.859+ under en vecka.
+- #1115 Zaptec Go (custom-components/zaptec v0.8.8): driftläget "Charger mode" hittas,
+  connected_* översätts (drivers v0.3.18). Overifierat mot hårdvara, skuggläge först.
 - #1013 stängd: #1061, #1070, #1071 (elområde, ingen tyst SE3), #1074 (Docker hittar HA).
 - #1012 stängd: #1075 Husdata sparas med ett tryck, aldrig över annan pumpdrivrutin.
 - #1014 stängd: #1076 "Prova mot gårdagen" i guidens mätarsteg.

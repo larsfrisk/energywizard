@@ -366,6 +366,24 @@ def update_states():
 
 
 
+_RESTART_WINDOW_S = 600
+
+
+def _ha_restarting() -> bool:
+    """#629: True om HA startar eller stänger av just nu, eller inte svarade de senaste 10 minuterna.
+    Frågar /api/config (fältet state: RUNNING, STARTING, STOPPING ...). Svarar HA inte alls är det också drift."""
+    if time.time() - _ha_fail.get("at", 0) < _RESTART_WINDOW_S:
+        return True
+    try:
+        r = requests.get(f"{_BASE}/config", headers=_HEADERS, timeout=3, verify=_VERIFY)
+        if r.status_code >= 400:
+            return r.status_code >= 500 or r.status_code == 400
+        state = str((r.json() or {}).get("state") or "").upper()
+        return bool(state) and state != "RUNNING"
+    except Exception:
+        return True
+
+
 def _fail(text: str, err) -> None:
     """Fångat undantag i en skrivfunktion: nätverksfel mot HA (nere, omstart, ogiltig adress, timeout) är drift, inte ett
     programfel - ⚠️ så att de inte blir GitHub-ärenden (#588-#595: ConnectionError och InvalidURL i toggle_spa_plug,
@@ -387,6 +405,12 @@ def _fail(text: str, err) -> None:
                 # skrivning mitt i omstarten - "not running"/"not ready" är drift, inte anropsfel.
                 body = " ".join(str(err.response.text or "").split()).lower()
                 net = net or "not running" in body or "not ready" in body
+                # #629: HA:s api svarar en tom "400: Bad Request" (ingen JSON-förklaring) bara när tjänsten
+                # inte finns eller schemat inte stämmer. I telemetrin (9-18 dec) kom varje sådan rad precis
+                # när HA startade om: switch-/number-/select-domänen var inte registrerad än. Kör HA inte
+                # (eller svarade inte nyss) är det drift. Kör HA normalt förblir det ❌ - då är anropet fel.
+                if not net and body in ("", "400: bad request", "bad request"):
+                    net = _ha_restarting()
     except Exception:
         net = False
     if status is not None and not net:
@@ -1071,6 +1095,22 @@ def _invalid_for_entity(entity_id: str, service: str, payload: dict) -> str | No
             except (KeyError, TypeError, ValueError):
                 continue
             if bad(value, bound - 1e-9 if key == "min" else bound + 1e-9):
+                return f"{value:g} ligger utanför entitetens {key} {bound:g}"
+    elif service in ("climate/set_temperature", "water_heater/set_temperature"):
+        # #629: Balboa-spat (2026-12-16/17) fick 10,0 när HA bara tar 26,5-40 - 42 ❌-rader.
+        # Spa-drivrutinen väljer nu eco under min_temp; det här är skyddsnätet för alla termostater.
+        if "temperature" not in payload:
+            return None
+        try:
+            value = float(payload.get("temperature"))
+        except (TypeError, ValueError):
+            return None
+        for key, bad in (("min_temp", lambda v, b: v < b - 1e-9), ("max_temp", lambda v, b: v > b + 1e-9)):
+            try:
+                bound = float(attrs[key])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if bad(value, bound):
                 return f"{value:g} ligger utanför entitetens {key} {bound:g}"
     elif service == "select/select_option":
         options = attrs.get("options")

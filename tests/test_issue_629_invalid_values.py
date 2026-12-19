@@ -56,3 +56,72 @@ def test_select_option_that_does_not_exist_is_not_sent(capsys):
 def test_climate_is_never_clamped_or_blocked_here():
     """Spa-incidenten: att höja 10 °C till Balboas 26,5 °C skulle värma badet. Climate rörs inte."""
     assert ha._invalid_for_entity("climate.spa", "climate/set_temperature", {"temperature": 10}) is None
+
+
+def test_climate_outside_min_max_temp_is_refused_not_clamped(capsys):
+    """Telemetri 16-17 dec: Balboa fick 10,0 när HA bara tar 26,5-40 (42 ❌-rader). Skickas inte, höjs aldrig."""
+    _with_state("climate.spa", min_temp=26.5, max_temp=40)
+    with patch.object(ha.requests, "post") as post:
+        assert ha.set_climate_temperature("climate.spa", 10) is False
+    post.assert_not_called()
+    out = capsys.readouterr().out
+    assert "⚠️" in out and "❌" not in out and "min_temp 26.5" in out
+    assert ha._invalid_for_entity("climate.spa", "climate/set_temperature", {"temperature": 38}) is None
+    assert ha._invalid_for_entity("climate.spa", "climate/set_temperature", {"hvac_mode": "heat"}) is None
+    _with_state("water_heater.vv", min_temp=40, max_temp=65)
+    assert ha._invalid_for_entity("water_heater.vv", "water_heater/set_temperature", {"temperature": 70})
+
+
+class _Resp:
+    def __init__(self, status, text="", payload=None):
+        self.status_code, self.text, self._payload = status, text, payload
+
+    def json(self):
+        return self._payload
+
+
+def _http_error(status, text):
+    return ha.requests.HTTPError(f"{status} Client Error", response=_Resp(status, text))
+
+
+@pytest.fixture
+def _ha_fail_clean():
+    saved = dict(ha._ha_fail)
+    ha._ha_fail.clear()
+    ha._ha_fail["n"] = 0
+    yield
+    ha._ha_fail.clear()
+    ha._ha_fail.update(saved)
+
+
+def test_tom_400_under_ha_omstart_ar_drift(capsys, _ha_fail_clean):
+    """Varje tom "400: Bad Request" hos 2a8a (9, 12, 13, 18 dec) kom när HA startade om: tjänsten fanns inte än."""
+    with patch.object(ha.requests, "get", return_value=_Resp(200, payload={"state": "STARTING"})):
+        ha._fail("Fel vid switch/turn_off på switch.spa", _http_error(400, "400: Bad Request"))
+    out = capsys.readouterr().out
+    assert out.startswith("⚠️") and "❌" not in out
+
+
+def test_tom_400_nar_ha_inte_svarar_eller_nyss_foll_ar_drift(capsys, _ha_fail_clean):
+    with patch.object(ha.requests, "get", side_effect=ha.requests.ConnectionError("nere")):
+        ha._fail("Fel vid number/set_value", _http_error(400, "400: Bad Request"))
+    ha._ha_fail["at"] = ha.time.time() - 60
+    with patch.object(ha.requests, "get") as get:
+        ha._fail("Fel vid select/select_option", _http_error(400, "400: Bad Request"))
+    get.assert_not_called()
+    out = capsys.readouterr().out
+    assert "❌" not in out and out.count("⚠️") == 2
+
+
+def test_tom_400_nar_ha_kor_normalt_ar_fortfarande_fel(capsys, _ha_fail_clean):
+    with patch.object(ha.requests, "get", return_value=_Resp(200, payload={"state": "RUNNING"})):
+        ha._fail("Fel vid switch/turn_on på switch.x", _http_error(400, "400: Bad Request"))
+    assert capsys.readouterr().out.startswith("❌")
+
+
+def test_400_med_forklaring_fragar_inte_ha(capsys, _ha_fail_clean):
+    with patch.object(ha.requests, "get") as get:
+        ha._fail("Fel vid select", _http_error(400, '{"message":"Option Low is not valid"}'))
+    get.assert_not_called()
+    out = capsys.readouterr().out
+    assert out.startswith("❌") and "Option Low" in out
