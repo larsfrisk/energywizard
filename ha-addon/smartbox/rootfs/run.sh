@@ -119,6 +119,13 @@ while true; do
   ew_pid=$!
   wait "$ew_pid"
   rc=$?
+  # 75 = motorn startar om sig själv för att läsa ny konfiguration (config_watch). Webben ska stå kvar under tiden,
+  # annars ger allt man sparar i webben Bad Gateway och tillägget står stoppat (#1085).
+  if [ "$rc" -eq 75 ]; then
+    say "🔄 Ny konfiguration - motorn startar om." "🔄 New configuration - the engine restarts."
+    sleep 1
+    continue
+  fi
   [ "$rc" -eq 70 ] || exit "$rc"
   say "🔁 Motorn stod still och startas om om 5 s." "🔁 The engine was stuck and restarts in 5 s."
   sleep 5

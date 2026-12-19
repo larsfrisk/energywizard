@@ -492,7 +492,8 @@ def _on_sigterm(signum, frame):
             battery_driver.close()
         except Exception:
             pass
-    raise SystemExit(0)
+    # Egen omstart för ny konfiguration: egen kod, så tillägget startar om motorn i stället för att stängas (#1085).
+    raise SystemExit(config_watch.RESTART_EXIT_CODE if config_watch.restart_requested else 0)
 
 
 signal.signal(signal.SIGTERM, _on_sigterm)

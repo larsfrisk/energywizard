@@ -10,6 +10,10 @@ import threading
 import time
 
 CHECK_EVERY_S = 30
+# Avslutningskoden när motorn startar om sig själv för att läsa ny konfiguration. Tillägget (run.sh) startar då om
+# motorn i samma container; utan den avslutades hela tillägget och webben gav Bad Gateway tills någon startade om (#1085).
+RESTART_EXIT_CODE = 75
+restart_requested = False
 
 
 def _signature(path):
@@ -33,7 +37,9 @@ def start(path, on_change=None, every_s=CHECK_EVERY_S, signature=None):
     """Bevakar path i en bakgrundstråd. on_change anropas en gång när filen ändrats."""
     if on_change is None:
         def on_change():
+            global restart_requested
             print(f"🔄 {path} har ändrats - startar om motorn för att läsa in den.")
+            restart_requested = True
             os.kill(os.getpid(), signal.SIGTERM)
     sig_fn = signature or _signature
     first = sig_fn(path)
