@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.361 (2026-12-19)
+- **HGW (beräknad) i pumpvyn (#587).** Husdata saknar HGW-register, så för pumpar med `heat_pump.hgw_estimated: true` räknas HGW ur kompressor, växelventil, hetgas och tanktoppens stigning (minst 2 °C) och visas ärligt märkt "HGW (beräknad)" med valfri notis en gång per körning.
+
 ## 1.2.360 (2026-12-19)
 - **Supportåtkomst till Home Assistant i läsläge.** Under Inställningar › Appen kan du ge supporten tillfällig läsåtkomst i 24 timmar eller 7 dygn, eller skicka en ögonblicksbild med entitetsnamn och värden direkt, så att en bil eller laddbox som inte hittas kan felsökas utan att du skickar din HA-nyckel eller öppnar en port. Inget kan styras eller ändras, personer/plats/kameror/lås/larm följer aldrig med, bilden sparas i 7 dagar och åtkomsten kan återkallas när som helst.
 - **Supportkort under felvarningen.** När något strular syns nu ett supportkort direkt under varningen på Översikt: ett tryck öppnar bekräftelsen med felbeskrivningen förifylld, och Skicka skapar en supportkod, ger 7 dygns läsåtkomst och mailar ärendet med felbeskrivning och kod till supporten. Bekräftelsen visar koden och en Återkalla åtkomst-knapp. Ingen nyckel till Home Assistant skapas eller skickas.
