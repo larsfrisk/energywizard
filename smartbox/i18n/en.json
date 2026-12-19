@@ -4649,5 +4649,11 @@
   "Databasen tar": "The database takes",
   "Med nuvarande tillväxt räcker det ungefär": "At the current growth it lasts about",
   "dygn till.": "more days.",
-  "När disken är full stannar databasen och styrningen. Frigör plats på servern eller utöka disken.": "When the disk is full the database and the control stop. Free up space on the server or enlarge the disk."
+  "När disken är full stannar databasen och styrningen. Frigör plats på servern eller utöka disken.": "When the disk is full the database and the control stop. Free up space on the server or enlarge the disk.",
+  "Skapa en ny token i Home Assistant": "Create a new token in Home Assistant",
+  "Klistra in den nya token": "Paste the new token",
+  "Spara och prova": "Save and test",
+  "Token står i .env (HA_TOKEN). Byt den där och starta om EnergyWizard.": "The token is set in .env (HA_TOKEN). Change it there and restart EnergyWizard.",
+  "Home Assistant tar inte emot token": "Home Assistant does not accept the token",
+  "Token har gått ut eller tagits bort. Utan den kan EnergyWizard varken läsa eller styra något.": "The token has expired or been removed. Without it EnergyWizard can neither read nor control anything."
 }

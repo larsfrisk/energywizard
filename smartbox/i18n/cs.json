@@ -4649,5 +4649,11 @@
   "Databasen tar": "Databáze zabírá",
   "Med nuvarande tillväxt räcker det ungefär": "Při současném růstu to vydrží asi",
   "dygn till.": "dní.",
-  "När disken är full stannar databasen och styrningen. Frigör plats på servern eller utöka disken.": "Když je disk plný, databáze i řízení se zastaví. Uvolněte místo na serveru nebo disk zvětšete."
+  "När disken är full stannar databasen och styrningen. Frigör plats på servern eller utöka disken.": "Když je disk plný, databáze i řízení se zastaví. Uvolněte místo na serveru nebo disk zvětšete.",
+  "Skapa en ny token i Home Assistant": "Vytvořte nový token v Home Assistantu",
+  "Klistra in den nya token": "Vložte nový token",
+  "Spara och prova": "Uložit a vyzkoušet",
+  "Token står i .env (HA_TOKEN). Byt den där och starta om EnergyWizard.": "Token je nastaven v .env (HA_TOKEN). Změňte ho tam a restartujte EnergyWizard.",
+  "Home Assistant tar inte emot token": "Home Assistant nepřijímá token",
+  "Token har gått ut eller tagits bort. Utan den kan EnergyWizard varken läsa eller styra något.": "Platnost tokenu vypršela nebo byl odstraněn. Bez něj EnergyWizard nemůže nic číst ani řídit."
 }
