@@ -39,6 +39,7 @@ def perth(db, monkeypatch, tmp_path):
     monkeypatch.setattr(nordpool, "_ha_refresh_state", {})
     monkeypatch.setattr(nordpool, "_sensor_fail", {})
     monkeypatch.setattr(ew_settings, "PATH", str(tmp_path / "settings.json"))
+    _cache_before = dict(ew_settings._cache)
     ew_settings._cache.update(mtime=None, data={})
     for key in ("PRICE_COUNTRY", "PRICE_CURRENCY", "PRICE_SOURCE", "PRICE_AREA", "PRICE_TIMEZONE", "NORDPOOL_HA_ENTITY",
                 "PRICE_BUY_MODE", "PRICE_SELL_MODE", "PRICE_BUY_FIXED", "PRICE_SELL_FIXED"):
@@ -48,6 +49,8 @@ def perth(db, monkeypatch, tmp_path):
     try:
         yield db
     finally:
+        ew_settings._cache.clear()
+        ew_settings._cache.update(_cache_before)
         db.execute("SET search_path TO public")
         db.execute(f"DROP SCHEMA {schema} CASCADE")
 
