@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.358 (2026-12-19)
+- Auto-hitta: EnergyWizard söker nu självt i Home Assistant när appen öppnas. En bil som hittats men inte sparats (till exempel en manuell bil vars laddnivå nu finns i Home Assistant) visas som ett kort på Översikt med laddnivå, sensor, batteristorlek och laddbox, och en verifieringsknapp "Använd den här bilen". Användaren behöver inte längre skanna igen själv; ingenting sparas förrän knappen trycks, och "Nej tack" visas inte igen för samma sensor.
+- **Sök i mitt hem på engelska.** Skanningsraderna (Home Assistant, MQTT, Modbus, lokala nätverket, FTW-drivrutiner) visas nu på valt språk i stället för svenska i engelskt gränssnitt: status, källnamn och förklaringstexterna har fått engelska och tjeckiska översättningar.
+- **Manuell bil uppgraderas med hittad laddnivåsensor.** Hittar skanningen samma bil i Home Assistant (t.ex. Zeekr hos Pavan i Perth) går sensorn nu att spara i stället för att raderas av skyddet för konfigurerade bilar; id, batteristorlek och laddbox behålls och det handskrivna värdet tas bort. Skanningskortet visar också bilens laddnivå i procent.
+
 ## 1.2.357 (2026-12-19)
 - Tillägget stängs inte längre när man sparar utrustning i webben (#1085, Pavan). Motorn startar om sig själv för att läsa in en ny husfil, och förut avslutade det hela tillägget. Webben gav då "Bad Gateway", och tillägget stod stoppat tills någon startade om det för hand. Nu startas bara motorn om, och webben är kvar.
 - Systemtestet och laddboxtestet visas nu på engelska och tjeckiska i stället för på svenska. Det gäller till exempel "Styrning: inget kunde provas", "Laddbox (…), drivrutinens läsning" och "Hoppades över: bilen laddar redan".
