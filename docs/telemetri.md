@@ -25,6 +25,21 @@ för exakt vad som skickas och `telemetry-collector/` för mottagaren.
 
 
 
+## Anonym felrapportering (#986, på från början, går att stänga av)
+
+En gång per dygn skickar motorn en rapport till samma samlare (`/ingest/genomlysning`). Exakt fält, inget annat:
+
+```json
+{"id": "<slumpat id, 32 hextecken>", "findings": [{"code": "spa_enabled_without_entities", "equipment": "spa"}],
+ "equipment": ["heat_pump", "spa"], "version": "1.2.3", "price_area": "SE3"}
+```
+
+- Felkoderna kommer ur en fast lista i `smartbox/genomlysning.py` (CODES), utrustningstyperna ur EQUIPMENT_TYPES.
+- Id:t är eget och slumpat. Det hör inte ihop med telemetrins id, e-post eller registrering, och raderas när rapporteringen stängs av.
+- Ingenting skickas förrän användaren sett exakt nästa rapport under Inställningar → Appen.
+- Samlaren kräver exakt schema och en HMAC-signatur med nyckeln som följde med id:ts första rapport. Den tar högst 3 rapporter per id och dygn och högst 300 nya id:n i timmen, loggar ingen IP-adress för rapporterna och raderar dem efter 90 dagar.
+- Administratörer ser bara antal hus per felkod: `GET /api/genomlysning?days=7`.
+
 ## Veckobrev (valfritt)
 
 Vill du få en kort sammanfattning av nyheterna i EnergyWizard varje torsdag kl 11 kan du skriva in din e-postadress i appen (första sidan eller
