@@ -481,10 +481,14 @@ class Bridge:
     # Premiumplanerarens egna fält: diff här är väntat (molnet kan mer än
     # grunden), inte ett fel. Allt annat är en oväntad diff som ska synas.
     _EXPECTED_DIFF = ("mpc", "dhw", "hot_water", "spa_eco", "preheat", "log")
+    # Premiumvärmens pumpmål skiljer avsiktligt från grunden (Anton 2026-12-19).
+    _EXPECTED_FIELDS = {"pump_target_temp", "heat_feedback_sp",
+                        "heat_feedback_for_mode", "space_heat_price_high"}
 
     def _unexpected(self, diffs):
         return [d for d in diffs
-                if not any(k in str(d[0]).lower() for k in self._EXPECTED_DIFF)]
+                if str(d[0]) not in self._EXPECTED_FIELDS
+                and not any(k in str(d[0]).lower() for k in self._EXPECTED_DIFF)]
 
     def _log_diff(self, diffs, who="skugga"):
         unexpected = self._unexpected(diffs)

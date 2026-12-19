@@ -595,75 +595,6 @@ function rightNowCard() {
   </div>`;
 }
 
-// Auto-hitta (Pavan 2026-12-19): systemet har självt sökt i Home Assistant
-// och hittat en bil som inte är sparad. Kortet visar de verkliga värdena
-// och en verifieringsknapp - användaren ska aldrig behöva skanna igen.
-function autoFoundCard(p) {
-  const lead = p.kind === "upgrade_manual"
-    ? "Laddnivån kan nu hämtas automatiskt i stället för värdet du skriver in själv."
-    : p.kind === "attach_soc"
-      ? "Bilen saknar laddnivå i EnergyWizard, men Home Assistant har den."
-      : "Bilen finns i Home Assistant men är inte tillagd i EnergyWizard ännu.";
-  const name = p.target_name || p.found_name || "Bil";
-  const kwhRow = p.battery_kwh != null
-    ? `<div><span>Batteri</span>: <b>${esc(String(p.battery_kwh))} kWh</b> <span>behålls</span></div>`
-    : `<div style="margin-top:6px"><label><span>Batteristorlek (kWh)</span>
-        <input type="number" min="1" max="300" step="0.1" class="autofound-kwh"
-          style="width:110px;margin-left:6px"></label></div>`;
-  const chargerRow = p.charger_id
-    ? `<div><span>Laddbox</span>: <b>${esc(p.charger_id)}</b> <span>${p.kind === "add_car" ? "kopplas till bilen" : "behålls"}</span></div>` : "";
-  return `<div class="card autofound-card" data-fingerprint="${esc(p.fingerprint)}"
-      style="margin-bottom:16px;border:1.5px solid var(--primary,#1D6FB8)">
-    <div style="font-size:1.05rem;font-weight:700">🚗 <span>Vi hittade din bil i Home Assistant</span></div>
-    <div class="note" style="margin-top:4px">${lead}</div>
-    <div style="margin-top:8px;line-height:1.6">
-      <div><span>Bil</span>: <b>${esc(name)}</b></div>
-      <div><span>Laddnivå just nu</span>: <b>${esc(String(p.soc_now))} %</b></div>
-      <div><span>Sensor</span>: <code>${esc(p.soc_entity)}</code></div>
-      ${kwhRow}${chargerRow}
-    </div>
-    <div class="note" style="margin-top:6px">Ingenting ändras förrän du trycker på knappen. Skuggläge och styrning påverkas inte av det här valet.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      <button type="button" class="icobtn autofound-accept" style="font-weight:700">✓ <span>Använd den här bilen</span></button>
-      <button type="button" class="icobtn autofound-dismiss" style="opacity:.8">Nej tack</button>
-    </div>
-    <div class="autofound-error"></div>
-  </div>`;
-}
-
-function mountAutoFound() {
-  const slot = document.getElementById("autofoundslot");
-  if (!slot) return;
-  api("api/auto-found").then((r) => {
-    if (!r || !r.proposals || !r.proposals.length || !slot.isConnected) return;
-    slot.innerHTML = r.proposals.map(autoFoundCard).join("");
-    slot.querySelectorAll(".autofound-card").forEach((card) => {
-      const fingerprint = card.dataset.fingerprint;
-      card.querySelector(".autofound-dismiss").onclick = async () => {
-        try { await postJSON("api/auto-found/dismiss", { fingerprint }); } catch (e) { /* kortet tas bort ändå */ }
-        card.remove();
-      };
-      card.querySelector(".autofound-accept").onclick = async (ev) => {
-        const btn = ev.currentTarget;
-        const kwhInput = card.querySelector(".autofound-kwh");
-        const battery_kwh = kwhInput ? Number(kwhInput.value) : null;
-        if (kwhInput && !(battery_kwh > 0)) { toast("Ange bilens batteristorlek i kWh."); kwhInput.focus(); return; }
-        btn.disabled = true;
-        try {
-          const res = await postJSON("api/auto-found/accept", { fingerprint, battery_kwh });
-          toast(res.message || "Klart.");
-          card.remove();
-          setTimeout(() => renderOversikt(), 1200);
-        } catch (e) {
-          btn.disabled = false;
-          card.querySelector(".autofound-error").innerHTML =
-            `<div class="note" style="margin-top:8px">⚠️ ${esc(e.message)}</div>${sendLogBtn()}`;
-        }
-      };
-    });
-  }).catch(() => {});
-}
-
 async function renderOversikt() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
@@ -690,7 +621,6 @@ async function renderOversikt() {
   main.innerHTML = `
     <div id="shadowslot"></div>
     <div id="shadowreportslot"></div>
-    <div id="autofoundslot"></div>
     <div id="alertslot"></div>
     <div id="diskslot"></div>
     <div id="tokenslot"></div>
@@ -734,7 +664,6 @@ async function renderOversikt() {
     <div id="timelineslot"></div>
     <div class="note" style="margin-top:10px">Senast mätt: ${esc(String(d.sthlm_time || "").slice(0, 16))}</div>`;
   mountFlow("flowslot");
-  mountAutoFound();
   mountSavings("savingsslot");
   mountPlan("planslot");
   const fillBanner = (id, html) => {                     // platsen finns från början, så sidan inte hoppar och rubriken inte begravs
@@ -5174,8 +5103,11 @@ function mountExplainBar() {
   if (!keys.length) { if (bar) bar.remove(); document.body.style.paddingBottom = ""; return; }
   // Oförändrade nycklar: bygg inte om balken (det tappade fokus och
   // skymde innehåll vid varje DOM-ändring). Bara platsreserven uppdateras.
+  const bnav = document.getElementById("bnav");
+  const bnavH = bnav && getComputedStyle(bnav).display !== "none" ? bnav.offsetHeight : 0;
   if (bar && bar.dataset.keys === keys.join(",")) {
-    requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + 8) + "px"; });
+    bar.style.bottom = bnavH + "px";
+    requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + bnavH + 8) + "px"; });
     return;
   }
   if (!bar) { bar = document.createElement("div"); bar.id = "explainbar"; document.body.appendChild(bar); }
@@ -5183,9 +5115,10 @@ function mountExplainBar() {
   bar.innerHTML = `<button type="button" id="explainbartoggle" aria-expanded="${open}" style="width:100%;background:#1D6FB8;color:#fff;border:0;padding:12px 16px;font-weight:700;font-size:1rem;text-align:left;cursor:pointer">💡 ${window.I18N ? I18N.tr("Förklaring") : "Förklaring"} ${open ? "▾" : "▴"}</button>
     ${open ? `<div style="background:#123a5c;color:#eaf4ff;max-height:55vh;overflow:auto;padding:12px 16px">${keys.map((k) => { const h = EW_HELP[k]; return h ? `<div style="margin-bottom:14px"><b>${esc(h.title)}</b><div><b>Vad ska väljas:</b> ${esc(h.what)}</div><div><b>Exempel:</b> ${esc(h.example)}</div><div><b>Fel val:</b> ${esc(h.wrong)}</div><div><b>Om du lämnar tomt:</b> ${esc(h.empty)}</div></div>` : ""; }).join("")}</div>` : ""}`;
   bar.dataset.keys = keys.join(",");
-  bar.style.cssText = "position:fixed;left:0;right:0;bottom:0;z-index:900;box-shadow:0 -2px 12px rgba(0,0,0,.25)";
-  // Balken får aldrig skymma innehåll eller bottenmenyn: reservera plats.
-  requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + 8) + "px"; });
+  // Balken ligger OVANFÖR mobilens bottenmeny (#bnav), aldrig över den
+  // (Emils foto 2026-12-19: menyn syntes halvt bakom balken).
+  bar.style.cssText = `position:fixed;left:0;right:0;bottom:${bnavH}px;z-index:900;box-shadow:0 -2px 12px rgba(0,0,0,.25)`;
+  requestAnimationFrame(() => { document.body.style.paddingBottom = (bar.offsetHeight + bnavH + 8) + "px"; });
   document.getElementById("explainbartoggle").onclick = () => { bar.dataset.open = open ? "" : "1"; bar.dataset.keys = ""; mountExplainBar(); const t = document.getElementById("explainbartoggle"); if (t) t.focus(); };
 }
 if (typeof document !== "undefined" && typeof MutationObserver !== "undefined") {
@@ -5654,9 +5587,9 @@ async function renderInstallningar() {
     </div>
     <div class="card" style="margin-bottom:16px" id="homesearchcard">
       <div style="font-size:1.1rem;font-weight:700">🔎 <span>Sök i mitt hem</span>${helpBtn("discovery")}</div>
-      <div class="note" style="margin-top:4px"><span>En knapp söker i Home Assistant, MQTT, Modbus och lokala nätverket samtidigt, och provkör de 98 FTW-drivrutinerna läsande mot enheter som svarar. Samma enhet blir ett kort med förslag först. Bara ägaren får styra, övriga vägar är läsning och reserv.</span></div>
+      <div class="note" style="margin-top:4px"><span>EnergyWizard letar efter din utrustning — värmepump, laddbox, bil, solceller och elmätare — och föreslår vad som ska styras. Du bekräftar förslagen innan något sparas.</span></div>
       <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px"><input type="checkbox" id="homesearchconsent">
-        <span>Vi letar bara i ditt lokala nätverk, läser bara och ändrar inget.</span></label>
+        <span>Ja, sök i mitt lokala nätverk. Sökningen läser bara och ändrar inget.</span></label>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <button class="icobtn" id="homesearchbtn">Sök i mitt hem</button>
         <button class="icobtn" id="homesearchdemo">Prova demohuset</button>
@@ -5922,6 +5855,10 @@ let _homeSearch = null;
 function wireHomeSearch() {
   const btn = document.getElementById("homesearchbtn");
   if (!btn) return;
+  const consent = document.getElementById("homesearchconsent");
+  const syncConsent = () => { btn.disabled = !(consent && consent.checked); btn.style.opacity = btn.disabled ? ".5" : ""; };
+  if (consent) consent.onchange = syncConsent;
+  syncConsent();
   btn.onclick = async () => {
     if (btn.disabled) return;
     const box = document.getElementById("homesearchresults");
@@ -5929,7 +5866,7 @@ function wireHomeSearch() {
       box.innerHTML = `<div class="note">Kryssa i att vi får leta i ditt lokala nätverk först. Vi läser bara och ändrar inget.</div>`;
       return;
     }
-    box.innerHTML = `<div class="placeholder">Söker i Home Assistant, MQTT, Modbus och lokala nätverket, och provkör FTW-drivrutiner läsande mot det som svarar. Det kan ta en minut...</div>`;
+    box.innerHTML = `<div class="placeholder">Söker efter din utrustning. Det kan ta en minut...</div>`;
     btn.disabled = true;
     try {
       _homeSearch = await postJSON("api/home-search", { consent: true });
@@ -6496,38 +6433,6 @@ function mountInstallGuide(d) {
   paint();
 }
 
-// #983 + Pavan/Zeekr: förifyll skanningsbilarna från house_config så
-// skanningen aldrig föreslår generisk 60 kWh över en konfigurerad bil.
-// En manuell bil saknar sensor per definition: hittar skanningen samma
-// bil i Home Assistant ska sensorn stå kvar att spara (uppgradering),
-// inte raderas. Skyddet som raderar gäller konfigurerade HA-bilar
-// utan sensor (odlans Kia med död SOC-sensor).
-function applyConfiguredCars(cars, rows) {
-  const used = new Set();
-  const match = (c, r) => {
-    used.add(r.id);
-    c.configured_id = r.id; c.configured_kwh = r.battery_kwh;
-    if (r.plugged_in) c.plugged_in_entity = r.plugged_in;
-    if (r.manual || r.driver === "manual") {
-      c.configured_manual = true;   // skanningens sensor behålls
-    } else if (!r.soc) { c.soc_candidates = []; c.soc_entity = null; }
-    else c.soc_entity = r.soc;
-  };
-  (cars || []).forEach((c) => {
-    // Befintlig bil känns igen på gemensam givare, eller 1-mot-1 (#983).
-    const r = (rows || []).find((row) => !used.has(row.id) && [row.soc, row.plugged_in, row.climate].some(
-      (e) => e && (e === c.soc_entity || e === c.plugged_in_entity || e === c.climate_entity)));
-    if (r) match(c, r);
-  });
-  const restCars = (cars || []).filter((c) => !c.configured_id);
-  const restRows = (rows || []).filter((row) => !used.has(row.id));
-  if (restCars.length === 1 && restRows.length === 1) match(restCars[0], restRows[0]);
-  else if (restCars.length === 1 && restCars[0].soc_entity) {
-    const manuals = restRows.filter((row) => row.manual || row.driver === "manual");
-    if (manuals.length === 1) match(restCars[0], manuals[0]);
-  }
-}
-
 async function runDiscovery(ev, cached) {
   const results = document.getElementById("discoverResults");
   let d = cached ? cached.d : null;
@@ -6541,7 +6446,20 @@ async function runDiscovery(ev, cached) {
   // konfigurerad bil — förifyll id/batteri/kabel från house_config.
   try {
     const conf = await api("api/house-config/cars");
-    applyConfiguredCars(d.cars, (conf && conf.cars) || []);
+    const rows = (conf && conf.cars) || [];
+    const used = new Set();
+    d.cars.forEach((c) => {
+      // Befintlig bil känns igen på gemensam givare, eller 1-mot-1 (#983).
+      let r = rows.find((row) => !used.has(row.id) && [row.soc, row.plugged_in, row.climate].some(
+        (e) => e && (e === c.soc_entity || e === c.plugged_in_entity || e === c.climate_entity)));
+      if (!r && rows.length === 1 && d.cars.length === 1) r = rows[0];
+      if (!r) return;
+      used.add(r.id);
+      c.configured_id = r.id; c.configured_kwh = r.battery_kwh;
+      if (r.plugged_in) c.plugged_in_entity = r.plugged_in;
+      if (!r.soc) { c.soc_candidates = []; c.soc_entity = null; }
+      else c.soc_entity = r.soc;
+    });
   } catch (e) { /* skanningen visas ändå */ }
 
   const driverTag = (item, genericKey) => {
@@ -6568,7 +6486,7 @@ async function runDiscovery(ev, cached) {
     html += `<div class="note" style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px">
       <label><input type="checkbox" class="car-pick" data-i="${i}" checked> <b data-noi18n>${esc(c.device_name)}</b></label> ${driverTag(c)}<br>
       id: <input type="text" class="car-id" data-i="${i}" value="${esc(c.configured_id || c.driver)}" style="width:100px"> &nbsp;
-      batteri (kWh): <input type="number" class="car-kwh" data-i="${i}" value="${esc(c.configured_kwh || c.battery_kwh_suggestion || "")}" placeholder="fyll i" style="width:88px">${helpBtn("cars")} ${c.configured_manual && c.soc_entity ? `<span class="note">manuell bil — laddnivån hämtas nu från Home Assistant i stället för det handskrivna värdet</span>` : c.configured_id ? `<span class="note">redan konfigurerad — värdena behålls</span>` : `<span class="note">förslag från skanningen — kontrollera batteristorleken</span>`}<br>
+      batteri (kWh): <input type="number" class="car-kwh" data-i="${i}" value="${esc(c.configured_kwh || c.battery_kwh_suggestion || "")}" placeholder="fyll i" style="width:88px">${helpBtn("cars")} ${c.configured_id ? `<span class="note">redan konfigurerad — värdena behålls</span>` : `<span class="note">förslag från skanningen — kontrollera batteristorleken</span>`}<br>
       ${carSocSelect(c, i, "car-soc")}${(c.soc_candidates || []).length > 1 ? `<div class="note">Välj bilens laddnivå, inte 12 V-batteriet.</div>` : ""}
       <span style="font-size:.8rem"><span>Kabel</span>: ${esc(c.plugged_in_entity || "-")} · <span>Klimat</span>: ${esc(c.climate_entity || "-")}</span>
       <div class="car-learned" data-i="${i}"></div>

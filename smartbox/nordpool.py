@@ -173,8 +173,28 @@ def sell_extra_at(t=None, c=None) -> float:
     return value
 
 
+_cost_override = None
+try:
+    import contextvars as _contextvars
+    _cost_override = _contextvars.ContextVar("ew_cost_settings", default=None)
+except Exception:
+    pass
+
+
+def set_cost_settings_override(c):
+    """Molnplaneraren har inga lokala inställningar: husets kostnads-
+    inställningar följer med på tråden (state['cost_settings']) och gäller
+    under evaluate(). Annars räknar molnet med standardavgifter."""
+    if _cost_override is not None:
+        _cost_override.set(c if isinstance(c, dict) and c else None)
+
+
 def cost_settings() -> dict:
     """Gällande land, elområde, moms och avgifter. Utan inställningar: Sverige SE3 med dagens värden."""
+    if _cost_override is not None:
+        override = _cost_override.get()
+        if isinstance(override, dict) and override:
+            return dict(override)
     country = str(_setting("price_country", "PRICE_COUNTRY", "SE")).upper()
     preset = COUNTRIES.get(country, COUNTRIES["SE"] if country == "SE" else {"vat_pct": 0.0, "currency": "EUR", "areas": []})
     area = str(_setting("price_area", "PRICE_AREA", "SE3" if country == "SE" else (preset.get("areas") or [""])[0])).upper()

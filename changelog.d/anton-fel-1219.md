@@ -1,0 +1,4 @@
+- **Förklaring-balken skymmer inte längre bottenmenyn på mobilen.** Den ligger ovanför menyn och sidans slut går att scrolla fram.
+- **Sök i mitt hem på enkel svenska.** Kortet säger vad sökningen gör utan tekniska ord, och sökknappen aktiveras först när du kryssat i att sökningen får leta i ditt lokala nätverk.
+- **Entitetsföljaren kraschar inte längre varje minut.** Den fick tiden i fel format och loggade TypeError i stället för att följa namnbyten i Home Assistant en gång i timmen.
+- **Molnplaneraren räknar med husets egna avgifter.** Kostnadsinställningarna följer med till planeringen, och premiumvärmens pumpmål räknas som väntad skillnad i stället för fel i loggen.
