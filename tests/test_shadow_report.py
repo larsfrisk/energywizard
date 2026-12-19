@@ -169,10 +169,11 @@ def test_beslut_forst_vid_14_dygn_och_simulering_med_intervall():
                           comfort={"indoor_min": 20.0, "indoor_max": 22.5})
     assert d["simulation"] is True and d["insufficient_data"] is False
     assert d["steering_14d_kr"] == 154
-    assert d["steering_monthly_kr"] == 335          # samma formel som 30/60
+    # Punkt 29: ingen månadstakt från 14 dygn - samlar data till 30.
+    assert d["steering_monthly_kr"] is None
+    assert d["collecting"] is True and "14 av 30" in d["collecting_text"]
     assert d["interval_basis"] == "dygnsvariation"
     assert d["steering_14d_low_kr"] < 154 < d["steering_14d_high_kr"]
-    assert d["steering_monthly_low_kr"] < 335 < d["steering_monthly_high_kr"]
     assert d["solar_14d_kr"] == 294                 # solel separat
     assert d["support_14d_kr"] == 100               # elstöd separat
     assert d["total_benefit_14d_kr"] == 448         # total nytta exkl. elstöd
@@ -182,7 +183,8 @@ def test_beslut_forst_vid_14_dygn_och_simulering_med_intervall():
 def test_beslut_utan_dygnsdata_grovt_intervall_och_for_lite_data_ingen_krona():
     d = sr.build_decision(DEC, 20)
     assert d["interval_basis"] == "grovt"
-    assert d["steering_monthly_low_kr"] == 167   # 335/mån grovt ±50 %
+    assert d["steering_14d_low_kr"] == 77        # 154/14d grovt ±50 %
+    assert d["steering_monthly_kr"] is None      # månadstakt först vid 30
     lite = sr.build_decision(benefit(5, "collecting", 50, 150), 14)
     assert lite["insufficient_data"] is True and "steering_14d_kr" not in lite
     assert sr.build_decision(None, 14)["insufficient_data"] is True
@@ -211,7 +213,9 @@ def test_beslutsnotis_en_gang_per_utgangsdatum_och_igen_efter_extend():
     assert len(sent) == 1
     title, msg = sent[0]
     assert "14 dygn" in title and "Simulering, inte fakta" in msg
-    assert "154 kr" in msg and "osäkerhet" in msg and "granska verifieringen" in msg
+    # Punkt 29: ingen månadstakt/osäkerhetsintervall före 30 räknade dygn.
+    assert "154 kr" in msg and "månadstakt visas från 30 dygn" in msg
+    assert "kr/mån" not in msg and "granska verifieringen" in msg
     assert "stödtjänster" not in msg and "MPC" not in title + msg
     # Samma utgångsdatum: aldrig igen.
     assert sr.maybe_notify(DEC, now_ts=T0 + 15 * 86400, local_hour=14, send_fn=send) is False
