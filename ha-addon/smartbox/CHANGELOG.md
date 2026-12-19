@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.362 (2026-12-19)
+- **Skärmbildsfel rättade.** Råa engelska JS-feltexter visas aldrig för användaren (System-sidan rasar inte längre hel av ett kortfel), "undefined"-knappen på Årets förbrukning är borta, Historik visar svenska decimalkomman, Om-titeln klipps inte på mobil, lampor visas inte dubbelt som "light.x (light.x)", Ctrl/Cmd-texten visas inte på touch, localhost-adress förifylls inte som telefonadress, Förklaring-balken reserverar plats i scrollcontainern, loggsökens platshållare klipps inte, spabadets värmare säger "okänt" i stället för "av" utan givare och temperaturer visar motorns standardvärden, husbilden på mobil visar aldrig påhittad 0,0 kW när förbrukningen är okänd, och alla sidor tål tomma/ofullständiga API-svar utan JS-fel.
+
 ## 1.2.361 (2026-12-19)
 - **HGW (beräknad) i pumpvyn (#587).** Husdata saknar HGW-register, så för pumpar med `heat_pump.hgw_estimated: true` räknas HGW ur kompressor, växelventil, hetgas och tanktoppens stigning (minst 2 °C) och visas ärligt märkt "HGW (beräknad)" med valfri notis en gång per körning.
 
