@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.368 (2026-12-19)
+- **Avgifter får samma rimlighetskoll som fast pris (#1085).** Skriver du 33 i avgiftsfältet när 0,33 menas frågar EnergyWizard "Menar du 0,33?" i stället för att spara tyst och förstöra kostnaderna. "Byt till fast pris" byter och sparar direkt med ett tryck när fasta priser redan finns sparade.
+
 ## 1.2.367 (2026-12-19)
 - **Zaptec Go hittas med zaptec-integrationen v0.8.x (#1115).** Driftläget heter nu "Charger mode" i integrationen, och laddboxen föreslås igen med laddningsswitch, max laddström och laddeffekt. Lägena connected_requesting, connected_charging och connected_finished förstås som väntar på start, laddar och klar. Overifierat mot riktig Zaptec: börja i skuggläge.
 - **Färre falska felärenden när HA startar om (#629).** En tom "400: Bad Request" från HA medan HA startar eller stänger av (tjänsten finns inte än) loggas nu som driftvarning, inte som fel. Kör HA normalt är det fortfarande ett fel. Termostater (climate och varmvatten) får inte heller en temperatur utanför sitt min/max-intervall; värdet skickas inte och ändras aldrig.
