@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.356 (2026-12-19)
+- Tar Home Assistant inte längre emot EnergyWizards token visar Översikten nu ett kort (#1021). Kortet länkar till sidan i Home Assistant där man skapar en ny token, och har en ruta där den nya token klistras in, provas och sparas med samma adress som förut. Står token i .env sägs det i stället. Som tillägg sköter Home Assistant token, och då visas inget kort. Förut syntes felet bara i loggen.
+
 ## 1.2.355 (2026-12-18)
 - Översikten varnar nu när disken börjar bli full (#1021). Varningen kommer vid 85 % eller när mindre än 3 GB är ledigt, och blir kritisk vid 95 % eller under 1 GB. Den visar hur mycket databasen tar och, när det finns några dygns mätningar, ungefär hur många dygn det räcker. Förut kom bara en notis klockan 08, och databasen kunde stanna utan att webben sa något (#1010). Ingenting raderas automatiskt.
 
