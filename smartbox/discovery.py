@@ -2331,7 +2331,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
         # Ett eget batteri-%-värde räcker INTE ensamt (bekräftat live: en vanlig
         # temperatur-/fuktgivare med eget myntcellsbatteri gav en falsk träff) - kräver
         # också en effektsensor, om inget känt husbatterimärke redan matchat.
-        if not is_known_brand and not (soc_e and power_e):
+        if not is_known_brand and not (soc_e and (power_e or _split_battery_power(ents))):
             continue
         # Bekräftat live: SolarEdges integration skapar ALLTID en "Lagringsnivå"-sensor
         # (på en egen enhet, inte ens växelriktarens - ett antagande om samma enhet
@@ -2344,7 +2344,7 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             "power_state": power_e.get("st") if power_e else None,
             "driver": None, "driver_known": False,
         }
-        if soc_e or power_e:
+        if soc_e or power_e or _split_battery_power(ents):
             suggested = {}
             if soc_e:
                 suggested["soc"] = soc_e["e"]
