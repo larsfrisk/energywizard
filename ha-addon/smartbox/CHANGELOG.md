@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.363 (2026-12-19)
+- Anonym felrapportering (#986). En gång per dygn skickas bara felkoder ur en fast lista, typer av utrustning, version och elområde, från ett eget slumpat id. Den är på från början, men ingenting skickas förrän du sett exakt innehåll under Inställningar → Appen, där du också stänger av den med ett tryck (då raderas id:t). Samlaren kräver exakt schema och signatur, loggar ingen IP-adress för rapporterna och raderar dem efter 90 dagar.
+
 ## 1.2.362 (2026-12-19)
 - **Skärmbildsfel rättade.** Råa engelska JS-feltexter visas aldrig för användaren (System-sidan rasar inte längre hel av ett kortfel), "undefined"-knappen på Årets förbrukning är borta, Historik visar svenska decimalkomman, Om-titeln klipps inte på mobil, lampor visas inte dubbelt som "light.x (light.x)", Ctrl/Cmd-texten visas inte på touch, localhost-adress förifylls inte som telefonadress, Förklaring-balken reserverar plats i scrollcontainern, loggsökens platshållare klipps inte, spabadets värmare säger "okänt" i stället för "av" utan givare och temperaturer visar motorns standardvärden, husbilden på mobil visar aldrig påhittad 0,0 kW när förbrukningen är okänd, och alla sidor tål tomma/ofullständiga API-svar utan JS-fel.
 
