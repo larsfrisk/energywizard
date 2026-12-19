@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.369 (2026-12-19)
+- **Nyinstallationsmejlet hjälper fastnade användare igång.** Mejlet väntar nu en timme och visar plats, vald utrustning, installationssteg och fel — och begär loggen automatiskt vid strul så loggnumret följer med. Uppföljning efter 1 och 7 dygn om huset ännu inte styr skarpt, så ingen blir kvar i skuggläge utan att det märks.
+
 ## 1.2.368 (2026-12-19)
 - **Avgifter får samma rimlighetskoll som fast pris (#1085).** Skriver du 33 i avgiftsfältet när 0,33 menas frågar EnergyWizard "Menar du 0,33?" i stället för att spara tyst och förstöra kostnaderna. "Byt till fast pris" byter och sparar direkt med ett tryck när fasta priser redan finns sparade.
 

@@ -1,1 +1,0 @@
-- **Nyinstallationsmejlet hjälper fastnade användare igång.** Mejlet väntar nu en timme och visar plats, vald utrustning, installationssteg och fel — och begär loggen automatiskt vid strul så loggnumret följer med. Uppföljning efter 1 och 7 dygn om huset ännu inte styr skarpt, så ingen blir kvar i skuggläge utan att det märks.
