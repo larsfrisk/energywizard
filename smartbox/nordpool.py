@@ -1319,7 +1319,7 @@ def ensure_prices_exist():
                     if cached is None or (cached[1] and time.monotonic() - cached[0] >= HA_REFRESH_SECONDS):
                         # Misslyckad probe provas igen efter 15 min, inte varje
                         # minut (404-loopen i Perth var 1 440 anrop/dygn).
-                        if time.monotonic() - _ha_probe_failed_at < 900 and _ha_probe_failed_at:
+                        if cached is None and _ha_probe_failed_at and time.monotonic() - _ha_probe_failed_at < 900:
                             pass
                         elif fetch_ha_nordpool_and_save(today, refresh_all=True):
                             _ha_probe_failed_at = 0.0
