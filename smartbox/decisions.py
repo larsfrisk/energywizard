@@ -624,6 +624,17 @@ def calculate_ev_charge_plan(now, ev_schedule, car_data, cfg):
                     power_to_give = car_min_kw
 
                 kwh_to_give_final = power_to_give / 4.0
+                # Lämna inte en oanvändbar rest av timbudgeten: blir resten
+                # >0 men under minsta laddenergi per kvart hoppas nästa kvart
+                # över (available < min) och bilen underskjuter målet trots
+                # att budgeten räckte. Sänk den här kvarten så resten blir
+                # exakt en minsta-kvart i stället.
+                _hour_rest = max_kwh_for_slot - kwh_to_give_final
+                if 0 < _hour_rest < min_kwh_per_slot \
+                        and max_kwh_for_slot - min_kwh_per_slot >= min_kwh_per_slot \
+                        and max_kwh_for_slot - min_kwh_per_slot <= kwh_rem:
+                    kwh_to_give_final = max_kwh_for_slot - min_kwh_per_slot
+                    power_to_give = kwh_to_give_final * 4.0
 
                 df_plan.at[idx, f"{car['id']}_kw"] = power_to_give
                 df_plan.at[idx, 'allocated_kw'] += power_to_give
@@ -631,9 +642,11 @@ def calculate_ev_charge_plan(now, ev_schedule, car_data, cfg):
                 hourly_energy_allocated[hour_key] = already_allocated_this_hour + kwh_to_give_final
             
             # PASS 2: PANIC MODE (Ignorera Peak Shaving för att tvinga bilen full)
-            # Golvet (delmål 0, 50% kl 06) är ALLTID panic - oavsett schemats egen panic_mode-flagga.
-            # Garantin "golvet ska alltid nås" får annars inte hållas om användaren glömt kryssa i panic.
-            stage_is_panic = (stage_idx == 0) or car['panic_mode']
+            # Morgongolvet (delmål 0 NÄR ett golv finns) är panic - oavsett
+            # schemats egen panic_mode-flagga. Utan golv är enda delmålet hela
+            # målet och får INTE bli panic av sig självt: då ignorerades
+            # effektvakten för varje bil utan golv.
+            stage_is_panic = bool(car.get('floor') and stage_idx == 0) or car['panic_mode']
             if kwh_rem > 0 and stage_is_panic:
                 # #782: måste budgeten sprängas för att nå målet, gör det i kvartar utan
                 # reserverad spa-/varmvattenlast först. Utan flexlast: samma ordning som förut.
