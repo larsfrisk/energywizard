@@ -4805,5 +4805,7 @@
   "Återkalla åtkomst": "Odvolat přístup",
   "Åtkomsten gäller i 7 dygn och kan återkallas när som helst.": "Přístup platí 7 dní a lze ho kdykoli odvolat.",
   "Åtkomsten är på": "Přístup je zapnutý",
-  "Åtkomsten är på i huset, men samlaren nåddes inte. Supporten kan inte begära ännu — prova Skicka ögonblicksbild nu.": "Přístup je v domě zapnutý, ale kolektor nebyl dosažitelný. Podpora zatím nemůže požádat — zkuste Odeslat snímek nyní."
+  "Åtkomsten är på i huset, men samlaren nåddes inte. Supporten kan inte begära ännu — prova Skicka ögonblicksbild nu.": "Přístup je v domě zapnutý, ale kolektor nebyl dosažitelný. Podpora zatím nemůže požádat — zkuste Odeslat snímek nyní.",
+  "Home Assistant är inte kopplat än": "Home Assistant zatím není připojen",
+  "Inget kan styras eller ändras.": "Nic nelze ovládat ani měnit."
 }

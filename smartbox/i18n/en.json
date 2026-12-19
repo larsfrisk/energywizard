@@ -4805,5 +4805,7 @@
   "Återkalla åtkomst": "Revoke access",
   "Åtkomsten gäller i 7 dygn och kan återkallas när som helst.": "Access lasts 7 days and can be revoked at any time.",
   "Åtkomsten är på": "Access is on",
-  "Åtkomsten är på i huset, men samlaren nåddes inte. Supporten kan inte begära ännu — prova Skicka ögonblicksbild nu.": "Access is on in the house, but the collector could not be reached. Support cannot request yet — try Send snapshot now."
+  "Åtkomsten är på i huset, men samlaren nåddes inte. Supporten kan inte begära ännu — prova Skicka ögonblicksbild nu.": "Access is on in the house, but the collector could not be reached. Support cannot request yet — try Send snapshot now.",
+  "Home Assistant är inte kopplat än": "Home Assistant is not connected yet",
+  "Inget kan styras eller ändras.": "Nothing can be controlled or changed."
 }
