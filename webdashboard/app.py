@@ -1834,6 +1834,36 @@ async def ha_support_grant(request: Request):
     return {"ok": True, **st, "message": "Supportåtkomsten är på"}
 
 
+@app.post("/api/ha-support/case")
+async def ha_support_case(request: Request):
+    """Variant A: supportkortet under felvarningen. Ett tryck (efter bekräftelse
+    med felbeskrivningen) ger 7 dygns läsåtkomst, skapar supportkoden hos
+    samlaren och mailar ärendet dit. Ingen HA-token skapas eller skickas —
+    en long-lived token är full admin i HA och lämnar aldrig huset."""
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"error": "Bara ägaren kan skicka supportärendet"}, status_code=403)
+    if not homeassistant.configured():
+        return JSONResponse({"error": "Home Assistant är inte kopplat än"}, status_code=409)
+    from starlette.concurrency import run_in_threadpool
+    import ha_support
+    import telemetry
+    body = await request.json()
+    description = str(body.get("description") or "")[:2000]
+    st = ha_support.grant(168)
+    try:
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+    except Exception:
+        cfg = {}
+    try:
+        out = await run_in_threadpool(telemetry.open_ha_support_case, cfg, st["until"], description)
+    except Exception:
+        ha_support.revoke()
+        return JSONResponse({"error": "Kunde inte nå supporten. Ingen åtkomst gavs — försök igen om en stund."},
+                            status_code=502)
+    return {"ok": True, "ref": out["ref"], "mail_sent": bool(out.get("mail_sent")),
+            **ha_support.status()}
+
+
 @app.post("/api/ha-support/revoke")
 async def ha_support_revoke(request: Request):
     if AUTH.session(request)[0] != "owner":

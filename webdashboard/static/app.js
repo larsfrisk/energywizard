@@ -25,6 +25,71 @@ document.addEventListener("click", async (e) => {
   try { const r = await postJSON("api/support/send", {}); toast("Skickat. Din referens: " + r.ref); b.textContent = "📨 Skickat: " + r.ref; }
   catch (err) { toast("Kunde inte skicka felsökningsinfon"); b.disabled = false; }
 });
+
+// Variant A (Emil 2026-12-19): supportkort direkt under felvarningen. Ett tryck
+// öppnar bekräftelsen med felbeskrivningen förifylld; skicka skapar supportkoden
+// i EnergyWizard, ger 7 dygns läsåtkomst till Home Assistant och mailar ärendet
+// till supporten. Ingen HA-token skapas eller skickas — den är full admin i HA
+// och lämnar aldrig huset; huset läser lokalt och skickar bara ögonblicksbilden.
+function haSupportCardHtml(alerts) {
+  const prefill = alerts.filter((a) => a.level !== "info")
+    .map((a) => `${a.device}: ${a.title}. ${a.text}`).join("\n");
+  return `<div class="card" id="hasupportcard" style="margin-bottom:16px">
+    <b>🛟 <span>Få hjälp med det här</span></b>
+    <div class="note" style="margin-top:4px;line-height:1.5"><span>Skapa en supportkod så kan supporten se varför det strular.</span> <span>Ärendet mailas till supporten med felbeskrivningen och koden.</span></div>
+    <div id="hasupportcardbody" style="margin-top:8px"><div class="note">Laddar…</div></div>
+    <template id="hasupportprefill">${esc(prefill)}</template>
+  </div>`;
+}
+async function mountHaSupportCard() {
+  const body = document.getElementById("hasupportcardbody");
+  const card = document.getElementById("hasupportcard");
+  if (!body || !card) return;
+  let d;
+  try { d = await api("api/ha-support"); } catch (e) { card.remove(); return; }
+  if (!d.ha_configured) { card.remove(); return; }
+  const paintDone = (st, mailSent) => {
+    const until = st.until ? new Date(st.until).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    body.innerHTML =
+      `<div><span>Din supportkod:</span> <b style="font-size:1.2rem">${esc(st.case_ref || st.ref || "")}</b></div>
+       <div class="note" style="margin-top:4px;line-height:1.5">` +
+      (mailSent === true ? `<span>Ärendet är mailat till supporten.</span> ` :
+       mailSent === false ? `<span>Ärendet kunde inte mailas automatiskt. Skriv supportkoden i ditt ärende till supporten.</span> ` : ``) +
+      `<span>Läsåtkomsten gäller i 7 dygn, till</span> ${esc(until)}. <span>Inget kan styras eller ändras.</span></div>
+       <div style="margin-top:8px"><button class="icobtn" type="button" data-hacardrevoke>Återkalla åtkomst</button></div>`;
+    body.querySelector("[data-hacardrevoke]").onclick = async (e) => {
+      e.target.disabled = true;
+      try { await postJSON("api/ha-support/revoke", {}); toast("Supportåtkomsten är av"); paintStart(); }
+      catch (err) { e.target.disabled = false; toast(err.message); }
+    };
+  };
+  const paintStart = () => {
+    const prefill = (document.getElementById("hasupportprefill") || {}).innerHTML || "";
+    body.innerHTML =
+      `<button class="icobtn" type="button" data-hacaseopen style="font-weight:700">Skapa supportkod och skicka ärende</button>
+       <div id="hasupportconfirm" hidden style="margin-top:10px">
+         <label class="note" for="hasupportdesc">Vad strular?</label>
+         <textarea id="hasupportdesc" rows="4" style="width:100%;box-sizing:border-box;margin-top:4px">${prefill}</textarea>
+         <div class="note" style="margin-top:6px;line-height:1.5"><span>Det här delas: felbeskrivningen ovan, supportkoden och — när supporten begär det — en ögonblicksbild med entitetsnamn och värden från Home Assistant.</span> <span>Inget kan styras eller ändras, din nyckel till Home Assistant lämnar aldrig huset och ingen port behöver öppnas.</span> <span>Personer, plats, kameror, lås och larm följer aldrig med.</span> <span>Åtkomsten gäller i 7 dygn och kan återkallas när som helst.</span></div>
+         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+           <button class="icobtn" type="button" data-hacasesend style="font-weight:700">Skicka ärendet</button>
+           <button class="icobtn" type="button" data-hacasecancel>Avbryt</button>
+         </div>
+       </div>`;
+    const conf = body.querySelector("#hasupportconfirm");
+    body.querySelector("[data-hacaseopen]").onclick = () => { conf.hidden = false; };
+    body.querySelector("[data-hacasecancel]").onclick = () => { conf.hidden = true; };
+    body.querySelector("[data-hacasesend]").onclick = async (e) => {
+      e.target.disabled = true; toast("Skickar…");
+      try {
+        const r = await postJSON("api/ha-support/case",
+          { description: body.querySelector("#hasupportdesc").value });
+        paintDone(r, r.mail_sent);
+      } catch (err) { e.target.disabled = false; toast(err.message); }
+    };
+  };
+  if (d.active && d.case_ref) paintDone(d, null); else paintStart();
+}
 function fmtKrOre(v) {
   if (v == null || v !== v) return "–";
   return fmt(v, 2, " " + moneyUnit());
@@ -746,8 +811,9 @@ async function renderOversikt() {
   };
   api("api/control-alerts").then((r) => {                // en enhet som inte gör som den blir tillsagd syns i sin plats
     if (!r || !r.alerts || !r.alerts.length) return;
-    fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#1D6FB8" : "#ef4444"}">
-      <b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : sendLogBtn()}</div>`).join("")}</div>`);
+    const hasFault = r.alerts.some((a) => a.level !== "info");
+    if (fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#1D6FB8" : "#ef4444"}">
+      <b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : sendLogBtn()}</div>`).join("")}${hasFault ? haSupportCardHtml(r.alerts) : ""}</div>`) && hasFault) mountHaSupportCard();
   }).catch((e) => {
     fillBanner("alertslot", `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)"><b>⚠️ Kontrollvarningar kunde inte läsas</b><div class="note" style="margin-top:4px">${esc(e.message)} - det betyder inte att allt är bra, bara att läget är okänt just nu.</div></div>`);
   });

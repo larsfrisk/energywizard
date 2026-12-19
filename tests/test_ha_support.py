@@ -150,3 +150,31 @@ def test_samlaren_kraver_aktiv_atkomst_och_sparar_bilden(monkeypatch, tmp_path):
     ing2 = asyncio.run(mod.ingest_ha_support(Req(
         {"house": house, "version": "1.2.358", "text": "sensor.x | X | 1"})))
     assert ing2["ok"]
+
+
+def test_variant_a_arende_skapar_kod_och_mailar(monkeypatch, tmp_path):
+    """A: supportkort under felvarningen -> ärende med supportkod mailas,
+    åtkomsten gäller 7 dygn, beskrivningen saneras, återkallelse stänger."""
+    mod = _collector(monkeypatch, tmp_path)
+    house = "730bfa05" + "0" * 8
+    mails = []
+    asyncio.run(mod.ingest_drivers(Req({"house": house, "version": "1.2.359", "drivers": []})))
+    monkeypatch.setattr(mod, "_mail_ha_support_case",
+                        lambda ref, h, v, until, desc: mails.append((ref, desc)) or True)
+    until = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+    out = asyncio.run(mod.ha_support_case(Req(
+        {"house": house, "version": "1.2.359", "until": until,
+         "description": f"Zeekr: laddnivån saknas. token={TOKEN}"})))
+    assert out["ok"] and out["ref"].startswith("EW-") and out["mail_sent"] is True
+    assert mails and mails[0][0] == out["ref"] and "Zeekr" in mails[0][1]
+    assert TOKEN not in mails[0][1]                     # beskrivningen saneras före mail
+    # Åtkomsten är registrerad: administratören kan begära ögonblicksbild.
+    req = asyncio.run(mod.create_ha_support_request(Req({"house": house[:8]})))
+    assert req["ok"]
+    # För lång åtkomst avvisas även via ärendevägen.
+    too_long = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    assert _status(asyncio.run(mod.ha_support_case(Req(
+        {"house": house, "until": too_long, "description": "x"})))) == 400
+    # Återkallelse: ny begäran avvisas.
+    asyncio.run(mod.ha_support_grant(Req({"house": house, "until": None})))
+    assert _status(asyncio.run(mod.create_ha_support_request(Req({"house": house[:8]})))) == 409

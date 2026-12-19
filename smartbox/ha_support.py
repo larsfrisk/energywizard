@@ -27,6 +27,7 @@ from datetime import datetime, timedelta, timezone
 
 _GRANT = "ha_support_grant"        # {"until": iso, "granted_at": iso} eller None
 _LAST = "ha_support_last"          # {"ref": "EW-XXXXX", "at": iso}
+_CASE = "ha_support_case"          # {"ref": supportkod, "at": iso} (variant A)
 MAX_HOURS = 7 * 24                 # längst en vecka, sedan måste ägaren ge på nytt
 MAX_ENTITIES = 3000
 
@@ -76,7 +77,7 @@ def grant(hours: float, now: datetime | None = None) -> dict:
 
 def revoke() -> dict:
     import ew_settings
-    ew_settings.update(**{_GRANT: None})
+    ew_settings.update(**{_GRANT: None, _CASE: None})
     return status()
 
 
@@ -88,13 +89,20 @@ def status(now: datetime | None = None) -> dict:
     g = ew_settings.get(_GRANT)
     until = _parse(g.get("until")) if isinstance(g, dict) else None
     last = ew_settings.get(_LAST) if isinstance(ew_settings.get(_LAST), dict) else {}
+    case = ew_settings.get(_CASE) if isinstance(ew_settings.get(_CASE), dict) else {}
     return {
         "active": bool(until and until > now),
         "until": until.isoformat() if until and until > now else None,
         "granted_at": str(g.get("granted_at") or "")[:40] if isinstance(g, dict) else None,
         "last_ref": str(last.get("ref") or "") or None,
         "last_at": str(last.get("at") or "")[:40] or None,
+        "case_ref": (str(case.get("ref") or "") or None) if until and until > now else None,
     }
+
+
+def note_case(ref: str, now: datetime | None = None) -> None:
+    import ew_settings
+    ew_settings.update(**{_CASE: {"ref": str(ref)[:16], "at": _now(now).isoformat()}})
 
 
 def note_sent(ref: str, now: datetime | None = None) -> None:

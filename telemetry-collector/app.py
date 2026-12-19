@@ -285,6 +285,11 @@ def _db():
             admin TEXT, status TEXT, ref TEXT)""")
         conn.execute("""CREATE TABLE IF NOT EXISTS ha_support_snapshots (
             ref TEXT PRIMARY KEY, received_at TEXT, house TEXT, version TEXT, text TEXT)""")
+        # Variant A (2026-12-19): supportkort under felvarningen skapar ett ärende
+        # med supportkod; ärendet mailas till supporten. Koden gäller som åtkomsten.
+        conn.execute("""CREATE TABLE IF NOT EXISTS ha_support_cases (
+            ref TEXT PRIMARY KEY, created_at TEXT, house TEXT, version TEXT,
+            until TEXT, description TEXT, mail_sent INTEGER)""")
         conn.execute(news.SCHEMA)
         conn.execute(news.SENDS_SCHEMA)
         # Vem som hämtat supportutdrag (granskningslogg)
@@ -1270,7 +1275,8 @@ def _new_ref(conn) -> str:
     for _ in range(20):
         ref = "EW-" + "".join(secrets.choice(_REF_ALPHABET) for _ in range(5))
         if not conn.execute("SELECT 1 FROM support_bundles WHERE ref = ?", (ref,)).fetchone() \
-                and not conn.execute("SELECT 1 FROM ha_support_snapshots WHERE ref = ?", (ref,)).fetchone():
+                and not conn.execute("SELECT 1 FROM ha_support_snapshots WHERE ref = ?", (ref,)).fetchone() \
+                and not conn.execute("SELECT 1 FROM ha_support_cases WHERE ref = ?", (ref,)).fetchone():
             return ref
     raise RuntimeError("kunde inte skapa en unik referens")
 
@@ -1486,6 +1492,74 @@ async def ha_support_grant(request: Request):
                   (now.isoformat(), "(huset)", "ha-support",
                    f"{house[:8]} {'åtkomst till ' + until.isoformat()[:16] if until else 'återkallad'}"[:200]))
     return {"ok": True, "until": until.isoformat() if until else None}
+
+
+def _mail_ha_support_case(ref: str, house: str, version: str, until: datetime, description: str) -> bool:
+    """Ärendemail till supporten med felbeskrivning + supportkod. False om SMTP
+    saknas/felar — UI:t säger det då ärligt i stället för att låtsas att det skickats."""
+    if not (SMTP_HOST and ALERT_EMAIL_TO):
+        return False
+    try:
+        msg = MIMEText(
+            f"Nytt supportärende {ref}\n\n"
+            f"Felbeskrivning från användaren:\n{description or '(ingen beskrivning)'}\n\n"
+            f"Hus (hash): {house}\nVersion: {version}\n"
+            f"Läsåtkomst till Home Assistant gäller till: {until.isoformat()}\n\n"
+            f"Begär ögonblicksbild i /admin/logs med husets första 8 tecken ({house[:8]}). "
+            f"Ingen HA-token finns i ärendet — huset läser lokalt och skickar bara bilden.\n")
+        msg["Subject"] = f"🛟 Supportärende {ref}"
+        msg["From"] = SMTP_FROM
+        msg["To"] = ALERT_EMAIL_TO
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as s:
+            s.starttls()
+            if SMTP_USER:
+                s.login(SMTP_USER, SMTP_PASSWORD)
+            s.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"❌ Kunde inte maila supportärende {ref}: {e}")
+        return False
+
+
+@app.post("/api/ha-support/case")
+async def ha_support_case(request: Request):
+    """Variant A: huset öppnar ett supportärende. Registrerar åtkomsten (max 7 dygn),
+    skapar supportkoden och mailar ärendet. Beskrivningen saneras som snapshoten."""
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    house = str(body.get("house") or "").strip().lower()
+    if not _hex_id(house, 16):
+        return JSONResponse({"error": "ogiltigt hus"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    try:
+        until = datetime.fromisoformat(str(body.get("until") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return JSONResponse({"error": "ogiltig tid"}, status_code=400)
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=timezone.utc)
+    if until <= now or until > now + timedelta(days=7, hours=1):
+        return JSONResponse({"error": "åtkomst kan ges i högst 7 dygn"}, status_code=400)
+    description = _clean_ha_snapshot(str(body.get("description") or ""))[:2000]
+    version = _str_field(body, "version", 64)
+    with _db() as c:
+        c.execute("DELETE FROM ha_support_cases WHERE until < ?", (now.isoformat(),))
+        ref = _new_ref(c)
+        c.execute("INSERT INTO ha_support_grants (house, until, updated_at) VALUES (?, ?, ?) "
+                  "ON CONFLICT(house) DO UPDATE SET until = excluded.until, updated_at = excluded.updated_at",
+                  (house, until.isoformat(), now.isoformat()))
+        c.execute("INSERT INTO ha_support_cases (ref, created_at, house, version, until, description, mail_sent) "
+                  "VALUES (?, ?, ?, ?, ?, ?, 0)",
+                  (ref, now.isoformat(), house, version, until.isoformat(), description))
+        c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                  (now.isoformat(), "(huset)", "ha-support",
+                   f"{house[:8]} ärende {ref} till {until.isoformat()[:16]}"[:200]))
+    mail_sent = _mail_ha_support_case(ref, house, version, until, description)
+    if mail_sent:
+        with _db() as c:
+            c.execute("UPDATE ha_support_cases SET mail_sent = 1 WHERE ref = ?", (ref,))
+    return {"ok": True, "ref": ref, "until": until.isoformat(), "mail_sent": mail_sent}
 
 
 @app.post("/api/ha-support/request")

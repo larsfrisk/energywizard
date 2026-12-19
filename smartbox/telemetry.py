@@ -564,6 +564,22 @@ def register_ha_grant(cfg: dict | None, until_iso: str | None) -> None:
     r.raise_for_status()
 
 
+def open_ha_support_case(cfg: dict | None, until_iso: str, description: str) -> dict:
+    """Variant A: ägaren trycker på supportkortet under felvarningen. Samlaren
+    skapar supportkoden, registrerar 7-dygnsåtkomsten och mailar ärendet med
+    felbeskrivning + kod till supporten. HA-token skickas aldrig."""
+    r = requests.post(f"{ENDPOINT}/api/ha-support/case", timeout=20,
+                      json={"house": house_hash(cfg), "version": _software_version(),
+                            "until": until_iso, "description": str(description or "")[:2000]})
+    r.raise_for_status()
+    out = r.json() or {}
+    if not out.get("ref"):
+        raise RuntimeError("Samlaren gav ingen supportkod")
+    import ha_support
+    ha_support.note_case(str(out["ref"]))
+    return out
+
+
 def send_ha_snapshot(cfg: dict | None = None, request_id: int | None = None) -> str:
     """Skickar HA-ögonblicksbilden (ha_support.build_snapshot, bara läsning lokalt) och ger
     tillbaka referensen. Saneringen sker i ha_support (hemligheter/adresser/känsliga domäner
