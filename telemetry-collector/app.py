@@ -39,7 +39,7 @@ DB_PATH = os.environ.get("TELEMETRY_DB_PATH", "/data/telemetry.sqlite3")
 # och retention, så samlaren inte kan fyllas eller växa för evigt.
 _INGEST_HITS: dict = {}
 INGEST_LIMITS = {"/ingest/drivers": (120, 3600), "/ingest/error": (300, 3600),
-                 "/ingest/support-bundle": (30, 3600)}
+                 "/ingest/support-bundle": (30, 3600), "/ingest/ha-support": (30, 3600)}
 
 
 def ingest_allowed(path: str, house: str, now_ts: float) -> bool:
@@ -275,6 +275,16 @@ def _db():
         conn.execute("""CREATE TABLE IF NOT EXISTS log_requests (
             id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, house TEXT,
             admin TEXT, status TEXT, ref TEXT)""")
+        # Supportåtkomst till Home Assistant i läsläge (2026-12-19): ägaren ger tidsbegränsad
+        # åtkomst i appen, huset registrerar den här, och bara då kan en administratör begära
+        # en ögonblicksbild (entiteter/värden). HA-token lämnar aldrig huset och lagras aldrig här.
+        conn.execute("""CREATE TABLE IF NOT EXISTS ha_support_grants (
+            house TEXT PRIMARY KEY, until TEXT, updated_at TEXT)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS ha_support_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, house TEXT,
+            admin TEXT, status TEXT, ref TEXT)""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS ha_support_snapshots (
+            ref TEXT PRIMARY KEY, received_at TEXT, house TEXT, version TEXT, text TEXT)""")
         conn.execute(news.SCHEMA)
         conn.execute(news.SENDS_SCHEMA)
         # Vem som hämtat supportutdrag (granskningslogg)
@@ -1259,7 +1269,8 @@ def _new_ref(conn) -> str:
     import secrets
     for _ in range(20):
         ref = "EW-" + "".join(secrets.choice(_REF_ALPHABET) for _ in range(5))
-        if not conn.execute("SELECT 1 FROM support_bundles WHERE ref = ?", (ref,)).fetchone():
+        if not conn.execute("SELECT 1 FROM support_bundles WHERE ref = ?", (ref,)).fetchone() \
+                and not conn.execute("SELECT 1 FROM ha_support_snapshots WHERE ref = ?", (ref,)).fetchone():
             return ref
     raise RuntimeError("kunde inte skapa en unik referens")
 
@@ -1400,6 +1411,203 @@ async def bundle(request: Request, ref: str = ""):
     return {"ref": ref, "received_at": row[0], "house": (row[1] or "")[:8], "version": row[2], "text": row[3]}
 
 
+HA_REQUEST_TTL_HOURS = 24
+
+
+def _ha_grant_until(c, house: str, now: datetime):
+    """Åtkomstens slut för huset om den fortfarande gäller, annars None."""
+    row = c.execute("SELECT until FROM ha_support_grants WHERE house = ?", (house,)).fetchone()
+    if not row or not row[0]:
+        return None
+    try:
+        until = datetime.fromisoformat(str(row[0]).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=timezone.utc)
+    return until if until > now else None
+
+
+def _clean_ha_snapshot(text: str) -> str:
+    """Andra lagret före lagring: hemligheter, adresser och koordinater bort, men
+    entitets-ID:n och namn kvar (ägaren har godkänt dem, de är felsökningen)."""
+    import re
+    t = str(text or "")[:400000]
+    t = re.sub(r"(?i)\b(Bearer|Token|Basic)\s+[A-Za-z0-9._~+/=-]{8,}", r"\1 <hemlighet>", t)
+    t = re.sub(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+)?", "<hemlighet>", t)
+    t = re.sub(r"\b(?:ghp_|gho_|github_pat_|sk-|xox[abp]-|AKIA)[A-Za-z0-9_-]{8,}\b", "<hemlighet>", t)
+    t = re.sub(r"(?i)\b(pass(?:word|wd)?|lösen(?:ord)?|token|secret|api[_-]?key|access[_-]?key|"
+               r"private[_-]?key|pin|client[_-]?secret|refresh[_-]?token|cookie|session)"
+               r"(\s*[=:]\s*|\"\s*:\s*\")([^\s,;\"'&}]+)", r"\1\2<dolt>", t)
+    t = re.sub(r"\b[a-z][a-z0-9+.-]*://[^\s\"'<>)]+", "<adress>", t)
+    t = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?\b", "<ip>", t)
+    t = re.sub(r"[\w.+-]+@[\w-]+\.[\w.]+", "<e-post>", t)
+    t = re.sub(r"\b[0-9a-f]{32,}\b", "<hemlighet>", t, flags=re.I)
+    # Känsliga domäner ska redan vara borta från huset; ta bort raderna här också.
+    t = "\n".join(ln for ln in t.splitlines()
+                  if not re.match(r"\s*(person|device_tracker|zone|camera|lock|alarm_control_panel|"
+                                  r"calendar|todo|notify|tts|stt|conversation|assist_satellite|image|siren)\.", ln))
+    return t
+
+
+@app.post("/api/ha-support/grant")
+async def ha_support_grant(request: Request):
+    """Huset registrerar ägarens supportåtkomst (until) eller återkallelse (until=null).
+    Längst 7 dygn framåt godtas, så en trasig klocka inte ger evig åtkomst."""
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    house = str(body.get("house") or "").strip().lower()
+    if not _hex_id(house, 16):
+        return JSONResponse({"error": "ogiltigt hus"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    until_raw = body.get("until")
+    until = None
+    if until_raw is not None:
+        try:
+            until = datetime.fromisoformat(str(until_raw).replace("Z", "+00:00"))
+        except ValueError:
+            return JSONResponse({"error": "ogiltig tid"}, status_code=400)
+        if until.tzinfo is None:
+            until = until.replace(tzinfo=timezone.utc)
+        if until <= now or until > now + timedelta(days=7, hours=1):
+            return JSONResponse({"error": "åtkomst kan ges i högst 7 dygn"}, status_code=400)
+    with _db() as c:
+        if until is None:
+            c.execute("DELETE FROM ha_support_grants WHERE house = ?", (house,))
+            c.execute("UPDATE ha_support_requests SET status = 'revoked' WHERE house = ? AND status = 'pending'",
+                      (house,))
+        else:
+            c.execute("INSERT INTO ha_support_grants (house, until, updated_at) VALUES (?, ?, ?) "
+                      "ON CONFLICT(house) DO UPDATE SET until = excluded.until, updated_at = excluded.updated_at",
+                      (house, until.isoformat(), now.isoformat()))
+        c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                  (now.isoformat(), "(huset)", "ha-support",
+                   f"{house[:8]} {'åtkomst till ' + until.isoformat()[:16] if until else 'återkallad'}"[:200]))
+    return {"ok": True, "until": until.isoformat() if until else None}
+
+
+@app.post("/api/ha-support/request")
+async def create_ha_support_request(request: Request):
+    """En administratör ber om en HA-ögonblicksbild. Bara om ägaren gett åtkomst som
+    fortfarande gäller — annars 409 och ingenting skrivs som begäran."""
+    admin = _admin_name(request)
+    if ADMINS and admin is None:
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    prefix = str(body.get("house") or "").strip().lower()
+    if not _hex_id(prefix, 8):
+        return JSONResponse({"error": "ange husets åtta tecken"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    with _db() as c:
+        matches = [str(r[0]).lower() for r in c.execute(
+            "SELECT house FROM known_houses WHERE lower(house) LIKE ?", (prefix + "%",))]
+        if len(matches) != 1:
+            return JSONResponse({"error": "flera hus har samma början" if len(matches) > 1 else "okänt hus"},
+                                status_code=409 if len(matches) > 1 else 404)
+        house = matches[0]
+        until = _ha_grant_until(c, house, now)
+        if not until:
+            c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                      (now.isoformat(), admin or "(utan nyckel)", "ha-support",
+                       f"{prefix} begärd utan aktiv åtkomst"[:200]))
+            return JSONResponse({"error": "ingen aktiv supportåtkomst för huset — be ägaren ge åtkomst i appen"},
+                                status_code=409)
+        c.execute("UPDATE ha_support_requests SET status = 'expired' WHERE status = 'pending' AND created_at < ?",
+                  ((now - timedelta(hours=HA_REQUEST_TTL_HOURS)).isoformat(),))
+        row = c.execute("SELECT id FROM ha_support_requests WHERE house = ? AND status = 'pending' "
+                        "ORDER BY id DESC LIMIT 1", (house,)).fetchone()
+        if row:
+            return {"ok": True, "id": row[0], "already": True, "until": until.isoformat()}
+        cur = c.execute("INSERT INTO ha_support_requests (created_at, house, admin, status, ref) "
+                        "VALUES (?, ?, ?, 'pending', '')", (now.isoformat(), house, admin or "(utan nyckel)"))
+        c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                  (now.isoformat(), admin or "(utan nyckel)", "ha-support", f"{prefix} ögonblicksbild begärd"[:200]))
+        return {"ok": True, "id": cur.lastrowid, "already": False, "until": until.isoformat()}
+
+
+@app.get("/api/ha-support/request")
+async def poll_ha_support_request(house: str = ""):
+    """Huset frågar om en ögonblicksbild begärts. Svarar bara medan åtkomsten gäller."""
+    house = house.strip().lower()
+    if not _hex_id(house, 16):
+        return JSONResponse({"error": "ogiltigt hus"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    with _db() as c:
+        if not _ha_grant_until(c, house, now):
+            return {"id": None}
+        c.execute("UPDATE ha_support_requests SET status = 'expired' WHERE status = 'pending' AND created_at < ?",
+                  ((now - timedelta(hours=HA_REQUEST_TTL_HOURS)).isoformat(),))
+        row = c.execute("SELECT id, created_at FROM ha_support_requests WHERE house = ? AND status = 'pending' "
+                        "ORDER BY id DESC LIMIT 1", (house,)).fetchone()
+    if not row:
+        return {"id": None}
+    return {"id": row[0], "created_at": row[1]}
+
+
+@app.post("/ingest/ha-support")
+async def ingest_ha_support(request: Request):
+    """Ögonblicksbilden från huset: antingen svaret på en begäran (request_id, åtkomsten
+    måste fortfarande gälla) eller ägarens eget tryck på skicka-knappen. Sparas 7 dygn."""
+    body = await request.json()
+    text = _clean_ha_snapshot(str(body.get("text") or ""))
+    if not text.strip():
+        return JSONResponse({"error": "tom ögonblicksbild"}, status_code=400)
+    house = _str_field(body, "house", 64).lower()
+    if not _hex_id(house, 16):
+        return JSONResponse({"error": "ogiltigt hus"}, status_code=400)
+    if not ingest_allowed("/ingest/ha-support", house, datetime.now(timezone.utc).timestamp()):
+        return JSONResponse({"error": "för många ögonblicksbilder, försök igen senare"}, status_code=429)
+    rid = None
+    if body.get("request_id") is not None:
+        try:
+            rid = int(body.get("request_id"))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    now = datetime.now(timezone.utc)
+    with _db() as c:
+        if rid is not None:
+            row = c.execute("SELECT house, status, ref FROM ha_support_requests WHERE id = ?", (rid,)).fetchone()
+            if not row or str(row[0]).lower() != house:
+                return JSONResponse({"error": "finns inte"}, status_code=404)
+            if row[1] == "fulfilled" and row[2]:
+                return {"ok": True, "ref": row[2], "expires_days": BUNDLE_TTL_DAYS}
+            if row[1] != "pending" or not _ha_grant_until(c, house, now):
+                return JSONResponse({"error": "begäran är inte öppen eller åtkomsten har gått ut"}, status_code=409)
+        c.execute("DELETE FROM ha_support_snapshots WHERE received_at < ?",
+                  ((now - timedelta(days=BUNDLE_TTL_DAYS)).isoformat(),))
+        ref = _new_ref(c)
+        c.execute("INSERT INTO ha_support_snapshots (ref, received_at, house, version, text) VALUES (?, ?, ?, ?, ?)",
+                  (ref, now.isoformat(), house, _str_field(body, "version", 64), text))
+        if rid is not None:
+            c.execute("UPDATE ha_support_requests SET status = 'fulfilled', ref = ? WHERE id = ?", (ref, rid))
+        c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                  (now.isoformat(), "(huset)", "ha-support", f"{house[:8]} skickad {ref}"[:200]))
+    return {"ok": True, "ref": ref, "expires_days": BUNDLE_TTL_DAYS}
+
+
+@app.get("/api/ha-support/snapshot")
+async def ha_support_snapshot(request: Request, ref: str = ""):
+    """En skickad ögonblicksbild via referensen, för administratörerna. Varje uppslag loggas."""
+    admin = _admin_name(request)
+    if ADMINS and admin is None:
+        return JSONResponse({"error": "forbidden"}, status_code=403)
+    ref = ref.strip().upper()
+    with _db() as c:
+        row = c.execute("SELECT received_at, house, version, text FROM ha_support_snapshots WHERE ref = ?",
+                        (ref,)).fetchone()
+        c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                  (datetime.now(timezone.utc).isoformat(), admin or "(utan nyckel)", "ha-support",
+                   f"{ref} ({'hittad' if row else 'saknas'})"[:200]))
+    if not row:
+        return JSONResponse({"error": "finns inte (eller har gått ut efter 7 dagar)"}, status_code=404)
+    return {"ref": ref, "received_at": row[0], "house": (row[1] or "")[:8], "version": row[2], "text": row[3]}
+
+
 @app.get("/api/support")
 async def support(request: Request, module: str = "", error_type: str = "", days: int = 14, limit: int = 20):
     """Sanerade supportutdrag (#227) per felgrupp, för administratörerna. Bara med egen nyckel, och varje hämtning loggas.
@@ -1459,15 +1667,29 @@ function askButton(house) {
   };
   return btn;
 }
+function haButton(house) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = "Begär HA-ögonblicksbild";
+  btn.style.margin = "6px 0 6px 8px";
+  btn.onclick = async (ev) => {
+    ev.preventDefault();
+    const rr = await fetch("api/ha-support/request", {method: "POST", headers: {"X-Stats-Token": tok.value, "Content-Type": "application/json"}, body: JSON.stringify({house: house})});
+    const j = await rr.json().catch(() => ({}));
+    btn.textContent = rr.ok ? (j.already ? "En begäran väntar redan" : "Begärd — huset svarar inom en minut") : (j.error || ("Fel " + rr.status));
+  };
+  return btn;
+}
 async function go() {
   out.textContent = "Hämtar…";
   if (q.get("ref")) {
-    const rr = await fetch("api/bundle?" + new URLSearchParams({ref: q.get("ref")}), {headers: {"X-Stats-Token": tok.value}});
+    let rr = await fetch("api/bundle?" + new URLSearchParams({ref: q.get("ref")}), {headers: {"X-Stats-Token": tok.value}});
+    if (rr.status === 404) rr = await fetch("api/ha-support/snapshot?" + new URLSearchParams({ref: q.get("ref")}), {headers: {"X-Stats-Token": tok.value}});
     if (!rr.ok) { out.textContent = rr.status === 403 ? "Fel nyckel." : rr.status === 404 ? "Referensen finns inte (eller har gått ut efter 7 dagar)." : "Fel " + rr.status; return; }
     sessionStorage.setItem("ewk", tok.value);
     const b = await rr.json(); out.textContent = "";
     const h = document.createElement("p"); h.textContent = b.ref + " · " + b.received_at.slice(0, 16).replace("T", " ") + " UTC · hus " + b.house + " · " + b.version;
-    const pre = document.createElement("pre"); pre.textContent = b.text; out.append(h, askButton(b.house), pre); return;
+    const pre = document.createElement("pre"); pre.textContent = b.text; out.append(h, askButton(b.house), haButton(b.house), pre); return;
   }
   const u = "api/support?" + new URLSearchParams({module: q.get("module") || "", error_type: q.get("error_type") || ""});
   const r = await fetch(u, {headers: {"X-Stats-Token": tok.value}});
@@ -1479,7 +1701,7 @@ async function go() {
     const el = document.createElement("details"); el.open = out.children.length === 0;
     const sm = document.createElement("summary"); sm.textContent = i.received_at.slice(0, 16).replace("T", " ") + " UTC · hus " + i.house + " · " + i.version;
     const pre = document.createElement("pre"); pre.textContent = i.support;
-    el.append(sm, pre, askButton(i.house)); out.append(el);
+    el.append(sm, pre, askButton(i.house), haButton(i.house)); out.append(el);
   }
 }
 document.getElementById("f").onsubmit = (e) => { e.preventDefault(); go(); };

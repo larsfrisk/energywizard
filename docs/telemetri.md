@@ -26,6 +26,18 @@ skicka-knappen; husets egna känsliga ord (namn, plats, bilnamn) skrubbas bort i
 Inställningar kan du kräva att appen frågar dig först. Se `smartbox/telemetry.py`
 för exakt vad som skickas och `telemetry-collector/` för mottagaren.
 
+## Supportåtkomst till Home Assistant (bara om du ger den)
+
+Om supporten behöver se varför en bil, laddbox eller givare inte hittas kan du under
+Inställningar › Appen ge tillfällig läsåtkomst i 24 timmar eller 7 dygn, eller skicka en
+ögonblicksbild direkt. Ögonblicksbilden innehåller entitetsnamn och värden från Home Assistant.
+Inget kan styras eller ändras, din nyckel till Home Assistant lämnar aldrig huset och ingen port
+behöver öppnas: EnergyWizard läser lokalt med sin egen anslutning och huset hämtar begäran självt.
+Personer, plats, kameror, lås och larm följer aldrig med, och hemligheter och adresser tas bort
+innan bilden lämnar huset. Den sparas i 7 dagar, kan bara läsas av administratörerna, och varje
+begäran och hämtning skrivs i granskningsloggen. Åtkomsten kan återkallas när som helst i appen
+och går annars ut av sig själv.
+
 
 
 

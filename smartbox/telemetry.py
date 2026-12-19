@@ -25,7 +25,13 @@ Vad som skickas (och bara det):
   - en sanerad logg för de senaste 14 dygnen, bara när en administratör bett om den (#559) eller ägaren själv
     tryckt skicka. Saknas inställningen skickas den då. "Kräv mitt godkännande" gör att inget skickas förrän
     ägaren godkänt. Husets känsliga ord skrubbas bort före sändning (send_support_bundle).
-Inget annat skickas - inga elpriser, ingen sensorhistorik i dygnsrapporten, inga koordinater/adresser/entitets-ID:n.
+  - en Home Assistant-ögonblicksbild (entitets-ID:n, namn och värden), bara när ägaren gett tidsbegränsad
+    supportåtkomst i Inställningar (24 timmar/7 dygn, återkallningsbar) och en administratör begär den, eller
+    när ägaren själv trycker skicka. HA-token lämnar aldrig huset, ingen port öppnas, inget kan styras:
+    EnergyWizard läser lokalt med sin egen anslutning. Person/plats/kamera/lås/larm följer aldrig med,
+    hemligheter och adresser tas bort, bilden sparas 7 dygn (ha_support.py).
+Inget annat skickas - inga elpriser, ingen sensorhistorik i dygnsrapporten, inga koordinater/adresser, och
+entitets-ID:n bara i ögonblicksbilden ovan när ägaren gett supportåtkomst.
 Dokumentationen (docs/telemetri.md) ska säga exakt detta; ändras innehållet ändras båda samtidigt (punkt 27).
 
 Fail-safe med flit: ett nätverksfel eller en trasig collector får ALDRIG
@@ -544,6 +550,79 @@ def answer_log_request(cfg: dict | None, decision: str) -> dict:
     support_bundle.clear_pending()
     _note_log_request(f"Skickade den fullständiga loggen efter godkännande. Referens {ref}.")
     return {"ok": True, "ref": ref, "decision": "send"}
+
+
+_last_ha_support_poll: datetime | None = None
+
+
+def register_ha_grant(cfg: dict | None, until_iso: str | None) -> None:
+    """Berätta för samlaren att ägaren gett (until) eller återkallat (None) supportåtkomst,
+    så en administratör bara kan begära en ögonblicksbild medan åtkomsten gäller.
+    Kastar vid nätfel: ägaren tryckte på en knapp och ska få veta om det inte nådde fram."""
+    r = requests.post(f"{ENDPOINT}/api/ha-support/grant", timeout=15,
+                      json={"house": house_hash(cfg), "until": until_iso})
+    r.raise_for_status()
+
+
+def send_ha_snapshot(cfg: dict | None = None, request_id: int | None = None) -> str:
+    """Skickar HA-ögonblicksbilden (ha_support.build_snapshot, bara läsning lokalt) och ger
+    tillbaka referensen. Saneringen sker i ha_support (hemligheter/adresser/känsliga domäner
+    bort, entitets-ID:n kvar med ägarens godkännande) och igen i samlaren."""
+    import ha_support
+    text = ha_support.build_snapshot()
+    payload = {"house": house_hash(cfg), "version": _software_version(), "text": text}
+    if request_id is not None:
+        payload["request_id"] = int(request_id)
+    r = requests.post(f"{ENDPOINT}/ingest/ha-support", timeout=30, json=payload)
+    r.raise_for_status()
+    ref = (r.json() or {}).get("ref")
+    if not ref:
+        raise RuntimeError("Samlaren gav ingen referens")
+    ha_support.note_sent(str(ref))
+    return str(ref)
+
+
+def _poll_ha_support(cfg: dict) -> None:
+    """Hämtar en väntande begäran om HA-ögonblicksbild. Bara medan ägarens åtkomst gäller:
+    har den gått ut eller återkallats skickas ingenting, hur begäran än ser ut."""
+    try:
+        import ha_support
+        if not ha_support.status()["active"]:
+            return
+        house = house_hash(cfg)
+        if not house or len(house) != 16:
+            return
+        r = requests.get(f"{ENDPOINT}/api/ha-support/request", params={"house": house}, timeout=8)
+        r.raise_for_status()
+        rid = (r.json() or {}).get("id")
+        if not rid:
+            return
+        if not ha_support.status()["active"]:      # återkallad medan vi frågade: skicka inte
+            return
+        ref = send_ha_snapshot(cfg, request_id=int(rid))
+        _note_log_request(f"Skickade Home Assistant-ögonblicksbild till supporten. Referens {ref}.")
+    except Exception as e:
+        print(f"ℹ️ Begäran om HA-ögonblicksbild kunde inte hanteras, fortsätter ändå: {e}")
+
+
+def maybe_poll_ha_support(cfg: dict, now: datetime | None = None) -> None:
+    """Var 60:e sekund medan supportåtkomsten gäller (supporten sitter och väntar),
+    annars aldrig. Egen tråd, så huvudloopen aldrig bromsas."""
+    global _last_ha_support_poll
+    now = now or datetime.now(timezone.utc)
+    if not ENDPOINT:
+        return
+    try:
+        import ha_support
+        if not ha_support.status(now)["active"]:
+            return
+    except Exception:
+        return
+    if _last_ha_support_poll is not None and now - _last_ha_support_poll < timedelta(seconds=60):
+        return
+    _last_ha_support_poll = now
+    import threading
+    threading.Thread(target=_poll_ha_support, args=(cfg,), daemon=True, name="telemetry-ha-support").start()
 
 
 SAVINGS_STEP = 10            # besparingen avrundas till hela tiotal (kr/€): en ungefärlig siffra, aldrig öres-exakt

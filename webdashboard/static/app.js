@@ -3037,9 +3037,55 @@ async function answerLogRequest(decision) {
   } catch (e) { toast(e.message || "Kunde inte svara på begäran"); }
 }
 
+async function mountHaSupport() {
+  const body = document.getElementById("hasupportbody");
+  if (!body) return;
+  let d;
+  try { d = await api("api/ha-support"); } catch (e) { body.innerHTML = `<div class="note">${esc(e.message || "")}</div>`; return; }
+  const paint = (st) => {
+    if (!st.ha_configured) {
+      body.innerHTML = `<div class="note">Home Assistant är inte kopplat än.</div>`;
+      return;
+    }
+    const until = st.active && st.until ? new Date(st.until).toLocaleString("sv-SE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+    const last = st.last_ref ? `<div class="note" style="margin-top:6px">Senaste ögonblicksbild: ${esc(st.last_ref)}</div>` : "";
+    body.innerHTML =
+      (st.active
+        ? `<div class="note"><b>Åtkomsten är på</b> <span>till</span> ${esc(until)}.</div>
+           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+             <button class="icobtn" type="button" data-harevoke>Återkalla nu</button>
+             <button class="icobtn" type="button" data-hasend>Skicka ögonblicksbild nu</button>
+           </div>`
+        : `<div style="display:flex;gap:8px;flex-wrap:wrap">
+             <button class="icobtn" type="button" data-hagrant="24">Ge åtkomst i 24 timmar</button>
+             <button class="icobtn" type="button" data-hagrant="168">Ge åtkomst i 7 dygn</button>
+             <button class="icobtn" type="button" data-hasend>Skicka ögonblicksbild nu</button>
+           </div>`) + last;
+    body.querySelectorAll("[data-hagrant]").forEach((b) => b.onclick = async () => {
+      if (!confirm("Supporten kan begära en ögonblicksbild med entitetsnamn och värden från Home Assistant. Inget kan styras eller ändras. Fortsätta?")) return;
+      b.disabled = true;
+      try { const r = await postJSON("api/ha-support/grant", { hours: Number(b.dataset.hagrant) }); toast(r.message || "Supportåtkomsten är på"); paint(r); }
+      catch (e) { b.disabled = false; toast(e.message); }
+    });
+    body.querySelectorAll("[data-harevoke]").forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      try { const r = await postJSON("api/ha-support/revoke", {}); toast(r.message || "Supportåtkomsten är av"); paint(r); }
+      catch (e) { b.disabled = false; toast(e.message); }
+    });
+    body.querySelectorAll("[data-hasend]").forEach((b) => b.onclick = async () => {
+      if (!confirm("Skickar en ögonblicksbild med entitetsnamn och värden från Home Assistant till supporten. Den sparas i 7 dagar. Fortsätta?")) return;
+      b.disabled = true;
+      try { const r = await postJSON("api/ha-support/send-now", {}); toast("Skickat: " + r.ref); paint(r); }
+      catch (e) { b.disabled = false; toast(e.message); }
+    });
+  };
+  paint(d);
+}
+
 async function mountSupportDiag() {
   const cb = document.getElementById("supporttoggle");
   if (!cb) return;
+  mountHaSupport();
   try {
     const d = await api("api/support-diag");
     cb.checked = !!(d && d.enabled);
@@ -5806,6 +5852,11 @@ async function renderInstallningar() {
         <div class="note" style="margin-top:4px;line-height:1.5">När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.</div></div>
         <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supportapproval"><span class="slider"></span></label></div>
       <div id="supportreq"></div>
+      <div style="margin-top:16px;border-top:1px solid var(--line,#ddd);padding-top:14px">
+        <div style="font-size:1.1rem;font-weight:700">🛟 Supportåtkomst till Home Assistant</div>
+        <div class="note" style="margin-top:4px;line-height:1.5"><span>Om supporten behöver se varför en bil, laddbox eller givare inte hittas kan du ge tillfällig läsåtkomst.</span> <span>Supporten kan då begära en ögonblicksbild med entitetsnamn och värden från Home Assistant.</span> <span>Inget kan styras eller ändras, din nyckel till Home Assistant lämnar aldrig huset och ingen port behöver öppnas.</span> <span>Personer, plats, kameror, lås och larm följer aldrig med.</span> <span>Bilden sparas i 7 dagar och kan bara läsas av administratörerna.</span></div>
+        <div id="hasupportbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
+      </div>
     </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
