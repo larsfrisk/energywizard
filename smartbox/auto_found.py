@@ -20,7 +20,11 @@ Förslag görs bara när det är entydigt:
   2026-12-19: skanningen sparade batteriet tomt) + ett hittat husbatteri
   med levande laddnivå -> koppla sensorerna med en knapp.
 
-En död sensor (0/unknown, #983) föreslås aldrig. En sensor som redan ägs
+En död bilsensor (0/unknown, #983) föreslås aldrig. Ett husbatteri på
+exakt 0 % är däremot ett tomt batteri på kvällen, inte en död sensor -
+det föreslås när laddnivåsensorn är exakt identifierad och batteriets
+egen ladd-/urladdningseffekt finns i Home Assistant som bevis. Unknown
+föreslås aldrig. En sensor som redan ägs
 av en konfigurerad bil föreslås aldrig igen, så ett färdigt hus ser inget
 kort. Modulen ändrar bara en config-dict; läsa/skriva filen och söka i HA
 gör webdashboard/app.py.
@@ -126,13 +130,36 @@ def proposals(cfg: dict, discovery_result: dict, dismissed=None) -> list:
     return out
 
 
+def _battery_soc(found: dict, found_entities: dict):
+    """Husbatteriets laddnivå, eller None.
+
+    Över 0 % är levande som för bilar. Exakt 0 % godtas bara med bevis:
+    batteriets egen effekt (en givare eller delad ladd-/urladdning) finns
+    i Home Assistant - då är det ett tomt batteri, inte en död sensor
+    (Pavan 2026-12-19: kortet uteblev på kvällen i Perth). Unknown och
+    oläsbara värden föreslås aldrig."""
+    soc = _live_soc(found)
+    if soc is not None:
+        return soc
+    try:
+        value = float(str(found.get("soc_state")).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+    if value != 0:
+        return None
+    has_power = bool(found.get("power_entity")) or any(
+        found_entities.get(k) for k in ("power", "power_charge", "power_discharge"))
+    return 0.0 if has_power else None
+
+
 def _battery_proposal(cfg: dict, discovery_result: dict, dismissed: set):
-    """Sparat husbatteri utan sensorer + hittat batteri med levande laddnivå.
+    """Sparat husbatteri utan sensorer + hittat batteri med laddnivå.
 
     Bara när det sparade batteriet saknar laddnivå (Pavans fall) eller
-    effekt, och den hittade laddnivån är levande och inte redan ägs av en
-    bil. Ingenting styrs: sensorerna kopplas, läget (samarbete/styr) och
-    storleken i installationen behålls."""
+    effekt, och den hittade laddnivån är levande (eller exakt 0 % med
+    effektsensor som bevis) och inte redan ägs av en bil. Ingenting
+    styrs: sensorerna kopplas, läget (samarbete/styr) och storleken i
+    installationen behålls."""
     bat = cfg.get("battery") if isinstance(cfg.get("battery"), dict) else {}
     if not bat.get("enabled"):
         return None
@@ -143,8 +170,7 @@ def _battery_proposal(cfg: dict, discovery_result: dict, dismissed: set):
     found = (discovery_result or {}).get("battery")
     if not isinstance(found, dict) or not found.get("soc_entity"):
         return None
-    soc = _live_soc(found)
-    if soc is None or found["soc_entity"] in _owned_soc(cfg):
+    if found["soc_entity"] in _owned_soc(cfg):
         return None
     if entities.get("soc") and entities["soc"] != found["soc_entity"]:
         return None  # en annan sensor är vald med flit: byt aldrig tyst
@@ -154,6 +180,9 @@ def _battery_proposal(cfg: dict, discovery_result: dict, dismissed: set):
     if found.get("power_entity") and not any(
             k in found_entities for k in ("power", "power_charge", "power_discharge")):
         found_entities["power"] = found["power_entity"]
+    soc = _battery_soc(found, found_entities)
+    if soc is None:
+        return None
     # Bara läsande sensorer kopplas automatiskt; lägesväljare/lägen ur
     # förslaget följer bara med om installationen saknar dem helt.
     attach = {k: v for k, v in found_entities.items()
