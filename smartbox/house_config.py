@@ -192,6 +192,15 @@ def merge_setup_config(existing: dict, generated: dict, *,
             # Gäller även när skanningen föreslår flera bilar: den första
             # generiska är den befintliga bilen, inte en ny.
             old = unmatched_old[0]
+        if old is None and len(gen_cars) == 1:
+            # Pavan/Zeekr: en enda manuell bil + en enda ikryssad skanningsbil
+            # med laddnivåsensor är samma bil, även bredvid andra bilar.
+            # Sensorn får inte redan tillhöra en annan konfigurerad bil.
+            gen_soc = (car.get("entities") or {}).get("soc")
+            manuals = [o for o in unmatched_old if o.get("driver") == "manual"]
+            claimed_soc = {(o.get("entities") or {}).get("soc") for o in old_list}
+            if gen_soc and len(manuals) == 1 and gen_soc not in claimed_soc:
+                old = manuals[0]
         if old is None:
             if car.get("id") in claimed:
                 continue   # samma befintliga bil föreslagen två gånger: en rad räcker
@@ -204,14 +213,29 @@ def merge_setup_config(existing: dict, generated: dict, *,
         claimed.add(old.get("id"))
         merged = merge(old, car)
         merged["id"] = old.get("id")
+        # Pavan/Zeekr: en manuell bil saknar sensor per definition. Hittar
+        # skanningen samma bil i Home Assistant med laddnivåsensor och
+        # användaren kryssar i den ska bilen uppgraderas till sensorn -
+        # annars raderade skyddet nedan sensorn och systemtestet sa för
+        # alltid "ingen sensor vald". Id/namn/storlek/laddbox behålls,
+        # den handskrivna laddnivån tas bort.
+        gen_entities = car.get("entities") if isinstance(car.get("entities"), dict) else {}
+        upgrade_manual = old.get("driver") == "manual" and bool(gen_entities.get("soc"))
         # Befintlig bil vinner alltid över skanningens gissningar - även vid
         # samma id, där merge() annars lät 60 kWh, fel SOC-entitet och fel
         # plugged_in skriva över kia_optima.
         for key in ("battery_kwh", "name", "max_charge_kw", "entities", "charger", "manual_soc"):
+            if upgrade_manual and key in ("entities", "manual_soc"):
+                continue
             if old.get(key) is not None:
                 merged[key] = deepcopy(old[key])
+        if upgrade_manual:
+            merged["entities"] = {**(old.get("entities") or {}),
+                                  **deepcopy(gen_entities)}
+            merged.pop("manual_soc", None)
+            merged["driver"] = car.get("driver") or "generic_ev"
         # Drivrutin: generisk får aldrig ersätta en känd, men generisk -> känd är en förbättring.
-        if old.get("driver") and not (old["driver"] == "generic_ev" and car.get("driver") not in (None, "generic_ev")):
+        elif old.get("driver") and not (old["driver"] == "generic_ev" and car.get("driver") not in (None, "generic_ev")):
             merged["driver"] = old["driver"]
         merged_cars.append(merged)
     merged_cars.extend(deepcopy(car) for car in unmatched_old)
@@ -293,7 +317,8 @@ def build_car_drivers(cfg: dict) -> list:
         if driver_cls is ManualCarDriver:
             out.append(ManualCarDriver(id=ev.get("id", ""), battery_kwh=ev.get("battery_kwh", 0.0),
                                        manual_soc=ev.get("manual_soc"),
-                                       entities=(ev.get("entities") or {})))
+                                       entities=(ev.get("entities") or {}),
+                                       manual_soc_at=ev.get("manual_soc_at")))
             continue
         out.append(driver_cls(id=ev.get("id", ""), battery_kwh=ev.get("battery_kwh", 0.0), entities=(ev.get("entities") or {})))
     return out
@@ -661,6 +686,14 @@ def power_meter_entities(cfg: dict) -> dict:
     return ents
 
 
+def _cycle_cost_default() -> float:
+    try:
+        import nordpool
+        return 0.30 * nordpool.price_scale()
+    except Exception:
+        return 0.30
+
+
 def battery_settings(cfg: dict) -> dict:
     """Hur EnergyWizard förhåller sig till batteriet (battery: i house_config.yaml):
       control: samarbete (standard - läs bara, ett annat system styr), styr, eller av
@@ -704,15 +737,20 @@ def battery_settings(cfg: dict) -> dict:
             "device_min_soc": f("device_min_soc", None),
             "discharge_buffer_soc": bat.get("discharge_buffer_soc", 0.0),
             "max_power_w": f("max_power_w", 5000.0, True),
-            # Växelriktarens faser (1 eller 3): hur nätladdningen fördelas mot säkringen (#399)
-            "phases": 1 if str(bat.get("phases", 3)).strip() == "1" else 3,
+            # Växelriktarens faser (1 eller 3): hur nätladdningen fördelas mot
+            # säkringen (#399). Okänt antas ALDRIG vara trefas - det skulle
+            # tredubbla det beräknade utrymmet för ett enfasbatteri. Utan
+            # uttryckligt val räknas försiktigt på en fas.
+            "phases": 3 if str(bat.get("phases", "")).strip() == "3" else 1,
+            "phases_known": str(bat.get("phases", "")).strip() in ("1", "3"),
             # Valfria tak för vad dygnsplanen får anta (#251). Tomt = max_power_w, sedan inlärd hållen effekt.
             "max_charge_w": f("max_charge_w", None, True), "max_discharge_w": f("max_discharge_w", None, True),
             "capacity_kwh": f("capacity_kwh", None, True),
             "efficiency": f("efficiency", 0.9, True),
-            # Batteriets slitage, kr per urladdad kWh: cellernas pris / (kapacitet x antal cykler).
-            # T.ex. 40 000 kr / (10 kWh x 6000 cykler) ≈ 0,67 kr; 0,30 kr är ett försiktigt standardvärde.
-            "cycle_cost": f("cycle_cost", 0.30),
+            # Batteriets slitage per urladdad kWh i husets valuta: cellernas pris /
+            # (kapacitet x antal cykler). Standardvärdet 0,30 kr skalas per valuta
+            # (0,30 CZK vore nästan gratis slitage, 0,30 EUR orimligt dyrt).
+            "cycle_cost": f("cycle_cost", _cycle_cost_default()),
             # Alternativt slitage (#801): öre per lagrad kWh genomströmning (laddning + urladdning).
             # Satt värde ersätter cycle_cost i dygnsplanen; kan också sättas i webben. Tomt = cycle_cost.
             "wear_ore_per_kwh": f("wear_ore_per_kwh", None),
