@@ -2,6 +2,56 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.359 (2026-12-19)
+- **Förklaring-balken skymmer inte längre bottenmenyn på mobilen.** Den ligger ovanför menyn och sidans slut går att scrolla fram.
+- **Sök i mitt hem på enkel svenska.** Kortet säger vad sökningen gör utan tekniska ord, och sökknappen aktiveras först när du kryssat i att sökningen får leta i ditt lokala nätverk.
+- **Entitetsföljaren kraschar inte längre varje minut.** Den fick tiden i fel format och loggade TypeError i stället för att följa namnbyten i Home Assistant en gång i timmen.
+- **Molnplaneraren räknar med husets egna avgifter.** Kostnadsinställningarna följer med till planeringen, och premiumvärmens pumpmål räknas som väntad skillnad i stället för fel i loggen.
+- **Skuggläget håller vad det lovar.** FTW-drivrutiner (t.ex. Sungrow) kan inte längre skriva till hårdvara i skuggläge, en trasig inställningsfil slår inte längre av skuggläget tyst, och när skarp styrning slås på skickas laddgränser och börvärden på riktigt i stället för att tros redan satta.
+- **Ägarbyten respekteras överallt.** Batteriets håll-vid-liv och systemtestet skriver inte längre på enheter som Tibber eller enheten själv styr, gästbilen laddar inte fullt när säkringsutrymmet är 0 eller okänt, och en frusen elmätare räknas som okänd i stället för färsk.
+- **Skuggrapportens knapp öppnar verifieringen** i stället för att försöka slå på skarpt direkt och bara visa ett fel.
+- **Äldre historik räknas rätt igen.** Månader äldre än ett halvår gallras till var 15:e minut, men pengarna räknades som om varje rad var en minut, så äldre köpt/såld el och kronor krympte till ungefär en femtondel i efterhand. Nu tidsviktas varje rad, och ett glapp i loggen räknas inte som förbrukning.
+- **Gårdagens elpris låtsas inte vara dagens.** Saknas dagens priser styr systemet vidare på gårdagens profil, men historiken märker nu prisets verkliga datum och källa i stället för att skriva det som dagens verkliga pris. En partiell prisdag fylls på och märks som partiell.
+- **Månadsrapporten fryser aldrig ett tillfälligt fel.** Ett nätfel den 2:a, ett elstöd vars snittpris ännu saknas eller en obekräftad Grid Rewards-ersättning gör rapporten preliminär med skälen angivna, och den räknas om tills underlaget är komplett. Elstöd utanför förslaget (okt-dec 2026) visas som "gäller inte" i stället för "okänt" för alltid.
+- **Supportloggen skrubbas med husets egna ord** (namn, plats, bilnamn) innan den lämnar huset, och telemetridokumentationen säger nu exakt vad som skickas - inklusive ort, elområde och köpta kWh avrundat till tiotal.
+- **Orimliga beslut från molnplaneraren avvisas.** Null, NaN, oändliga eller absurda börvärden (t.ex. spabad 9999 °C) används inte längre i styrningen; den lokala planeringen styr det varvet och felet loggas ärligt.
+- **Första installationen kastas inte längre till inloggningen.** Temperaturerna i toppbaren hämtades före inloggning och ett 401 gömde setupformuläret mitt i guiden; nu hämtas de bara inloggad och setupflödet överlever fel. Guidens steg 3 (välj dina prylar) visas nu också, "Jag vet inte" markerar bara klart när ett val faktiskt gjordes, och priskällan antar inte Sverige.
+- **Första lösenordet skyddas av en engångskod** som står i serverloggen, så ingen annan på nätverket hinner välja lösenord före dig. Via Home Assistant-tillägget behövs ingen kod. Inloggning över vanlig http på lokala nätverket loopar inte längre.
+- **Verifieringen skriver inte över bilarnas laddscheman.** Bara klockslaget ändras för påslagna scheman; dagar och laddnivå behålls, kortet visar de faktiska värdena, och misslyckas något sägs det rakt ut i stället för "Bekräftat".
+- **Guiden rekommenderar inte längre parallell batteristyrning.** EnergyWizard styr allt själv; annan styrning och leverantörens AI ska stängas av.
+- **Lampornas "Tänd nu" sparar inte längre hela inställningen** (osparade raderingar blev verklighet), mätareditorn stoppar byte av huvudmätare när givarna inte kan läsas, och varningar/Skarp-/Moln-knappar/brytare visar okänt eller återställs vid serverfel i stället för att försvinna tyst eller ljuga.
+- **install.sh tar backup** av en befintlig docker-compose.yml innan den ersätts, och huvud-compose startar webben på port 8503 med generisk hus-config i stället för utvecklarens hus.
+- **Android-appen parar mot IPv6 på lokala nätverket och Tailscale** (fd00::/fe80::/::1) över http; globala adresser kräver fortfarande https.
+- **Pengar: ingen krona räknas två gånger**
+- EV-skuggsimuleringen i månadsrapporten räknar tidstariffen en gång
+  (råa spotpriser, inte redan tidstariff-pålagda rader).
+- Grid Rewards automatiska bokföring drar av bilens tajmningsnytta för
+  samma flytt, så styrning och ersättning aldrig dubbelräknas.
+- Samma Tibber-sensor kan inte bokföras för både bil och batteri;
+  den andra enheten stoppas med en ärlig varning.
+- Nätnyttan räknas en gång i solåterbetalningen, oavsett om den är
+  satt i prisinställningarna, solinställningarna eller båda.
+- 14-dygnsbeslutet i skuggläge räknar på skuggperioden (inte hela
+  historiken) och visar månadstakt först från 30 räknade skuggdygn;
+  dessförinnan "samlar data" med dygnsantal.
+- Partiella dygn väger sin täckning i månadstakten, elstöd med för
+  lite mätning blir väntande i stället för underskattat, undviken
+  minusprisexport värderas mot verklig säljintäkt, HA-prissensor i
+  fel valuta sparas inte, månadsrapport-PDF:en klipper inget och
+  totalen heter total nytta överallt.
+- **Sajt och löften ärliga (buggjakt 2026-12-18 punkt 33, 34, 37, 38 + medel/låg sajt)**
+- Sajten (sv+en) säger nu rakt ut att telemetrin alltid är på utan avstängning och exakt vad som skickas: ort, elområde, köpta kWh, entitetshälsa, supportutdrag som standard (kan stängas av) och 14-dygnslogg som standard vid begäran (godkännande kan krävas). Engelska `docs/en/telemetry.md` rättad mot koden (samma innehåll som svenska telemetri.md efter batch 2).
+- Självläkningslöftet borttaget: sajten visar det som finns (Sök i mitt hem, förkontroll, diskvakt, Skicka loggen) och märker automatisk omsökning/entitetsföljning som inte byggd än (#1021). Ingen påstådd rollback.
+- Watchtower dokumenterad ärligt (senaste versionen var sjätte timme, ingen automatisk återställning, så pinnar/stänger du av) på sajten, i compose-generatorn, enkel-compose, install.sh och installationsdocs. Defaulten i enkel-compose/install.sh är oförändrad — opt-in som default är ett Emil-beslut (påverkar befintliga användares autouppdatering).
+- Android: sajt/ewapp säger bara det som finns — push via UnifiedPush kräver distributörs-app (ntfy), telefonprov återstår. Repots gamla `android/`-dubblett (0.1.0, utan push) märkt som historik med pekare till energywizard-android; ingenting raderat.
+- Medel/låg: månadsmejl kräver egen SMTP (sagt överallt det lovas, mjuk premium-gräns oförändrad), märkeslista/supported-hardware aktuell (Zaptec/Fox/go-e/Polestar/Zeekr/Sigrin/Qvantum/Nibe F370/F730/Homey beta/Ferroamp opt-in/OCPP-server, overifierat märkt, lampor ej prisstyrda), HA-tillägget märkt amd64/aarch64 (inte armv7) + aldrig kört mot riktig Supervisor, enkel-compose generisk TZ, avinstallation släpp-väg dokumenterad, README-skärmdump märkt exempeldata, buy-me-a-coffee-markören rättstavad, nyheter-sidan uppdaterad t.o.m. 18 december 2026. Hero-bilden orörd (Emils A/B/C/D-beslut återstår).
+- **Medel/låg + rester (buggjakt 2026-12-18, batch 6)**
+- Skuggläget är ärligt: batteri (Ferroamp) och varmvatten (Nibe) som skriver skarpt även i skuggläge namnges i både webb och mobilapp, notifier-script körs aldrig i skuggläge (notiser går som vanligt), och Entitetsföljarens TypeError (datetime mot float) är rotorsaksfixad och loggas nu med meddelande.
+- Grid Rewards ljuger inte: okänd SOC ger ärlig "okänd"-garanti med notis (reclaim sista timmen), månadsskifte efter dag 1 och saknad enhet spärrar bokföring, batteriöverlapp som inte kan separeras bokförs inte skarpt (skuggberäkning visas), fel håller alla bilar ett varv i stället för fail-open, och handover-taket räknas försiktigt (okänd mätare ger tak 0).
+- Styrning: EV-panic bara med morgongolv, minuspris och all billaddning klampas mot säkringstaket, DST-kvartindex räknar förfluten tid, spa/elvärme spammar inte samma mål, switch-spa stänger direkt vid död givare, manuell SOC äldre än 7 dygn blir okänd, verifieringsfingeravtryck känner igen bytt entitet/säkring under samma rubrik (gamla kvitton gäller), säkringsvakten säger "okänd" utan färsk mätdata, batteri utan fasval räknas som enfas, retained MQTT-kommandon spelas inte upp, lampor markeras inte körda vid skuggblockering.
+- Data/pengar: spa-eco värderas med tidstariff per timme, historik märks med dagens inställningar/valuta, batterislitage skalas per valuta, SMTP faller aldrig tillbaka till klartext efter STARTTLS-fel, mailkön trunceras inte och missade månader skickas ikapp, collectorn räknar okänt läge separat (inte skarpt) och tappar inte köpta/elbil-kWh, ingest har rate limit + retention, telemetri/funnel/planner-brygga tappar inte tillstånd vid tillfälliga fel, DB-lösenord escapas i URL:er.
+- Gränssnitt: negativ besparing heter "dyrare", husets tidszon används i stället för hårdkodad Stockholmstid (Perth), 25 A gissas aldrig, planlistan trunkerar inte tyst, uppdelningens mättid visas, CSV-ersätt och landbyte bekräftas innan avgifter skrivs över, effektavgiftens trappsteg tål decimalkomma, manifestet läcker inga bilnamn före inloggning, X-Forwarded-For litas bara på från loopback/angiven proxy, ewapp laddar om house_config utan omstart, toast är live-region och namnlösa brytare får namn.
+
 ## 1.2.358 (2026-12-19)
 - Auto-hitta: EnergyWizard söker nu självt i Home Assistant när appen öppnas. En bil som hittats men inte sparats (till exempel en manuell bil vars laddnivå nu finns i Home Assistant) visas som ett kort på Översikt med laddnivå, sensor, batteristorlek och laddbox, och en verifieringsknapp "Använd den här bilen". Användaren behöver inte längre skanna igen själv; ingenting sparas förrän knappen trycks, och "Nej tack" visas inte igen för samma sensor.
 - **Sök i mitt hem på engelska.** Skanningsraderna (Home Assistant, MQTT, Modbus, lokala nätverket, FTW-drivrutiner) visas nu på valt språk i stället för svenska i engelskt gränssnitt: status, källnamn och förklaringstexterna har fått engelska och tjeckiska översättningar.
