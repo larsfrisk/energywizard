@@ -55,7 +55,7 @@ import ev_schedule_auto    # nivå för automatiskt skapade laddscheman (#576)
 import spa_bath_learn      # logg över badtillfällen och förslag på badtider
 import aux_heat_watch    # tillsats (elpatron) i värmepumpen -> notis
 import hgw_watch         # valfri telefonnotis när HGW (hetgasvarmvatten) körs (EW_NOTIFY_HGW=1)
-from drivers.hgw_detect import HgwDetector as _HgwDetector  # beräknad HGW för Husdata (#587)
+from hgw_estimated import HgwDetector as _HgwDetector  # beräknad HGW för Husdata (#587)
 import heat_capacity         # lärt tak för börvärdet som pumpen klarar utan tillsats (2026-11-27)
 import car_preheat           # tid i förväg för bilvärmen, lärd ur bilens värmepass (#598)
 import car_climate_schedule   # kupévärme: normalisering och hålltid efter sluttiden (#598)

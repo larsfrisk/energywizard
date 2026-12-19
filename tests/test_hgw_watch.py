@@ -71,7 +71,7 @@ def _feed(det, temps, hg=75.0, comp=1, valve=0, aux=False, t0=0.0):
 
 
 def test_hgw_estimated_needs_two_degrees_and_hot_gas():
-    from drivers.hgw_detect import HgwDetector
+    from hgw_estimated import HgwDetector
     # Emils facit 2026-12-19: topp 57->60 under husvärme, hetgas 75, ventil mot hus.
     d = HgwDetector()
     r, t = _feed(d, [57] * 10 + [58] * 10 + [59] * 10)
