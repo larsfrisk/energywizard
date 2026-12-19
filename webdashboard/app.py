@@ -566,6 +566,8 @@ async def api_setup_ha(request: Request):
         return JSONResponse({"detail": "Anslutningen styrs av HA_URL/HA_IP i .env och ändras där."}, status_code=409)
     body = await request.json()
     url, token = str(body.get("url", "")).strip(), str(body.get("token", "")).strip()
+    if not url and body.get("keep_url"):          # #1021: bara ny token, samma adress som förut
+        url = str(ew_settings.get("ha_url") or "").strip()
     if not url or not token:
         return JSONResponse({"detail": "Fyll i både adress och token."}, status_code=400)
     ok, msg = homeassistant.test_connection(url, token)
@@ -573,7 +575,30 @@ async def api_setup_ha(request: Request):
         return JSONResponse({"detail": msg}, status_code=400)
     ew_settings.update(ha_url=homeassistant.normalize_ha_url(url), ha_token=token)
     homeassistant.reconfigure()
+    _HA_AUTH_CACHE.clear()
     return {"ok": True, "message": msg}
+
+
+_HA_AUTH_CACHE: dict = {}
+
+
+@app.get("/api/ha-auth")
+async def api_ha_auth():
+    """#1021: tar Home Assistant emot token? Ett utgånget token ska synas i UI med en väg ut, inte bara i loggen.
+    Som tillägg sköter Supervisor token, så då finns inget att visa."""
+    import time
+    from starlette.concurrency import run_in_threadpool
+    if homeassistant.SUPERVISOR_TOKEN:
+        return {"ok": True, "rejected": False, "managed": "supervisor"}
+    hit = _HA_AUTH_CACHE.get("v")
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    checks = await run_in_threadpool(_precheck_ha_token_clock)
+    out = {"ok": True, "rejected": checks.get("ha_token") is False,
+           "managed": "env" if (homeassistant._ENV_URL or homeassistant.HA_IP or homeassistant._ENV_TOKEN) else "ui",
+           "ha_ui": (homeassistant.HA_URL or "").rstrip("/") or None}
+    _HA_AUTH_CACHE["v"] = (time.time(), out)
+    return out
 
 
 # ---------- Batteriets planering: stil och försäljning (valt i webben) ----------

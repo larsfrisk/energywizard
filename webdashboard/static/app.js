@@ -620,6 +620,7 @@ async function renderOversikt() {
     <div id="shadowreportslot"></div>
     <div id="alertslot"></div>
     <div id="diskslot"></div>
+    <div id="tokenslot"></div>
     <div id="updslot"></div>
     <div id="androidpromoslot"></div>
     <div id="meterslot"></div>
@@ -764,6 +765,7 @@ async function renderOversikt() {
   }
   if (localStorage.getItem("ew_history_import_dismissed") !== "1") importedHistoryCard(fillBanner);
   storageWarningCard(fillBanner);
+  haTokenCard(fillBanner);
   if (d.planner_cloud && d.planner_cloud.active === false && (!d.planner_cloud.status || d.planner_cloud.status === "inactive") && localStorage.getItem("ew_planner_nudge_dismissed") !== "1") { // inte "aktivera" till den som redan är registrerad (payment_required/shadow)
     if (fillBanner("plannerslot", `<div class="card" id="plannercloudbanner" style="margin-bottom:16px;border-color:var(--acc,#10b981)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -4040,6 +4042,35 @@ function carSocSelect(c, i, cls) {
     <select class="${cls}" data-i="${i}">${opts}</select></label>`;
 }
 function say(text) { return window.I18N ? I18N.tr(text) : text; }
+
+// #1021: Home Assistant tar inte emot token. Förut syntes det bara som ❌ i loggen och huset tystnade.
+async function haTokenCard(fillBanner) {
+  let h;
+  try { h = await api("api/ha-auth"); } catch (e) { return; }
+  if (!h || !h.ok || !h.rejected) return;
+  const link = h.ha_ui ? `<a href="${esc(h.ha_ui)}/profile/security" target="_blank" rel="noopener noreferrer">${esc(I18N.tr("Skapa en ny token i Home Assistant"))}</a>` : "";
+  const form = h.managed === "ui" ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <input type="password" id="tokennew" autocomplete="off" placeholder="${esc(I18N.tr("Klistra in den nya token"))}" style="flex:1 1 220px;min-width:0">
+        <button type="button" class="icobtn" id="tokensave" style="font-weight:700">${esc(I18N.tr("Spara och prova"))}</button></div>
+      <div class="note" id="tokenmsg" style="margin-top:6px"></div>`
+    : `<div class="note" style="margin-top:6px">${esc(I18N.tr("Token står i .env (HA_TOKEN). Byt den där och starta om EnergyWizard."))}</div>`;
+  if (!fillBanner("tokenslot", `<div class="card" id="tokenbanner" style="margin-bottom:16px;border-color:var(--bad,#dc2626)">
+      <b>🔑 ${esc(I18N.tr("Home Assistant tar inte emot token"))}</b>
+      <div class="note" style="margin-top:4px;line-height:1.5">${esc(I18N.tr("Token har gått ut eller tagits bort. Utan den kan EnergyWizard varken läsa eller styra något."))} ${link}</div>
+      ${form}
+    </div>`)) return;
+  const btn = document.getElementById("tokensave");
+  if (!btn) return;
+  btn.onclick = async () => {
+    const msg = document.getElementById("tokenmsg");
+    try {
+      const j = await postJSON("api/setup/ha", { keep_url: true, token: document.getElementById("tokennew").value });
+      msg.textContent = j.message || "";
+      document.getElementById("tokennew").value = "";
+      setTimeout(() => { const slot = document.getElementById("tokenslot"); if (slot) slot.innerHTML = ""; }, 1500);
+    } catch (e) { msg.textContent = e.message; }
+  };
+}
 
 // #1021: disken varnas i UI långt innan databasen stannar (#1010), inte bara som notis klockan 08.
 async function storageWarningCard(fillBanner) {
