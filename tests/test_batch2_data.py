@@ -149,6 +149,38 @@ def test_partiell_prisdag_tackning():
         overlap, day, day + timedelta(days=1)) == pytest.approx(0.75)
 
 
+def test_partiell_pafyllning_stryps_fran_senaste_ha_hamtning(monkeypatch):
+    """CI #1101: ensure_prices_exist probade just HA-sensorn för en fast
+    day-ahead-feed; påfyllningen fick inte hämta om i samma cykel bara för
+    att dygnet var partiellt. Efter strypfönstret fylls det ändå på."""
+    import nordpool
+    day = datetime(2026, 12, 18, tzinfo=timezone.utc)
+    tick = [10_000.0]
+    fetches = []
+    monkeypatch.setattr(nordpool.time, "monotonic", lambda: tick[0])
+    monkeypatch.setattr(nordpool, "_partial_refill_at", {})
+    monkeypatch.setattr(nordpool, "price_source", lambda: "ha_nordpool")
+    monkeypatch.setattr(nordpool, "_ha_source_key", lambda: "k")
+    monkeypatch.setattr(nordpool, "_ha_refresh_state", {"k": (tick[0], False)})
+    monkeypatch.setattr(nordpool, "_fetch_and_save",
+                        lambda d: fetches.append(d) or True)
+
+    class Cur:
+        def execute(self, *a):
+            pass
+
+        def fetchall(self):  # en enda kvart = partiellt dygn
+            return [(day, day + timedelta(minutes=15))]
+
+    nordpool._refill_partial_day(Cur(), day, day + timedelta(days=1), "idag")
+    assert fetches == []  # sensorn lästes nyss: ingen omhämtning direkt
+    tick[0] += nordpool.PARTIAL_REFILL_EVERY_S + 1
+    nordpool._refill_partial_day(Cur(), day, day + timedelta(days=1), "idag")
+    assert fetches == [day]  # efter fönstret fylls det partiella dygnet på
+    nordpool._refill_partial_day(Cur(), day, day + timedelta(days=1), "idag")
+    assert fetches == [day]  # och stryps igen direkt efter påfyllningen
+
+
 # --- 20/21. Elstöd och månadsrapport fryses aldrig fel --------------------
 
 def test_elstod_beslut_per_manad():

@@ -1188,7 +1188,16 @@ def _refill_partial_day(cur, day_start, day_end, label) -> None:
                   "(peak shaving/EV/värme/spa) faller tillbaka till default tills priser finns.")
         return
     key = day_start.date().isoformat()
-    if time.monotonic() - _partial_refill_at.get(key, -1e9) < PARTIAL_REFILL_EVERY_S:
+    # Strypningen räknas från senaste hämtning, inte bara senaste
+    # påfyllning: ensure_prices_exist har just probat HA-sensorn (och en
+    # fast day-ahead-feed ska inte hämtas om i samma cykel bara för att
+    # dygnet ännu är partiellt). Efter 15 min fylls det ändå på.
+    last_fetch = _partial_refill_at.get(key, -1e9)
+    if price_source() == "ha_nordpool":
+        cached = _ha_refresh_state.get(_ha_source_key())
+        if cached:
+            last_fetch = max(last_fetch, cached[0])
+    if time.monotonic() - last_fetch < PARTIAL_REFILL_EVERY_S:
         return
     _partial_refill_at[key] = time.monotonic()
     print(f"⚠️ Priser för {label} täcker bara {coverage:.0%} av dygnet – hämtar påfyllning.")
