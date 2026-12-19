@@ -184,3 +184,42 @@ def test_nytt_hus_arver_land_och_tidszon_fran_ha(perth, monkeypatch):
     ew_settings.update(price_country="SE")
     assert nordpool.adopt_ha_country(now=20_000.0) is False
     assert nordpool.cost_settings()["country"] == "SE"
+
+
+def test_rimlighetskoll_aven_negativt():
+    assert nordpool.implausible_price(-33, "AUD") == -0.33
+    assert nordpool.implausible_price(-0.33, "AUD") is None
+
+
+def test_api_fragar_menar_du_aven_for_avgifter(perth, monkeypatch):
+    """33 i avgiftsfältet (AUD) ska ge samma "Menar du 0,33?" som 33 i fast pris -
+    förut sparades det tyst och förstörde alla kostnader."""
+    from test_solax_modbus_battery import _builder
+    _builder()
+    app = sys.modules["webdashboard_app"]
+    monkeypatch.setattr(app.AUTH, "session", lambda request: ("owner", "test"))
+    import json
+
+    def req(data):
+        async def json_body():
+            return data
+        return Mock(json=json_body)
+
+    base = {"country": "AU", "timezone": "Australia/Perth", "buy_mode": "fixed", "buy_fixed": "0,33",
+            "sell_mode": "fixed", "sell_fixed": "0,02"}
+    for field, extra in (("buy_extra", {"buy_extra": "33"}), ("sell_extra", {"sell_extra": "-33"}),
+                         ("tou_extra", {"tou_extra": "33", "tou_hours": "6-22", "tou_months": "11-3"})):
+        r = asyncio.run(app.price_settings_set(req({**base, **extra})))
+        assert r.status_code == 400, field
+        j = json.loads(r.body)
+        assert j["field"] == field and abs(j["suggest"]) == 0.33, (field, j)
+    assert ew_settings.get("price_buy_extra") is None        # inget sparat
+    # Ett "nej" på ett fält släpper inte igenom ett annat orimligt fält
+    r = asyncio.run(app.price_settings_set(req({**base, "buy_extra": "33", "sell_extra": "33",
+                                                "confirm_high": ["buy_extra"]})))
+    assert r.status_code == 400 and json.loads(r.body)["field"] == "sell_extra"
+    # Bekräftat fält sparas som det är; rimlig avgift frågar aldrig
+    assert asyncio.run(app.price_settings_set(req({**base, "buy_extra": "33",
+                                                   "confirm_high": ["buy_extra"]}))) == {"ok": True}
+    assert ew_settings.get("price_buy_extra") == 33
+    assert asyncio.run(app.price_settings_set(req({**base, "buy_extra": "0,05"}))) == {"ok": True}

@@ -2381,7 +2381,7 @@ async def price_settings_set(request: Request):
         upd["price_timezone"] = tz
     area = str(body.get("area") or "").upper()
     upd["price_area"] = area if area in nordpool.COUNTRIES[country]["areas"] else nordpool.COUNTRIES[country]["areas"][0]
-    for key, field, lo, hi in (("price_vat_pct", "vat_pct", 0, 50), ("price_buy_extra", "buy_extra", -5, 50), ("price_sell_extra", "sell_extra", -5, 50)):
+    for key, field, lo, hi in (("price_vat_pct", "vat_pct", 0, 50), ("price_buy_extra", "buy_extra", -50, 50), ("price_sell_extra", "sell_extra", -50, 50)):
         v = body.get(field)
         if v in (None, ""):
             upd[key] = None                     # tomt = landets standard
@@ -2423,7 +2423,7 @@ async def price_settings_set(request: Request):
             v = 0.0 if v in (None, "") else float(str(v).replace(",", "."))
         except ValueError:
             return JSONResponse({"error": "Ogiltigt värde: tou_extra"}, status_code=400)
-        if not 0 <= v <= 20:
+        if not 0 <= v <= 50:
             return JSONResponse({"error": "tou_extra utanför rimligt intervall"}, status_code=400)
         upd["price_tou_extra"] = v or None
         for key, field, lo, hi in (("price_tou_hours", "tou_hours", 0, 24), ("price_tou_months", "tou_months", 1, 12)):
@@ -2452,9 +2452,20 @@ async def price_settings_set(request: Request):
     if "ha_entity" in body:
         ent = str(body.get("ha_entity") or "").strip()
         upd["price_ha_entity"] = ent if re.fullmatch(r"(sensor|event)\.[a-z0-9_]+", ent) else None
-    if not body.get("confirm_high"):                 # #1085: 33 när 0,33 menas
-        currency = str(body.get("currency") or nordpool.COUNTRIES[country].get("currency") or "")
-        for field in ("buy_fixed", "sell_fixed"):
+    # #1085: 33 när 0,33 menas - samma koll på avgiftsfälten som på fasta priser, annars
+    # kan 33 A$/kWh i avgift sparas tyst och förstöra alla kostnader. confirm_high=True
+    # (äldre klienter) bekräftar allt; en lista bekräftar bara de fält användaren svarat på,
+    # så ett "nej" på ett fält aldrig släpper igenom ett annat orimligt fält.
+    _confirm = body.get("confirm_high")
+    _confirmed = None if _confirm is True else set(_confirm) if isinstance(_confirm, list) else set()
+    if _confirmed is not None:
+        _cur = nordpool.cost_settings()
+        currency = str(body.get("currency") or (_cur.get("currency") if country == _cur.get("country")
+                                                else nordpool.COUNTRIES[country].get("currency")) or "")
+        for field in ("buy_fixed", "sell_fixed", "buy_extra", "sell_extra", "tou_extra",
+                      "distribution_nt", "distribution_vt", "buy_nt", "buy_vt"):
+            if field in _confirmed:
+                continue
             guess = nordpool.implausible_price(upd.get("price_" + field), currency)
             if guess is not None:
                 return JSONResponse({"error": "Priset är ovanligt högt för valutan. Skrev du cent eller öre i stället för hela valutan?",
