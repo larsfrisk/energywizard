@@ -102,3 +102,66 @@ def test_kort_och_oversattningar_finns():
         catalog = json.loads((ROOT / f"smartbox/i18n/{lang}.json").read_text(encoding="utf-8"))
         for text in ("Vi hittade ditt husbatteri i Home Assistant", "Koppla sensorerna"):
             assert catalog.get(text), (lang, text)
+
+
+def _fox_med_soc(soc):
+    ents = copy.deepcopy(FOX_CLOUD)
+    for e in ents:
+        if e["e"] == "sensor.foxess_bat_soc":
+            e["st"] = soc
+        if "power" in e["e"]:
+            e["st"] = "0"
+    return ents
+
+
+def test_tomt_husbatteri_0_procent_foreslas_med_effektsensorer():
+    # Pavan på kvällen i Perth: Bat SoC 0 % är ett tomt batteri, inte en
+    # död sensor. Delad ladd-/urladdningseffekt i HA är beviset, så kortet
+    # ska visas och sensorerna kopplas med en knapp.
+    found = discover_house(_fox_med_soc("0"))
+    assert found["battery"]["soc_state"] == "0"
+    proposals = auto_found.proposals(copy.deepcopy(PAVAN_CFG), found)
+    assert len(proposals) == 1
+    p = proposals[0]
+    assert p["kind"] == "attach_battery_sensors" and p["soc_now"] == 0
+    cfg = copy.deepcopy(PAVAN_CFG)
+    bat = auto_found.apply(cfg, p)
+    assert bat["entities"]["soc"] == "sensor.foxess_bat_soc"
+    assert bat["entities"]["power_charge"] == "sensor.foxess_bat_charge_power"
+    assert bat["entities"]["power_discharge"] == "sensor.foxess_bat_discharge_power"
+    assert auto_found.proposals(cfg, found) == []
+
+
+def test_unknown_eller_0_utan_effekt_foreslas_aldrig():
+    # Unknown: skanningen väljer ingen laddnivåsensor, inget kort.
+    found = discover_house(_fox_med_soc("unknown"))
+    assert auto_found.proposals(copy.deepcopy(PAVAN_CFG), found) == []
+    # 0 % utan någon effektsensor som bevis: fortfarande död sensor.
+    utan_effekt = {"battery": {"soc_entity": "sensor.foxess_bat_soc",
+                               "soc_state": "0", "power_entity": None,
+                               "generic_suggestion": {"entities": {}}}}
+    assert auto_found.proposals(copy.deepcopy(PAVAN_CFG), utan_effekt) == []
+    # Unknown direkt mot auto-hitta, även med effektsensorer: aldrig.
+    unknown = {"battery": {"soc_entity": "sensor.foxess_bat_soc",
+                           "soc_state": "unknown", "power_entity": None,
+                           "generic_suggestion": {"entities": {
+                               "power_charge": "sensor.foxess_bat_charge_power"}}}}
+    assert auto_found.proposals(copy.deepcopy(PAVAN_CFG), unknown) == []
+
+
+def test_okant_marke_0_procent_med_delad_effekt_kastas_inte():
+    # Samma bevisregel i skanningen för okända märken: delad ladd-/
+    # urladdningseffekt (båda 0 just nu) är ett riktigt tomt batteri,
+    # inte "troligen inget batteri inkopplat".
+    def e(eid, name, dc, u, st):
+        return {"e": eid, "n": name, "a": None, "d": "dev_acme",
+                "dn": "Acme Hybrid", "m": "Acme", "mo": "H1",
+                "dc": dc, "u": u, "st": st}
+    ents = [
+        e("sensor.acme_bat_soc", "Acme - Bat SoC", "battery", "%", "0"),
+        e("sensor.acme_bat_charge_power", "Acme - Bat Charge Power", "power", "kW", "0"),
+        e("sensor.acme_bat_discharge_power", "Acme - Bat Discharge Power", "power", "kW", "0"),
+    ]
+    b = discover_house(ents)["battery"]
+    assert b is not None and b["soc_entity"] == "sensor.acme_bat_soc"
+    assert not b.get("maybe_absent")

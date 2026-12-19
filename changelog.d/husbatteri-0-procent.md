@@ -1,0 +1,1 @@
+- **Tomt husbatteri på 0 % hittas nu automatiskt.** Ett husbatteri som står på exakt 0 % på kvällen föreslås med en knapp när batteriets ladd-/urladdningseffekt finns i Home Assistant, i stället för att tyst utebli som en död sensor. Unknown föreslås fortfarande aldrig.

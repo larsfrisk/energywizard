@@ -2432,7 +2432,11 @@ def discover_house(entities: list[dict] | None = None) -> dict:
                 return float(x.get("st")) if x else None
             except (TypeError, ValueError):
                 return None
-        if not is_known_brand and soc_e and _num(soc_e) == 0 and _num(power_e) in (0, None):
+        # Delad ladd-/urladdningseffekt är bevis på ett riktigt batteri även
+        # när båda står på 0 (tomt batteri på kvällen, Pavan 2026-12-19) -
+        # power_e är None för delad effekt, så den får inte kastas här.
+        if (not is_known_brand and soc_e and _num(soc_e) == 0
+                and _num(power_e) in (0, None) and not _split_battery_power(ents)):
             battery["maybe_absent"] = True
             battery["note"] = "Laddnivå 0 % och ingen effekt - troligen inget batteri inkopplat på den här växelriktaren."
         battery_candidates.append(battery)
