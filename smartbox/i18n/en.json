@@ -4807,5 +4807,10 @@
   "Åtkomsten är på": "Access is on",
   "Åtkomsten är på i huset, men samlaren nåddes inte. Supporten kan inte begära ännu — prova Skicka ögonblicksbild nu.": "Access is on in the house, but the collector could not be reached. Support cannot request yet — try Send snapshot now.",
   "Home Assistant är inte kopplat än": "Home Assistant is not connected yet",
-  "Inget kan styras eller ändras.": "Nothing can be controlled or changed."
+  "Inget kan styras eller ändras.": "Nothing can be controlled or changed.",
+  "HGW (beräknad)": "HGW (estimated)",
+  "Ej sedd": "Not seen",
+  "HGW": "HGW",
+  "🔥💧 HGW aktivt på värmepumpen (beräknat)": "🔥💧 HGW active on the heat pump (estimated)",
+  "🔥💧 HGW aktivt på värmepumpen": "🔥💧 HGW active on the heat pump"
 }
