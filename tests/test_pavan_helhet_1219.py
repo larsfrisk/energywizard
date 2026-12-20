@@ -37,8 +37,15 @@ def test_perth_offline_laddbox_varnar_med_atgard_och_helar():
     rows = [h for h in health if h["type"] == "laddbox"]
     assert rows and rows[0]["status"] == "warn"
     assert "offline" in rows[0]["messages"][0]
+    # Ansluten men statuslös (EW-FY37S) är varning tills boxen rapporterar;
+    # först med status är den frisk/helande.
     health = entity_health.collect(
         PERTH_CFG, {}, ocpp_stations=[{"id": "fox-addbox", "connected": True}])
+    rows = [h for h in health if h["type"] == "laddbox"]
+    assert rows and rows[0]["status"] == "warn"
+    health = entity_health.collect(
+        PERTH_CFG, {}, ocpp_stations=[{"id": "fox-addbox", "connected": True,
+                                       "status": "Available"}])
     rows = [h for h in health if h["type"] == "laddbox"]
     assert rows and rows[0]["status"] == "ok"
 

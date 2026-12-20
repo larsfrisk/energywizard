@@ -248,7 +248,10 @@ def driver_rows(device: str, state: dict | None, keys) -> dict | None:
     items = []
     for key, label in keys:
         v = state.get(key)
-        if v is None:
+        if v is None and key == "status" and state.get("connected") is True:
+            items.append({"label": label, "entity": "", "status": WARN,
+                          "note": "Ansluten, men laddboxen har inte rapporterat någon status ännu. EnergyWizard ber den om färsk status automatiskt."})
+        elif v is None:
             items.append({"label": label, "entity": "", "status": WARN, "note": "Ingen läsning (okänt eller ej vald)."})
         elif key == "status" and str(v).strip().lower() in ("offline", "unavailable", "error"):
             # En offline enhet är inte en OK-läsning (Pavan 2026-12-19:

@@ -29,3 +29,14 @@ def test_nytt_mal_provas_direkt_och_lyckad_nollstaller():
     assert g.should_attempt(210, 60.0, has_pump=True) is True
     g.record(210, True, 60.0)
     assert g.should_attempt(220, 120.0, has_pump=True) is True
+
+def test_lyckad_skrivning_samma_mal_upprepas_inte_varje_minut():
+    # Pavan EW-FY37S: True-svar men börvärdet gick inte att läsa tillbaka,
+    # så samma 15,0 °C skrevs/loggades varje minut i timmar.
+    g = pump_write_guard.PumpWriteGuard(retry_s=900)
+    assert g.should_attempt(150, 0.0, has_pump=True) is True
+    g.record(150, True, 0.0)
+    assert g.should_attempt(150, 60.0, has_pump=True) is False
+    assert g.should_attempt(150, 899.0, has_pump=True) is False
+    assert g.should_attempt(150, 900.0, has_pump=True) is True
+    assert g.should_attempt(210, 60.0, has_pump=True) is True   # nytt mål direkt

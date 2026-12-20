@@ -199,6 +199,10 @@ def test_skugglage_skickar_ingenting(tmp_path, monkeypatch):
         box.call("BootNotification", {"chargePointVendor": "FoxESS", "chargePointModel": "A"})
         cfg = {"chargers": [{"id": "fox-laddbox", "driver": "ocpp"}]}
         drv = house_config.build_physical_charger_drivers(cfg)["fox-laddbox"]
+        # Konfigurering efter boot ber om färsk status (bara läsning, även i
+        # skuggläge); styrkommandon ska fortfarande vara helt tysta.
+        for _ in range(2):
+            assert box.expect_command()[2] == "TriggerMessage"
         monkeypatch.setattr(shadow, "active", lambda: True)
         assert drv.set_limit_a(16) is False
         box.sock.settimeout(0.5)
@@ -338,3 +342,47 @@ def test_avvisad_handskakning_loggas(tmp_path, capsys):
     assert b"400" in resp
     time.sleep(0.2)
     assert "avvisade anslutning" in capsys.readouterr().out
+
+def test_trigger_efter_boot_svar_och_vid_konfigurering_efter_boot(tmp_path):
+    # Pavan EW-FY37S: boxen bootade innan drivrutinen fanns och stod sedan
+    # ansluten med status None i timmar. Två vägar ska nu be om färsk status:
+    # (1) konfigurering efter boot, (2) boot där TriggerMessage kommer
+    # FÖRST efter Accepted-svaret, aldrig före.
+    server, registry = _server(tmp_path)
+    box = FakeCharger(server.port, "fox-addbox")
+    try:
+        box.call("BootNotification", {"chargePointVendor": "FoxESS",
+                                      "chargePointModel": "A"})
+        assert registry.get("fox-addbox").status is None
+        registry.mark_configured("fox-addbox")
+        for _ in range(2):
+            cmd = box.expect_command()
+            assert cmd[2] == "TriggerMessage"
+    finally:
+        box.close()
+    time.sleep(0.3)
+    box2 = FakeCharger(server.port, "fox-addbox")
+    try:
+        box2.sock.sendall(_client_frame(json.dumps(
+            [2, "boot1", "BootNotification",
+             {"chargePointVendor": "FoxESS", "chargePointModel": "A"}]).encode()))
+        first = json.loads(_read_frame(box2.sock))
+        assert first[0] == 3 and first[2]["status"] == "Accepted", first
+        cmd = box2.expect_command()
+        assert cmd[2] == "TriggerMessage"
+        # Heartbeat utan status = ny chans (självläkning), med dedupe.
+        st = registry.get("fox-addbox")
+        st.last_trigger_at = time.time() - ocpp_server.TRIGGER_RETRY_S - 1
+        box2.call("Heartbeat", {})
+        # call() svarar på kommandon den möter; triggern kan redan vara svarad.
+        deadline = time.time() + 5
+        while time.time() < deadline and len(
+                [m for m in box2.received if m[2] == "TriggerMessage"]) < 3:
+            try:
+                box2.expect_command(timeout=1)
+            except Exception:
+                break
+        assert len([m for m in box2.received
+                    if m[2] == "TriggerMessage"]) >= 3
+    finally:
+        box2.close()

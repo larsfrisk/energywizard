@@ -105,8 +105,8 @@ async function systemTestCard(host, opts) {
   const send = document.getElementById("systestsend");
   if (send) send.onclick = async () => {
     send.disabled = true;
-    try { const r = await postJSON("api/support/send", {}); document.getElementById("systestref").innerHTML = `Skickat. Din referens: <b data-noi18n>${esc(r.ref || "")}</b>. Skriv den i ett ärende på GitHub.`; }
-    catch (e) { document.getElementById("systestref").textContent = "Kunde inte skicka."; send.disabled = false; }
+    try { const r = await postJSON("api/support/send", {}); document.getElementById("systestref").innerHTML = `<span>Skickat. Din referens:</span> <b data-noi18n>${esc(r.ref || "")}</b>. <span>Skriv den i ett ärende på GitHub.</span>`; }
+    catch (e) { document.getElementById("systestref").textContent = window.I18N ? I18N.tr("Kunde inte skicka.") : "Kunde inte skicka."; send.disabled = false; }
   };
   if (running) sysTestTimer = setTimeout(() => { if (document.body.contains(host)) systemTestCard(host, opts); }, 4000);
 }

@@ -10,7 +10,10 @@ Regler:
 - Misslyckad skrivning -> vänta RETRY_S innan samma värde provas igen
   (ett nytt mål provas direkt). Logga misslyckandet en gång per försök,
   inte varje minut.
-- Lyckad skrivning nollställer skyddet.
+- Lyckad skrivning nollställer felskyddet, men samma mål skrivs inte om
+  oftare än RETRY_S. Pavan EW-FY37S: drivrutinen svarade True (skuggläge/
+  HA accepterade) men börvärdet gick inte att läsa tillbaka, så motorn
+  loggade/skrev samma 15,0 °C varje minut i timmar. Ett nytt mål går direkt.
 """
 from __future__ import annotations
 
@@ -22,9 +25,14 @@ class PumpWriteGuard:
         self.retry_s = retry_s
         self._failed_target = None
         self._failed_at = None
+        self._sent_target = None
+        self._sent_at = None
 
     def should_attempt(self, target, now: float, *, has_pump: bool) -> bool:
         if not has_pump:
+            return False
+        if (self._sent_at is not None and target == self._sent_target
+                and (now - self._sent_at) < self.retry_s):
             return False
         if self._failed_at is None or target != self._failed_target:
             return True
@@ -34,6 +42,8 @@ class PumpWriteGuard:
         if ok:
             self._failed_target = None
             self._failed_at = None
+            self._sent_target = target
+            self._sent_at = now
         else:
             self._failed_target = target
             self._failed_at = now

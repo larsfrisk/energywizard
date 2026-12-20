@@ -165,3 +165,27 @@ def test_okant_marke_0_procent_med_delad_effekt_kastas_inte():
     b = discover_house(ents)["battery"]
     assert b is not None and b["soc_entity"] == "sensor.acme_bat_soc"
     assert not b.get("maybe_absent")
+
+def test_autofound_kort_aven_pa_system_och_tom_sokning_cachas_kort():
+    # Pavan EW-FY37S stod på System-sidan där felet visades, men kortet
+    # fanns bara på Översikt; och en tom sökning under HA-omstart (502)
+    # cachades i 10 minuter så kortet förblev gömt.
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..")
+    app_js = open(os.path.join(root, "webdashboard/static/app.js"),
+                  encoding="utf-8").read()
+    system = app_js.split("async function loadUpdates", 1)[1].split(
+        "async function loadImageUpdates", 1)[0]
+    assert "autofoundslot" in system and "mountAutoFound()" in system
+    web_app = open(os.path.join(root, "webdashboard/app.py"),
+                   encoding="utf-8").read()
+    assert "_discovery_has_content" in web_app
+    assert "else 60" in web_app
+    systest_js = open(os.path.join(root, "webdashboard/static/news_systest.js"),
+                      encoding="utf-8").read()
+    assert "<span>Skriv den i ett ärende på GitHub.</span>" in systest_js
+    import json
+    for lang in ("en", "cs"):
+        data = json.load(open(os.path.join(
+            root, "smartbox/i18n", f"{lang}.json"), encoding="utf-8"))
+        assert data["Skriv den i ett ärende på GitHub."]
