@@ -853,13 +853,17 @@ async function renderOversikt() {
       ⬆️ <b>${lead}</b> <a href="${esc(st.changelog)}" target="_blank" rel="noopener">Vad är nytt</a></div>`);
   }).catch(() => {});
   api("api/shadow").then((sh) => {                       // skuggläget syns i sin plats överst, så ingen tror att huset styrs
-    if (!sh || !sh.active) return;
-    const actBtn = sh.forced_by_env ? "" : `<button type="button" class="icobtn" id="shadowactivate" style="font-weight:700">⚡ Slå på skarp styrning</button>`;
+    // #1121: även när huset styrs skarpt ska en obekräftad overifierad
+    // värmepump synas här - den simuleras bara tills ägaren bekräftar.
+    const pumpShadowed = sh && Array.isArray(sh.shadowed_controls) && sh.shadowed_controls.includes("heat_pump");
+    if (!sh || (!sh.active && !pumpShadowed)) return;
+    const actBtn = !sh.active || sh.forced_by_env ? "" : `<button type="button" class="icobtn" id="shadowactivate" style="font-weight:700">⚡ Slå på skarp styrning</button>`;
     if (!fillBanner("shadowslot", `<div class="card" id="shadowbanner" style="margin-bottom:16px;border-color:var(--warn)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div>🕶️ <b>Skuggläge:</b> <span>${esc(I18N.tr(shadowScopeText(sh)))}</span>
-          ${Array.isArray(sh.scoped_controls) && sh.scoped_controls.length ? "" : `<span class="note">Ingen besparing sker förrän skuggläget stängs av.</span>`}
-          <a href="#" id="shadowgo" style="margin-left:6px">Se vad den hade gjort</a></div>
+        <div>🕶️ <b>${sh.active ? "Skuggläge:" : "Värmepumpen i skuggläge:"}</b> <span>${esc(I18N.tr(sh.active ? shadowScopeText(sh) : shadowedControlsText(sh)))}</span>
+          ${sh.active && pumpShadowed ? `<span class="note">${esc(I18N.tr(shadowedControlsText(sh)))}</span>` : ""}
+          ${sh.active && !(Array.isArray(sh.scoped_controls) && sh.scoped_controls.length) ? `<span class="note">Ingen besparing sker förrän skuggläget stängs av.</span>` : ""}
+          <a href="#" id="shadowgo" style="margin-left:6px">${sh.active ? "Se vad den hade gjort" : "Bekräfta under Inställningar"}</a></div>
         ${actBtn}
       </div></div>`)) return;
     document.getElementById("shadowgo").onclick = (e) => { e.preventDefault(); openPage("installningar"); };
@@ -3020,6 +3024,17 @@ function shadowScopeText(data) {
   return "Skuggläge gäller övriga enheter, men separat intygade enheter styrs SKARPT även nu (separat intygat av dig).";
 }
 
+function shadowedControlsText(data) {
+  // #1121: motsatsen till scoped_controls - en overifierad värmepump som
+  // väntar på ägarens bekräftelse simuleras bara, fast huset i övrigt
+  // styrs skarpt. Det ska stå rakt ut, aldrig gömmas bakom "skarp styrning".
+  const shadowed = data && data.shadowed_controls;
+  if (!Array.isArray(shadowed) || !shadowed.includes("heat_pump")) return "";
+  return data.active
+    ? "Värmepumpen väntar dessutom på din bekräftelse under Inställningar innan den kan styras skarpt, även när skuggläget stängs av."
+    : "Värmepumpen styrs inte skarpt än: den väntar på din bekräftelse under Inställningar. Övriga enheter styrs skarpt som vanligt.";
+}
+
 async function mountShadow() {
   let d;
   const t0 = document.getElementById("shadowtoggle"), list0 = document.getElementById("shadowlist");
@@ -3044,6 +3059,7 @@ async function mountShadow() {
   };
   list.innerHTML = (d.forced_by_env ? `<div class="note">Påslaget med SHADOW_MODE i miljön.</div>` : "")
     + (d.active ? `<div class="note">${esc(I18N.tr(shadowScopeText(d)))}</div>` : "")
+    + (shadowedControlsText(d) ? `<div class="note">${esc(I18N.tr(shadowedControlsText(d)))}</div>` : "")
     + ((d.actions || []).length ? `<div class="note" style="margin-bottom:6px">Hade gjort (senaste först):</div>` + (d.actions || []).slice(0, 30).map((a) =>
       `<div style="display:flex;flex-wrap:wrap;column-gap:12px;padding:6px 0;border-top:1px solid var(--line)"><span class="note" style="min-width:120px">${esc(a.ts)}</span>
         <span style="flex:1 1 220px;min-width:0;overflow-wrap:anywhere"><b>${esc(a.what)}</b> <span class="note">${esc(a.detail || "")}</span></span></div>`).join("")
@@ -5719,7 +5735,7 @@ async function mountPumpControl() {
   card.hidden = false;
   if (d.allowed) {
     body.innerHTML = `
-      <div class="note" style="line-height:1.5"><span>Aktiv styrning är bekräftad för den overifierade pumpen. Vid omstart faller den tillbaka till skuggläge och en kvarvarande kurvförskjutning nollställs.</span></div>
+      <div class="note" style="line-height:1.5"><span>Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.</span></div>
       <button type="button" class="icobtn" id="pumpshadowbtn" style="margin-top:10px">Tillbaka till skuggläge</button>
       <span id="pumpmsg" class="note"></span>`;
     document.getElementById("pumpshadowbtn").onclick = async () => {
@@ -5729,7 +5745,7 @@ async function mountPumpControl() {
     return;
   }
   body.innerHTML = `
-    <div class="note" style="line-height:1.5"><span>Pumpmodellen är inte verifierad på riktig hårdvara, så EnergyWizard kör i skuggläge: planen räknas och journalförs med exakt samma kurvförskjutning som hade skickats, men inget kommando går till pumpen.</span></div>
+    <div class="note" style="line-height:1.5"><span>${d.identity_changed ? "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt." : "Pumpmodellen är inte verifierad på riktig hårdvara, så EnergyWizard kör i skuggläge: planen räknas och journalförs med exakt samma kurvförskjutning som hade skickats, men inget kommando går till pumpen."}</span></div>
     <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px">
       <input type="checkbox" id="pumpexclusive">
       <span>Inget annat system styr pumpen samtidigt (ingen Node-RED, HA-automation eller tillverkarapp som sätter samma börvärde).</span></label>

@@ -96,8 +96,8 @@ def test_unverified_pump_is_shadow_until_confirmed():
     assert pump_shadow.applies(HP)
     assert not pump_shadow.allowed(HP)
     with pytest.raises(ValueError):
-        pump_shadow.confirm(exclusive=False)
-    pump_shadow.confirm(exclusive=True)
+        pump_shadow.confirm(exclusive=False, heat_pump_cfg=HP)
+    pump_shadow.confirm(exclusive=True, heat_pump_cfg=HP)
     assert pump_shadow.allowed(HP)
     pump_shadow.back_to_shadow()
     assert not pump_shadow.allowed(HP)
@@ -109,14 +109,66 @@ def test_existing_installs_are_not_gated():
     assert not pump_shadow.applies({"enabled": False, "preset": "nibe_f730"})
 
 
-def test_restart_reverts_and_resets_own_residual_offset():
-    pump_shadow.confirm(exclusive=True)
+def test_restart_keeps_confirmation_and_offset():
+    # #1121: bekräftelsen överlever omstart/uppdatering (Watchtower) och
+    # kurvförskjutningen rörs inte - motorn skriver planens värde ändå.
+    pump_shadow.confirm(exclusive=True, heat_pump_cfg=HP)
     written = []
     result = pump_shadow.reset_on_start(HP, read_offset=lambda: 3,
                                         write_offset=lambda v: written.append(v) or True,
                                         log=lambda *_: None)
-    assert result["was_confirmed"] and result["reset_offset"] and written == [0.0]
+    assert result["was_confirmed"] and result["kept_confirmation"]
+    assert not result["reset_offset"] and not result["warned"] and written == []
+    assert pump_shadow.allowed(HP)
+
+
+def test_changed_pump_identity_requires_new_confirmation():
+    # #1121: bekräftelsen binds till preset/entiteter. Byts pumpen eller
+    # entiteterna kör den nya i skuggläge tills ägaren bekräftar igen;
+    # återställs gamla konfigurationen gäller bekräftelsen igen.
+    pump_shadow.confirm(exclusive=True, heat_pump_cfg=HP)
+    other_entity = {**HP, "entities": {"curve_offset": "number.annan_pump_offset"}}
+    other_preset = {**HP, "preset": "nibe_f370"}
+    assert not pump_shadow.allowed(other_entity)
+    assert not pump_shadow.allowed(other_preset)
+    assert pump_shadow.status(other_entity)["identity_changed"] is True
+    assert pump_shadow.allowed(HP)
+    written = []
+    result = pump_shadow.reset_on_start(other_entity, read_offset=lambda: 3,
+                                        write_offset=lambda v: written.append(v) or True,
+                                        log=lambda *_: None)
+    assert result["identity_changed"] and not result["kept_confirmation"]
+    assert result["warned"] and written == []          # skriver aldrig till obekräftad pump
+    assert pump_shadow.allowed(HP)                      # gamla bekräftelsen finns kvar
+    pump_shadow.confirm(exclusive=True, heat_pump_cfg=other_entity)
+    assert pump_shadow.allowed(other_entity)
     assert not pump_shadow.allowed(HP)
+
+
+def test_legacy_confirmation_is_stamped_not_dropped():
+    # Bekräftelse gjord med gamla koden (utan fingeravtryck) och ännu ingen
+    # omstart: den accepteras vid uppdateringen och binds till aktuell pump,
+    # så ägaren inte tappar styrningen. Därefter gäller identitetsgrinden.
+    pump_shadow.confirm(exclusive=True)
+    assert not pump_shadow.state()["identity_bound"]
+    result = pump_shadow.reset_on_start(HP, read_offset=lambda: 3, log=lambda *_: None)
+    assert result["kept_confirmation"] and pump_shadow.allowed(HP)
+    assert pump_shadow.state()["identity_bound"]
+    assert not pump_shadow.allowed({**HP, "preset": "nibe_f370"})
+
+
+def test_shadowed_controls_shows_unconfirmed_pump():
+    # #1121: /api/shadow ska visa pumpen som skuggad fast huset styrs
+    # skarpt i övrigt - motsatsen till scoped_controls.
+    import shadow
+    house = {"heat_pump": HP}
+    assert shadow.shadowed_controls(house) == ["heat_pump"]
+    assert shadow.scoped_controls(house) == []
+    pump_shadow.confirm(exclusive=True, heat_pump_cfg=HP)
+    assert shadow.shadowed_controls(house) == []
+    assert shadow.shadowed_controls({"heat_pump": {"enabled": True,
+                                                    "driver": "thermia_husdata"}}) == []
+    assert shadow.shadowed_controls({}) == []
 
 
 def test_restart_warns_but_does_not_touch_foreign_offset():
@@ -200,7 +252,7 @@ def test_driver_shadow_journals_same_offset_as_command():
         assert drv.set_room_temp(22.5) is True
         assert fake.sent == []                                   # inget skickat i skuggläge
         assert recorded == [("Värmepump (HA, kurva)", "number.heat_offset_s1_47011=4")]
-        pump_shadow.confirm(exclusive=True)
+        pump_shadow.confirm(exclusive=True, heat_pump_cfg={"preset": "nibe_f730", "unverified": True})
         assert drv.set_room_temp(22.5) is True
         assert fake.sent == [("number.heat_offset_s1_47011", 4)]  # exakt samma värde skarpt
     finally:

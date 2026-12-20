@@ -180,7 +180,7 @@ def test_preset_overlever_yaml_och_skugggrinden_galler(preset):
         ha.set_climate_temperature.assert_not_called()
         record.assert_called_once()
         # Efter uttrycklig bekräftelse skickas börvärdet.
-        pump_shadow.confirm(exclusive=True)
+        pump_shadow.confirm(exclusive=True, heat_pump_cfg=hp)
         assert driver.set_room_temp(21.0) is True
         ha.set_climate_temperature.assert_called_once_with("climate.pump", 21.0)
 

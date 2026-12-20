@@ -4893,5 +4893,12 @@
   "🔥⚡ Tillsats (elpatron)": "🔥⚡ Auxiliary heat (electric element)",
   "Notis när värmepumpen kopplar in tillsats (steg 1/2)": "Notification when the heat pump switches on auxiliary heat (step 1/2)",
   "🔥💧 HGW (hetgasvarmvatten)": "🔥💧 HGW (hot gas hot water)",
-  "Notis när HGW körs under husvärme – beräknat där pumpen saknar HGW-register": "Notification when HGW runs during house heating – estimated where the pump has no HGW register"
+  "Notis när HGW körs under husvärme – beräknat där pumpen saknar HGW-register": "Notification when HGW runs during house heating – estimated where the pump has no HGW register",
+  "Värmepumpen väntar dessutom på din bekräftelse under Inställningar innan den kan styras skarpt, även när skuggläget stängs av.": "The heat pump is also waiting for your confirmation under Settings before it can be controlled for real, even once shadow mode is turned off.",
+  "Värmepumpen styrs inte skarpt än: den väntar på din bekräftelse under Inställningar. Övriga enheter styrs skarpt som vanligt.": "The heat pump is not controlled for real yet: it is waiting for your confirmation under Settings. Other devices are controlled for real as usual.",
+  "Värmepumpen i skuggläge:": "Heat pump in shadow mode:",
+  "Bekräfta under Inställningar": "Confirm under Settings",
+  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Active control is confirmed for the unverified heat pump. The confirmation stays valid after restarts and updates, as long as the pump settings (preset and entities) stay the same. If they change, a new confirmation is required.",
+  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "The pump settings (preset or entities) have changed since you confirmed active control, so the pump is back in shadow mode. Confirm again to control it for real.",
+  "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Live control is on, but the heat pump is waiting for confirmation in the web dashboard and is not controlled for real yet."
 }

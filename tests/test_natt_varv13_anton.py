@@ -69,6 +69,18 @@ def test_farsk_status_vinner_over_online():
     assert ev_stop.data_age_min(_raw("charging", 2), _raw("on", 10), NOW) == 2.0
 
 
+def test_zaptec_oforandrad_status_farsk_effektrapport_ar_aktuell_1123():
+    """#1123: statusen stod på connected_finished sedan pausen 21:05, men
+    laddboxen rapporterade färskt (effekt/gräns) - appen sa ändå
+    "laddboxdata 10 h gammal". Färsk rapport från övrig entitet = aktuell."""
+    status = _raw("connected_finished", 600)
+    power = _raw("0", 1)
+    assert ev_stop.data_age_min(status, {}, NOW, extra_raws=[power]) == 1.0
+    # Alla entiteter gamla: fortfarande gammal data, ärligt.
+    assert ev_stop.data_age_min(status, {}, NOW,
+                                extra_raws=[_raw("0", 590)]) == 600.0
+
+
 # --- ewapp: /api/home ska vara home(), inte _power_error ----------------
 
 def _ewapp():

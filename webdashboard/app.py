@@ -1067,11 +1067,17 @@ async def shadow_get():
     except Exception:          # tabellen finns först när något loggats
         rows = []
     try:
-        scopes = shadow.scoped_controls(house_config.load_house_config(HOUSE_CONFIG_FILE))
+        _house = house_config.load_house_config(HOUSE_CONFIG_FILE)
+        scopes = shadow.scoped_controls(_house)
+        # #1121: motsatsen till scoped_controls - pumpen kan vara skuggad
+        # (obekräftad overifierad pump) fast huset styrs skarpt i övrigt.
+        shadowed = shadow.shadowed_controls(_house)
     except Exception:
         scopes = None
+        shadowed = None
     return {"ok": True, "active": shadow.active(), "forced_by_env": os.environ.get("SHADOW_MODE", "").lower() in ("1", "true", "ja", "yes"),
             "scoped_controls": scopes,
+            "shadowed_controls": shadowed,
             "actions": [{"ts": str(r[0])[:16], "what": r[1], "detail": r[2]} for r in rows]}
 
 
@@ -4355,8 +4361,7 @@ async def api_pump_control(request: Request):
         hp = house_config.load_house_config(HOUSE_CONFIG_FILE).get("heat_pump") or {}
     except Exception:
         hp = {}
-    return {"ok": True, "applies": pump_shadow.applies(hp), "preset": hp.get("preset"),
-            "allowed": pump_shadow.allowed(hp), **pump_shadow.state()}
+    return {"ok": True, "preset": hp.get("preset"), **pump_shadow.status(hp)}
 
 
 @app.post("/api/pump-control")
@@ -4367,7 +4372,15 @@ async def api_pump_control_set(request: Request):
     body = await request.json() or {}
     try:
         if body.get("confirm") is True:
-            st = pump_shadow.confirm(body.get("exclusive") is True)
+            try:
+                hp = house_config.load_house_config(HOUSE_CONFIG_FILE).get("heat_pump") or {}
+            except Exception:
+                hp = {}
+            # #1121: bind bekräftelsen till just den här pumpen (preset/
+            # entiteter) så den överlever omstart men inte ett pumpbyte.
+            # Går configen inte att läsa binds den till tom config och
+            # allowed() säger ärligt nej tills ägaren bekräftar igen.
+            st = pump_shadow.confirm(body.get("exclusive") is True, hp)
         else:
             st = pump_shadow.back_to_shadow()
     except ValueError as e:

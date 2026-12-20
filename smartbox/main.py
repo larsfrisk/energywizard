@@ -537,8 +537,9 @@ try:
 except Exception as _me:
     _meter_editor_main = [None]
     print(f"⚠️ Mätareditorn kunde inte läsas: {_me}")
-# #900: overifierad pump (F730/F370-preset) faller tillbaka till skuggläge vid
-# omstart; en kvarvarande kurvförskjutning EnergyWizard själv satt nollställs.
+# #900/#1121: overifierad pump (F730/F370-preset) styrs skarpt först efter
+# ägarens bekräftelse. Bekräftelsen överlever omstart/uppdatering så länge
+# pumpen (preset/entiteter) är densamma; annars skuggläge tills ny bekräftelse.
 try:
     import pump_shadow as _pump_shadow
     _hp_cfg = house_cfg.get("heat_pump") or {}
@@ -547,10 +548,9 @@ try:
         _off_ent = (_hp_cfg.get("entities") or {}).get("curve_offset")
         _pump_shadow.reset_on_start(
             _hp_cfg,
-            read_offset=(lambda: homeassistant._get_numeric_state(_off_ent)) if _off_ent else None,
-            write_offset=(lambda v: homeassistant.set_number(_off_ent, v)) if _off_ent else None)
+            read_offset=(lambda: homeassistant._get_numeric_state(_off_ent)) if _off_ent else None)
 except Exception as _pe:
-    print(f"⚠️ Pumpens skuggläge kunde inte återställas: {_pe}")
+    print(f"⚠️ Pumpens skuggläge kunde inte kontrolleras: {_pe}")
 # Valfri andra mätpunkt (lastsidan): load_meter.entities.current_l1..3 + fuse.load_side_a i house_config.yaml.
 # Utan båda är beteendet exakt som förut.
 _load_cfg = house_cfg.get("load_meter") or {}
@@ -838,6 +838,7 @@ except Exception:
     pass
 import control_journal
 import shadow
+import pump_shadow   # #1121: simulerad pumpskrivning (obekräftad overifierad pump) får inte blockera den riktiga
 
 try:                                  # ett avbrutet systemtest (omstart mitt i) lämnar inte batteriet i ett provläge
     system_test.recover(_system_test_ctx(), _ew_settings, shadow)
@@ -860,7 +861,9 @@ def _charger_data_age_min(car_id, now_dt):
         return _ev_stop_mod.data_age_min(
             homeassistant._states_cache.get(ents.get("status")) or {},
             homeassistant._states_cache.get(ents.get("online")) or {},
-            now_dt)
+            now_dt,
+            extra_raws=[homeassistant._states_cache.get(e) or {}
+                        for k, e in ents.items() if k not in ("status", "online") and e])
     except Exception:
         return None
 _EV_NAMES = {ev.get("id"): ev.get("name") or str(ev.get("id")).capitalize() for ev in (house_cfg.get("evs") or []) if ev.get("id")}
@@ -912,10 +915,23 @@ def _check_ev_unpaused(car_id, amps, charger_data, charger_id, phase_switch_acti
     if amps > 0 or phase_switch_active:
         _ev_unpaused[car_id] = None
         return False
-    actual_a = charger_data.get("current_a") if charger_data else None
-    if actual_a is None or actual_a < EV_UNPAUSED_CURRENT_A:
-        _ev_unpaused[car_id] = None
-        return False
+    # #1123: utan uppmätt laddström rapporterar generiska drivrutinen den
+    # inställda gränsen som current_a (current_is_limit) - den säger inget
+    # om bilen drar ström. Zaptec pausad med gräns 16 A och 0 W fick då
+    # "drar 16.0A"-larm och nytt stoppkommando om och om igen. Uppmätt
+    # effekt avgör när strömmen bara är en gräns; saknas effekt med går
+    # det inte att bevisa att bilen laddar, så vakten larmar inte.
+    if charger_data and charger_data.get("current_is_limit"):
+        power_kw = charger_data.get("power_kw")
+        if power_kw is None or power_kw * 1000.0 < EV_UNPAUSED_CURRENT_A * 230.0:
+            _ev_unpaused[car_id] = None
+            return False
+        actual_a = power_kw * 1000.0 / 230.0
+    else:
+        actual_a = charger_data.get("current_a") if charger_data else None
+        if actual_a is None or actual_a < EV_UNPAUSED_CURRENT_A:
+            _ev_unpaused[car_id] = None
+            return False
     since = _ev_unpaused.get(car_id)
     if since is None:
         _ev_unpaused[car_id] = now_dt
@@ -4255,22 +4271,30 @@ while True:
                     needs_update = True
 
                 _has_pump = not isinstance(heat_pump_driver, house_config.NullHeatPumpDriver)
+                # #1121: simulerad skrivning (globalt skuggläge eller obekräftad
+                # overifierad pump) journalförs av drivrutinen men skickas aldrig.
+                # Den får varken sätta last_sent_temp eller blockera den första
+                # verkliga skrivningen efter bekräftelse i 15 minuter.
+                _pump_simulated = shadow.active() or not pump_shadow.allowed(
+                    house_cfg.get("heat_pump") or {})
                 if needs_update and not system_test.active() and (
                         not _space_heat.owns_room_control
                         and _pump_write_guard.should_attempt(
-                            effective_chosen_temp, time.time(), has_pump=_has_pump)):
-                    if effective_chosen_temp != current_chosen_temp:
+                            effective_chosen_temp, time.time(), has_pump=_has_pump,
+                            simulated=_pump_simulated)):
+                    if effective_chosen_temp != current_chosen_temp and not _pump_simulated:
                         _rng = room_setpoint.target_range(heat_pump_driver)
                         print(f"⚠️ Rumsbörvärde {current_chosen_temp/10.0:.1f} °C ligger utanför pumpens "
                               f"{_rng[0]:.0f}-{_rng[1]:.0f} °C - skriver {effective_chosen_temp/10.0:.1f} °C.")
                     # Drivrutinerna tar °C (HeatPumpDriver.set_room_temp); effective_chosen_temp är i tiondelar (issue #151:
                     # NIBE/myUplink/climate fick 200 °C i stället för 20,0). Thermia räknar om till tiondelar själv.
                     _pump_ok = heat_pump_driver.set_room_temp(effective_chosen_temp / 10.0)
-                    _pump_write_guard.record(effective_chosen_temp, bool(_pump_ok), time.time())
-                    if _pump_ok:
+                    _pump_write_guard.record(effective_chosen_temp, bool(_pump_ok), time.time(),
+                                             simulated=_pump_simulated)
+                    if _pump_ok and not _pump_simulated:
                         last_sent_temp = effective_chosen_temp
                         print(f"🔧 Sätter pumpens måltemp till {effective_chosen_temp/10.0}°C...")
-                    else:
+                    elif not _pump_ok and not _pump_simulated:
                         print(f"⚠️ Kunde inte sätta pumpens måltemp till {effective_chosen_temp/10.0}°C "
                               f"(pumpen svarar inte) - försöker igen om {pump_write_guard.RETRY_S/60:.0f} min.")
             else:
