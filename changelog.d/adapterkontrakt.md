@@ -1,1 +1,0 @@
-- **Adapterkontrakt för drivrutiner.** Varje drivrutin deklarerar nu ärligt vad den kräver, kan läsa, kan styra och inte kan, och om den är provad på riktig hårdvara eller börjar i skuggläge. Flera batterier vägs efter kapacitet, en okänd källa gör totalen okänd i stället för en delsumma, och dubbla elmätare valideras mot varandra i stället för att summeras.
