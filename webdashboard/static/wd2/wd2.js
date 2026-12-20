@@ -206,50 +206,95 @@
   // enhanceOversikt() efter fem API-anrop – på telefon syntes den gamla stora texten i sekunder
   // innan den bra vyn kom (Emil 2026-12-17). Därför: skelett över innehållet tills wd2-huvudet
   // är på plats. visibility (inte display) så diagram som monteras under tiden får rätt storlek.
-  // Hänger API:erna visas klassiska vyn efter 6 s i stället för skelett för evigt.
-  let w2SkelTimer = null;
-  function hideOversiktSkeleton() {
+  // Skelettet släpper ALDRIG på tid (Emil 2026-12-20: 6 s-timern avslöjade klassiska
+  // stora beslutstexten i sekunder på telefon när API:erna var långsamma). I stället:
+  // efter 8 s säger skelettet ärligt att det tar längre tid än vanligt, och varje
+  // API-anrop har timeout så laddningen alltid landar – wd2-huvud, klassisk vy som
+  // uttalad fallback, eller felkort med Försök igen. Generationsräknaren gör att en
+  // gammal körning (hash + klick, navigering bort) aldrig kan avslöja en nyare laddning.
+  let w2SkelTimer = null, w2SkelGen = 0;
+  function hideOversiktSkeleton(gen) {
+    if (gen != null && gen !== w2SkelGen) return;
+    if (gen == null) w2SkelGen++;   // navigering bort ogiltigförklarar pågående körning
     clearTimeout(w2SkelTimer); w2SkelTimer = null;
     const skel = $("w2-skeleton"); if (skel) skel.remove();
     const main = $("main");
     if (main) { main.classList.remove("w2-loading"); main.removeAttribute("aria-busy"); }
   }
   function showOversiktSkeleton() {
-    hideOversiktSkeleton();
+    const gen = ++w2SkelGen;
+    clearTimeout(w2SkelTimer);
+    const old = $("w2-skeleton"); if (old) old.remove();
     const main = $("main");
-    if (!main || !main.parentNode) return;
+    if (!main || !main.parentNode) return gen;
+    main.classList.remove("w2-classic-fallback");
     const skel = document.createElement("div");
     skel.id = "w2-skeleton";
     skel.setAttribute("aria-hidden", "true");
     skel.innerHTML = `<div class="w2-skel-card w2-skel-status"><i></i><div><b></b><span></span></div></div>`
       + `<div class="w2-kpis">${"<div class=\"w2-skel-card w2-skel-kpi\"><b></b><span></span></div>".repeat(4)}</div>`
-      + `<div class="w2-skel-card w2-skel-house"></div>`;
+      + `<div class="w2-skel-card w2-skel-house"></div>`
+      + `<div class="w2-skel-slow" hidden>Det tar längre tid än vanligt att ladda översikten…</div>`;
     main.parentNode.insertBefore(skel, main);
     main.classList.add("w2-loading");
     main.setAttribute("aria-busy", "true");
-    w2SkelTimer = setTimeout(hideOversiktSkeleton, 6000);
+    w2SkelTimer = setTimeout(() => {
+      if (gen !== w2SkelGen) return;
+      const slow = document.querySelector("#w2-skeleton .w2-skel-slow");
+      if (slow) slow.hidden = false;
+    }, 8000);
+    return gen;
+  }
+  const ok = (p) => p.catch(() => null);
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+  const okT = (path, ms) => withTimeout(ok(api(path)), ms);
+  // Enhance-datan hämtas parallellt med klassiska renderingen, inte efter den:
+  // förut väntade wd2-huvudet på klassiska vyn + sju anrop i serie på telefon.
+  function fetchEnhanceData() {
+    return Promise.all([withTimeout(loadHousePref(), 8000),
+      okT("api/overview", 20000), okT("api/savings", 8000), okT("api/control-journal?back=0", 8000),
+      okT("api/consumption", 8000), okT("api/flow", 8000), okT("api/planclock", 8000), okT("api/plan", 8000)])
+      .then(([, d, sav, jour, cons, flow, pc, plan]) => [d, sav, jour, cons, flow, pc, plan]);
   }
   const classicOversikt = window.renderOversikt;
   window.renderOversikt = async function () {
-    showOversiktSkeleton();
+    const gen = showOversiktSkeleton();
+    const dataP = fetchEnhanceData();
     try {
       await classicOversikt();
-      try { await enhanceOversikt(); } catch (e) { /* klassiska vyn räcker */ }
+      const built = await enhanceOversikt(dataP).catch(() => false);
+      // wd2-huvudet kunde inte byggas (t.ex. overview timeout) men klassiska vyn
+      // finns: visa den som uttalad fallback i stället för att dölja beslutskortet.
+      if (!built && gen === w2SkelGen && currentPage === "oversikt" && !$("w2top")) {
+        const main = $("main");
+        if (main && main.querySelector(".dhead")) main.classList.add("w2-classic-fallback");
+      }
+    } catch (e) {
+      // Klassiska renderingen kastade (overview-API nere): ärligt felkort med
+      // Försök igen, aldrig evig "Laddar…" under skelettet.
+      if (gen === w2SkelGen && currentPage === "oversikt") {
+        const main = $("main");
+        if (main) {
+          main.innerHTML = `<div class="card"><b>⚠️ Kunde inte nå servern just nu. Försök igen om en stund.</b>`
+            + `<div class="note" style="margin-top:6px">${E(typeof userErr === "function" ? userErr(e) : (e && e.message) || "")}</div>`
+            + `<button class="icobtn" id="w2-oversikt-retry" style="margin-top:10px">Försök igen</button></div>`;
+          const btn = $("w2-oversikt-retry");
+          if (btn) btn.onclick = () => window.renderOversikt();
+        }
+      }
     } finally {
-      hideOversiktSkeleton();
+      hideOversiktSkeleton(gen);
     }
   };
 
-  const ok = (p) => p.catch(() => null);
-  async function enhanceOversikt() {
+  async function enhanceOversikt(dataP) {
     const main = $("main");
     const dh = main.querySelector(".dhead");
-    if (!dh || currentPage !== "oversikt" || $("w2top")) return;
-    await loadHousePref();
-    const [d, sav, jour, cons, flow, pc, plan] = await Promise.all([ok(api("api/overview")), ok(api("api/savings")), ok(api("api/control-journal?back=0")), ok(api("api/consumption")), ok(api("api/flow")), ok(api("api/planclock")), ok(api("api/plan"))]);
+    if (!dh || currentPage !== "oversikt" || $("w2top")) return false;
+    const [d, sav, jour, cons, flow, pc, plan] = await (dataP || fetchEnhanceData());
     // Dubbelkörning (t.ex. hash + klick samtidigt): första körningen har redan bytt ut kortet,
     // andra ska inte bygga ett andra huvud eller flytta slotar ur dokumentet.
-    if (!d || !d.ok || currentPage !== "oversikt" || !dh.isConnected || $("w2top")) return;
+    if (!d || !d.ok || currentPage !== "oversikt" || !dh.isConnected || $("w2top")) return false;
     updateHeaderTemps(d);
     const unit = typeof moneyUnit === "function" ? moneyUnit() : "kr";
     const mode = d.mode === "CHEAP" ? ["cheap", "Billig el nu – huset laddar värme och elbil"] : d.mode === "EXPENSIVE" ? ["exp", "Dyr el nu – huset drar ner och använder lagrad värme"] : ["", "Normal drift"];
@@ -308,6 +353,7 @@
       const f = await ok(api("api/flow"));
       if (f && f.ok && $("w2house")) { $("w2house").innerHTML = houseSvg(f, d); bindHouse(); }
     }, 15000);
+    return true;
   }
 
   function kpiHtml(d, sav, jour, cons, unit) {
@@ -379,7 +425,8 @@
     if (housePrefLoaded || typeof api !== "function") return;
     housePrefLoaded = true;
     try {
-      const p = await api("api/ui-prefs");
+      const p = await withTimeout(ok(api("api/ui-prefs")), 8000);
+      if (!p) { housePrefLoaded = false; return; }   // timeout: försök igen nästa gång, localStorage gäller så länge
       if (p && ["e", "f"].includes(p.house_variant)) houseVariant = p.house_variant;
       else if (p && p.house_variant) houseVariant = "e";
       if (p && typeof p.house_paused === "boolean") housePaused = p.house_paused;

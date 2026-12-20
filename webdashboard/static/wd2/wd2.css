@@ -22,6 +22,11 @@ html.w2m .w2-sub-mobile { display:flex !important; align-items:center; gap:8px; 
    aldrig hinna synas. Samma gridcell som #main, innehållet dolt med visibility så diagram
    som monteras under tiden ändå får rätt storlek. */
 #main.w2-loading { visibility:hidden; }
+/* Bälte och hängslen (Emil 2026-12-20): klassiska beslutskortet syns aldrig i wd2
+   utom vid uttalad fallback (w2-classic-fallback sätts bara när wd2-huvudet inte
+   kunde byggas men klassiska vyn finns). */
+#main:not(.w2-classic-fallback) .card:has(> .dhead) { display:none; }
+.w2-skel-slow { color:var(--mut); font-size:.88rem; margin-top:12px; text-align:center; }
 #w2-skeleton { grid-area:main; z-index:2; pointer-events:none; padding:20px 24px 56px; min-width:0; }
 html.w2m #w2-skeleton { padding:12px 10px 44px; }
 .w2-skel-card { background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
@@ -116,7 +121,8 @@ html.w2m .w2-chips { display:flex; }
 /* Motiveringsraderna i "Just nu" upprepar beslutstexten som redan står i statuskortets
    "Visa motorns motivering" – samma kort två gånger på telefon (Emil 2026-12-17, video).
    Varningar i samma kort (t.ex. batteritecken) behålls. */
-#flowslot .flow-notes > div[style*="display:grid"] { display:none; }
+#flowslot .flow-why { display:none; }
+#flowslot .flow-notes > div[style*="display:grid"], #flowslot .flow-notes > div[style*="display: grid"] { display:none; }
 #flowslot:has(.flow-notes:empty) { display:none; }
 .w2-dev { display:grid; gap:0; }
 .w2-dev .row { display:grid; grid-template-columns:1fr auto; gap:4px 10px; padding:11px 0; border-top:1px solid var(--line); align-items:center; }

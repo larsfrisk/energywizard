@@ -59,12 +59,29 @@ def test_oversikt_skelett_doljer_klassiska_beslutstexten_tills_wd2_ar_redo():
     js = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
     css = (ROOT / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
     # Skelettet visas före klassiska renderingen och tas bort först i finally
+    assert "const gen = showOversiktSkeleton();" in js
     assert js.index("showOversiktSkeleton();") < js.index("await classicOversikt();")
-    assert "finally" in js and "hideOversiktSkeleton();" in js
-    # Hänger API:erna visas klassiska vyn efter timeout, inte skelett för evigt
-    assert "setTimeout(hideOversiktSkeleton, 6000)" in js
+    assert "finally" in js and "hideOversiktSkeleton(gen);" in js
+    # Emil 2026-12-20: skelettet släpper ALDRIG på tid – 6 s-timern avslöjade
+    # klassiska beslutstexten i sekunder på telefon. Efter 8 s säger skelettet
+    # i stället att det tar längre tid än vanligt.
+    assert "setTimeout(hideOversiktSkeleton, 6000)" not in js
+    assert "Det tar längre tid än vanligt att ladda översikten…" in js
+    assert "w2-skel-slow" in js and "8000" in js
+    # Varje enhance-anrop har timeout (overview 20 s, övriga 8 s) och datan
+    # hämtas parallellt med klassiska renderingen, inte efter den
+    assert 'okT("api/overview", 20000)' in js
+    assert js.count("8000") >= 6
+    assert js.index("const dataP = fetchEnhanceData();") < js.index("await classicOversikt();")
+    # Generationsräknare: gammal körning avslöjar aldrig nyare laddning
+    assert "w2SkelGen" in js and "gen !== w2SkelGen" in js
     # Navigering bort mitt i laddningen städar skelettet
-    assert js.count("hideOversiktSkeleton();") >= 3
+    assert js.count("hideOversiktSkeleton();") >= 1
+    # Klassiskt fel (overview nere) ger felkort med Försök igen, inte evig Laddar…
+    assert "w2-oversikt-retry" in js and "Försök igen" in js
+    # Uttalad fallback: klassiska vyn visas bara när wd2-huvudet inte byggdes
+    assert "w2-classic-fallback" in js
+    assert "#main:not(.w2-classic-fallback) .card:has(> .dhead) { display:none; }" in css
     # visibility (inte display:none) så diagram under tiden får rätt storlek
     assert "#main.w2-loading { visibility:hidden; }" in css
     assert "#w2-skeleton { grid-area:main;" in css
@@ -77,8 +94,11 @@ def test_oversikt_beslutstexten_dubbleras_inte_i_just_nu():
     js = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
     css = (ROOT / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
     app = (ROOT / "webdashboard/static/app.js").read_text(encoding="utf-8")
-    assert 'whyRows ? `<div style="display:grid' in app
-    assert '#flowslot .flow-notes > div[style*="display:grid"] { display:none; }' in css
+    assert 'whyRows ? `<div class="flow-why" style="display:grid' in app
+    # Klassbaserad döljning: style-selektorn ensam matchade inte webbläsarens
+    # normaliserade "display: grid" (Emil 2026-12-20, dubbleringen syntes igen)
+    assert "#flowslot .flow-why { display:none; }" in css
+    assert '#flowslot .flow-notes > div[style*="display: grid"]' in css
     # Dubbelkörning av enhance bygger inte ett andra huvud
     assert 'dh.isConnected' in js and '$("w2top")' in js
 
@@ -95,7 +115,7 @@ def test_oversikt_bred_skarm_a_hus_vanster_planklocka_hoger():
     assert "Planklocka · i dag" in js
     assert 'class="card w2-clockcard"' in js and 'class="card w2-devcard"' in js
     # Riktig data: api/planclock monteras med EWPlanClock, händelser ur api/plan
-    assert 'api("api/planclock")' in js and 'api("api/plan")' in js
+    assert 'okT("api/planclock", 8000)' in js and 'okT("api/plan", 8000)' in js
     assert "window.EWPlanClock.mount(clockEl, pc" in js
     assert "planEventsHtml(plan)" in js and "Ingen plan att visa just nu." in js
     # 53/47 bara på bred skärm och aldrig i mobilläge; klockan dold annars
