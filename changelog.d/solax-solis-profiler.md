@@ -1,1 +1,0 @@
-- **SolaX- och Solis-profiler i Sök i mitt hem.** Batterier via solax_modbus/solis_modbus känns nu igen med rätt laddnivå, effekt och installerad kapacitet, och preseten säger rakt ut att styrningen är overifierad: skuggläge först.

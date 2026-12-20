@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.379 (2026-12-20)
+- **SolaX- och Solis-profiler i Sök i mitt hem.** Batterier via solax_modbus/solis_modbus känns nu igen med rätt laddnivå, effekt och installerad kapacitet, och preseten säger rakt ut att styrningen är overifierad: skuggläge först.
+
 ## 1.2.378 (2026-12-20)
 - **Homey-installationer larmar inte längre falskt i nyinstallationsmejlet.** Ett Homey-hus som godkänt utrustning och kör i skuggläge räknas som igång, inte som fastnat vid "utrustning ej sparad"; bara uteblivet godkännande eller rapporterade fel ger SOS, och loggen begärs inte automatiskt av Homey-appen.
 
