@@ -2,6 +2,12 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.371 (2026-12-20)
+- Husbatteri/laddbox (Pavan EW-FY37S): verifieringskortet för hittade husbatterisensorer visas nu även på System-sidan där felet syns, och en tom sökning medan Home Assistant startar om gömmer inte längre kortet i 10 minuter.
+- OCPP-laddbox som är ansluten men statuslös får nu färsk status/mätvärden begärd efter boot-svaret, när den blir konfigurerad efter boot, och igen vid varje heartbeat tills den svarar. Entitetshälsa/systemtest säger ärligt "ansluten, status okänd" i stället för frisk/offline, och avvisade TriggerMessage loggas.
+- Samma pumpbörvärde skrivs/loggas inte längre varje minut när det inte går att läsa tillbaka; nytt mål går direkt.
+- Referenstexten efter "Skicka loggen" översätts nu helt (engelska/tjeckiska).
+
 ## 1.2.370 (2026-12-20)
 - **Nyinstallationsmejlet ljuger inte längre om läget.** Ett hus som inte godkänt verifieringen kallas inte skarpt, och den färdiga texten till användaren är skriven i du-form så den går att klistra in direkt.
 
