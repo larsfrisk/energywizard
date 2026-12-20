@@ -158,3 +158,38 @@ def scrub_line(line: str, words: list | None = None) -> str:
 
 def scrub(text: str, words: list | None = None, max_line: int = 600) -> str:
     return "\n".join(scrub_line(ln[:max_line], words) for ln in str(text or "").splitlines())
+
+
+# "Skicka logg" från Homey-appen: texten innehåller medvetet enhetsnamn,
+# app/driver och mätvärden (användaren ser exakt texten och trycker
+# själv), så den fulla scrub() ovan — som klipper rader vid 600 tecken
+# och tar serienummerliknande ord — skulle förstöra felsökningen.
+# Här tas bara det som aldrig ska lagras: nycklar, lösenord, e-post,
+# koordinatpar, IP/MAC, URL:er och token-liknande strängar. Samma
+# filtrering görs i appen före skick (lib/sendlog.js); det här är
+# andra lagret om en annan klient skickar.
+_HOMEY_COORD_PAIR = re.compile(r"-?\d{1,3}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}")
+
+
+def scrub_homey_log(text: str) -> str:
+    t = str(text or "")
+    t = _EMAIL.sub("<e-post>", t)
+    t = _JWT.sub("<hemlighet>", t)
+    t = _BEARER.sub(lambda m: m.group(1) + " <hemlighet>", t)
+    t = _PREFIXED.sub("<hemlighet>", t)
+    t = re.sub(
+        r"(?i)\b(pass(?:word|wd)?|lösen(?:ord)?|token|secret|api[_-]?key|"
+        r"access[_-]?key|private[_-]?key|client[_-]?secret|refresh[_-]?token|"
+        r"cookie|session)\b(\s*[:=]\s*\"?|\"\s*:\s*\")([^\s,;\"'&}]+)",
+        r"\1\2<dolt>", t)
+    t = _URL.sub("<adress>", t)
+    t = _MAC.sub("<mac>", t)
+    t = _IPV4.sub("<ip>", t)
+    t = _IPV6.sub("<ip>", t)
+    t = _HOMEY_COORD_PAIR.sub("<koordinat>", t)
+    t = re.sub(r"\b[0-9a-f]{32,}\b", "<hemlighet>", t, flags=re.I)
+    t = re.sub(
+        r"(?<![\w/.+])(?=[A-Za-z0-9+/_-]*\d)(?=[A-Za-z0-9+/_-]*[A-Za-z])"
+        r"[A-Za-z0-9+/_-]{40,}={0,2}(?![\w/+])",
+        "<hemlighet>", t)
+    return t
