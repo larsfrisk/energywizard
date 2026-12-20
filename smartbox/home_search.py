@@ -239,6 +239,90 @@ PROFILES = (
      "verified_houses": 0,
      "mapping": {"power": "MQTT soleffekt (W)"},
      "pitfalls": "MQTT-vägen vinner bara med kända topics och availability."},
+    # Alla märken styrbara i skuggläge (2026-12-20): tunna profiler mot
+    # integrationernas dokumenterade entiteter. Användaren installerar
+    # integrationen i HA (HACS-dörren guidar), EW kopierar ingen kod.
+    {"id": "givenergy", "kind": "battery", "maker": "GivEnergy",
+     "match": r"givenergy|givtcp", "driver": "generic", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"mode_select": "select mode Eco/Timed Charge/Timed Export",
+                 "charge_power": "battery charge rate", "discharge_power": "battery discharge rate"},
+     "pitfalls": "GivTCP add-on (MQTT) krävs. Overifierad: skuggläge först."},
+    {"id": "zendure", "kind": "battery", "maker": "Zendure",
+     "match": r"zendure|solarflow", "driver": "generic", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"mode_select": "operation_mode standby/smart_matching/quick charge/quick discharge"},
+     "pitfalls": "Lokal API måste slås på och Zendures egen ZENKI-styrning av. Skuggläge först."},
+    {"id": "ecoflow_powerocean", "kind": "battery", "maker": "EcoFlow",
+     "match": r"ecoflow|powerocean", "driver": "generic", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"mode_select": "Automatic/Hold/Charge/Discharge (lokal Modbus)"},
+     "pitfalls": "Lokal Modbus måste aktiveras av EcoFlow support/installatör. Skuggläge först."},
+    {"id": "anker_solix", "kind": "battery", "maker": "Anker Solix",
+     "match": r"anker|solix", "driver": "generic", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"mode_select": "operating_mode third_party_control/custom_mode"},
+     "pitfalls": "Third-Party Control/Modbus TCP slås på i Anker-appen. Skuggläge först."},
+    {"id": "sofar", "kind": "battery", "maker": "Sofar",
+     "match": r"sofar", "driver": "generic", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"mode_select": "Energy Storage Mode Self Use/Passive Mode"},
+     "pitfalls": "Passive Mode är externa EMS-vägen; skriv aldrig lägen ofta (EEPROM). Skuggläge först."},
+    {"id": "sma_battery", "kind": "battery", "maker": "SMA",
+     "match": r"\bsma\b|sunny boy storage|tripower", "driver": "generic", "verified_houses": 0,
+     "mapping": {"soc": "battery_soc_total", "power": "battery power"},
+     "pitfalls": "HA:s SMA-integration läser bara. Styrning kräver direkt Modbus/SunSpec - sägs ärligt, ingen fake-styrning."},
+    {"id": "byd_battery", "kind": "battery", "maker": "BYD",
+     "match": r"byd.*(hvs|hvm|battery)|battery[- ]?box", "driver": "generic", "verified_houses": 0,
+     "mapping": {"soc": "SOC (läsning)", "power": "effekt (läsning)"},
+     "pitfalls": "BYD styrs alltid via växelriktaren (Fronius/SMA/Kostal/GoodWe). Välj den profilen för styrning."},
+    {"id": "pylontech", "kind": "battery", "maker": "Pylontech",
+     "match": r"pylontech|pytes", "driver": "generic", "verified_houses": 0,
+     "mapping": {"soc": "SOC (läsning)"},
+     "pitfalls": "Styrs via växelriktaren (PYLON CAN/RS485). Välj växelriktarens profil för styrning."},
+    {"id": "ivt", "kind": "heat_pump", "maker": "IVT",
+     "match": r"\bivt\b", "driver": "generic_climate", "preset": "ivt_ha", "verified_houses": 0,
+     "mapping": {"climate": "climate-entitet (rumsbörvärde)"},
+     "pitfalls": "Overifierad preset: skuggläge först, varmvatten styrs inte."},
+    {"id": "bosch_hp", "kind": "heat_pump", "maker": "Bosch",
+     "match": r"\bbosch\b", "driver": "generic_climate", "preset": "bosch_ha", "verified_houses": 0,
+     "mapping": {"climate": "climate-entitet (rumsbörvärde)"},
+     "pitfalls": "Overifierad preset: skuggläge först."},
+    {"id": "vaillant", "kind": "heat_pump", "maker": "Vaillant",
+     "match": r"vaillant|arotherm", "driver": "generic_climate", "preset": "vaillant_ha", "verified_houses": 0,
+     "mapping": {"climate": "climate-entitet (rumsbörvärde)"},
+     "pitfalls": "Overifierad preset: skuggläge först."},
+    {"id": "viessmann", "kind": "heat_pump", "maker": "Viessmann",
+     "match": r"viessmann|vitocal", "driver": "generic_climate", "preset": "viessmann_ha", "verified_houses": 0,
+     "mapping": {"climate": "climate-entitet (rumsbörvärde)"},
+     "pitfalls": "Overifierad preset: skuggläge först."},
+    {"id": "sg_ready", "kind": "heat_pump", "maker": "SG Ready",
+     "match": r"sg.?ready", "driver": "sg_ready", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"mode_select": "select block/normal/extra/max"},
+     "pitfalls": "Fyra lägen i stället för börvärde. Overifierad: skuggläge först."},
+    {"id": "ocpp_charger_brand", "kind": "charger", "maker": "OCPP",
+     "match": r"alfen|keba|mennekes|abb|terra|ctek|evbox|enector|fusioncharge|thor|evlink|etrel|hardy|schrack|webasto|ensto",
+     "driver": "ocpp", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"status": "OCPP status", "current_limit": "OCPP strömgräns (A)"},
+     "pitfalls": "Koppla laddboxen mot EnergyWizards inbyggda OCPP 1.6J-server (port 9000, hemnätverket). Skuggläge först."},
+    {"id": "zappi", "kind": "charger", "maker": "myenergi",
+     "match": r"zappi|myenergi", "driver": "generic", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"status": "statusgivare", "switch": "laddningsswitch", "current_limit": "strömgräns (A)"},
+     "pitfalls": "Overifierad profil: skuggläge först."},
+    {"id": "tesla_wall_connector", "kind": "charger", "maker": "Tesla",
+     "match": r"tesla wall|wall connector", "driver": "generic", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"status": "statusgivare", "current_limit": "strömgräns (A)"},
+     "pitfalls": "Saknas styrentiteter i HA styrs laddningen via bilens laddgräns. Skuggläge först."},
+    {"id": "generic_spa", "kind": "spa", "maker": "Spabad",
+     "match": r"jacuzzi|sundance|smarttub|arctic|lay-?z|bestway|mspa|intex",
+     "driver": "generic", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"climate": "climate/water_heater måltemperatur"},
+     "pitfalls": "Overifierad profil: skuggläge först."},
 )
 
 
@@ -256,7 +340,17 @@ def match_profile(device: dict) -> dict | None:
                 and profile["kind"] != device["kind"]:
             continue
         if re.search(profile["match"], blob, re.I):
-            return {k: v for k, v in profile.items() if k != "match"}
+            out = {k: v for k, v in profile.items() if k != "match"}
+            # Docker/WD-kort: rätt integration, länk, entiteter att slå
+            # på, fällor, Sök igen och godkänn. Ingen automatisk
+            # HACS-installation lovas (kräver HA-admin).
+            try:
+                import brand_control
+                role = {"heat_pump": "heatpump"}.get(profile["kind"], profile["kind"])
+                out["install"] = brand_control.install_card(profile["maker"], role)
+            except Exception:
+                out["install"] = None
+            return out
     return None
 
 
