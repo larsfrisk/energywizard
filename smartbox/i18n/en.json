@@ -4900,5 +4900,21 @@
   "Bekräfta under Inställningar": "Confirm under Settings",
   "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Active control is confirmed for the unverified heat pump. The confirmation stays valid after restarts and updates, as long as the pump settings (preset and entities) stay the same. If they change, a new confirmation is required.",
   "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "The pump settings (preset or entities) have changed since you confirmed active control, so the pump is back in shadow mode. Confirm again to control it for real.",
-  "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Live control is on, but the heat pump is waiting for confirmation in the web dashboard and is not controlled for real yet."
+  "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Live control is on, but the heat pump is waiting for confirmation in the web dashboard and is not controlled for real yet.",
+  "En nödvändig signal saknas.": "A required signal is missing.",
+  "Välj sensorn i Sök i mitt hem.": "Choose the sensor in Search my home.",
+  "Värdet är okänt just nu.": "The value is unknown right now.",
+  "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Check that the device responds; the plan does not use guessed values.",
+  "Drivrutinen är inte provad på riktig hårdvara ännu.": "The driver has not been tested on real hardware yet.",
+  "Börja i skuggläge och godkänn först efter verifiering.": "Start in shadow mode and approve only after verification.",
+  "Enheten kan läsas men inte styras ännu.": "The device can be read but not controlled yet.",
+  "Låt den vara i skuggläge tills styrning är bevisad.": "Leave it in shadow mode until control is proven.",
+  "Två elmätare visar olika värden.": "Two electricity meters show different values.",
+  "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Check which meter is the main meter; the values are not summed.",
+  "En källa svarar inte, så totalen är okänd.": "One source is not responding, so the total is unknown.",
+  "Kontrollera enheten som inte svarar.": "Check the device that is not responding.",
+  "Enheternas gemensamma gränser överlappar inte.": "The devices' shared limits do not overlap.",
+  "Justera gränserna så att alla enheter kan följa samma besked.": "Adjust the limits so all devices can follow the same instruction.",
+  "Kommandot stöds inte av den här drivrutinen.": "The command is not supported by this driver.",
+  "Ingenting skickades till enheten.": "Nothing was sent to the device."
 }

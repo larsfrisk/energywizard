@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "Confirmer sous Paramètres",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Le contrôle actif est confirmé pour la pompe à chaleur non vérifiée. La confirmation reste valide après les redémarrages et les mises à jour, tant que les réglages de la pompe (préréglage et entités) restent inchangés.",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "Les paramètres de la pompe (préréglage ou entités) ont changé depuis que vous avez confirmé le contrôle actif, donc la pompe est de retour en mode ombre. Confirmez encore pour le contrôler pour de vrai.",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Le contrôle en direct est activé, mais la pompe à chaleur attend une confirmation dans le tableau de bord web et n'est pas encore contrôlée pour de vrai."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Le contrôle en direct est activé, mais la pompe à chaleur attend une confirmation dans le tableau de bord web et n'est pas encore contrôlée pour de vrai.",
+ "En nödvändig signal saknas.": "Un signal requis est manquant.",
+ "Välj sensorn i Sök i mitt hem.": "Choisissez le capteur dans Rechercher dans ma maison.",
+ "Värdet är okänt just nu.": "La valeur est inconnue pour le moment.",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Vérifiez que l'appareil répond ; le plan n'utilise pas de valeurs devinées.",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "Le pilote n'a pas encore été testé sur du matériel réel.",
+ "Börja i skuggläge och godkänn först efter verifiering.": "Commencez en mode ombre et approuvez seulement après vérification.",
+ "Enheten kan läsas men inte styras ännu.": "L'appareil peut être lu mais pas encore contrôlé.",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "Laissez-le en mode ombre jusqu'à ce que le contrôle soit prouvé.",
+ "Två elmätare visar olika värden.": "Deux compteurs électriques montrent des valeurs différentes.",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Vérifiez quel compteur est le compteur principal ; les valeurs ne sont pas additionnées.",
+ "En källa svarar inte, så totalen är okänd.": "Une source ne répond pas, le total est donc inconnu.",
+ "Kontrollera enheten som inte svarar.": "Vérifiez l'appareil qui ne répond pas.",
+ "Enheternas gemensamma gränser överlappar inte.": "Les limites communes des appareils ne se chevauchent pas.",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "Ajustez les limites pour que tous les appareils puissent suivre la même instruction.",
+ "Kommandot stöds inte av den här drivrutinen.": "La commande n'est pas prise en charge par ce pilote.",
+ "Ingenting skickades till enheten.": "Rien n'a été envoyé à l'appareil."
 }
