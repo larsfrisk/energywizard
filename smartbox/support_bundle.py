@@ -126,6 +126,13 @@ def build(module: str = "", error_type: str = "") -> str:
     import log_scrub
     words = log_scrub.sensitive_words()
     parts = [f"module={module}", f"error_type={error_type}"]
+    try:
+        import funnel
+        # Roll+antal ur fast lista, inga entitets-ID/namn/värden: vad
+        # senaste skanningen föreslog (eller att den föreslog ingenting).
+        parts.append(funnel.scan_text())
+    except Exception:
+        pass
     journal_start = None
     if _ring:
         parts.append("--- recent_errors ---")

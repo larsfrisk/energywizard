@@ -297,6 +297,12 @@ def _db():
         conn.execute("""CREATE TABLE IF NOT EXISTS funnel_reports (
             house TEXT PRIMARY KEY, received_at TEXT, version TEXT, mode TEXT,
             steps TEXT, commands TEXT)""")
+        # Senaste skanningens förslag (roll+antal, 2026-12-20): äldre
+        # databaser får kolumnen här, nya skapas med den via ALTER nedan
+        # (samma väg för båda, så ingen gren kan glömmas).
+        _cols = {r[1] for r in conn.execute("PRAGMA table_info(funnel_reports)")}
+        if "scan" not in _cols:
+            conn.execute("ALTER TABLE funnel_reports ADD COLUMN scan TEXT")
         # #227: sanerat supportutdrag (valfritt fält på felrapporter)
         conn.execute("""CREATE TABLE IF NOT EXISTS error_support (
             id INTEGER PRIMARY KEY AUTOINCREMENT, received_at TEXT, house TEXT,
@@ -466,9 +472,49 @@ FUNNEL_COMMAND_TYPES = ("climate_set_temperature", "climate_set_hvac_mode", "swi
                         "number_set_value", "select_option", "light_on", "light_off",
                         "water_heater_set_temperature", "water_heater_set_operation_mode", "other")
 FUNNEL_OUTCOMES = ("confirmed", "rejected", "timeout")
+# Skanningsförslag (2026-12-20): roll+antal ur fast lista, samma som
+# smartbox/funnel.py. Entitets-ID/namn/värden kastas alltid.
+FUNNEL_SCAN_ROLES = ("heat_pump", "solar", "battery", "charger", "car",
+                     "meter", "spa", "radiator", "device")
+FUNNEL_SCAN_LABELS = {"heat_pump": "värmepump", "solar": "solceller",
+                      "battery": "husbatteri", "charger": "laddbox",
+                      "car": "elbil", "meter": "elmätare", "spa": "spa",
+                      "radiator": "element/luft-luft", "device": "annan enhet"}
 
 
-def _clean_funnel(v) -> tuple[dict, dict, str] | None:
+def _clean_scan(v) -> dict | None:
+    """Senaste skanningens förslag: {"roles": {roll: antal}, "total": n}.
+    None = ingen skanning rapporterad (äldre version); tomma roller med
+    total 0 = skanningen föreslog ingenting. Skillnaden är hela poängen."""
+    if not isinstance(v, dict) or not isinstance(v.get("roles"), dict):
+        return None
+    roles = {}
+    for role in FUNNEL_SCAN_ROLES:
+        n = v["roles"].get(role)
+        if isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0:
+            roles[role] = min(99, int(n))
+    return {"roles": roles, "total": sum(roles.values()),
+            "complete": v.get("complete") is not False}
+
+
+def _scan_text(scan) -> str:
+    if not isinstance(scan, dict):
+        return "Senaste skanning: ingen skanning rapporterad ännu (äldre version eller ej körd)."
+    roles = scan.get("roles") or {}
+    if not roles:
+        if scan.get("complete") is False:
+            return ("Senaste skanning föreslog: ingenting (0 förslag), men "
+                    "sökningen nådde inte allt — Home Assistant svarade "
+                    "kanske inte, så det bevisar inte att inget finns.")
+        return "Senaste skanning föreslog: ingenting (0 förslag) — troligen hittades inget styrbart att godkänna."
+    parts = [f"{FUNNEL_SCAN_LABELS[r]}×{roles[r]}" for r in FUNNEL_SCAN_ROLES if r in roles]
+    text = "Senaste skanning föreslog: " + ", ".join(parts) + "."
+    if scan.get("complete") is False:
+        text += " Sökningen nådde inte allt, så mer kan finnas."
+    return text
+
+
+def _clean_funnel(v) -> tuple[dict, dict, str, dict | None] | None:
     """Sanera funnelrapporten: bara steg/typer/utfall ur de fasta listorna och
     heltal. Inget annat kan lagras, vad klienten än skickar (#986)."""
     if not isinstance(v, dict):
@@ -490,7 +536,7 @@ def _clean_funnel(v) -> tuple[dict, dict, str] | None:
         if row:
             commands[typ] = row
     mode = v.get("mode") if v.get("mode") in ("shadow", "sharp") else ""
-    return steps, commands, mode
+    return steps, commands, mode, _clean_scan(v.get("scan"))
 
 
 def _store_funnel(c, house: str, version: str, raw) -> None:
@@ -500,8 +546,8 @@ def _store_funnel(c, house: str, version: str, raw) -> None:
     cleaned = _clean_funnel(raw)
     if not cleaned or not house:
         return
-    steps, commands, mode = cleaned
-    prev = c.execute("SELECT steps, commands FROM funnel_reports WHERE house = ?", (house,)).fetchone()
+    steps, commands, mode, scan = cleaned
+    prev = c.execute("SELECT steps, commands, scan FROM funnel_reports WHERE house = ?", (house,)).fetchone()
     if prev:
         try:
             old_steps, old_cmds = json.loads(prev[0] or "{}"), json.loads(prev[1] or "{}")
@@ -516,12 +562,19 @@ def _store_funnel(c, house: str, version: str, raw) -> None:
                 for outcome, n in row.items():
                     if outcome in FUNNEL_OUTCOMES and isinstance(n, (int, float)):
                         cur[outcome] = max(int(cur.get(outcome, 0)), int(n))
+    if scan is None and prev and prev[2]:
+        # Äldre klient utan skanningsrapport får inte radera känd skanning.
+        try:
+            scan = _clean_scan(json.loads(prev[2]))
+        except ValueError:
+            scan = None
     c.execute(
-        "INSERT INTO funnel_reports (house, received_at, version, mode, steps, commands) VALUES (?, ?, ?, ?, ?, ?) "
+        "INSERT INTO funnel_reports (house, received_at, version, mode, steps, commands, scan) VALUES (?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(house) DO UPDATE SET received_at = excluded.received_at, version = excluded.version, "
-        "mode = excluded.mode, steps = excluded.steps, commands = excluded.commands",
+        "mode = excluded.mode, steps = excluded.steps, commands = excluded.commands, scan = excluded.scan",
         (house, datetime.now(timezone.utc).isoformat(), version, mode,
-         json.dumps(steps), json.dumps(commands)))
+         json.dumps(steps), json.dumps(commands),
+         json.dumps(scan) if scan is not None else None))
 
 
 
@@ -576,15 +629,16 @@ def _house_facts(c, house: str, first_seen) -> dict:
         "SELECT received_at, version FROM driver_snapshots WHERE house = ? "
         "ORDER BY id DESC LIMIT 1", (house,)).fetchone()
     funnel = c.execute(
-        "SELECT received_at, version, mode, steps, commands FROM funnel_reports WHERE house = ?",
+        "SELECT received_at, version, mode, steps, commands, scan FROM funnel_reports WHERE house = ?",
         (house,)).fetchone()
-    steps, commands, mode = {}, {}, ""
+    steps, commands, mode, scan = {}, {}, "", None
     if funnel:
         try:
             steps = json.loads(funnel[3] or "{}")
             commands = json.loads(funnel[4] or "{}")
+            scan = _clean_scan(json.loads(funnel[5])) if funnel[5] else None
         except ValueError:
-            steps, commands = {}, {}
+            steps, commands, scan = {}, {}, None
         mode = funnel[2] or ""
     tags = [t.strip() for t in str(snap[2]).split(",") if t.strip()] if snap else []
     if not mode:
@@ -599,6 +653,7 @@ def _house_facts(c, house: str, first_seen) -> dict:
         "last_seen": _parse_ts(snap[0]) if snap else (_parse_ts(ping[0]) if ping else None),
         "ping_only": snap is None,
         "tags": tags, "steps": steps, "commands": commands, "mode": mode,
+        "scan": scan,
         "errors": [(m, t, n) for m, t, n in errors],
         "error_total": sum(n for _m, _t, n in errors),
     }
@@ -765,6 +820,7 @@ def _new_install_mail(f: dict, a: dict, stage: str, now: datetime,
     ]
     if sizes:
         lines.append("Storlekar: " + ", ".join(sizes))
+    lines.append(_scan_text(f.get("scan")))
     if a["health"]:
         lines += ["", "Entitetshälsa (givare som strular):",
                   "  " + ", ".join(a["health"])]
@@ -1457,13 +1513,14 @@ async def funnel_api(request: Request):
     now = datetime.now(timezone.utc)
     with _db() as c:
         reports = {}
-        for house, received, version, mode, steps, commands in c.execute(
-                "SELECT house, received_at, version, mode, steps, commands FROM funnel_reports"):
+        for house, received, version, mode, steps, commands, scan in c.execute(
+                "SELECT house, received_at, version, mode, steps, commands, scan FROM funnel_reports"):
             if not _is_real_house(house):
                 continue
             try:
                 reports[house] = {"received_at": received, "version": version, "mode": mode,
-                                  "steps": json.loads(steps or "{}"), "commands": json.loads(commands or "{}")}
+                                  "steps": json.loads(steps or "{}"), "commands": json.loads(commands or "{}"),
+                                  "scan": _clean_scan(json.loads(scan)) if scan else None}
             except ValueError:
                 continue
         # Senaste snapshot per hus (alla tider): aktivitet, version, läge ur taggarna
@@ -1518,6 +1575,15 @@ async def funnel_api(request: Request):
         last = reached[-1] if reached else "installed"
         ended_at[last] = ended_at.get(last, 0) + 1
 
+    scan_out = {"houses_with_scan": sum(1 for r in reports.values() if r.get("scan") is not None),
+                "houses_empty_scan": sum(1 for r in reports.values()
+                                         if r.get("scan") is not None and not r["scan"]["roles"]
+                                         and r["scan"].get("complete") is not False),
+                "houses_incomplete_scan": sum(1 for r in reports.values()
+                                              if (r.get("scan") or {}).get("complete") is False),
+                "role_houses": {role: sum(1 for r in reports.values()
+                                          if (r.get("scan") or {}).get("roles", {}).get(role))
+                                for role in FUNNEL_SCAN_ROLES}}
     commands_out = {}
     for r in reports.values():
         for typ, row in r["commands"].items():
@@ -1564,6 +1630,7 @@ async def funnel_api(request: Request):
         "ended_at": [{"step": s, "label": FUNNEL_STEP_LABELS[s], "houses": ended_at.get(s, 0)}
                      for s in FUNNEL_STEPS],
         "commands": commands_out,
+        "scan": scan_out,
         "silent_houses": silent[:100],
         "versions_active": versions,
         "unknown_version_active": unknown_version,

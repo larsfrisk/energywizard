@@ -15,7 +15,9 @@ Vad som skickas (och bara det):
   - installationsfunnel och kommandokvitto (funnel.py, 2026-12-17): vilka steg
     installationen nått (installerad → skanning → … → skarp → aktiv efter 7 dygn)
     med sekunder sedan mätstart, och antal kommandon per typ som bekräftats,
-    avvisats eller fått timeout. Bara namn ur fasta listor, inga entiteter.
+    avvisats eller fått timeout, plus senaste skanningens förslag som
+    roll+antal ur fast lista (2026-12-20). Bara namn ur fasta listor,
+    inga entiteter, enhetsnamn eller värden.
   - i dygnsrapporten: vad prisstyrningen sparat innevarande månad och sedan start (samma siffra som besparingskortet,
     savings.py), total nytta separat, räknade dygn/period/uppskattningsnivå och köpta kWh + elbilens kWh över samma
     dygn, avrundat till hela tiotal i installationens valuta (Emils beslut 2026-12-01)

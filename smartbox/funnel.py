@@ -7,9 +7,12 @@ nu. Historiska steg kan inte återskapas: ett hus som redan är skarpt får sina
 steg härledda ur configen med tiden "när mätningen började", aldrig påhittade
 tider bakåt. Samlaren visar hus utan funnelrapport som saknad mätpunkt.
 
-Integritet (#986-designen): bara stegnamn, kommandotyper och utfall ur fasta
-listor nedan, plus sekunder sedan installationen mättes första gången. Inga
-entitets-ID:n, inga värden, ingen feltext. Rapporten följer med den befintliga
+Integritet (#986-designen): bara stegnamn, kommandotyper, utfall och
+skanningsförslag (roll + antal) ur fasta listor nedan, plus sekunder sedan
+installationen mättes första gången. Inga entitets-ID:n, inga namn, inga
+värden, ingen feltext. Skanningsförslagen loggas sedan 2026-12-20: ett
+Stockholm-hus fastnade efter skanningen utan sparad utrustning och loggen
+kunde inte svara på vad skanningen ens hade föreslagit. Rapporten följer med den befintliga
 dygnstelemetrin (telemetry.py) — det är en utökning av den och står i README
 under "Telemetri". Beslut om opt-out för just funnelrapporten är Emils (#986);
 tills det är taget gäller samma villkor som övrig telemetri i byggena.
@@ -77,6 +80,18 @@ COMMAND_OUTCOMES = ("confirmed", "rejected", "timeout")
 # finns bara för number/select. rejected = HA svarade med fel (4xx/5xx efter
 # omprövning). timeout = inget svar trots omprövning och värdet landade inte.
 
+# Skanningsförslag: roll ur fast lista + antal. Samlaren har samma lista.
+# Aldrig entitets-ID, enhetsnamn, tillverkare eller värden — bara att
+# skanningen t.ex. föreslog 1 värmepump och 2 laddboxar, eller ingenting.
+SCAN_ROLES = ("heat_pump", "solar", "battery", "charger", "car", "meter",
+              "spa", "radiator", "device")
+SCAN_ROLE_LABELS_SV = {
+    "heat_pump": "värmepump", "solar": "solceller", "battery": "husbatteri",
+    "charger": "laddbox", "car": "elbil", "meter": "elmätare",
+    "spa": "spa", "radiator": "element/luft-luft", "device": "annan enhet",
+}
+SCAN_COUNT_CAP = 99
+
 _lock = threading.Lock()
 
 
@@ -124,6 +139,15 @@ def _merge(a: dict, b: dict) -> dict:
     starts = [x for x in (a.get("installed_at"), b.get("installed_at")) if isinstance(x, (int, float))]
     if starts:
         out["installed_at"] = min(starts)
+    # Senaste skanningen vinner (inte största antal): en ny skanning som
+    # hittar mindre är sanningen nu, den gamla får inte ligga kvar och ljuga.
+    scans = [x for x in (a.get("last_scan"), b.get("last_scan"))
+             if isinstance(x, dict) and isinstance(x.get("at"), (int, float))]
+    if scans:
+        latest = max(scans, key=lambda x: x["at"])
+        out["last_scan"] = {"at": latest["at"],
+                            "roles": _clean_scan_roles(latest.get("roles")),
+                            "complete": latest.get("complete") is not False}
     return out
 
 
@@ -168,6 +192,98 @@ def _state(now: float) -> dict:
         _save(st)
         st = _load()
     return st
+
+
+def _clean_scan_roles(roles) -> dict:
+    """Bara roller ur fasta listan och rimliga heltal. Allt annat kastas,
+    så inget entitets-ID/namn/värde kan smyga med ens om anroparen buggar."""
+    out = {}
+    if isinstance(roles, dict):
+        for role in SCAN_ROLES:
+            n = roles.get(role)
+            if isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0:
+                out[role] = min(SCAN_COUNT_CAP, int(n))
+    return out
+
+
+def scan_roles_from_discovery(res) -> dict:
+    """Roller+antal ur /api/discover-resultatet (discovery.discover_house)."""
+    res = res if isinstance(res, dict) else {}
+    def one(key):
+        return 1 if isinstance(res.get(key), dict) and res.get(key) else 0
+    def many(key):
+        v = res.get(key)
+        return len([x for x in v if isinstance(x, dict)]) if isinstance(v, list) else 0
+    # power_meter är det valda förslaget; grid_meters är kandidaterna som
+    # visades när ingen huvudmätare kunde pekas ut ensam.
+    meter = one("power_meter") or many("grid_meters")
+    return _clean_scan_roles({
+        "heat_pump": one("heat_pump"), "solar": one("solar"),
+        "battery": one("battery"), "charger": many("chargers"),
+        "car": many("cars"), "meter": meter, "spa": one("spa"),
+        "radiator": many("radiators")})
+
+
+def scan_roles_from_home_search(result) -> dict:
+    """Roller+antal ur Sök i mitt hem-korten (home_search.search_home).
+    Home Assistant själv är ingen utrustning och räknas inte."""
+    roles: dict = {}
+    devices = (result or {}).get("devices") if isinstance(result, dict) else None
+    for d in devices or []:
+        if not isinstance(d, dict):
+            continue
+        kind = d.get("kind")
+        if kind == "home_assistant":
+            continue
+        role = kind if kind in SCAN_ROLES else "device"
+        roles[role] = roles.get(role, 0) + 1
+    return _clean_scan_roles(roles)
+
+
+def record_scan(roles, now: float | None = None, complete: bool = True) -> None:
+    """Spara senaste skanningens förslag (roll+antal) + scan_done-steget.
+    Tomt resultat sparas också: 'skanningen föreslog ingenting' är just det
+    svar som saknades för Stockholm-huset 2026-12-20."""
+    try:
+        now = time.time() if now is None else now
+        with _lock:
+            st = _state(now)
+            st.setdefault("steps", {}).setdefault("scan_done", now)
+            # complete=False: sökningen nådde inte allt (t.ex. HA svarade
+            # inte). Då får tomt resultat aldrig läsas som "inget finns".
+            st["last_scan"] = {"at": now, "roles": _clean_scan_roles(roles),
+                               "complete": bool(complete)}
+            _save(st)
+    except Exception:
+        pass
+
+
+def last_scan() -> dict | None:
+    """Senaste skanningen som {"at": epoch, "roles": {...}}, eller None."""
+    scan = _load().get("last_scan")
+    if isinstance(scan, dict) and isinstance(scan.get("at"), (int, float)):
+        return {"at": scan["at"], "roles": _clean_scan_roles(scan.get("roles")),
+                "complete": scan.get("complete") is not False}
+    return None
+
+
+def scan_text(scan: dict | None = None) -> str:
+    """En rad för supportloggen/mejlet: vad senaste skanningen föreslog."""
+    scan = last_scan() if scan is None else scan
+    if not scan:
+        return "Senaste skanning: ingen skanning loggad ännu."
+    roles = _clean_scan_roles(scan.get("roles"))
+    if not roles:
+        if scan.get("complete") is False:
+            return ("Senaste skanning föreslog: ingenting (0 förslag), men "
+                    "sökningen nådde inte allt — Home Assistant svarade "
+                    "kanske inte, så det bevisar inte att inget finns.")
+        return "Senaste skanning föreslog: ingenting (0 förslag)."
+    parts = [f"{SCAN_ROLE_LABELS_SV[r]}×{roles[r]}" for r in SCAN_ROLES if r in roles]
+    text = "Senaste skanning föreslog: " + ", ".join(parts) + "."
+    if scan.get("complete") is False:
+        text += " Sökningen nådde inte allt, så mer kan finnas."
+    return text
 
 
 def record_step(step: str, now: float | None = None) -> None:
@@ -320,7 +436,13 @@ def payload(cfg: dict | None = None, settings: dict | None = None,
                if isinstance((outcomes or {}).get(o), (int, float)) and outcomes[o] > 0}
         if row:
             commands[typ] = row
-    return {"steps": steps, "commands": commands, "mode": mode(settings)}
+    out = {"steps": steps, "commands": commands, "mode": mode(settings)}
+    scan = st.get("last_scan")
+    if isinstance(scan, dict) and isinstance(scan.get("at"), (int, float)):
+        roles = _clean_scan_roles(scan.get("roles"))
+        out["scan"] = {"roles": roles, "total": sum(roles.values()),
+                       "complete": scan.get("complete") is not False}
+    return out
 
 
 def note_version(version: str, now: float | None = None) -> float | None:
