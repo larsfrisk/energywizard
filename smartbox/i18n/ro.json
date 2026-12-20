@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "Confirmă în configurări",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Controlul activ este confirmat pentru pompa de căldură neverificată. Confirmarea rămâne valabilă după reporniri și actualizări, atâta timp cât setările pompei (preset și entități) rămân aceleași. Dacă acestea se modifică, este necesară o nouă confirmare.",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "Setările pompei (preset sau entităţi) s-au schimbat de când aţi confirmat controlul activ, astfel încât pompa este din nou în modul umbra. Confirmaţi din nou pentru a controla-l pentru real.",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Controlul live este pornit, dar pompa de căldură este în așteptare pentru confirmarea în tabloul de bord web și nu este încă controlat pentru real."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Controlul live este pornit, dar pompa de căldură este în așteptare pentru confirmarea în tabloul de bord web și nu este încă controlat pentru real.",
+ "En nödvändig signal saknas.": "Lipsește un semnal obligatoriu.",
+ "Välj sensorn i Sök i mitt hem.": "Alegeți senzorul în Caută în casa mea.",
+ "Värdet är okänt just nu.": "Valoarea este necunoscută acum.",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Verificați dacă dispozitivul răspunde; planul nu folosește valori ghicite.",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "Driverul nu a fost încă testat pe hardware real.",
+ "Börja i skuggläge och godkänn först efter verifiering.": "Începeți în modul umbră și aprobați doar după verificare.",
+ "Enheten kan läsas men inte styras ännu.": "Dispozitivul poate fi citit, dar încă nu poate fi controlat.",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "Lăsați-l în modul umbră până când controlul este dovedit.",
+ "Två elmätare visar olika värden.": "Două contoare electrice arată valori diferite.",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Verificați care contor este cel principal; valorile nu se adună.",
+ "En källa svarar inte, så totalen är okänd.": "O sursă nu răspunde, deci totalul este necunoscut.",
+ "Kontrollera enheten som inte svarar.": "Verificați dispozitivul care nu răspunde.",
+ "Enheternas gemensamma gränser överlappar inte.": "Limitele comune ale dispozitivelor nu se suprapun.",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "Ajustați limitele astfel încât toate dispozitivele să poată urma aceeași instrucțiune.",
+ "Kommandot stöds inte av den här drivrutinen.": "Comanda nu este acceptată de acest driver.",
+ "Ingenting skickades till enheten.": "Nu s-a trimis nimic către dispozitiv."
 }

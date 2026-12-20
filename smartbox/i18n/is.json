@@ -4900,5 +4900,21 @@
   "Bekräfta under Inställningar": "Staðfesta undir Stillingum",
   "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Virk stjórnun er staðfest fyrir óstaðfestu varmadæluna. Staðfestingin helst gild eftir endurræsingar og uppfærslur, svo lengi sem stillingar dælunnar (forstilling og einingar) haldast þær sömu. Ef þær breytast er ný staðfesting nauðsynleg.",
   "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "Stillingar dælunnar (forstilling eða einingar) hafa breyst síðan þú staðfestir virka stjórnun, svo dælan er aftur í skuggaham. Staðfestu aftur til að stjórna henni í raun.",
-  "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Virk stjórnun er á, en varmadælan bíður eftir staðfestingu á vefmælaborðinu og er ekki stýrt í raun enn."
+  "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Virk stjórnun er á, en varmadælan bíður eftir staðfestingu á vefmælaborðinu og er ekki stýrt í raun enn.",
+  "En nödvändig signal saknas.": "Nauðsynlegt merki vantar.",
+  "Välj sensorn i Sök i mitt hem.": "Veldu skynjarann í Leita í heimilinu mínu.",
+  "Värdet är okänt just nu.": "Gildið er óþekkt núna.",
+  "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Athugaðu hvort tækið svarar; áætlunin notar ekki ágiskuð gildi.",
+  "Drivrutinen är inte provad på riktig hårdvara ännu.": "Rekillinn hefur ekki verið prófaður á raunverulegum vélbúnaði enn.",
+  "Börja i skuggläge och godkänn först efter verifiering.": "Byrjaðu í skuggaham og samþykktu aðeins eftir staðfestingu.",
+  "Enheten kan läsas men inte styras ännu.": "Hægt er að lesa tækið en ekki stjórna því enn.",
+  "Låt den vara i skuggläge tills styrning är bevisad.": "Láttu það vera í skuggaham þar til stjórnun er sönnuð.",
+  "Två elmätare visar olika värden.": "Tveir rafmagnsmælar sýna mismunandi gildi.",
+  "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Athugaðu hvor mælirinn er aðalmælirinn; gildin eru ekki lögð saman.",
+  "En källa svarar inte, så totalen är okänd.": "Ein uppspretta svarar ekki, svo heildin er óþekkt.",
+  "Kontrollera enheten som inte svarar.": "Athugaðu tækið sem svarar ekki.",
+  "Enheternas gemensamma gränser överlappar inte.": "Sameiginleg mörk tækjanna skarast ekki.",
+  "Justera gränserna så att alla enheter kan följa samma besked.": "Stilltu mörkin svo öll tæki geti fylgt sömu fyrirmælum.",
+  "Kommandot stöds inte av den här drivrutinen.": "Skipunin er ekki studd af þessum rekli.",
+  "Ingenting skickades till enheten.": "Ekkert var sent til tækisins."
 }
