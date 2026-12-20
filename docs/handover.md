@@ -15,12 +15,11 @@ Emil: "en PR, merga när CI grön, deploya nuc+Anton. Rör ej Pavan #1085."
   "Charger mode" i upptäckten, bump v0.3.18, tom 400 under HA-omstart = ⚠️,
   climate/water_heater min_temp/max_temp-skydd, denna handover.
 - 19:55: #1116 mergad, bild 1.2.367 publicerad, #1115 stängd (Fixes).
-- Kvar om sessionen tar slut: (1) NUC: `docker compose pull smartbox webdashboard
-  ewapp && docker compose up -d` i produktionskatalogen (den står på en cursor/-gren
-  med oincheckade ändringar och ligger långt efter main – använd INTE ew_deploy.sh,
-  bara pull+recreate av ghcr :latest). Verifiera 1.2.367 och inga ❌. (2) Anton
-  (odlan): watchtower drar bilden inom 6 h; verifiera versionen efteråt, ingen ssh.
-  (3) #629 öppen en vecka till; stäng om inga nya ❌ på 1.2.367+.
+- Deploy klar: NUC 1.859 (19:53, 0 ❌). Anton (odlan) rapporterade 8d6e125 (innehåller
+  #1116) 2026-12-19 21:54 via watchtower. Inga nya homeassistant._fail HTTPError från
+  något hus efter 19:53 (kontroll 2026-12-20 02:30).
+- Kvar: #629 öppen till ~2026-12-26; stäng om inga nya ❌ setts. #1115 väntar
+  Zaptec-testarens hårdvarubekräftelse (issuen stängd av Fixes, återöppna vid fel).
 - Ej rört: #1085 Pavan (väntar verifiering).
 
 ## Arbetssätt
