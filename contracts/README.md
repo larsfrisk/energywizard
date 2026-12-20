@@ -13,6 +13,7 @@ det som gör att en del kan flyttas till en egen process eller ett eget repo uta
 | `battery-plan.schema.json` | planering -> Core | `battery_plan.plan_from_db` |
 | `driver-state.schema.json` | drivrutiner -> Core | `read_state`/`read_sensors`/`read_production` (`#/$defs/<typ>`) |
 | `driver-command.schema.json` | Core -> drivrutiner | de skrivande metoderna på drivrutinsgränssnitten |
+| `driver-adapter.schema.json` | drivrutiner -> Core | `adapter_contract.ftw_declaration`/`interface_declaration`: vad adaptern kräver, kan läsa, kan styra och inte kan, per roll (se `docs/adapterkontrakt.md`) |
 
 ## Regler
 

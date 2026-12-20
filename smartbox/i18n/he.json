@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "אישור תחת הגדרות",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "בקרה פעילה מאושרת היא אישור למשאבת חום בלתי מאומתת.האישור נשאר בתוקף לאחר הפעלה מחדש ועדכונים, כל עוד הגדרות המשאבה (preset andגופים) נשארות אותו הדבר.אם הם משתנים, נדרשת אישור חדש.",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "הגדרות המשאבה (preset orגופים) השתנו מאז ש אישרת שליטה פעילה, כך המשאבה חוזרת למצב צל.התבקש שוב לשלוט בה.",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "שליטה חיה היא על, אבל משאבת החום מחכה לאישור בלוח המחוונים של האינטרנט, והיא עדיין לא נשלטת על ידי ממש."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "שליטה חיה היא על, אבל משאבת החום מחכה לאישור בלוח המחוונים של האינטרנט, והיא עדיין לא נשלטת על ידי ממש.",
+ "En nödvändig signal saknas.": "חסר אות נדרש.",
+ "Välj sensorn i Sök i mitt hem.": "בחרו את החיישן ב'חיפוש בבית שלי'.",
+ "Värdet är okänt just nu.": "הערך אינו ידוע כרגע.",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "בדקו שהמכשיר מגיב; התוכנית אינה משתמשת בערכים מנוחשים.",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "המנהל עדיין לא נבדק על חומרה אמיתית.",
+ "Börja i skuggläge och godkänn först efter verifiering.": "התחילו במצב צל ואשרו רק לאחר אימות.",
+ "Enheten kan läsas men inte styras ännu.": "ניתן לקרוא את המכשיר אך עדיין לא לשלוט בו.",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "השאירו אותו במצב צל עד שהשליטה תוכח.",
+ "Två elmätare visar olika värden.": "שני מוני חשמל מראים ערכים שונים.",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "בדקו איזה מונה הוא המונה הראשי; הערכים אינם מסוכמים.",
+ "En källa svarar inte, så totalen är okänd.": "מקור אחד אינו מגיב, ולכן הסכום אינו ידוע.",
+ "Kontrollera enheten som inte svarar.": "בדקו את המכשיר שאינו מגיב.",
+ "Enheternas gemensamma gränser överlappar inte.": "הגבולות המשותפים של המכשירים אינם חופפים.",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "התאימו את הגבולות כך שכל המכשירים יוכלו לעקוב אחר אותה הוראה.",
+ "Kommandot stöds inte av den här drivrutinen.": "הפקודה אינה נתמכת על ידי מנהל זה.",
+ "Ingenting skickades till enheten.": "שום דבר לא נשלח למכשיר."
 }

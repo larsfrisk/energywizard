@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "Confirmar em Configurações",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "O controle ativo é confirmado para a bomba de calor não verificada. A confirmação permanece válida após reinicialização e atualização, desde que as configurações da bomba (predefinição e entidades) permaneçam as mesmas. Se elas mudarem, é necessária uma nova confirmação.",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "As configurações da bomba (predefinição ou entidades) mudaram desde que você confirmou o controle ativo, então a bomba está de volta no modo sombra. Confirme novamente para controlá-la de verdade.",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "O controle ao vivo está ligado, mas a bomba de calor está esperando confirmação no painel web e ainda não está controlada para real."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "O controle ao vivo está ligado, mas a bomba de calor está esperando confirmação no painel web e ainda não está controlada para real.",
+ "En nödvändig signal saknas.": "Falta um sinal obrigatório.",
+ "Välj sensorn i Sök i mitt hem.": "Escolha o sensor em Pesquisar na minha casa.",
+ "Värdet är okänt just nu.": "O valor é desconhecido agora.",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Verifique se o dispositivo responde; o plano não usa valores adivinhados.",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "O driver ainda não foi testado em hardware real.",
+ "Börja i skuggläge och godkänn först efter verifiering.": "Comece em modo sombra e aprove apenas após a verificação.",
+ "Enheten kan läsas men inte styras ännu.": "O dispositivo pode ser lido, mas ainda não pode ser controlado.",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "Deixe-o em modo sombra até o controle ser comprovado.",
+ "Två elmätare visar olika värden.": "Dois medidores de eletricidade mostram valores diferentes.",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Verifique qual medidor é o principal; os valores não são somados.",
+ "En källa svarar inte, så totalen är okänd.": "Uma fonte não responde, portanto o total é desconhecido.",
+ "Kontrollera enheten som inte svarar.": "Verifique o dispositivo que não responde.",
+ "Enheternas gemensamma gränser överlappar inte.": "Os limites comuns dos dispositivos não se sobrepõem.",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "Ajuste os limites para que todos os dispositivos possam seguir a mesma instrução.",
+ "Kommandot stöds inte av den här drivrutinen.": "O comando não é suportado por este driver.",
+ "Ingenting skickades till enheten.": "Nada foi enviado ao dispositivo."
 }

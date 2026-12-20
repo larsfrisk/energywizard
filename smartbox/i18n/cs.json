@@ -4900,5 +4900,21 @@
   "Bekräfta under Inställningar": "Potvrdit v Nastavení",
   "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Aktivní řízení je pro neověřené tepelné čerpadlo potvrzeno. Potvrzení platí i po restartu a aktualizaci, dokud nastavení čerpadla (preset a entity) zůstává stejné. Pokud se změní, je potřeba nové potvrzení.",
   "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "Nastavení čerpadla (preset nebo entity) se od vašeho potvrzení aktivního řízení změnilo, takže čerpadlo je znovu ve stínovém režimu. Potvrďte znovu, aby se řídilo naostro.",
-  "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Ostré řízení je zapnuté, ale tepelné čerpadlo čeká na potvrzení ve webovém dashboardu a zatím se neřídí naostro."
+  "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Ostré řízení je zapnuté, ale tepelné čerpadlo čeká na potvrzení ve webovém dashboardu a zatím se neřídí naostro.",
+  "En nödvändig signal saknas.": "Chybí povinný signál.",
+  "Välj sensorn i Sök i mitt hem.": "Vyberte senzor v Hledat v mém domě.",
+  "Värdet är okänt just nu.": "Hodnota je právě teď neznámá.",
+  "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Zkontrolujte, zda zařízení odpovídá; plán nepoužívá odhadované hodnoty.",
+  "Drivrutinen är inte provad på riktig hårdvara ännu.": "Ovladač zatím nebyl testován na skutečném hardwaru.",
+  "Börja i skuggläge och godkänn först efter verifiering.": "Začněte v režimu stínu a schvalte až po ověření.",
+  "Enheten kan läsas men inte styras ännu.": "Zařízení lze číst, ale zatím ne ovládat.",
+  "Låt den vara i skuggläge tills styrning är bevisad.": "Nechte ho v režimu stínu, dokud nebude ovládání prokázáno.",
+  "Två elmätare visar olika värden.": "Dva elektroměry ukazují různé hodnoty.",
+  "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Zkontrolujte, který měřič je hlavní; hodnoty se nesčítají.",
+  "En källa svarar inte, så totalen är okänd.": "Jeden zdroj neodpovídá, takže celkový součet je neznámý.",
+  "Kontrollera enheten som inte svarar.": "Zkontrolujte zařízení, které neodpovídá.",
+  "Enheternas gemensamma gränser överlappar inte.": "Společné limity zařízení se nepřekrývají.",
+  "Justera gränserna så att alla enheter kan följa samma besked.": "Upravte limity tak, aby všechna zařízení mohla následovat stejný pokyn.",
+  "Kommandot stöds inte av den här drivrutinen.": "Příkaz tento ovladač nepodporuje.",
+  "Ingenting skickades till enheten.": "Do zařízení nebylo nic odesláno."
 }

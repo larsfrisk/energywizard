@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "在設定下確認",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "尚未驗證的熱泵的主動控制被確認。 恢復和更新後, 持續確認有效, 只要泵設定( 預設和實體) 保持不變。 如果改變, 需要新的確認 。",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "自您確認主動控制後, 泵設定( 預設或實體) 已經改變, 因此泵恢復了影子模式。 再次確認可以控制它 。",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "現場控制已經啟動,但熱泵正在等待網路儀錶板上的確認,尚未真正控制."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "現場控制已經啟動,但熱泵正在等待網路儀錶板上的確認,尚未真正控制.",
+ "En nödvändig signal saknas.": "缺少必要的信号。",
+ "Välj sensorn i Sök i mitt hem.": "在「搜尋我的家」中選擇感測器。",
+ "Värdet är okänt just nu.": "目前數值未知。",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "請確認裝置有回應；計劃不會使用猜測的數值。",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "此驅動程式尚未在真實硬體上測試。",
+ "Börja i skuggläge och godkänn först efter verifiering.": "請先以影子模式開始，驗證後再核准。",
+ "Enheten kan läsas men inte styras ännu.": "裝置可以讀取，但尚無法控制。",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "在控制被證明可行之前，請保持影子模式。",
+ "Två elmätare visar olika värden.": "兩個電表顯示不同的數值。",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "請確認哪個是主電表；數值不會相加。",
+ "En källa svarar inte, så totalen är okänd.": "有一個來源沒有回應，因此總計未知。",
+ "Kontrollera enheten som inte svarar.": "請檢查沒有回應的裝置。",
+ "Enheternas gemensamma gränser överlappar inte.": "裝置的共同限制沒有重疊。",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "請調整限制，讓所有裝置都能遵循相同指令。",
+ "Kommandot stöds inte av den här drivrutinen.": "此驅動程式不支援此命令。",
+ "Ingenting skickades till enheten.": "沒有向裝置傳送任何內容。"
 }

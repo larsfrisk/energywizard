@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "設定で確認",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "未検証のヒートポンプでアクティブ制御が確認されます。確認は、ポンプ設定(プリセットとエンティティティ)が同じままに、再起動とアップデート後に有効に保持されます。変更があった場合は、新しい確認が必要です。",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "アクティブ制御を確認したのでポンプ設定(プリセットまたはエンティティティティティ)が変更されるので、ポンプはシャドウモードに戻ります。 再度確認して、実際の操作を行います。",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "ライブコントロールは、Webダッシュボードで確認を待ち受けているが、まだ実際に制御されていない。"
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "ライブコントロールは、Webダッシュボードで確認を待ち受けているが、まだ実際に制御されていない。",
+ "En nödvändig signal saknas.": "必須の信号がありません。",
+ "Välj sensorn i Sök i mitt hem.": "「家を検索」でセンサーを選んでください。",
+ "Värdet är okänt just nu.": "現在、値は不明です。",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "デバイスが応答するか確認してください。計画では推測値を使いません。",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "ドライバーはまだ実機でテストされていません。",
+ "Börja i skuggläge och godkänn först efter verifiering.": "シャドウモードで開始し、検証後にのみ承認してください。",
+ "Enheten kan läsas men inte styras ännu.": "デバイスは読み取れますが、まだ制御できません。",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "制御が証明されるまでシャドウモードのままにしてください。",
+ "Två elmätare visar olika värden.": "2つの電力メーターが異なる値を示しています。",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "どちらがメインメーターか確認してください。値は合計されません。",
+ "En källa svarar inte, så totalen är okänd.": "1つのソースが応答しないため、合計は不明です。",
+ "Kontrollera enheten som inte svarar.": "応答しないデバイスを確認してください。",
+ "Enheternas gemensamma gränser överlappar inte.": "デバイス共通の制限が重なっていません。",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "すべてのデバイスが同じ指示に従えるよう制限を調整してください。",
+ "Kommandot stöds inte av den här drivrutinen.": "このコマンドはこのドライバーでサポートされていません。",
+ "Ingenting skickades till enheten.": "デバイスには何も送信されませんでした。"
 }
