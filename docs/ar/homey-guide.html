@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Machine-translated 2026-12-20, not native-reviewed. Swedish is the source text. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>تثبيت EnergyWizard على Homey Pro — خطوة بخطوة – EnergyWizard</title>
+<meta name="description" content="كيفية تثبيت EnergyWizard على Homey Pro وإضافة الجهاز والموافقة على أجهزة الطاقة بلمسة واحدة. يستغرق الدليل بضع دقائق.">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey-guide.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey-guide.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey-guide.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey-guide.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey-guide.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey-guide.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey-guide.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey-guide.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey-guide.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey-guide.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey-guide.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey-guide.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey-guide.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey-guide.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey-guide.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}h3{font-size:17px;margin:0 0 6px}
+.lead{font-size:18px;color:#2C4256}
+.btn{display:inline-block;background:#1D6FB8;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 22px;margin:8px 0}
+.card{background:#fff;border:1px solid #D6E2EC;border-radius:12px;padding:16px 18px;margin:12px 0}
+.card p{margin:0}
+.warn{border-inline-start:5px solid #1D6FB8}
+figure{margin:20px 0}figure img{width:100%;height:auto;border-radius:12px;display:block}
+figcaption{color:#51677A;font-size:14px;margin-top:6px}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+a{color:#1D6FB8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="../">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="../homey-guide.html" hreflang="sv">Svenska</a><a href="../en/homey-guide.html" hreflang="en">English</a><a href="../fr/homey-guide.html" hreflang="fr">Français</a><a href="../it/homey-guide.html" hreflang="it">Italiano</a><a href="../he/homey-guide.html" hreflang="he">עברית</a><a href="../ja/homey-guide.html" hreflang="ja">日本語</a><a href="../ro/homey-guide.html" hreflang="ro">Română</a><a href="../zh/homey-guide.html" hreflang="zh">繁體中文</a><a href="../is/homey-guide.html" hreflang="is">Íslenska</a><a href="../id/homey-guide.html" hreflang="id">Bahasa Indonesia</a><a href="homey-guide.html" hreflang="ar" aria-current="page">العربية</a><a href="../vi/homey-guide.html" hreflang="vi">Tiếng Việt</a><a href="../de/homey-guide.html" hreflang="de">Deutsch</a><a href="../pt/homey-guide.html" hreflang="pt">Português</a><a href="../cs/homey-guide.html" hreflang="cs">Čeština</a></nav></header>
+<main>
+<h1>تثبيت EnergyWizard على Homey Pro — خطوة بخطوة</h1>
+<p class="lead">كيفية تثبيت EnergyWizard على Homey Pro وإضافة الجهاز والموافقة على أجهزة الطاقة بلمسة واحدة. يستغرق الدليل بضع دقائق.</p>
+<p><a class="btn" href="https://homey.app/sv-se/app/se.energywizard.homey/test/">التثبيت من رابط الاختبار</a></p>
+<figure><img src="../hero-hembatteri.webp" alt="منزل مثال — رسم توضيحي، ليس لقطة شاشة من منزلك."><figcaption>منزل مثال — رسم توضيحي، ليس لقطة شاشة من منزلك.</figcaption></figure>
+<div class="card warn"><h3>بصراحة أولًا: تجريبي ووضع الظل</h3><p>EnergyWizard لـ Homey في مرحلة تجريبية مجانية ويعمل في وضع الظل. يجد التطبيق أجهزة الطاقة ويقرأها ويعرض خطة بلغة بسيطة — لكنه لا يتحكم في أي شيء بعد. لن يتم تشغيل التحكم الحقيقي إلا بعد إثباته على أجهزة حقيقية، منزلًا بعد منزل. توقع تغييرات أثناء المرحلة التجريبية.</p></div>
+<h2>ما تحتاجه</h2>
+<ul><li>جهاز Homey Pro مع أجهزة الطاقة مضافة بالفعل في Homey (بطارية، طاقة شمسية، شاحن، مضخة حرارة وما إلى ذلك).</li><li>تطبيق Homey على هاتفك، مسجل الدخول إلى Homey Pro.</li><li>لأداة الويدجت في الإصدار 0.6.0: برنامج Homey الثابت 12.3 أو أحدث. بقية التطبيق تعمل أيضًا على برنامج ثابت أقدم.</li></ul>
+<h2>خطوة بخطوة</h2>
+<div class="card"><h3>1. ثبّت التطبيق</h3><p>افتح رابط الاختبار أدناه وثبّت EnergyWizard على Homey Pro. عند اعتماد التطبيق سيكون أيضًا في متجر Homey App Store — حتى ذلك الحين رابط الاختبار هو الطريق.</p></div><div class="card"><h3>2. أضف جهاز EnergyWizard</h3><p>في تطبيق Homey: الأجهزة ← + ← EnergyWizard، واتبع المعالج. ينشئ هذا جهاز EnergyWizard واحدًا يجمع كل شيء معًا.</p></div><div class="card"><h3>3. وافق على الأدوار بلمسة واحدة</h3><p>يفحص التطبيق Homey ويقترح أدوارًا: بطارية المنزل، الألواح الشمسية، الشاحن، السيارة الكهربائية، مضخة الحرارة، التدفئة، السبا/المسبح، عداد الطاقة والمقابس الذكية. تحقق من الاقتراحات والمس «الموافقة والبدء في وضع الظل». لا تتم الموافقة على أي شيء بصمت، وتُجمَّع التكرارات (الجهاز نفسه عبر تطبيقين) بحيث يُحسب واحد فقط.</p></div><div class="card"><h3>4. اقرأ الخطة في وضع الظل</h3><p>افتح جهاز EnergyWizard. هناك ترى بلغة بسيطة ما سيفعله التطبيق ولماذا — على سبيل المثال شحن البطارية عندما تكون الكهرباء رخيصة. إنها خطة، لا تحكم: لا يتم لمس أجهزتك.</p></div><div class="card"><h3>5. اربط حسابًا لخطة بريميوم (اختياري)</h3><p>إذا أردت الخطة الكاملة، تُحسب في السحابة كخطة بريميوم. اربط حساب EnergyWizard بالبريد الإلكتروني في إعدادات التطبيق واملأ ما يُطلب، على سبيل المثال منطقة السعر والوقت الذي يجب أن تكون فيه السيارة جاهزة وحجم البطارية. بدون حساب، تعمل الأساسيات على أي حال في وضع الظل.</p></div><div class="card"><h3>6. اتصالات إضافية عند الحاجة</h3><p>انظر القسم أدناه حول شواحن OCPP وبرامج التشغيل المباشرة وملفات Modbus. كل ما هو إضافي يبدأ متوقفًا أو في وضع الظل.</p></div><div class="card"><h3>7. الويدجت وFlow</h3><p>أضف ويدجت EnergyWizard إلى الشاشة الرئيسية لـ Homey (يتطلب برنامجًا ثابتًا 12.3+) لرؤية خطة اليوم. مع وصفات Flow يمكن لـ Homey الاستجابة لأحداث الخطة، على سبيل المثال إرسال إشعار. هذه معلومات — لا تحكم حقيقي بعد.</p></div><div class="card"><h3>8. انتهى — تابع لبضعة أيام</h3><p>دع التطبيق يعمل في وضع الظل وقارن الخطة بسلوك منزلك فعليًا. إذا بدا شيء خاطئًا، استخدم «نسخ السجل» (انظر استكشاف الأخطاء) وأرسل لنا السجل.</p></div>
+<h2>اتصالات إضافية (0.6.0، كلها في وضع الظل)</h2>
+<div class="card"><h3>شاحن عبر OCPP</h3><p>لدى التطبيق خادم OCPP 1.6J مدمج، متوقف افتراضيًا. شغّله في الإعدادات ووجّه الشاحن إلى EnergyWizard كمشغّل إذا كان الشاحن يدعم ذلك. بُني واختُبر مقابل شاحن محاكى، غير مثبت على شاحن حقيقي، ولا يرسل أوامر تحكم.</p></div><div class="card"><h3>برامج تشغيل مباشرة: Ferroamp وThermia</h3><p>برامج التشغيل الخاصة بنا لـ Ferroamp (عبر MQTT) وThermia (عبر Husdata) تغطي المعدات المفقودة أو غير القابلة للتحكم في Homey. تقرأ في وضع الظل وغير موثقة حتى يثبتها منزل اختبار على أجهزة حقيقية.</p></div><div class="card"><h3>ملفات Modbus: Sungrow وHuawei وNibe</h3><p>يمكن لملفات Modbus العامة لـ Sungrow وHuawei وNibe قراءة القيم مباشرة من المعدات. قراءة في وضع الظل، لم تُختبر بعد على أجهزة حقيقية — لا تثق بالقيم حتى تطابق تطبيق المعدات نفسه.</p></div><div class="card"><h3>Zaptec وSigrin وQvantum</h3><p>يتم الوصول إليها عبر OCPP (الشاحن) وتطبيقات Homey الخاصة بها على التوالي. لا توجد خريطة Modbus مباشرة لها في EnergyWizard بعد، لذا لا نعد بأي اتصال مباشر.</p></div>
+<h2>الويدجت ووصفات Flow</h2>
+<p>يعرض الويدجت خطة اليوم على الشاشة الرئيسية لـ Homey ويتطلب برنامجًا ثابتًا 12.3 أو أحدث (0.6.0). تتيح وصفات Flow بناء تدفقاتك الخاصة حول أحداث الخطة. كلاهما للرؤية والاستجابة — لا يتحكمان في أي جهاز حقًا.</p>
+<h2>لا تُلمس أبدًا</h2>
+<p>الأقفال والإنذارات وأبواب المرآب تُصفّى دائمًا. لا تُعرض ولا تُقرأ ولا يُتحكم فيها أبدًا — لا في المرحلة التجريبية ولا لاحقًا.</p>
+<h2>السعر</h2>
+<p>مجاني أثناء المرحلة التجريبية. على المدى الطويل ستكون خطة بريميوم (التخطيط السحابي) رسمًا شهريًا منخفضًا. يجب أن تستمر أساسيات التطبيق في العمل دون اشتراك، وتبقى أقفال الأمان محلية دائمًا.</p>
+<h2>إذا حدث خطأ ما</h2>
+<ul><li>المس «نسخ السجل» في التطبيق والصق السجل عند الاتصال بنا — يقول بالضبط ما وجده التطبيق واقترحه.</li><li>جهاز مفقود؟ تحقق من وجوده في Homey بالفئة الصحيحة وأن تطبيق Homey الخاص به يبلغ عن قيم (على سبيل المثال مستوى الشحن أو الطاقة). يمكن لـ EnergyWizard قراءة ما يبلغ عنه Homey فقط.</li><li>ترى تكرارات؟ الجهاز نفسه عبر تطبيقَي Homey يُجمَّع تلقائيًا. إذا بدا خاطئًا رغم ذلك، أرسل السجل.</li></ul>
+<p><a href="homey.html">انظر القائمة الكاملة لما هو مدعوم، بصراحة</a></p>
+<p class="note">هذه الصفحة موجودة بخمس عشرة لغة. الترجمات آلية ولم يراجعها ناطقون أصليون — أخبرنا إذا كان شيء خاطئًا.</p>
+<p><a href="../">إلى الصفحة الرئيسية</a></p>
+</main>
+</div>
+</body>
+</html>

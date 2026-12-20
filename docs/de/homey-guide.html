@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Machine-translated 2026-12-20, not native-reviewed. Swedish is the source text. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>EnergyWizard auf Homey Pro installieren — Schritt für Schritt – EnergyWizard</title>
+<meta name="description" content="So installieren Sie EnergyWizard auf Ihrem Homey Pro, fügen das Gerät hinzu und genehmigen Ihre Energiegeräte mit einem Tippen. Die Anleitung dauert wenige Minuten.">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey-guide.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey-guide.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey-guide.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey-guide.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey-guide.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey-guide.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey-guide.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey-guide.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey-guide.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey-guide.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey-guide.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey-guide.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey-guide.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey-guide.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey-guide.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}h3{font-size:17px;margin:0 0 6px}
+.lead{font-size:18px;color:#2C4256}
+.btn{display:inline-block;background:#1D6FB8;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 22px;margin:8px 0}
+.card{background:#fff;border:1px solid #D6E2EC;border-radius:12px;padding:16px 18px;margin:12px 0}
+.card p{margin:0}
+.warn{border-inline-start:5px solid #1D6FB8}
+figure{margin:20px 0}figure img{width:100%;height:auto;border-radius:12px;display:block}
+figcaption{color:#51677A;font-size:14px;margin-top:6px}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+a{color:#1D6FB8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="../">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="../homey-guide.html" hreflang="sv">Svenska</a><a href="../en/homey-guide.html" hreflang="en">English</a><a href="../fr/homey-guide.html" hreflang="fr">Français</a><a href="../it/homey-guide.html" hreflang="it">Italiano</a><a href="../he/homey-guide.html" hreflang="he">עברית</a><a href="../ja/homey-guide.html" hreflang="ja">日本語</a><a href="../ro/homey-guide.html" hreflang="ro">Română</a><a href="../zh/homey-guide.html" hreflang="zh">繁體中文</a><a href="../is/homey-guide.html" hreflang="is">Íslenska</a><a href="../id/homey-guide.html" hreflang="id">Bahasa Indonesia</a><a href="../ar/homey-guide.html" hreflang="ar">العربية</a><a href="../vi/homey-guide.html" hreflang="vi">Tiếng Việt</a><a href="homey-guide.html" hreflang="de" aria-current="page">Deutsch</a><a href="../pt/homey-guide.html" hreflang="pt">Português</a><a href="../cs/homey-guide.html" hreflang="cs">Čeština</a></nav></header>
+<main>
+<h1>EnergyWizard auf Homey Pro installieren — Schritt für Schritt</h1>
+<p class="lead">So installieren Sie EnergyWizard auf Ihrem Homey Pro, fügen das Gerät hinzu und genehmigen Ihre Energiegeräte mit einem Tippen. Die Anleitung dauert wenige Minuten.</p>
+<p><a class="btn" href="https://homey.app/sv-se/app/se.energywizard.homey/test/">Über den Testlink installieren</a></p>
+<figure><img src="../hero-hembatteri.webp" alt="Beispielhaus — Illustration, kein Screenshot Ihres Hauses."><figcaption>Beispielhaus — Illustration, kein Screenshot Ihres Hauses.</figcaption></figure>
+<div class="card warn"><h3>Zuerst ehrlich: Beta und Schattenmodus</h3><p>EnergyWizard für Homey ist in kostenloser Beta und läuft im Schattenmodus. Die App findet und liest Ihre Energiegeräte und zeigt einen Plan in einfacher Sprache — aber sie steuert noch nichts. Echte Steuerung wird erst eingeschaltet, wenn sie an echter Hardware bewiesen ist, Haus für Haus. Rechnen Sie mit Änderungen während der Beta.</p></div>
+<h2>Das brauchen Sie</h2>
+<ul><li>Einen Homey Pro mit Ihren bereits in Homey hinzugefügten Energiegeräten (Batterie, Solar, Ladegerät, Wärmepumpe usw.).</li><li>Die Homey-App auf Ihrem Telefon, angemeldet an Ihrem Homey Pro.</li><li>Für das Widget in Version 0.6.0: Homey-Firmware 12.3 oder neuer. Der Rest der App funktioniert auch mit älterer Firmware.</li></ul>
+<h2>Schritt für Schritt</h2>
+<div class="card"><h3>1. App installieren</h3><p>Öffnen Sie den Testlink unten und installieren Sie EnergyWizard auf Ihrem Homey Pro. Nach der Zertifizierung gibt es die App auch im Homey App Store — bis dahin ist der Testlink der Weg hinein.</p></div><div class="card"><h3>2. EnergyWizard-Gerät hinzufügen</h3><p>In der Homey-App: Geräte → + → EnergyWizard, und folgen Sie dem Assistenten. Das erstellt ein EnergyWizard-Gerät, das alles zusammenhält.</p></div><div class="card"><h3>3. Rollen mit einem Tippen genehmigen</h3><p>Die App durchsucht Ihren Homey und schlägt Rollen vor: Heimbatterie, Solarpanels, Ladegerät, Elektroauto, Wärmepumpe, Heizung, Spa/Pool, Energiezähler und smarte Steckdosen. Prüfen Sie die Vorschläge und tippen Sie auf „Genehmigen und im Schattenmodus starten“. Nichts wird still genehmigt, und Duplikate (dasselbe Gerät über zwei Apps) werden gruppiert, sodass nur eines zählt.</p></div><div class="card"><h3>4. Plan im Schattenmodus lesen</h3><p>Öffnen Sie das EnergyWizard-Gerät. Dort sehen Sie in einfacher Sprache, was die App tun würde und warum — zum Beispiel die Batterie laden, wenn Strom günstig ist. Es ist ein Plan, keine Steuerung: Ihre Geräte werden nicht angefasst.</p></div><div class="card"><h3>5. Konto für den Premium-Plan verknüpfen (optional)</h3><p>Wenn Sie den vollen Plan wollen, wird er in der Cloud als Premium berechnet. Verknüpfen Sie Ihr EnergyWizard-Konto per E-Mail in den App-Einstellungen und füllen Sie aus, was gefragt wird, zum Beispiel Preiszone, Uhrzeit, zu der das Auto bereit sein muss, und Batteriegröße. Ohne Konto funktionieren die Grundlagen trotzdem im Schattenmodus.</p></div><div class="card"><h3>6. Extra-Verbindungen bei Bedarf</h3><p>Siehe Abschnitt unten zu OCPP-Ladegeräten, Direkttreibern und Modbus-Profilen. Alles Extra startet ausgeschaltet oder im Schattenmodus.</p></div><div class="card"><h3>7. Widget und Flows</h3><p>Fügen Sie das EnergyWizard-Widget zum Homey-Startbildschirm hinzu (Firmware 12.3+ erforderlich), um den heutigen Plan zu sehen. Mit den Flow-Rezepten kann Homey auf Planereignisse reagieren, zum Beispiel eine Benachrichtigung senden. Das ist Information — noch keine echte Steuerung.</p></div><div class="card"><h3>8. Fertig — ein paar Tage beobachten</h3><p>Lassen Sie die App im Schattenmodus laufen und vergleichen Sie den Plan damit, wie sich Ihr Haus tatsächlich verhält. Wenn etwas falsch aussieht, nutzen Sie „Protokoll kopieren“ (siehe Fehlerbehebung) und senden Sie uns das Protokoll.</p></div>
+<h2>Extra-Verbindungen (0.6.0, alles im Schattenmodus)</h2>
+<div class="card"><h3>Ladegerät per OCPP</h3><p>Die App hat einen eingebauten OCPP-1.6J-Server, standardmäßig aus. Schalten Sie ihn in den Einstellungen ein und zeigen Sie Ihr Ladegerät auf EnergyWizard als Betreiber, wenn Ihr Ladegerät das unterstützt. Gebaut und gegen ein simuliertes Ladegerät getestet, an echtem Ladegerät unbewiesen, sendet keine Steuerbefehle.</p></div><div class="card"><h3>Direkttreiber: Ferroamp und Thermia</h3><p>Unsere eigenen Treiber für Ferroamp (per MQTT) und Thermia (per Husdata) decken Geräte ab, die in Homey fehlen oder nicht steuerbar sind. Sie lesen im Schattenmodus und sind unverifiziert, bis ein Testhaus sie an echter Hardware beweist.</p></div><div class="card"><h3>Modbus-Profile: Sungrow, Huawei, Nibe</h3><p>Generische Modbus-Profile für Sungrow, Huawei und Nibe können Werte direkt vom Gerät lesen. Lesen im Schattenmodus, noch nicht an echter Hardware getestet — vertrauen Sie den Werten nicht, bis sie mit der eigenen App des Geräts übereinstimmen.</p></div><div class="card"><h3>Zaptec, Sigrin und Qvantum</h3><p>Diese werden per OCPP (Ladegerät) beziehungsweise über ihre Homey-Apps erreicht. Es gibt noch keine direkte Modbus-Karte für sie in EnergyWizard, also versprechen wir keine Direktverbindung.</p></div>
+<h2>Widget und Flow-Rezepte</h2>
+<p>Das Widget zeigt den heutigen Plan auf dem Homey-Startbildschirm und erfordert Firmware 12.3 oder neuer (0.6.0). Die Flow-Rezepte lassen Sie eigene Flows um Planereignisse bauen. Beides dient zum Sehen und Reagieren — sie steuern keine Geräte wirklich.</p>
+<h2>Wird nie angefasst</h2>
+<p>Schlösser, Alarme und Garagentore werden immer herausgefiltert. Sie werden nicht gezeigt, nicht gelesen und nie gesteuert — nicht in der Beta, nicht später.</p>
+<h2>Preis</h2>
+<p>Kostenlos während der Beta. Langfristig wird der Premium-Plan (Cloud-Planung) eine niedrige Monatsgebühr. Die Grundlagen in der App sollen ohne Abonnement weiter funktionieren, und Sicherheitsverriegelungen bleiben immer lokal.</p>
+<h2>Wenn etwas schiefgeht</h2>
+<ul><li>Tippen Sie in der App auf „Protokoll kopieren“ und fügen Sie das Protokoll ein, wenn Sie uns kontaktieren — es sagt genau, was die App gefunden und vorgeschlagen hat.</li><li>Fehlt ein Gerät? Prüfen Sie, ob es in Homey mit der richtigen Klasse existiert und ob seine Homey-App Werte meldet (zum Beispiel Ladezustand oder Leistung). EnergyWizard kann nur lesen, was Homey meldet.</li><li>Sehen Sie Duplikate? Dasselbe Gerät über zwei Homey-Apps wird automatisch gruppiert. Wenn es trotzdem falsch aussieht, senden Sie das Protokoll.</li></ul>
+<p><a href="homey.html">Die vollständige Liste, was unterstützt wird — ehrlich</a></p>
+<p class="note">Diese Seite gibt es in fünfzehn Sprachen. Die Übersetzungen sind maschinell und nicht von Muttersprachlern geprüft — sagen Sie uns, wenn etwas falsch ist.</p>
+<p><a href="../">Zur Startseite</a></p>
+</main>
+</div>
+</body>
+</html>
