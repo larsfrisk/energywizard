@@ -546,7 +546,7 @@ async function mountFlow(slotId) {
       hubAttrs: 'class="fnode on" data-page="oversikt"',
     });
     const notes = slot.querySelector(".flow-notes");
-    const notesHtml = `${signBox}${whyRows ? `<div style="display:grid;gap:8px;margin-top:6px">${whyRows}</div>` : ""}`;
+    const notesHtml = `${signBox}${whyRows ? `<div class="flow-why" style="display:grid;gap:8px;margin-top:6px">${whyRows}</div>` : ""}`;
     if (notes._flowHtml !== notesHtml) { notes.innerHTML = notesHtml; notes._flowHtml = notesHtml; }
     const bi = slot.querySelector("#batinv");
     if (bi) bi.onclick = async () => { try { await postJSON("api/battery-invert", {}); toast("Tecknet är vänt - syns i bilden inom en minut"); } catch (e) { toast(userErr(e)); } };

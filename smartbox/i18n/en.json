@@ -631,6 +631,7 @@
   "Det EnergyWizard beställde jämfört med vad enheterna gjorde, minut för minut": "What EnergyWizard ordered compared with what the devices did, minute by minute",
   "Det EnergyWizard beställde jämfört med vad enheterna gjorde, minut för minut. Tryck på en enhet för att se när den avvek": "What EnergyWizard ordered compared with what the devices did, minute by minute. Tap a device to see when it deviated",
   "Det automatiska provet hoppas över när den uppmätta effekten redan når taket (max_power_w i house_config.yaml).": "The automatic test is skipped when the measured power already reaches the cap (max_power_w in house_config.yaml).",
+  "Det tar längre tid än vanligt att ladda översikten…": "Loading the overview is taking longer than usual…",
   "Det blir ett varmt bad ikväll": "The hot tub will be warm tonight",
   "Det blir ett varmt bad ikväll! 🛁": "The hot tub will be warm tonight! 🛁",
   "Det blir inte billigare de närmaste timmarna.": "It will not get cheaper in the next few hours.",

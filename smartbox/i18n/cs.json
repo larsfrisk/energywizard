@@ -535,6 +535,7 @@
   "Det EnergyWizard beställde jämfört med vad enheterna gjorde, minut för minut": "Požadavky EnergyWizardu v porovnání se skutečným chováním zařízení, minutu po minutě",
   "Det EnergyWizard beställde jämfört med vad enheterna gjorde, minut för minut. Tryck på en enhet för att se när den avvek": "Požadavky EnergyWizardu v porovnání se skutečným chováním zařízení, minutu po minutě. Klepnutím na zařízení zobrazíte odchylky",
   "Det automatiska provet hoppas över när den uppmätta effekten redan når taket (max_power_w i house_config.yaml).": "Automatický test se přeskočí, když naměřený výkon již dosahuje stropu (max_power_w v house_config.yaml).",
+  "Det tar längre tid än vanligt att ladda översikten…": "Načítání přehledu trvá déle než obvykle…",
   "Det blir ett varmt bad ikväll": "Dnes večer bude vířivka teplá",
   "Det blir ett varmt bad ikväll! 🛁": "Dnes večer bude vířivka teplá! 🛁",
   "Det blir inte billigare de närmaste timmarna.": "V příštích hodinách už levněji nebude.",
