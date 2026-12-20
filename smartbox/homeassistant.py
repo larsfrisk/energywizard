@@ -31,19 +31,49 @@ import reading
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # --- INSTÄLLNINGAR ---
-HA_IP    = os.environ.get("HA_IP")
+# "none"/"null"/tomt i .env är INTE en adress (EW-NSW4R 2026-12-20: HA_IP=none
+# räknades som ifyllt, motorn försökte nå https://none:8123 var 10:e sekund,
+# startguidens sparade anslutning användes aldrig och WD låste fältet som
+# env-styrt så användaren inte kunde laga det i gränssnittet). Sådana värden
+# räknas som osatta överallt; det ogiltiga värdet sparas bara för diagnos/UI.
+_UNSET_VALUES = {"", "none", "null", "nil", "undefined", "<none>", "nan"}
+
+
+def clean_env_value(value) -> str:
+    """Miljövärde rensat från citat/mellanslag; 'none'/'null'/tomt -> '' (osatt)."""
+    v = str(value or "").strip().strip("\"'").strip()
+    if v.lower() in _UNSET_VALUES:
+        return ""
+    if "://" in v:   # http://none:8123 är samma fel med schema framför
+        host = v.split("://", 1)[1].split("/", 1)[0].rsplit(":", 1)[0].strip("[]").lower()
+        if host in _UNSET_VALUES:
+            return ""
+    return v
+
+
+def _env_value(name: str) -> str:
+    raw = os.environ.get(name, "")
+    cleaned = clean_env_value(raw)
+    if raw.strip() and not cleaned:
+        INVALID_ENV[name] = raw.strip().strip("\"'").strip()
+    return cleaned
+
+
+INVALID_ENV: dict = {}   # {"HA_IP": "none"} - satt men ogiltigt, för UI/diagnos
+
+HA_IP    = _env_value("HA_IP") or None
 HA_PORT  = 8123
-HA_TOKEN = os.environ.get("HA_TOKEN", "").strip("\"'")
+HA_TOKEN = _env_value("HA_TOKEN")
 # HA_URL (t.ex. http://192.168.1.10:8123) går före HA_IP. Med bara HA_IP gäller det gamla:
 # https på port 8123. En adress utan http:// får http://, och utan port får den :8123.
-HA_URL = os.environ.get("HA_URL", "").strip().strip("\"'").rstrip("/")
+HA_URL = _env_value("HA_URL").rstrip("/")
 
 # EnergyWizard Open, Spår B: körd som Home Assistant-tillägg (Supervisor) injicerar
 # SUPERVISOR_TOKEN automatiskt - då nås Core API lokalt via Supervisorns egen proxy
 # istället för HA_IP/HA_TOKEN, utan att användaren behöver klistra in en token alls.
 # Helt bakåtkompatibelt: docker-compose-driften sätter aldrig SUPERVISOR_TOKEN, så den
 # faller igenom till exakt samma HA_IP/HA_TOKEN-väg som innan, oförändrat.
-SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN")
+SUPERVISOR_TOKEN = _env_value("SUPERVISOR_TOKEN") or None
 
 # Easee-laddboxarnas id och entiteter kommer ur installationen (evs[].charger: id, entities, enable_switch).
 # 2026-11-07: förut låg utvecklarens två laddboxar här som standard (serienummer, entiteter, påslagsbrytare).
@@ -183,24 +213,37 @@ def reconfigure():
     """Sätter _BASE/_HEADERS/_VERIFY. Ordning: Supervisor (HA-tillägget), miljövariablerna
     HA_URL/HA_IP + HA_TOKEN, och sist det som sparats i webbens startguide (ew_settings).
     Anropas vid import och igen när guiden sparat en ny anslutning."""
-    global _BASE, _HEADERS, _VERIFY, HA_URL, HA_TOKEN
+    global _BASE, _HEADERS, _VERIFY, HA_URL, HA_TOKEN, _unconfigured_warned
     if SUPERVISOR_TOKEN:
         _BASE = "http://supervisor/core/api"
         _HEADERS = {"Authorization": f"Bearer {SUPERVISOR_TOKEN}", "Content-Type": "application/json"}
         _VERIFY = True   # intern anslutning inom Supervisorns eget nät, ingen TLS-fråga
+        _unconfigured_warned = False
         return
+    # Adress och token var för sig: env går före, annars startguidens sparade.
+    # HA_IP=none är osatt (clean_env_value), så guiden tar över och UI kan laga det.
     url, token = _ENV_URL, _ENV_TOKEN
-    if not (url or HA_IP):
+    if not (url or HA_IP) or not token:
         import ew_settings
         st = ew_settings.load()
-        url, token = (st.get("ha_url") or "").strip(), (st.get("ha_token") or "").strip()
+        if not (url or HA_IP):
+            url = clean_env_value(st.get("ha_url")).rstrip("/")
+        if not token:
+            token = clean_env_value(st.get("ha_token"))
     HA_URL, HA_TOKEN = url, token
-    _BASE = f"{normalize_ha_url(url)}/api" if url else f"https://{HA_IP}:{HA_PORT}/api"
+    if url:
+        _BASE = f"{normalize_ha_url(url)}/api"
+    elif HA_IP:
+        _BASE = f"https://{HA_IP}:{HA_PORT}/api"
+    else:
+        _BASE = ""   # ingen adress: inga nätverksförsök alls, aldrig https://None:8123
     _HEADERS = {
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
     }
     _VERIFY = False  # oförändrat: självsignerat/okänt cert mot HA_IP, som idag
+    if configured():
+        _unconfigured_warned = False
 
 
 def configured() -> bool:
@@ -208,8 +251,46 @@ def configured() -> bool:
     return bool(SUPERVISOR_TOKEN or ((HA_URL or HA_IP) and HA_TOKEN))
 
 
+def env_address_managed() -> bool:
+    """Styrs HA-adressen av en giltig HA_URL/HA_IP i .env? Ogiltiga värden
+    (HA_IP=none) låser aldrig UI:t - då ska startguiden kunna laga det."""
+    return bool(_ENV_URL or HA_IP)
+
+
+def invalid_env_address() -> dict | None:
+    """{"var": "HA_IP", "value": "none"} om .env har en ogiltig HA-adress, annars None.
+    Bara för ägarens UI/diagnos - värdet är användarens eget, aldrig en token."""
+    for var in ("HA_URL", "HA_IP"):
+        if var in INVALID_ENV:
+            return {"var": var, "value": INVALID_ENV[var]}
+    return None
+
+
+_unconfigured_warned = False
+
+
+def _warn_unconfigured() -> None:
+    """En tydlig rad när HA inte är kopplat - aldrig felspam var 5:e/10:e sekund."""
+    global _unconfigured_warned
+    if _unconfigured_warned:
+        return
+    _unconfigured_warned = True
+    bad = invalid_env_address()
+    if bad:
+        print(f"⚠️ HA-adressen i .env är ogiltig ({bad['var']}={bad['value']}) och räknas som inte ifylld. "
+              "Fyll i rätt adress och token i startguiden, eller rätta .env och starta om. "
+              "Ingen styrning sker förrän Home Assistant är kopplat.", flush=True)
+    else:
+        print("⚠️ Home Assistant är inte kopplat än - ingen styrning sker förrän adress och token "
+              "är ifyllda i startguiden.", flush=True)
+
+
 def test_connection(url: str, token: str, timeout: float = 10.0):
     """(ok, meddelande) för en adress + token, innan den sparas. Rör inte den aktiva anslutningen."""
+    if not clean_env_value(url):
+        return False, "Adressen är tom eller ogiltig. Fyll i Home Assistants adress, t.ex. 192.168.1.10."
+    if not clean_env_value(token):
+        return False, "Token saknas. Skapa en långlivad token i Home Assistant och klistra in den."
     base = normalize_ha_url(url)
     try:
         r = requests.get(f"{base}/api/", headers={"Authorization": f"Bearer {token.strip()}"},
@@ -253,6 +334,9 @@ def publish_states(entities: dict):
     entities = {entity_id: (state, attributes)}. Sensorerna är icke-persistenta (finns tills HA startas om) och
     uppdateras varje minut. Körs i egen tråd; avbryter vid första fel så att en nedstängd HA aldrig hindrar något."""
     _PUBLISHED.update(entities.keys())
+    if not _BASE:
+        _warn_unconfigured()
+        return
     for entity_id, (state, attrs) in entities.items():
         if state is None:
             continue
@@ -303,6 +387,12 @@ def resolve_alias(entity_id):
 def update_states():
     """Hämtar ALLA states från Home Assistant API:et i en enda effektiv request."""
     global _states_cache, last_update_ok
+    if not _BASE:
+        # Ingen/ogiltig adress: inget nätverksförsök, en tydlig rad (EW-NSW4R).
+        last_update_ok = False
+        _states_cache.clear()
+        _warn_unconfigured()
+        return False
     try:
         r = requests.get(f"{_BASE}/states", headers=_HEADERS, timeout=5, verify=_VERIFY)
         r.raise_for_status()
@@ -413,6 +503,9 @@ def _fail(text: str, err) -> None:
                     net = _ha_restarting()
     except Exception:
         net = False
+    if not _BASE:
+        _warn_unconfigured()   # en rad räcker; felet är redan förklarat
+        return
     if status is not None and not net:
         try:
             body = " ".join(str(err.response.text or "").split())[:200]
@@ -429,6 +522,9 @@ report_failure = _fail   # steg 5b: drivrutinerna rapporterar fel på samma sät
 def post_service(service_path: str, payload: dict, timeout: float = 5):
     """POST /services/<domän>/<tjänst> (t.ex. "switch/turn_on") mot HA. Ger svaret, och kastar vid fel (raise_for_status) så att
     anroparen avgör hur felet rapporteras. Går genom skuggläget som alla skrivningar. Generiskt: märkeskunskapen bor i drivrutinerna."""
+    if not _BASE:
+        _warn_unconfigured()
+        raise ConnectionError("Home Assistant är inte kopplat (adress saknas eller är ogiltig)")
     r = requests.post(f"{_BASE}/services/{service_path}", headers=_HEADERS, json=payload, timeout=timeout, verify=_VERIFY)
     r.raise_for_status()
     return r
@@ -514,7 +610,7 @@ def get_power_w(entity_id):
 
 def _get_numeric_attribute(entity_id, attribute):
     """Hämtar ett specifikt attribut från en entitet och konverterar till float."""
-    if not _states_cache:
+    if not _states_cache and time.time() - _ha_fail.get("at", 0) > 30:
         update_states()
     s = _states_cache.get(entity_id)
     if not s:
@@ -1032,6 +1128,9 @@ def _call_service(entity_id: str, service: str, payload: dict, *, retry: bool = 
             payload = {**payload, "entity_id": new_id}
             entity_id = new_id
     if _refuse_invalid(entity_id, service, payload):
+        return False
+    if not _BASE:
+        _warn_unconfigured()
         return False
     for attempt in ((1, 2) if retry else (1,)):
         try:

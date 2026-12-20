@@ -161,3 +161,22 @@ def test_test_connection_ger_begripliga_svar():
     with patch("homeassistant.requests.get", side_effect=requests.exceptions.ConnectionError()):
         ok, msg = homeassistant.test_connection("10.0.0.2", "t")
         assert not ok and "svar" in msg
+
+
+def test_ha_ip_none_laser_inte_startguiden(env, monkeypatch):
+    """EW-NSW4R: HA_IP=none i .env är ogiltig, inte env-styrd. Ägaren ska se
+    felet i status och kunna laga det i startguiden (inte 409)."""
+    wd, ew_settings, homeassistant, _ = env
+    ew_settings.update(dashboard_password="hemligt123")
+    monkeypatch.setattr(homeassistant, "INVALID_ENV", {"HA_IP": "none"})
+    homeassistant.reconfigure()
+    st = _run(wd.api_setup_status(_Req(cookies=_owner(wd))))
+    assert st["ha_invalid_env"] == {"var": "HA_IP", "value": "none"}
+    assert not st["ha_from_env"] and not st["ha_ok"]
+    # Utan inloggning avslöjas inget om .env.
+    st_open = _run(wd.api_setup_status(_Req()))
+    assert "ha_invalid_env" not in st_open
+    with patch.object(homeassistant, "test_connection", return_value=(True, "Kontakt")):
+        r = _run(wd.api_setup_ha(_Req({"url": "192.168.1.10", "token": "tok"}, _owner(wd))))
+    assert r["ok"] is True
+    assert homeassistant.configured()

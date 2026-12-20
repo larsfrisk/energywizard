@@ -66,9 +66,12 @@ def test_lage_alltid_angivet_i_telemetrin(funnel, monkeypatch):
     import ew_settings
     import telemetry
     monkeypatch.setattr(ew_settings, "load", lambda: {})
-    assert "mode:sharp" in telemetry._setup_summary({})
-    monkeypatch.setattr(ew_settings, "load", lambda: {"shadow_mode": True})
+    # Utan utrustning styrs ingenting: mode:shadow, aldrig sharp (EW-NSW4R).
     assert "mode:shadow" in telemetry._setup_summary({})
+    cfg = {"heat_pump": {"enabled": True}}
+    assert "mode:sharp" in telemetry._setup_summary(cfg)
+    monkeypatch.setattr(ew_settings, "load", lambda: {"shadow_mode": True})
+    assert "mode:shadow" in telemetry._setup_summary(cfg)
 
 
 def test_version_aldrig_okand(monkeypatch):

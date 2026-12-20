@@ -16,7 +16,7 @@ except ImportError:                 # pragma: no cover
 # Adressen kommer från installationen: PUMP_IP (+ PUMP_IP_FALLBACK) i miljön eller heat_pump.connection.modbus_host
 # i house_config.yaml (configure()). Inga inbyggda standardadresser - de var ett enskilt hus adresser, och en
 # NIBE-ägare som råkat välja Husdata fick "kunde inte ansluta" mot det huset varje minut (#165, 2026-11-06).
-PUMP_IPS = list(dict.fromkeys(ip for ip in (os.environ.get("PUMP_IP", "").strip(), os.environ.get("PUMP_IP_FALLBACK", "").strip()) if ip))
+PUMP_IPS = list(dict.fromkeys(ip for ip in (homeassistant.clean_env_value(os.environ.get("PUMP_IP")), homeassistant.clean_env_value(os.environ.get("PUMP_IP_FALLBACK"))) if ip))  # PUMP_IP=none är osatt, som HA_IP
 _no_ip_warned = False
 
 
@@ -26,7 +26,7 @@ def configure(hosts) -> None:
     if PUMP_IPS:
         return
     hs = [hosts] if isinstance(hosts, str) else list(hosts or [])
-    PUMP_IPS = list(dict.fromkeys(str(h).strip() for h in hs if str(h or "").strip() and "XXX" not in str(h)))
+    PUMP_IPS = list(dict.fromkeys(homeassistant.clean_env_value(h) for h in hs if homeassistant.clean_env_value(h) and "XXX" not in str(h)))
 PORT = 502
 TIMEOUT = int(os.environ.get("PUMP_TIMEOUT", 5))
 DEVICE_ID = 1
@@ -879,7 +879,7 @@ def _confirm_husdata(ip: str, timeout: float = 3.0) -> bool:
 def _local_subnet() -> str:
     """Härleder husets /24 från en redan känd, riktig LAN-adress (PUMP_IP om satt, annars
     HA_IP) - ingen gissning om användarens nätverk."""
-    base = os.environ.get("PUMP_IP") or homeassistant.HA_IP or "192.168.1.1"
+    base = homeassistant.clean_env_value(os.environ.get("PUMP_IP")) or homeassistant.HA_IP or "192.168.1.1"
     return ".".join(base.split(".")[:3])
 
 
