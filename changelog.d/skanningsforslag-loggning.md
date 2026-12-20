@@ -1,1 +1,0 @@
-- Skanningens förslag (roll + antal, inga entitets-ID:n) sparas nu och syns i supportloggen och nyinstallationsmejlet, så det går att se vad skanningen hittade när en installation fastnar efter den.
