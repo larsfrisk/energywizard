@@ -1,0 +1,1 @@
+{"codeowners":["@murre87"],"config_flow":true,"documentation":"https://github.com/murre87/energywizard-ha","domain":"energywizard","integration_type":"service","iot_class":"local_polling","issue_tracker":"https://github.com/murre87/energywizard/issues","name":"EnergyWizard","requirements":[],"version":"0.1.0"}
