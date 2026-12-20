@@ -4918,5 +4918,7 @@
  "Kommandot stöds inte av den här drivrutinen.": "Comanda nu este acceptată de acest driver.",
  "Ingenting skickades till enheten.": "Nu s-a trimis nimic către dispozitiv.",
  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX prin solax_modbus: controlul nu este verificat pe un sistem real. Începeți în modul umbră și raportați defecțiunile într-un issue.",
- "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis prin solis_modbus: controlul nu este verificat pe un sistem real. Începeți în modul umbră și raportați defecțiunile într-un issue. Storage Mode nu este atins niciodată."
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis prin solis_modbus: controlul nu este verificat pe un sistem real. Începeți în modul umbră și raportați defecțiunile într-un issue. Storage Mode nu este atins niciodată.",
+ "HA-adressen i .env är ogiltig och räknas som inte ifylld": "Adresa Home Assistant din .env este invalidă și contează ca necompletată",
+ "Fyll i rätt adress och token här nedan, eller rätta .env och starta om.": "Completați mai jos adresa și tokenul corecte sau corectați .env și reporniți."
 }
