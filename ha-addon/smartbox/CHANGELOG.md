@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.372 (2026-12-20)
+- **Notis vid HGW och tillsats.** HGW-notisen är nu på som standard (förut dold miljövariabel) och tillsats (elpatron) har fått ett eget reglage – båda stängs av var för sig under Inställningar → Notiser, i webben och appen. En notis per körning, inte igen förrän HGW/tillsatsen varit av en stund.
+
 ## 1.2.371 (2026-12-20)
 - Husbatteri/laddbox (Pavan EW-FY37S): verifieringskortet för hittade husbatterisensorer visas nu även på System-sidan där felet syns, och en tom sökning medan Home Assistant startar om gömmer inte längre kortet i 10 minuter.
 - OCPP-laddbox som är ansluten men statuslös får nu färsk status/mätvärden begärd efter boot-svaret, när den blir konfigurerad efter boot, och igen vid varje heartbeat tills den svarar. Entitetshälsa/systemtest säger ärligt "ansluten, status okänd" i stället för frisk/offline, och avvisade TriggerMessage loggas.
