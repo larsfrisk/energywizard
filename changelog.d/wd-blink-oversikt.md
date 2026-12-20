@@ -1,1 +1,0 @@
-- **Översikten blinkar inte längre med gamla vyn på telefon.** Skelettet släpper aldrig på tid, långsam laddning sägs rakt ut i skelettet, och "Just nu"-kortet dubblerar inte längre motiveringen.

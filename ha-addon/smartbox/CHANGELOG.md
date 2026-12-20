@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.373 (2026-12-20)
+- **Översikten blinkar inte längre med gamla vyn på telefon.** Skelettet släpper aldrig på tid, långsam laddning sägs rakt ut i skelettet, och "Just nu"-kortet dubblerar inte längre motiveringen.
+
 ## 1.2.372 (2026-12-20)
 - **Notis vid HGW och tillsats.** HGW-notisen är nu på som standard (förut dold miljövariabel) och tillsats (elpatron) har fått ett eget reglage – båda stängs av var för sig under Inställningar → Notiser, i webben och appen. En notis per körning, inte igen förrän HGW/tillsatsen varit av en stund.
 
