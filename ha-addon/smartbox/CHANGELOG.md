@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.376 (2026-12-20)
+- **Startsidan fungerar på mobil igen.** Språkvalet på hemsidan är nu en menyknapp i stället för fjorton språkpiller på rad, som gjorde sidan bredare än telefonskärmen med avklippt innehåll och scroll i sidled.
+
 ## 1.2.375 (2026-12-20)
 - Skanningens förslag (roll + antal, inga entitets-ID:n) sparas nu och syns i supportloggen och nyinstallationsmejlet, så det går att se vad skanningen hittade när en installation fastnar efter den.
 

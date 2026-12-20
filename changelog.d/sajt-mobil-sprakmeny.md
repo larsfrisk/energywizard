@@ -1,1 +1,0 @@
-- **Startsidan fungerar på mobil igen.** Språkvalet på hemsidan är nu en menyknapp i stället för fjorton språkpiller på rad, som gjorde sidan bredare än telefonskärmen med avklippt innehåll och scroll i sidled.
