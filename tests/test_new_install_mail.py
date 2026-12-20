@@ -191,3 +191,83 @@ def test_mode_sharp_utan_verifiering_ar_inte_skarpt_och_text_i_duform(tmp_path):
     assert mod._new_install_tick(now, send=send) == [f"sent:{h2[:8]}:h1:shadow"]
     assert "verifiering ej godkänd" in sent[1][0]
     assert "skarpt men inget" not in sent[1][0]
+
+
+def test_homey_godkand_utrustning_i_skugglage_larmar_inte_fastnat(tmp_path):
+    """Hus 557c5efc 2026-12-20: Homey 0.4.0, funnel:shadow och godkänt
+    heating_2/evcharger_1/solar_1/socketload_28, men mejlet sa 🆘
+    "utrustning ej sparad" med alla HA-steg ej nådda. Homey rapporterar
+    taggar, inte funnelrapporten — godkänt + skuggläge är igång."""
+    mod = _mod(tmp_path, "tc_new_install_homey1")
+    sent = []
+    send = lambda s, b: sent.append((s, b)) or True
+    now = datetime.datetime(2026, 12, 20, 20, 3, tzinfo=UTC)
+    h = "557c5efc" + "0" * 8
+    _ingest(mod, h, ["platform:homey", "mode:shadow", "funnel:shadow",
+                     "found:heating_2", "found:evcharger_1", "found:solar_1",
+                     "found:socketload_37",
+                     "approved:heating_2", "approved:evcharger_1",
+                     "approved:solar_1", "approved:socketload_28"],
+            version="homey-0.4.0")
+    _set_first_seen(mod, h, now - datetime.timedelta(hours=2))
+    assert mod._new_install_tick(now, send=send) == [f"sent:{h[:8]}:h1:shadow"]
+    subject, body = sent[0]
+    assert subject.startswith("🌗") and "i skuggläge (Homey)" in subject
+    assert "utrustning ej sparad" not in subject
+    assert "Godkänd utrustning (Homey):" in body
+    assert "värme×2" in body and "laddbox×1" in body and "uttag/last×28" in body
+    assert "✓ Skuggläge" in body and "ej nått" not in body
+    assert "Läge i systemet: skuggläge" in body
+    assert "ingen begärd" in body
+    with mod._db() as c:
+        assert c.execute("SELECT COUNT(*) FROM log_requests").fetchone()[0] == 0
+    paste = body.split("klistra in detta", 1)[1]
+    assert "Homey-installation är igång i skuggläge" in paste
+    assert "Sök i mitt hem" not in paste
+
+
+def test_homey_hittad_men_ej_godkand_ar_fastnat_utan_loggbegaran(tmp_path):
+    """Homey-hus som hittat utrustning men inte godkänt är verkligen fast
+    vid godkännandet — men loggen begärs aldrig automatiskt, appen svarar
+    inte på loggbegäran, så mejlet går direkt med Kopiera logg-hjälp."""
+    mod = _mod(tmp_path, "tc_new_install_homey2")
+    sent = []
+    send = lambda s, b: sent.append((s, b)) or True
+    now = datetime.datetime(2026, 12, 20, 20, 3, tzinfo=UTC)
+    h = "ab" * 8
+    _ingest(mod, h, ["platform:homey", "mode:shadow", "funnel:device_added",
+                     "found:heatpump_1", "found:meter_1"],
+            version="homey-0.4.0")
+    _set_first_seen(mod, h, now - datetime.timedelta(hours=2))
+    # Inget waiting-log: mejlet går direkt.
+    assert mod._new_install_tick(now, send=send) == [f"sent:{h[:8]}:h1:stuck"]
+    subject, body = sent[0]
+    assert subject.startswith("🆘")
+    assert "utrustning hittad men ej godkänd än (Homey)" in subject
+    assert "värmepump×1" in body and "inget godkänt än" in body
+    assert "✓ Enhet tillagd" in body and "· Utrustning godkänd — ej nått" in body
+    assert "Kopiera logg" in body
+    with mod._db() as c:
+        assert c.execute("SELECT COUNT(*) FROM log_requests").fetchone()[0] == 0
+
+
+def test_homey_godkand_med_fel_rapporteras_och_okanda_taggar_kastas(tmp_path):
+    """Godkänt + skuggläge men rapporterat fel är strul, inte tyst OK.
+    Påhittade roller/felkoder i taggarna får aldrig räknas som godkänt."""
+    mod = _mod(tmp_path, "tc_new_install_homey3")
+    sent = []
+    send = lambda s, b: sent.append((s, b)) or True
+    now = datetime.datetime(2026, 12, 20, 20, 3, tzinfo=UTC)
+    h = "cd" * 8
+    _ingest(mod, h, ["platform:homey", "mode:shadow", "funnel:shadow",
+                     "approved:homebattery_1", "error:discovery_failed",
+                     "approved:lock_5", "error:personuppgift"],
+            version="homey-0.4.0")
+    _set_first_seen(mod, h, now - datetime.timedelta(hours=2))
+    assert mod._new_install_tick(now, send=send) == [f"sent:{h[:8]}:h1:stuck"]
+    subject, body = sent[0]
+    assert "i skuggläge (Homey) men fel rapporterat" in subject
+    assert "husbatteri×1" in body and "discovery_failed" in body
+    assert "lock" not in body and "personuppgift" not in body
+    with mod._db() as c:
+        assert c.execute("SELECT COUNT(*) FROM log_requests").fetchone()[0] == 0

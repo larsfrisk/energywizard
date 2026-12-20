@@ -659,9 +659,57 @@ def _house_facts(c, house: str, first_seen) -> dict:
     }
 
 
+# Homey-appen rapporterar inte funnelrapporten ovan utan taggar i
+# drivrutinslistan (lib/telemetry.js i energywizard-homey): platform:homey,
+# mode:shadow, funnel:<installed|device_added|approved|shadow> (längst nådda
+# steget), found:<roll>_<antal>, approved:<roll>_<antal> och error:<kod>.
+# Samma fasta listor som appen; allt annat kastas. Utan tolkningen såg
+# mejlet ett Homey-hus som godkänt utrustning i skuggläge som "utrustning
+# ej sparad" med alla steg ej nådda (hus 557c5efc, 2026-12-20).
+HOMEY_FUNNEL_STEPS = ("installed", "device_added", "approved", "shadow")
+HOMEY_STEP_LABELS = {"installed": "Installerad", "device_added": "Enhet tillagd",
+                     "approved": "Utrustning godkänd", "shadow": "Skuggläge"}
+HOMEY_ROLE_LABELS = {"heatpump": "värmepump", "heating": "värme",
+                     "evcharger": "laddbox", "ev": "elbil",
+                     "homebattery": "husbatteri", "solar": "solceller",
+                     "meter": "elmätare", "spa": "spa",
+                     "socketload": "uttag/last"}
+HOMEY_ERROR_CODES = ("discovery_failed", "approve_failed", "state_failed")
+
+
+def _homey_facts(tags: list) -> dict | None:
+    """Homey-taggarna tolkade, eller None om huset inte är ett Homey-hus."""
+    if "platform:homey" not in tags:
+        return None
+    funnel = ""
+    found, approved, errors = {}, {}, []
+    for t in tags:
+        if t.startswith("funnel:") and t[7:] in HOMEY_FUNNEL_STEPS:
+            if not funnel or HOMEY_FUNNEL_STEPS.index(t[7:]) > HOMEY_FUNNEL_STEPS.index(funnel):
+                funnel = t[7:]
+        elif t.startswith(("found:", "approved:")):
+            prefix, _, rest = t.partition(":")
+            role, _, count = rest.rpartition("_")
+            if role in HOMEY_ROLE_LABELS and count.isdigit() and int(count) > 0:
+                target = found if prefix == "found" else approved
+                target[role] = max(target.get(role, 0), min(999, int(count)))
+        elif t.startswith("error:") and t[6:] in HOMEY_ERROR_CODES:
+            if t[6:] not in errors:
+                errors.append(t[6:])
+    return {"funnel": funnel, "found": found, "approved": approved,
+            "found_total": sum(found.values()),
+            "approved_total": sum(approved.values()), "errors": errors}
+
+
+def _homey_roles_text(roles: dict) -> str:
+    return ", ".join(f"{HOMEY_ROLE_LABELS[r]}×{roles[r]}"
+                     for r in HOMEY_ROLE_LABELS if r in roles)
+
+
 def _assess_new_install(f: dict, now: datetime) -> dict:
     """Var stoppar det, och vad hjälper? Ren funktion, testbar utan databas."""
     steps, tags = f["steps"], f["tags"]
+    homey = _homey_facts(tags)
     health = [t for t in tags if t.startswith("entityhealth:")]
     cmd_bad = sum(int(r.get(o, 0)) for r in f["commands"].values()
                   for o in ("rejected", "timeout"))
@@ -693,6 +741,116 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
         paste_en = ("I can see your install only sends a heartbeat. Please "
                     "update EnergyWizard and send the log with the button in "
                     "the app, and I will help you onward.")
+    elif homey is not None:
+        # Homey: godkänd utrustning + skuggläge är igång som avsett, inte
+        # fastnat. Homey styr ingenting skarpt ännu, så det finns inget
+        # verifieringssteg att jaga — bara fel eller uteblivet godkännande
+        # är strul. Loggen begärs aldrig automatiskt: Homey-appen svarar
+        # inte på loggbegäran, användaren trycker "Kopiera logg" själv.
+        approved_text = _homey_roles_text(homey["approved"])
+        found_text = _homey_roles_text(homey["found"])
+        if homey["approved_total"] > 0 and not homey["errors"]:
+            stuck, help_sv, help_en = (
+                "i skuggläge (Homey)",
+                f"Homey-hus: utrustning godkänd ({approved_text}) och "
+                "skuggläge som avsett. Ingen åtgärd; uppföljning sker som "
+                "vanligt om huset tystnar.",
+                f"Homey home: equipment approved ({approved_text}) and "
+                "shadow mode as intended. No action needed.")
+            paste_sv = ("jag ser att din Homey-installation är igång i "
+                        "skuggläge med godkänd utrustning. Kolla beslutet i "
+                        "klarspråk i appen — det är så det ska se ut i "
+                        "testversionen. Hör av dig om något ser fel ut.")
+            paste_en = ("I can see your Homey install is running in shadow "
+                        "mode with approved equipment. Check the plain-"
+                        "language decision in the app — that is how the "
+                        "test version should look. Let me know if anything "
+                        "looks wrong.")
+        elif homey["approved_total"] > 0:
+            stuck, help_sv, help_en = (
+                "i skuggläge (Homey) men fel rapporterat",
+                f"Homey-hus med godkänd utrustning ({approved_text}), men "
+                f"appen rapporterar fel: {', '.join(homey['errors'])}. Be "
+                "användaren trycka ’Kopiera logg’ längst ner i "
+                "inställningsvyn och skicka texten.",
+                f"Homey home with approved equipment ({approved_text}), "
+                f"but the app reports errors: {', '.join(homey['errors'])}. "
+                "Ask the user to tap ’Copy log’ at the bottom of the "
+                "settings view and send the text.")
+            paste_sv = ("jag ser att din Homey-installation kör i "
+                        "skuggläge men rapporterar ett fel. Tryck ’Kopiera "
+                        "logg’ längst ner i inställningsvyn och skicka "
+                        "texten till mig, så tittar jag på det.")
+            paste_en = ("I can see your Homey install runs in shadow mode "
+                        "but reports an error. Tap ’Copy log’ at the bottom "
+                        "of the settings view and send me the text, and I "
+                        "will look at it.")
+        elif homey["funnel"] in ("approved", "shadow"):
+            stuck, help_sv, help_en = (
+                "godkänt steg men ingen godkänd utrustning syns (Homey)",
+                "Homey-appen säger att godkännande/skuggläge nåtts, men "
+                "ingen godkänd utrustning syns i telemetrin. Det går inte "
+                "ihop — be användaren öppna appen, se vad som är godkänt "
+                "och trycka ’Kopiera logg’ längst ner i inställningsvyn.",
+                "The Homey app says approval/shadow was reached, but no "
+                "approved equipment is visible in telemetry. That does not "
+                "add up — ask the user to open the app, check what is "
+                "approved and tap ’Copy log’ at the bottom of the "
+                "settings view.")
+            paste_sv = ("jag ser att din Homey-installation nått "
+                        "skuggläget, men ingen godkänd utrustning syns hos "
+                        "mig. Öppna appen och se vad som är godkänt, och "
+                        "tryck gärna ’Kopiera logg’ längst ner i "
+                        "inställningsvyn och skicka texten.")
+            paste_en = ("I can see your Homey install reached shadow mode, "
+                        "but no approved equipment is visible on my side. "
+                        "Open the app and check what is approved, and tap "
+                        "’Copy log’ at the bottom of the settings view and "
+                        "send me the text.")
+        elif homey["found_total"] > 0:
+            stuck, help_sv, help_en = (
+                "utrustning hittad men ej godkänd än (Homey)",
+                f"Homey-appen har hittat utrustning ({found_text}) men "
+                "inget är godkänt än. Hjälp hen trycka ’Godkänn och börja "
+                "i skuggläge’ i appen; osäkra roller kan ändras i samma vy.",
+                f"The Homey app found equipment ({found_text}) but "
+                "nothing is approved yet. Help them tap ’Approve and "
+                "start in shadow mode’ in the app; uncertain roles can "
+                "be changed in the same view.")
+            paste_sv = ("jag ser att EnergyWizard på din Homey hittat "
+                        "utrustning men att inget är godkänt än. Öppna "
+                        "appen och tryck ’Godkänn och börja i skuggläge’ — "
+                        "osäkra roller kan du ändra i samma vy. Skriv om "
+                        "något ser fel ut.")
+            paste_en = ("I can see EnergyWizard on your Homey found "
+                        "equipment but nothing is approved yet. Open the "
+                        "app and tap ’Approve and start in shadow mode’ — "
+                        "uncertain roles can be changed in the same view. "
+                        "Tell me if anything looks wrong.")
+        else:
+            stuck, help_sv, help_en = (
+                "ingen utrustning hittad än (Homey)",
+                "Homey-appen har inte hittat någon energiutrustning än"
+                + (f" och rapporterar fel: {', '.join(homey['errors'])}"
+                   if homey["errors"] else "")
+                + ". Fråga vad hen har för utrustning och be hen trycka "
+                "’Kopiera logg’ längst ner i inställningsvyn.",
+                "The Homey app has not found any energy equipment yet"
+                + (f" and reports errors: {', '.join(homey['errors'])}"
+                   if homey["errors"] else "")
+                + ". Ask what equipment they have and ask them to tap "
+                "’Copy log’ at the bottom of the settings view.")
+            paste_sv = ("jag ser att EnergyWizard på din Homey ännu inte "
+                        "hittat någon energiutrustning. Vad har du — "
+                        "värmepump, batteri, laddbox, solceller? Tryck "
+                        "gärna ’Kopiera logg’ längst ner i "
+                        "inställningsvyn och skicka texten, så hjälper "
+                        "jag dig vidare.")
+            paste_en = ("I can see EnergyWizard on your Homey has not "
+                        "found any energy equipment yet. What do you "
+                        "have — heat pump, battery, charger, solar? Tap "
+                        "’Copy log’ at the bottom of the settings view "
+                        "and send me the text, and I will help you onward.")
     elif "equipment_saved" not in steps:
         stuck, help_sv, help_en = (
             "utrustning ej sparad",
@@ -768,9 +926,16 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
         paste_en = ("I can see your install runs in shadow mode. Check the "
                     "shadow report — if the numbers look reasonable you can "
                     "turn on sharp control. Tell me if you want help with that step.")
+    # Godkänd Homey-utrustning räknas som sparad utrustning; Homey-strul är
+    # rapporterade fel eller att inget godkänts, aldrig skuggläget i sig.
+    equipment_ok = ("equipment_saved" in steps
+                    or (homey is not None and homey["approved_total"] > 0))
+    homey_trouble = bool(homey is not None and not f["ping_only"]
+                         and (homey["errors"] or homey["approved_total"] == 0))
     trouble = bool(
-        f["error_total"] or health or cmd_bad > cmd_ok
-        or (not sharp and "equipment_saved" not in steps and not f["ping_only"])
+        f["error_total"] or health or cmd_bad > cmd_ok or homey_trouble
+        or (not sharp and not equipment_ok and not f["ping_only"]
+            and homey is None)
         or (silent_h is not None and silent_h > 36))
     if sharp and not (f["error_total"] or health or cmd_bad > cmd_ok):
         status = "ok"
@@ -781,7 +946,10 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
     return {"sharp": sharp, "stuck": stuck, "help_sv": help_sv, "help_en": help_en,
             "paste_sv": paste_sv, "paste_en": paste_en,
             "health": health, "cmd_ok": cmd_ok, "cmd_bad": cmd_bad,
-            "silent_h": silent_h, "trouble": trouble, "status": status}
+            "silent_h": silent_h, "trouble": trouble, "status": status,
+            "homey": homey,
+            # Homey-appen svarar inte på automatisk loggbegäran.
+            "log_requestable": homey is None}
 
 
 def _new_install_mail(f: dict, a: dict, stage: str, now: datetime,
@@ -789,9 +957,12 @@ def _new_install_mail(f: dict, a: dict, stage: str, now: datetime,
     tags = f["tags"]
     def tag(prefix):
         return next((t[len(prefix):] for t in tags if t.startswith(prefix)), "")
-    place = " · ".join(x for x in (tag("city:"), tag("country:"), tag("area:")) if x) or "okänd plats"
+    homey = a.get("homey")
+    place = (" · ".join(x for x in (tag("city:"), tag("country:"), tag("area:")) if x)
+             or ("Homey" if homey is not None else "okänd plats"))
     equipment = [t for t in tags if not t.startswith(
-        ("mode:", "size:", "temp:", "indoor:", "country:", "area:", "city:", "price:", "entityhealth:"))]
+        ("mode:", "size:", "temp:", "indoor:", "country:", "area:", "city:", "price:", "entityhealth:",
+         "platform:", "funnel:", "found:", "approved:", "error:", "homey:", "homeyfw:"))]
     sizes = [t[5:] for t in tags if t.startswith("size:")]
     icon = {"ok": "✅", "shadow": "🌗", "stuck": "🆘"}[a["status"]]
     subject = (f"{icon} Ny EnergyWizard-installation — {a['stuck']} "
@@ -815,22 +986,45 @@ def _new_install_mail(f: dict, a: dict, stage: str, now: datetime,
             "skuggläge" if f["mode"] == "shadow" else
             "ännu inte skarpt (verifiering ej godkänd)"),
         "",
-        "Vald utrustning (det användaren sparat):",
-        "  " + (", ".join(equipment) if equipment else "inget sparat än"),
     ]
+    if homey is not None:
+        lines += [
+            "Godkänd utrustning (Homey):",
+            "  " + (_homey_roles_text(homey["approved"]) or "inget godkänt än"),
+            "Hittad utrustning (Homey):",
+            "  " + (_homey_roles_text(homey["found"]) or "inget hittat än"),
+        ]
+        if homey["errors"]:
+            lines.append("Rapporterade fel (Homey): " + ", ".join(homey["errors"]))
+    else:
+        lines += [
+            "Vald utrustning (det användaren sparat):",
+            "  " + (", ".join(equipment) if equipment else "inget sparat än"),
+        ]
     if sizes:
         lines.append("Storlekar: " + ", ".join(sizes))
-    lines.append(_scan_text(f.get("scan")))
+    if homey is None:
+        lines.append(_scan_text(f.get("scan")))
     if a["health"]:
         lines += ["", "Entitetshälsa (givare som strular):",
                   "  " + ", ".join(a["health"])]
-    lines += ["", "Installationssteg (tid från installation):"]
-    for step in FUNNEL_STEPS:
-        if step in f["steps"]:
-            lines.append(f"  ✓ {FUNNEL_STEP_LABELS[step]} — efter "
-                         f"{_age_text(timedelta(seconds=int(f['steps'][step])))}")
-        else:
-            lines.append(f"  · {FUNNEL_STEP_LABELS[step]} — ej nått")
+    if homey is not None:
+        # Homey-telemetrin bär bara längst nådda steget, inga tider.
+        lines += ["", "Installationssteg (Homey, tider rapporteras inte):"]
+        reached = (HOMEY_FUNNEL_STEPS.index(homey["funnel"])
+                   if homey["funnel"] in HOMEY_FUNNEL_STEPS else -1)
+        for i, step in enumerate(HOMEY_FUNNEL_STEPS):
+            mark = "✓" if i <= reached else "·"
+            suffix = "" if i <= reached else " — ej nått"
+            lines.append(f"  {mark} {HOMEY_STEP_LABELS[step]}{suffix}")
+    else:
+        lines += ["", "Installationssteg (tid från installation):"]
+        for step in FUNNEL_STEPS:
+            if step in f["steps"]:
+                lines.append(f"  ✓ {FUNNEL_STEP_LABELS[step]} — efter "
+                             f"{_age_text(timedelta(seconds=int(f['steps'][step])))}")
+            else:
+                lines.append(f"  · {FUNNEL_STEP_LABELS[step]} — ej nått")
     if a["cmd_ok"] or a["cmd_bad"]:
         lines.append(f"Kommandon: {a['cmd_ok']} bekräftade, {a['cmd_bad']} avvisade/timeout")
     if f["errors"]:
@@ -925,7 +1119,13 @@ def _new_install_tick(now: datetime | None = None, send=None) -> list[str]:
         # Vid strul: begär loggen först och vänta max 30 min på den, så
         # loggnumret hinner med i samma mejl. Godkännandekrav respekteras av huset.
         log_line, log_id, log_ref = "Logg: ingen begärd (inget strul syns).", None, ""
-        if a["trouble"] and not f["ping_only"]:
+        if a["trouble"] and a.get("homey") is not None:
+            # Homey-appen svarar inte på loggbegäran; en begäran skulle bara
+            # försena mejlet och lova ett loggnummer som aldrig kommer.
+            log_line = ("Logg: begärs inte automatiskt för Homey. Be "
+                        "användaren trycka ’Kopiera logg’ längst ner i "
+                        "inställningsvyn och skicka texten.")
+        elif a["trouble"] and not f["ping_only"]:
             with _db() as c:
                 recent = c.execute(
                     "SELECT ref FROM support_bundles WHERE house = ? AND received_at >= ? "
