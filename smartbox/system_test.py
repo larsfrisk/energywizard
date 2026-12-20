@@ -274,7 +274,12 @@ def run_charger_test(tid, name, read_state, set_limit, connected, record_restore
             row["note"] = ("Hoppades över: laddboxen är inte ansluten till EnergyWizard (offline). "
                            "Starta om laddboxen eller kontrollera dess adress/integration, kör sedan testet igen.")
         elif status in ("", "unknown", "none"):
-            row["note"] = ("Hoppades över: laddboxens status är okänd, så det går inte att avgöra "
+            row["note"] = ("Hoppades över: laddboxen är ansluten men har inte rapporterat någon status, "
+                           "så det går inte att avgöra om bilen är inkopplad. EnergyWizard ber den om "
+                           "färsk status automatiskt; vänta en stund och kör testet igen, eller starta "
+                           "om laddboxen om statusen förblir okänd."
+                           if st.get("connected") is True else
+                           "Hoppades över: laddboxens status är okänd, så det går inte att avgöra "
                            "om bilen är inkopplad. Vänta en stund och kör testet igen.")
         else:
             row["note"] = "Hoppades över: ingen bil är inkopplad."

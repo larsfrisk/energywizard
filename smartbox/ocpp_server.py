@@ -57,6 +57,9 @@ HEARTBEAT_INTERVAL_S = 300
 # koppla upp sig på nytt. Generöst så långsamma boxar inte flaxar offline.
 SILENCE_TIMEOUT_S = 660.0
 BIND_RETRY_S = 15.0
+# Ansluten men statuslös box (Pavan EW-FY37S): be om färsk status igen, men
+# inte oftare än så här. Heartbeat (300 s) blir därmed självläkningen.
+TRIGGER_RETRY_S = 60.0
 STATUS_PATH = os.environ.get("EW_OCPP_STATUS_PATH", "/data/ocpp_status.json")
 _ID_OK = re.compile(r"^[A-Za-z0-9._\-]{1,64}$")
 
@@ -93,6 +96,7 @@ class Station:
         self.last_seen = 0.0
         self.limit_a = None           # senast skickade gräns (None = okänd)
         self.generation = 0           # ökar vid varje ny anslutning (drivrutinen ogiltigförklarar gamla skrivningar)
+        self.last_trigger_at = 0.0    # senaste TriggerMessage-försök (status/mätvärden)
         self._conn = None             # _Connection när uppkopplad
         self._lock = threading.Lock()
 
@@ -160,8 +164,19 @@ class Registry:
             self._stations[st.id] = st
 
     def mark_configured(self, station_id: str) -> None:
-        if station_id:
-            self.configured_ids.add(str(station_id))
+        if not station_id:
+            return
+        station_id = str(station_id)
+        self.configured_ids.add(station_id)
+        # Motorn startar OCPP-servern före husconfigen: boxen kan ha bootat
+        # innan drivrutinen fanns, och då skickades aldrig någon
+        # TriggerMessage (Pavan EW-FY37S: ansluten, status None i timmar).
+        # När boxen blir konfigurerad och redan är uppkopplad utan status
+        # ber vi om färsk status/mätvärden direkt. Bara läsning; otillagd
+        # box når aldrig hit.
+        st = self.get(station_id)
+        if st is not None and st.connected and st.status is None and st._conn is not None:
+            st._conn.request_fresh("boxen blev konfigurerad efter boot", force=True)
 
     def station(self, station_id: str) -> Station:
         with self._lock:
@@ -314,14 +329,41 @@ class _Connection:
         self.station.last_seen = time.time()
         self.registry.publish_status(self.port)
 
+    def request_fresh(self, reason: str, *, force: bool = False) -> bool:
+        """Be en konfigurerad box om färsk status/mätvärden (bara läsning).
+
+        Dedupe på TRIGGER_RETRY_S så boot + konfigurering + heartbeat inte
+        spammar boxen. Returnerar True om ett försök startades."""
+        st = self.station
+        if st.id not in self.registry.configured_ids or not self.alive:
+            return False
+        now = time.time()
+        if not force and now - st.last_trigger_at < TRIGGER_RETRY_S:
+            return False
+        st.last_trigger_at = now
+        print(f"🔌 OCPP {st.id}: ber om färsk status/mätvärden ({reason})")
+        threading.Thread(target=self._trigger_fresh, daemon=True,
+                         name=f"ocpp-trigger-{st.id}").start()
+        return True
+
     def _trigger_fresh(self) -> None:
         for requested in ("StatusNotification", "MeterValues"):
             try:
-                self.call("TriggerMessage",
-                          {"requestedMessage": requested, "connectorId": 1},
-                          timeout=10.0)
+                result = self.call("TriggerMessage",
+                                  {"requestedMessage": requested, "connectorId": 1},
+                                  timeout=10.0)
             except Exception:
-                pass        # boxar utan TriggerMessage-stöd: tyst, aldrig krasch
+                result = None
+            status = (result or {}).get("status") if isinstance(result, dict) else None
+            if status != "Accepted":
+                # Ärligt i loggen: utan detta syntes det aldrig om Fox-boxen
+                # avvisade triggern eller bara aldrig fick den (EW-FY37S).
+                print(f"⚠️ OCPP {self.station.id}: TriggerMessage {requested} "
+                      f"gav {status or 'inget svar'} — status kan förbli okänd "
+                      "tills boxen själv rapporterar eller startas om")
+        if self.station.status is None and self.alive:
+            print(f"⚠️ OCPP {self.station.id}: ansluten men fortfarande ingen "
+                  "status efter TriggerMessage; provar igen vid nästa heartbeat")
 
     def handle(self, raw: str) -> None:
         try:
@@ -344,6 +386,7 @@ class _Connection:
         action, payload = str(msg[2]), msg[3] if isinstance(msg[3], dict) else {}
         st = self.station
         reply = None
+        trigger_reason = None
         if action == "BootNotification":
             st.reset_session()
             st.vendor = str(payload.get("chargePointVendor") or "")[:64]
@@ -354,22 +397,28 @@ class _Connection:
             reply = {"status": "Accepted", "currentTime": _now_iso(),
                      "interval": HEARTBEAT_INTERVAL_S}
             if st.id in self.registry.configured_ids:
-                # Tillagd box: be om färsk status/mätvärden direkt, annars kan
-                # status stå på None tills boxen själv skickar (och motorn
-                # tror att ingen bil är inkopplad). Läsning, i egen tråd så
-                # svarsläsningen inte låser sig. Otillagd box: tystnad.
-                threading.Thread(target=self._trigger_fresh, daemon=True,
-                                 name=f"ocpp-trigger-{st.id}").start()
+                # Tillagd box: be om färsk status/mätvärden, annars kan status
+                # stå på None tills boxen själv skickar. VIKTIGT: först efter
+                # BootNotification-svaret nedan — en TriggerMessage före
+                # Accepted-svaret kan ignoreras av riktiga boxar (Fox/EW-FY37S).
+                trigger_reason = "boot"
         elif action == "Heartbeat":
             reply = {"currentTime": _now_iso()}
+            if st.status is None:
+                # Självläkning: ansluten men statuslös box får en ny chans
+                # varje heartbeat i stället för att stå okänd för alltid.
+                trigger_reason = "heartbeat utan status"
         elif action == "StatusNotification":
             try:
                 connector = int(payload.get("connectorId") or 0)
             except (TypeError, ValueError):
                 connector = 0
             if connector >= 1 or st.status is None:
+                old_status = st.status
                 st.status = str(payload.get("status") or "")[:32] or st.status
                 st.error_code = str(payload.get("errorCode") or "")[:32]
+                if st.status != old_status:
+                    print(f"🔌 OCPP {st.id}: status {st.status}")
             reply = {}
         elif action == "Authorize":
             reply = {"idTagInfo": {"status": "Accepted"}}
@@ -397,6 +446,8 @@ class _Connection:
         else:
             self._send_json([3, uid, reply])
         self._touch()
+        if trigger_reason:
+            self.request_fresh(trigger_reason, force=(trigger_reason == "boot"))
 
     def run(self) -> None:
         st = self.station

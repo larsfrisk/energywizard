@@ -170,8 +170,15 @@ def test_ocpp_laddbox_offline_varnar_och_ansluten_ar_ok():
     health = eh.collect(cfg, {}, ocpp_stations=[])
     rows = [h for h in health if h["type"] == "laddbox"]
     assert rows and rows[0]["status"] == "warn" and "offline" in rows[0]["messages"][0]
+    # Ansluten men statuslös (Pavan EW-FY37S) är varning, inte frisk.
     health = eh.collect(
         cfg, {}, ocpp_stations=[{"id": "fox-addbox", "connected": True}])
+    rows = [h for h in health if h["type"] == "laddbox"]
+    assert rows and rows[0]["status"] == "warn"
+    assert "status okänd" in rows[0]["value_text"]
+    health = eh.collect(
+        cfg, {}, ocpp_stations=[{"id": "fox-addbox", "connected": True,
+                                 "status": "Available"}])
     rows = [h for h in health if h["type"] == "laddbox"]
     assert rows and rows[0]["status"] == "ok"
     # Hus utan OCPP får ingen laddboxrad av detta

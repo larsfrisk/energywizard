@@ -743,7 +743,7 @@ function mountAutoFound() {
           const res = await postJSON("api/auto-found/accept", { fingerprint, battery_kwh });
           toast(res.message || "Klart.");
           card.remove();
-          setTimeout(() => renderOversikt(), 1200);
+          if (currentPage === "oversikt") setTimeout(() => renderOversikt(), 1200);
         } catch (e) {
           btn.disabled = false;
           card.querySelector(".autofound-error").innerHTML =
@@ -1910,7 +1910,7 @@ async function renderLogg() {
   document.getElementById("lgsend").onclick = async () => {
     if (!confirm("Skickar loggen (2 dygn, sanerad) till EnergyWizards utvecklare. Den raderas efter 7 dagar och kan bara läsas av dem. Du får en referens att skriva i ärendet. Fortsätta?")) return;
     toast("Skickar…");
-    try { const r = await postJSON("api/support/send", {}); document.getElementById("lgref").innerHTML = `Skickat. Din referens: <b data-noi18n>${esc(r.ref)}</b> (skriv den i ärendet).`; }
+    try { const r = await postJSON("api/support/send", {}); document.getElementById("lgref").innerHTML = `<span>Skickat. Din referens:</span> <b data-noi18n>${esc(r.ref)}</b> <span>(skriv den i ärendet).</span>`; }
     catch (e) { toast("Kunde inte skicka felsökningsinfon"); }
   };
   // Live: hämta om var 10:e sekund så länge Logg-fliken är öppen, webbläsarfliken syns och Live är ikryssat
@@ -4257,7 +4257,8 @@ function installsCard(d) {
 
 async function loadUpdates(force) {
   const main = document.getElementById("main");
-  main.innerHTML = '<div id="sysstatus" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-bottom:16px"></div><div id="newscard"></div><div id="systest"></div><div id="imageupdates"></div><div id="watchtowerupdates"></div>';
+  main.innerHTML = '<div id="sysstatus" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px;margin-bottom:16px"></div><div id="autofoundslot"></div><div id="newscard"></div><div id="systest"></div><div id="imageupdates"></div><div id="watchtowerupdates"></div>';
+  mountAutoFound();   // verifieringskortet även där felet visas (Pavan EW-FY37S stod på System)
   // System A Status först: fyra statusrutor överst.
   Promise.all([api("api/system_test").catch(() => null), api("api/snapshot-status").catch(() => null),
                api("api/hot-water-control-status").catch(() => null), api("api/version").catch(() => null)])

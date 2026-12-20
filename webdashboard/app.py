@@ -5999,10 +5999,22 @@ async def api_remove_manual_car(request: Request):
 _auto_found_cache = {"at": 0.0, "result": None}
 
 
+def _discovery_has_content(result) -> bool:
+    """Hittade sökningen något alls? En tom sökning kan vara HA som just
+    startade om (Pavan EW-FY37S: 502 i en minut) och får inte gömma
+    verifieringskortet i 10 minuter."""
+    if not isinstance(result, dict):
+        return False
+    return any(result.get(k) for k in
+               ("cars", "chargers", "battery", "solar", "heat_pump",
+                "power_meter", "spa", "radiators", "unknown_devices"))
+
+
 def _auto_found_proposals(fresh: bool = False) -> list:
     import auto_found
+    ttl = 600 if _discovery_has_content(_auto_found_cache["result"]) else 60
     if fresh or _auto_found_cache["result"] is None \
-            or time.time() - _auto_found_cache["at"] > 600:
+            or time.time() - _auto_found_cache["at"] > ttl:
         _auto_found_cache.update(at=time.time(), result=discovery.discover_house())
     try:
         cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)

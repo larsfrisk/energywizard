@@ -368,9 +368,19 @@ def collect(cfg, states, indoor_sensors=None, husdata=None, fuse_chosen=None,
             station = next((st for st in (ocpp_stations or [])
                             if isinstance(st, dict)
                             and str(st.get("id")) == str(ch.get("id"))), None)
-            if station and station.get("connected"):
+            if station and station.get("connected") and station.get("status"):
                 out.append(_entry("laddbox", label, None, "ansluten", "ok", [],
                                   ["Laddboxen är ansluten via OCPP."]))
+            elif station and station.get("connected"):
+                # Ansluten men statuslös (Pavan EW-FY37S) är inte frisk:
+                # EnergyWizard ber boxen om färsk status automatiskt, men
+                # tills den svarar går det inte att veta om bilen är i.
+                out.append(_entry(
+                    "laddbox", label, None, "ansluten, status okänd", "warn",
+                    ["unknown"],
+                    ["Laddboxen är ansluten via OCPP men har inte rapporterat "
+                     "någon status ännu. EnergyWizard ber den om färsk status "
+                     "automatiskt; hjälper det inte, starta om laddboxen."]))
             else:
                 out.append(_entry(
                     "laddbox", label, None, "offline", "warn", ["unavailable"],

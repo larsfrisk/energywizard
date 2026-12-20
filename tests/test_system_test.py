@@ -369,6 +369,8 @@ def test_laddbox_offline_sager_offline_inte_ingen_bil():
     cases = [
         ({"status": "offline", "current_a": None, "connected": False}, "offline"),
         ({"status": None, "current_a": None}, "okänd"),
+        ({"status": None, "current_a": None, "connected": True},
+         "ansluten men har inte rapporterat"),
         ({"status": "unknown", "current_a": None}, "okänd"),
         ({"status": "disconnected", "current_a": 0}, "ingen bil"),
     ]
