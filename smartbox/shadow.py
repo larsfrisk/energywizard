@@ -39,6 +39,19 @@ def scoped_controls(house):
     return result
 
 
+def shadowed_controls(house):
+    """Motsatsen till scoped_controls (#1121): enheter som är skuggade fast
+    huset i övrigt styrs skarpt. En overifierad värmepump vars ägare inte
+    (längre) bekräftat aktiv styrning för just den pumpen simuleras bara -
+    det ska synas i status, aldrig gömmas bakom "skarp styrning är på".
+    Code-owned names only, som scoped_controls."""
+    hp = (house or {}).get('heat_pump') or {}
+    import pump_shadow
+    if pump_shadow.applies(hp) and not pump_shadow.allowed(hp):
+        return ['heat_pump']
+    return []
+
+
 _tl = threading.local()
 
 

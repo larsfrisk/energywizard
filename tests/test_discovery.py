@@ -724,9 +724,14 @@ def test_zaptec_go_v088_charger_mode_hittas_1115():
 
 
 def test_zaptec_charger_mode_lagen_normaliseras_1115():
-    """#1115: generiska drivrutinen översätter Zaptecs connected_*-lägen (drivers v0.3.18)."""
+    """#1115/#1123: generiska drivrutinen översätter Zaptecs connected_*-lägen.
+
+    connected_finished är "paused", inte "completed": Zaptec visar det även
+    när EnergyWizard pausat laddningen, och "completed" låste motorn så att
+    en bil på 40 % aldrig laddades igen. Full bil fångas av SOC och av att
+    bilen slutar ladda själv trots ström."""
     from drivers.charger_generic import normalize_status
     assert normalize_status("connected_requesting") == "awaiting_start"
     assert normalize_status("connected_charging") == "charging"
-    assert normalize_status("connected_finished") == "completed"
+    assert normalize_status("connected_finished") == "paused"
     assert normalize_status("disconnected") == "disconnected"

@@ -89,6 +89,10 @@ def _load_cars():
         cars[cid] = {
             "name": HC.car_display_name(ev), "charger": getattr(drivers.get(cid), "id", "") or "",
             "status": ce.get("status"), "power": ce.get("power_kw") or ce.get("power"), "online": ce.get("online"),
+            # #1123: alla laddboxentiteter för dataåldern - en färsk rapport
+            # från effekt/gräns/switch bevisar att integrationen lever även
+            # när statussträngen stått oförändrad sedan pausen.
+            "charger_entities": [e for e in ce.values() if isinstance(e, str) and e],
             "soc": e.get("soc"), "tracker": e.get("tracker"), "plugged_in": ev.get("plugged_in") or e.get("plugged_in"), "cap_kwh": float(ev.get("battery_kwh") or 60),
             "phases": 1 if specs.get(cid, {}).get("phases") == "1" else 3, "fixed_phases": specs.get(cid, {}).get("phases") == "1",
             "max_a": int(ch["max_a"]) if ch.get("max_a") else None,      # installationens maxström (#182), annars inlärd/16
@@ -794,13 +798,15 @@ def age_h(st: dict, e: str):
 
 def _charger_age_h(st: dict, entities):
     """Timmar sedan laddboxen senast rapporterade något (#802). Minsta ålder
-    över status/effekt/online: en oförändrad statussträng i timmar är normalt
-    och betyder inte gammal data (genomlysning 2026-12-16)."""
+    över laddboxens entiteter (status/effekt/online/gräns/switch, #1123):
+    en oförändrad statussträng i timmar är normalt och betyder inte gammal
+    data (genomlysning 2026-12-16). last_reported är rapporttiden, inte
+    ändringstiden - statusen kan stå stilla fast boxen rapporterar."""
     if isinstance(entities, str):
         entities = [entities]
     ages = []
     for e in entities:
-        s = st.get(e) or {}
+        s = st.get(resolve_entity(st, e) or e) or {}
         try:
             stamp = s.get("last_reported") or s["last_updated"]
             ages.append(max(0.0, (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(stamp)).total_seconds()) / 3600.0)
@@ -948,7 +954,7 @@ def car_state(key: str, st: dict, ov: dict) -> dict:
             # #802: senaste laddstoppets skäl / varför bilen väntar (motorn, ev_stop.py). Visas bara
             # inkopplad och inte laddande - ett gammalt stopp ska inte se ut som nuvarande läge.
             "stop_note": _stop_note(ov.get(f"{key}_stop_note")) if plugged and not charging else None,
-            "charger_age_h": _charger_age_h(st, [c.get("status"), c.get("power"), c.get("online")]) if plugged else None,   # pilotdata-utgång (#802)
+            "charger_age_h": _charger_age_h(st, c.get("charger_entities") or [c.get("status"), c.get("power"), c.get("online")]) if plugged else None,   # pilotdata-utgång (#802, #1123)
             "soc": None if soc is None else round(soc), "soc_stale": soc_stale, "status": status, "plugged": plugged, "home": home, "charging": charging, "power_kw": round(power_kw, 1),
             "mode": mode, "amps": amps, "phases": phases, "eta": eta, "away": away, "online": (val(st, c["online"]) or "off") == "on", "default_phases": c["phases"],
             # Klimatet är igång när man kör - det är inte "förvärmning". Visas hemma och borta, bara inte i körläge.
@@ -1625,12 +1631,17 @@ def shadow_get(request: Request):
     _items, _saved, valid = verification.current_state(HOUSE_CONFIG_PATH)
     try:
         import house_config
-        scopes = shadow.scoped_controls(
-            house_config.load_house_config(HOUSE_CONFIG_PATH))
+        _house = house_config.load_house_config(HOUSE_CONFIG_PATH)
+        scopes = shadow.scoped_controls(_house)
+        # #1121: pumpen kan vara skuggad (obekräftad overifierad pump)
+        # fast huset styrs skarpt i övrigt - motsatsen till scoped_controls.
+        shadowed = shadow.shadowed_controls(_house)
     except Exception:
         scopes = None          # okänt påstås aldrig vara "inget styrs"
+        shadowed = None
     return {"ok": True, "active": shadow.active(), "verified": valid,
             "scoped_controls": scopes,
+            "shadowed_controls": shadowed,
             "forced_by_env": os.environ.get("SHADOW_MODE", "").lower()
             in ("1", "true", "ja", "yes")}
 

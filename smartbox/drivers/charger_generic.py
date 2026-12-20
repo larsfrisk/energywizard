@@ -63,8 +63,14 @@ _STATUS = {
     "disabled": "offline", "fault": "offline",
     # Zaptec Go/Go 2/Pro via custom-components/zaptec: sensorn "Charger mode" (v0.8.x, tidigare
     # "Charger operation mode") ger connected_* (EnergyWizard #1115).
+    # connected_finished betyder bara "laddar inte just nu" — Zaptec visar det även när
+    # EnergyWizard själv pausat laddningen (0 A/switch av), så det får INTE bli "completed":
+    # då sätter motorn charge_completed och startar aldrig igen fast bilen är långt ifrån
+    # full (EnergyWizard #1123). Det blir "paused" (jämför OCPP SuspendedEVSE=paused,
+    # SuspendedEV=completed): en full bil fångas i stället av SOC, och bilen slutar ladda
+    # själv trots ström om den är full.
     "connected_requesting": "awaiting_start", "connected_charging": "charging",
-    "connected_finished": "completed",
+    "connected_finished": "paused",
 }
 
 

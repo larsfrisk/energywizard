@@ -4893,5 +4893,12 @@
   "🔥⚡ Tillsats (elpatron)": "🔥⚡ Přídavné topení (elektrická patrona)",
   "Notis när värmepumpen kopplar in tillsats (steg 1/2)": "Upozornění, když tepelné čerpadlo zapne přídavné topení (stupeň 1/2)",
   "🔥💧 HGW (hetgasvarmvatten)": "🔥💧 HGW (horká voda z horkého plynu)",
-  "Notis när HGW körs under husvärme – beräknat där pumpen saknar HGW-register": "Upozornění, když HGW běží při vytápění domu – odhad, pokud čerpadlo nemá registr HGW"
+  "Notis när HGW körs under husvärme – beräknat där pumpen saknar HGW-register": "Upozornění, když HGW běží při vytápění domu – odhad, pokud čerpadlo nemá registr HGW",
+  "Värmepumpen väntar dessutom på din bekräftelse under Inställningar innan den kan styras skarpt, även när skuggläget stängs av.": "Tepelné čerpadlo navíc čeká na vaše potvrzení v Nastavení, než ho bude možné řídit naostro, a to i po vypnutí stínového režimu.",
+  "Värmepumpen styrs inte skarpt än: den väntar på din bekräftelse under Inställningar. Övriga enheter styrs skarpt som vanligt.": "Tepelné čerpadlo se zatím neřídí naostro: čeká na vaše potvrzení v Nastavení. Ostatní zařízení se řídí naostro jako obvykle.",
+  "Värmepumpen i skuggläge:": "Tepelné čerpadlo ve stínovém režimu:",
+  "Bekräfta under Inställningar": "Potvrdit v Nastavení",
+  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Aktivní řízení je pro neověřené tepelné čerpadlo potvrzeno. Potvrzení platí i po restartu a aktualizaci, dokud nastavení čerpadla (preset a entity) zůstává stejné. Pokud se změní, je potřeba nové potvrzení.",
+  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "Nastavení čerpadla (preset nebo entity) se od vašeho potvrzení aktivního řízení změnilo, takže čerpadlo je znovu ve stínovém režimu. Potvrďte znovu, aby se řídilo naostro.",
+  "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Ostré řízení je zapnuté, ale tepelné čerpadlo čeká na potvrzení ve webovém dashboardu a zatím se neřídí naostro."
 }

@@ -17,9 +17,11 @@ def test_shadow_api_exposes_only_code_owned_scope_names(web, monkeypatch):
     monkeypatch.setattr(web.ENGINE,'connect',Mock(side_effect=OSError('private endpoint')))
     result=asyncio.run(web.shadow_get())
     assert result['scoped_controls']==['hot_water']
+    assert result['shadowed_controls']==[]   # #1121: verifierad pump är inte skuggad
     assert 'never-publish' not in str(result) and 'private' not in str(result)
     monkeypatch.setattr(web.house_config,'load_house_config',Mock(side_effect=OSError('private')))
     assert asyncio.run(web.shadow_get())['scoped_controls'] is None
+    assert asyncio.run(web.shadow_get())['shadowed_controls'] is None
 
 
 @pytest.mark.skipif(shutil.which('node') is None,reason='Node.js required')

@@ -52,3 +52,28 @@ def test_pausvakt_nollstalls_nar_laddning_upphor_eller_bestalls():
     assert fn("tesla", 11, {"current_a": 11.0}, "easee_2", False, t0 + timedelta(minutes=3)) is False
     assert state["tesla"] is None
     assert calls == []
+
+
+def test_pausvakt_grans_ar_inte_uppmatt_strom_1123():
+    """#1123: Zaptec utan current_import rapporterar gränsen (16 A) som
+    current_a med current_is_limit. Pausad bil med 0 W ska inte larma
+    "drar 16.0A" eller få nya stoppkommandon; uppmätt effekt avgör."""
+    fn, state, calls, _ = _load_unpaused()
+    t0 = datetime(2026, 12, 20, 21, 5, tzinfo=timezone.utc)
+    paused = {"current_a": 16.0, "current_is_limit": True, "power_kw": 0.0,
+              "status": "paused"}
+    assert fn("tesla", 0, paused, "zaptec_1", False, t0) is False
+    assert fn("tesla", 0, paused, "zaptec_1", False, t0 + timedelta(minutes=30)) is False
+    assert state["tesla"] is None and calls == []
+    # Saknas effekt med går det inte att bevisa laddning - inget larm.
+    unknown = {"current_a": 16.0, "current_is_limit": True, "power_kw": None,
+               "status": "paused"}
+    assert fn("tesla", 0, unknown, "zaptec_1", False, t0) is False
+    assert fn("tesla", 0, unknown, "zaptec_1", False, t0 + timedelta(minutes=30)) is False
+    assert calls == []
+    # Men drar bilen verkligen effekt trots paus ska vakten fortfarande slå till.
+    drawing = {"current_a": 16.0, "current_is_limit": True, "power_kw": 3.7,
+               "status": "charging"}
+    assert fn("tesla", 0, drawing, "zaptec_1", False, t0) is False
+    assert fn("tesla", 0, drawing, "zaptec_1", False, t0 + timedelta(minutes=2, seconds=5)) is True
+    assert calls == [("zaptec_1", 0, "paus-omförsök")]

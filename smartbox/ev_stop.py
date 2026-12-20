@@ -134,7 +134,7 @@ def age_min(stamp, now):
 ONLINE_FRESH_MIN = 15.0   # online-entitetens puls är färskare än så = integrationen lever
 
 
-def data_age_min(status_raw, online_raw, now):
+def data_age_min(status_raw, online_raw, now, extra_raws=()):
     """Ålder på laddboxens data, inte på statussträngen (Anton 2026-12-17).
 
     Easee-integrationen rapporterar bara vid ändring: en full bil står på
@@ -145,9 +145,19 @@ def data_age_min(status_raw, online_raw, now):
     status/effekt/online). En färsk online-puls med ansluten SignalR
     bevisar att en statusändring skulle ha rapporterats - då är den
     oförändrade statusen aktuell, inte gammal. Är online av/gammal eller
-    SignalR nere gäller statusens egen ålder som förut."""
+    SignalR nere gäller statusens egen ålder som förut.
+
+    extra_raws (#1123, Zaptec): laddboxens övriga entiteter (effekt,
+    strömgräns, switch). En färsk rapport från någon av dem bevisar att
+    integrationen lever och rapporterar - en oförändrad statussträng
+    sedan pausen i går kväll är då aktuell, inte 10 timmar gammal."""
     status_age = age_min((status_raw or {}).get("last_reported")
                          or (status_raw or {}).get("last_updated"), now)
+    extra_ages = [a for a in (age_min((r or {}).get("last_reported")
+                                      or (r or {}).get("last_updated"), now)
+                              for r in extra_raws or ()) if a is not None]
+    if extra_ages and min(extra_ages) <= ONLINE_FRESH_MIN:
+        return min(extra_ages) if status_age is None else min(status_age, min(extra_ages))
     online = online_raw or {}
     if str(online.get("state") or "").strip().lower() not in ("on", "true", "1", "1.0"):
         return status_age
