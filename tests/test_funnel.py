@@ -89,3 +89,48 @@ def test_uppdateringsnudge_efter_14_dygn(funnel):
     assert nudge["age_days"] == 15 and "1.314" in nudge["text"] and "rättningar" in nudge["text"]
     assert funnel.update_nudge({**status, "outdated": False}, 0.0, now=99 * 86400.0) is None
     assert funnel.update_nudge(status, None, now=99 * 86400.0) is None
+
+
+def test_skanningsforslag_roll_antal_och_tom_skanning(funnel):
+    # Stockholm 2026-12-20: skanning körd, inget sparat, och ingen kunde
+    # svara på vad skanningen föreslog. Tom skanning är ett svar, inte
+    # samma sak som "ingen skanning".
+    assert "scan" not in funnel.payload({}, {}, now=1000.0)
+    funnel.record_scan({}, now=1100.0)
+    p = funnel.payload({}, {}, now=1200.0)
+    assert p["scan"] == {"roles": {}, "total": 0, "complete": True}
+    assert "scan_done" in p["steps"]
+    assert "ingenting (0 förslag)" in funnel.scan_text()
+    # Senaste skanningen vinner, och bara fasta roller/antal följer med.
+    funnel.record_scan({"heat_pump": 1, "charger": 2, "sensor.hemlig": 5,
+                        "car": "sensor.bil", "meter": True}, now=1300.0)
+    p = funnel.payload({}, {}, now=1400.0)
+    assert p["scan"] == {"roles": {"heat_pump": 1, "charger": 2}, "total": 3, "complete": True}
+    assert "sensor" not in json.dumps(p)
+    assert funnel.scan_text() == "Senaste skanning föreslog: värmepump×1, laddbox×2."
+
+
+def test_skanningsroller_ur_discovery_och_home_search(funnel):
+    res = {"heat_pump": {"driver": "x", "entities": {"climate": "climate.pump"}},
+           "solar": None, "battery": {"soc_entity": "sensor.batteri"},
+           "chargers": [{"entity": "sensor.box1"}, {"entity": "sensor.box2"}],
+           "cars": [{"soc_entity": "sensor.bil"}], "power_meter": None,
+           "grid_meters": [{"power_entity": "sensor.matare"}], "spa": None,
+           "radiators": [{"entity": "climate.element"}],
+           "power_sensors": [{"entity": "sensor.annat"}]}
+    assert funnel.scan_roles_from_discovery(res) == {
+        "heat_pump": 1, "battery": 1, "charger": 2, "car": 1,
+        "meter": 1, "radiator": 1}
+    result = {"devices": [{"kind": "heat_pump", "name": "Hemlig pump"},
+                          {"kind": "meter"}, {"kind": "home_assistant"},
+                          {"kind": "lock"}, {"kind": "charger"}]}
+    # HA självt räknas inte; okänd sort blir "annan enhet", aldrig namnet.
+    assert funnel.scan_roles_from_home_search(result) == {
+        "heat_pump": 1, "meter": 1, "device": 1, "charger": 1}
+
+
+def test_ofullstandig_skanning_ljuger_inte_tomt(funnel):
+    funnel.record_scan({}, now=1000.0, complete=False)
+    p = funnel.payload({}, {}, now=1100.0)
+    assert p["scan"] == {"roles": {}, "total": 0, "complete": False}
+    assert "bevisar inte att inget finns" in funnel.scan_text()

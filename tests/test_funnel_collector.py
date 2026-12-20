@@ -69,3 +69,44 @@ def test_tyst_hus_visas_med_sista_kanda_tillstand(monkeypatch, tmp_path):
     assert silent["house"] == "d" * 8 and silent["silent_days"] == 20
     assert silent["last_step"] == "Skanning körd" and silent["mode"] == "shadow"
     assert silent["version"] == "1.300"
+
+
+def test_skanningsforslag_vitlista_tom_och_mejlrad(monkeypatch, tmp_path):
+    mod = _collector(monkeypatch, tmp_path)
+    a, b = "a" * 16, "b" * 16
+    # a: skanningen föreslog ingenting (Stockholm-fallet). b: förslag med
+    # smuggelförsök som vitlistan ska kasta.
+    asyncio.run(mod.ingest_drivers(Req({"house": a, "version": "1.375",
+        "drivers": ["mode:shadow"],
+        "funnel": {"steps": {"installed": 0, "scan_done": 600}, "commands": {},
+                   "mode": "shadow", "scan": {"roles": {}, "total": 0, "complete": True}}})))
+    asyncio.run(mod.ingest_drivers(Req({"house": b, "version": "1.375",
+        "drivers": ["mode:shadow"],
+        "funnel": {"steps": {"installed": 0, "scan_done": 60}, "commands": {},
+                   "mode": "shadow",
+                   "scan": {"roles": {"heat_pump": 1, "charger": 2,
+                                      "sensor.hemlig": 9, "car": "x"},
+                            "total": 999}}})))
+    f = asyncio.run(mod.funnel_api(Req()))
+    assert f["scan"]["houses_with_scan"] == 2
+    assert f["scan"]["houses_empty_scan"] == 1
+    assert f["scan"]["role_houses"]["heat_pump"] == 1
+    assert f["scan"]["role_houses"]["charger"] == 1
+    assert "sensor" not in str(f)
+    # Mejlet säger rakt vad skanningen föreslog.
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    with mod._db() as c:
+        facts_a = mod._house_facts(c, a, now)
+        facts_b = mod._house_facts(c, b, now)
+    assert facts_a["scan"] == {"roles": {}, "total": 0, "complete": True}
+    assert facts_b["scan"] == {"roles": {"heat_pump": 1, "charger": 2}, "total": 3, "complete": True}
+    assert "ingenting (0 förslag)" in mod._scan_text(facts_a["scan"])
+    assert mod._scan_text(facts_b["scan"]) == \
+        "Senaste skanning föreslog: värmepump×1, laddbox×2."
+    # Äldre klient utan scan raderar inte känd skanning.
+    asyncio.run(mod.ingest_drivers(Req({"house": b, "version": "1.300",
+        "drivers": ["mode:shadow"],
+        "funnel": {"steps": {"installed": 0}, "commands": {}, "mode": "shadow"}})))
+    with mod._db() as c:
+        assert mod._house_facts(c, b, now)["scan"]["total"] == 3

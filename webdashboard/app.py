@@ -4705,7 +4705,16 @@ async def api_discover():
         res = {"ok": True, **discovery.discover_house()}
         try:
             import funnel
-            funnel.record_step("scan_done")
+            # Roll+antal, aldrig entitets-ID: så går det att svara på
+            # "vad föreslog skanningen?" när ett hus fastnar efter den.
+            _roles = funnel.scan_roles_from_discovery(res)
+            # Helt tomt OCH inga givare alls sedda: HA nåddes kanske inte.
+            # Då markeras skanningen ofullständig i stället för att ljuga
+            # "ingenting finns" (discovery returnerar tomt även vid HA-fel).
+            _saw = bool(_roles or res.get("power_sensors")
+                        or res.get("compressor_sensors")
+                        or any((res.get("heat_pump_candidates") or {}).values()))
+            funnel.record_scan(_roles, complete=_saw)
         except Exception:
             pass
     except Exception as e:
@@ -5133,7 +5142,10 @@ async def api_home_search(request: Request):
     result = await asyncio.to_thread(_run_home_search)
     try:
         import funnel
-        funnel.record_step("scan_done")
+        _ha = next((c for c in result.get("precheck") or []
+                    if c.get("check") == "ha_reachable"), None)
+        funnel.record_scan(funnel.scan_roles_from_home_search(result),
+                           complete=bool(_ha and _ha.get("ok")))
     except Exception:
         pass
     return {"ok": True, **result}
