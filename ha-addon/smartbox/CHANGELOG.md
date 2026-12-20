@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.374 (2026-12-20)
+- **Värmepumpens bekräftelse överlever omstart och uppdatering (#1121).** Har du bekräftat aktiv styrning av en overifierad värmepump (t.ex. NIBE F730/F370) gäller bekräftelsen nu även efter omstart och Watchtower-uppdatering, så länge pumpens inställningar är desamma. Förut föll pumpen tyst tillbaka till skuggläge vid varje omstart fast gränssnittet visade skarp styrning. Ändrar du pump eller entiteter krävs en ny bekräftelse, och det syns nu tydligt i gränssnittet när värmepumpen väntar på bekräftelse. Den första riktiga skrivningen efter bekräftelse går dessutom direkt, utan 15 minuters väntan.
+- **Zaptec laddar igen efter paus (#1123).** Zaptecs läge `connected_finished` visades även när EnergyWizard pausat laddningen, men tolkades som "bilen är klar" – då startades laddningen aldrig igen fast bilen inte var full. Läget räknas nu som pausad, så planerad laddning återupptas. Pausvakten larmar inte heller längre om att laddaren "drar 16 A" när det bara är den inställda gränsen och effekten är 0 W, och appen säger inte att laddboxdatan är timmar gammal när boxen rapporterar färskt fast statusen stått stilla.
+
 ## 1.2.373 (2026-12-20)
 - **Översikten blinkar inte längre med gamla vyn på telefon.** Skelettet släpper aldrig på tid, långsam laddning sägs rakt ut i skelettet, och "Just nu"-kortet dubblerar inte längre motiveringen.
 
