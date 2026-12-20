@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "Konfirmasi di bawah Pengaturan",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Kontrol aktif dikonfirmasi untuk belum diverifikasi pompa panas . Konfirmasi tetap valid setelah restart dan updates. selama pengaturan pompa set dan keterlibatan , tetap saimu. Jika mereka berubah , konfirmasi baru akan diterima .",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "Pengaturan pompa yang telah ditetapkan atau telah berubah sejak kau mengkonfirmasi kontrol aktif , jadi pompa kembali dalam mode bayangan . Konfirmasi lagi untuk mengendalikannya secara nyata .",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Kontrol langsung aktif , tapi panas pompa menunggu konfirmasi di dasbor web dan tidak dikendalikan untuk netti nyata ."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Kontrol langsung aktif , tapi panas pompa menunggu konfirmasi di dasbor web dan tidak dikendalikan untuk netti nyata .",
+ "En nödvändig signal saknas.": "Sinyal yang diperlukan hilang.",
+ "Välj sensorn i Sök i mitt hem.": "Pilih sensor di Cari di rumah saya.",
+ "Värdet är okänt just nu.": "Nilainya tidak diketahui saat ini.",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Periksa apakah perangkat merespons; rencana tidak menggunakan nilai tebakan.",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "Driver belum diuji pada perangkat keras asli.",
+ "Börja i skuggläge och godkänn först efter verifiering.": "Mulai dalam mode bayangan dan setujui hanya setelah verifikasi.",
+ "Enheten kan läsas men inte styras ännu.": "Perangkat dapat dibaca tetapi belum dapat dikontrol.",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "Biarkan dalam mode bayangan sampai kontrol terbukti.",
+ "Två elmätare visar olika värden.": "Dua meteran listrik menunjukkan nilai berbeda.",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Periksa meteran mana yang utama; nilainya tidak dijumlahkan.",
+ "En källa svarar inte, så totalen är okänd.": "Satu sumber tidak merespons, jadi totalnya tidak diketahui.",
+ "Kontrollera enheten som inte svarar.": "Periksa perangkat yang tidak merespons.",
+ "Enheternas gemensamma gränser överlappar inte.": "Batas bersama perangkat tidak tumpang tindih.",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "Sesuaikan batas agar semua perangkat dapat mengikuti instruksi yang sama.",
+ "Kommandot stöds inte av den här drivrutinen.": "Perintah tidak didukung oleh driver ini.",
+ "Ingenting skickades till enheten.": "Tidak ada yang dikirim ke perangkat."
 }

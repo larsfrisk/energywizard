@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "Unter Einstellungen bestätigen",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Die aktive Steuerung wird für die nicht verifizierte Wärmepumpe bestätigt. Die Bestätigung bleibt nach Neustarts und Updates gültig, solange die Pumpeneinstellungen (Voreinstellung und Entitäten) unverändert bleiben. Wenn sie sich ändern, ist eine neue Bestätigung erforderlich.",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "Die Pumpeneinstellungen (Preset oder Entitäten) haben sich geändert, seit Sie die aktive Steuerung bestätigt haben, so dass die Pumpe wieder im Schattenmodus ist.",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Die Live-Steuerung ist eingeschaltet, aber die Wärmepumpe wartet auf eine Bestätigung im Web-Dashboard und wird noch nicht wirklich gesteuert."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Die Live-Steuerung ist eingeschaltet, aber die Wärmepumpe wartet auf eine Bestätigung im Web-Dashboard und wird noch nicht wirklich gesteuert.",
+ "En nödvändig signal saknas.": "Ein erforderliches Signal fehlt.",
+ "Välj sensorn i Sök i mitt hem.": "Wählen Sie den Sensor in In meinem Zuhause suchen.",
+ "Värdet är okänt just nu.": "Der Wert ist gerade unbekannt.",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Prüfen Sie, ob das Gerät antwortet; der Plan verwendet keine geratenen Werte.",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "Der Treiber wurde noch nicht an echter Hardware getestet.",
+ "Börja i skuggläge och godkänn först efter verifiering.": "Starten Sie im Schattenmodus und genehmigen Sie erst nach der Prüfung.",
+ "Enheten kan läsas men inte styras ännu.": "Das Gerät kann gelesen, aber noch nicht gesteuert werden.",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "Lassen Sie es im Schattenmodus, bis die Steuerung bewiesen ist.",
+ "Två elmätare visar olika värden.": "Zwei Stromzähler zeigen unterschiedliche Werte.",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Prüfen Sie, welcher Zähler der Hauptzähler ist; die Werte werden nicht summiert.",
+ "En källa svarar inte, så totalen är okänd.": "Eine Quelle antwortet nicht, die Summe ist daher unbekannt.",
+ "Kontrollera enheten som inte svarar.": "Prüfen Sie das Gerät, das nicht antwortet.",
+ "Enheternas gemensamma gränser överlappar inte.": "Die gemeinsamen Grenzen der Geräte überlappen nicht.",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "Passen Sie die Grenzen an, damit alle Geräte derselben Anweisung folgen können.",
+ "Kommandot stöds inte av den här drivrutinen.": "Der Befehl wird von diesem Treiber nicht unterstützt.",
+ "Ingenting skickades till enheten.": "Es wurde nichts an das Gerät gesendet."
 }

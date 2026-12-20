@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "التأكيد بموجب الدستور",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "ويتأكد التحكم النشط في المضخة الحرارية غير المتحققة، ويبقى التأكيد ساريا بعد إعادة تنظيم المضخات وتحديثها، ما دامت مضخات المضخات (المنشأة والكيانات) متماثلة، وإذا ما تغيرت، يلزم تأكيد جديد.",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "لقد تغيرت أماكن الضخ (المسبقة أو الكيانات) منذ أن أكدت السيطرة الفعلية، لذا فإن المضخة عادت في حالة الظل، تأكد من جديد من السيطرة عليها بشكل حقيقي.",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "السيطرة على الحياة مستمرة، ولكن مضخة الحرارة تنتظر تأكيداً في لوحة لوحة التحكم على الشبكة العالمية ولا تخضع للمراقبة الحقيقية بعد."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "السيطرة على الحياة مستمرة، ولكن مضخة الحرارة تنتظر تأكيداً في لوحة لوحة التحكم على الشبكة العالمية ولا تخضع للمراقبة الحقيقية بعد.",
+ "En nödvändig signal saknas.": "إشارة مطلوبة مفقودة.",
+ "Välj sensorn i Sök i mitt hem.": "اختر المستشعر في البحث في منزلي.",
+ "Värdet är okänt just nu.": "القيمة غير معروفة الآن.",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "تحقق من استجابة الجهاز؛ الخطة لا تستخدم قيمًا مخمّنة.",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "لم يتم اختبار برنامج التشغيل على أجهزة حقيقية بعد.",
+ "Börja i skuggläge och godkänn först efter verifiering.": "ابدأ في وضع الظل ووافق فقط بعد التحقق.",
+ "Enheten kan läsas men inte styras ännu.": "يمكن قراءة الجهاز ولكن لا يمكن التحكم فيه بعد.",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "اتركه في وضع الظل حتى يتم إثبات التحكم.",
+ "Två elmätare visar olika värden.": "يُظهر عدادا كهرباء قيمًا مختلفة.",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "تحقق من العداد الرئيسي؛ لا يتم جمع القيم.",
+ "En källa svarar inte, så totalen är okänd.": "مصدر واحد لا يستجيب، لذا المجموع غير معروف.",
+ "Kontrollera enheten som inte svarar.": "تحقق من الجهاز الذي لا يستجيب.",
+ "Enheternas gemensamma gränser överlappar inte.": "الحدود المشتركة للأجهزة لا تتداخل.",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "اضبط الحدود بحيث يمكن لجميع الأجهزة اتباع نفس التعليمات.",
+ "Kommandot stöds inte av den här drivrutinen.": "الأمر غير مدعوم من برنامج التشغيل هذا.",
+ "Ingenting skickades till enheten.": "لم يتم إرسال أي شيء إلى الجهاز."
 }
