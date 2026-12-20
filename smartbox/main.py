@@ -54,7 +54,7 @@ import battery_power_test  # nattligt effekttest: hur mycket laddar/laddar batte
 import ev_schedule_auto    # nivå för automatiskt skapade laddscheman (#576)
 import spa_bath_learn      # logg över badtillfällen och förslag på badtider
 import aux_heat_watch    # tillsats (elpatron) i värmepumpen -> notis
-import hgw_watch         # valfri telefonnotis när HGW (hetgasvarmvatten) körs (EW_NOTIFY_HGW=1)
+import hgw_watch         # telefonnotis när HGW (hetgasvarmvatten) körs (på som standard)
 from hgw_estimated import HgwDetector as _HgwDetector  # beräknad HGW för Husdata (#587)
 import heat_capacity         # lärt tak för börvärdet som pumpen klarar utan tillsats (2026-11-27)
 import car_preheat           # tid i förväg för bilvärmen, lärd ur bilens värmepass (#598)
@@ -2367,7 +2367,7 @@ while True:
                             notifier.send_emil("🔥⚡ Värmepumpen kör på tillsats",
                                                aux_heat_watch.message_realtime(_asteps, pump_data.get("add_heat_pct"),
                                                                                pump_data.get("degree_minutes"), current_price),
-                                               {"tag": "aux_heat"}, key="varmepump")
+                                               {"tag": "aux_heat"}, key="tillsats")
                     else:
                         _aseen = _ew_settings.get(aux_heat_watch.KEY)
                         _anew, _ainc = aux_heat_watch.step(pump_data.get("aux_runtime_h"), pump_data.get("aux_runtime_2_h"), _aseen)
@@ -2376,10 +2376,10 @@ while True:
                         if _ainc:
                             notifier.send_emil("🔥⚡ Värmepumpen kör på tillsats",
                                                aux_heat_watch.message(_ainc, pump_data.get("degree_minutes"), current_price),
-                                               {"tag": "aux_heat"}, key="varmepump")
+                                               {"tag": "aux_heat"}, key="tillsats")
             except Exception as _ahe:
                 print(f"⚠️ Tillsatsbevakning: {_ahe}")
-            # HGW (hetgasvarmvatten): valfri telefonnotis (EW_NOTIFY_HGW=1 eller notify_hgw=true)
+            # HGW (hetgasvarmvatten): telefonnotis vid start, på som standard (av under Inställningar -> Notiser -> HGW)
             try:
                 if pump_data and pump_data.get("hgw_running") is not None:
                     _hst = _ew_settings.get(hgw_watch.STATE_KEY)
@@ -2396,7 +2396,7 @@ while True:
                                 pump_data.get("return_temp"),
                             ),
                             {"tag": "hgw_active"},
-                            key="varmepump",
+                            key="hgw",
                         )
             except Exception as _hge:
                 print(f"⚠️ HGW-bevakning: {_hge}")
