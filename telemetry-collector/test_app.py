@@ -486,3 +486,65 @@ def test_entitetshalsa_bara_fast_typ_och_felkod_lagras(monkeypatch):
     s = client.get("/api/stats").json()
     assert s["equipment"]["entityhealth"] == {"sol:frozen": 1, "laddbox:unavailable": 1}
     assert "min_sol" not in str(s)
+
+
+def test_homey_logg_far_ew_kod_saneras_och_bara_admin_laser(monkeypatch):
+    """Homey "Skicka logg": EW-kod, enhetsnamn/driver kvar, hemligheter
+    bort, bara administratörer läser, 30 dagars lagring."""
+    import re
+    monkeypatch.setenv("STATS_TOKENS", "emil:nyckel-e")
+    monkeypatch.delenv("STATS_TOKEN", raising=False)
+    c, _ = _client(monkeypatch)
+    text = ("- [godkänd] Hannes rum | app/driver: Thermia / com.thermia.sigrin | "
+            "värden: measure_temperature=21.5\n"
+            "kontakt stefan@example.se password=hunter2 plats 59.334591, 18.068532 ip 192.168.1.50")
+    r = c.post("/ingest/homey-log", json={
+        "source": "homey", "house": "ab" * 8, "version": "homey-0.6.0", "text": text})
+    assert r.status_code == 200
+    ref = r.json()["ref"]
+    assert re.fullmatch(r"EW-[A-HJ-KM-NP-Z2-9]{5}", ref)
+    assert r.json()["expires_days"] == 30
+    assert c.get("/api/bundle", params={"ref": ref}).status_code == 403
+    g = c.get("/api/bundle", params={"ref": ref}, headers={"X-Stats-Token": "nyckel-e"})
+    assert g.status_code == 200 and g.json()["version"] == "homey-0.6.0"
+    stored = g.json()["text"]
+    assert "Hannes rum" in stored and "com.thermia.sigrin" in stored
+    assert "measure_temperature=21.5" in stored
+    for secret in ("stefan@example.se", "hunter2", "59.334591", "192.168.1.50"):
+        assert secret not in stored
+
+
+def test_homey_logg_tom_for_stor_och_rate_limit(monkeypatch):
+    c, mod = _client(monkeypatch)
+    assert c.post("/ingest/homey-log", json={"text": "  "}).status_code == 400
+    assert c.post("/ingest/homey-log", json={"text": 123}).status_code == 400
+    big = "x" * (mod.HOMEY_LOG_MAX_CHARS + 1)
+    assert c.post("/ingest/homey-log", json={"text": big}).status_code == 413
+    # 10/timme per hus; elfte nekas ärligt med 429.
+    for _ in range(10):
+        r = c.post("/ingest/homey-log", json={
+            "house": "cd" * 8, "version": "homey-0.6.0", "text": "logg"})
+        assert r.status_code == 200
+    r = c.post("/ingest/homey-log", json={
+        "house": "cd" * 8, "version": "homey-0.6.0", "text": "logg"})
+    assert r.status_code == 429
+
+
+def test_homey_logg_lagras_30_dagar_och_rensas(monkeypatch):
+    """8 dagar gammal Homey-logg överlever både ny Homey-logg och
+    vanlig supportlogg (7-dagarsrensningen); 31 dagar raderas."""
+    from datetime import datetime, timedelta, timezone
+    c, mod = _client(monkeypatch)
+    ref = c.post("/ingest/homey-log", json={
+        "house": "ef" * 8, "version": "homey-0.6.0", "text": "homey-logg"}).json()["ref"]
+    old8 = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat()
+    with mod._db() as conn:
+        conn.execute("UPDATE support_bundles SET received_at = ? WHERE ref = ?", (old8, ref))
+    c.post("/ingest/support-bundle", json={"house": "a" * 16, "text": "vanlig logg"})
+    assert c.get("/api/bundle", params={"ref": ref}).status_code == 200
+    old31 = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
+    with mod._db() as conn:
+        conn.execute("UPDATE support_bundles SET received_at = ? WHERE ref = ?", (old31, ref))
+    c.post("/ingest/homey-log", json={
+        "house": "ef" * 8, "version": "homey-0.6.0", "text": "ny logg"})
+    assert c.get("/api/bundle", params={"ref": ref}).status_code == 404
