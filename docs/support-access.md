@@ -61,6 +61,12 @@ Samlaren (telemetry-collector) har en egen nyckel per administratör: `STATS_TOK
 Loggen (2 dygn, sanerad) ligger i samlaren i 7 dagar och läses av administratörerna på `https://<samlaren>/telemetry/admin/logs?ref=EW-7K3F2`
 (eller `GET /api/bundle?ref=…` med nyckeln). Varje uppslag loggas i granskningsloggen.
 
+**Homey-loggen (2026-12-20):** Homey-appens *Skicka logg* skickar exakt den diagnostiktext användaren ser i
+inställningarna (inklusive enhetsnamn) till `POST /ingest/homey-log`, bara när användaren själv trycker —
+aldrig automatiskt. Nycklar, lösenord, e-post, koordinater och IP filtreras bort i appen och igen i samlaren.
+Loggen lagras i **30 dagar** (`source=homey` i `support_bundles`, rensas automatiskt) och läses med EW-koden
+på samma `admin/logs?ref=EW-…`-sida. Tak: 200 000 tecken, 10/timme per hus, 20/timme per IP.
+
 **Fullständig logg på begäran (#559):** på samma sida finns *Begär fullständig logg* vid husets åtta tecken. Huset hämtar begäran
 (högst var 15:e minut) och skickar de senaste 14 dygnen, sanerade. Som standard går den då iväg. Inställningen *Kräv mitt godkännande*
 (Inställningar, av som standard) gör att appen och webben frågar ägaren, och att inget skickas förrän hen trycker Skicka. Avvisa skickar

@@ -43,7 +43,22 @@ DB_PATH = os.environ.get("TELEMETRY_DB_PATH", "/data/telemetry.sqlite3")
 # och retention, så samlaren inte kan fyllas eller växa för evigt.
 _INGEST_HITS: dict = {}
 INGEST_LIMITS = {"/ingest/drivers": (120, 3600), "/ingest/error": (300, 3600),
-                 "/ingest/support-bundle": (30, 3600), "/ingest/ha-support": (30, 3600)}
+                 "/ingest/support-bundle": (30, 3600), "/ingest/ha-support": (30, 3600),
+                 # Homey "Skicka logg": max 10/timme per hus och 20/timme per IP
+                 # (IP:n hålls bara i minnet för taket, lagras/loggas aldrig).
+                 "/ingest/homey-log": (10, 3600), "/ingest/homey-log-ip": (20, 3600)}
+
+
+def _prune_support_bundles(c, now_dt) -> int:
+    """Rensning: Homey-loggar efter 30 dagar, övriga supportloggar efter
+    7 dagar. Körs vid varje ny logg och i retentionen (prune_old)."""
+    cur = c.execute(
+        "DELETE FROM support_bundles WHERE "
+        "(COALESCE(source, '') = 'homey' AND received_at < ?) "
+        "OR (COALESCE(source, '') != 'homey' AND received_at < ?)",
+        ((now_dt - timedelta(days=30)).isoformat(),
+         (now_dt - timedelta(days=7)).isoformat()))
+    return cur.rowcount
 
 
 def ingest_allowed(path: str, house: str, now_ts: float) -> bool:
@@ -74,6 +89,10 @@ def prune_old(c, now_dt=None) -> dict:
             out[table] = cur.rowcount
         except Exception:
             out[table] = 0
+    try:
+        out["support_bundles"] = _prune_support_bundles(c, now_dt)
+    except Exception:
+        out["support_bundles"] = 0
     try:
         cur = c.execute(
             "DELETE FROM driver_snapshots WHERE received_at < ? AND id NOT IN "
@@ -338,6 +357,14 @@ def _db():
             cols = {r[1] for r in conn.execute("PRAGMA table_info(errors)").fetchall()}
             if "has_support" not in cols:
                 conn.execute("ALTER TABLE errors ADD COLUMN has_support INTEGER DEFAULT 0")
+        except Exception:
+            pass
+        try:
+            # Homey-loggar (source='homey') lagras 30 dagar, övriga
+            # supportloggar 7 — källan måste synas för rensningen.
+            cols = {r[1] for r in conn.execute("PRAGMA table_info(support_bundles)").fetchall()}
+            if "source" not in cols:
+                conn.execute("ALTER TABLE support_bundles ADD COLUMN source TEXT DEFAULT ''")
         except Exception:
             pass
         conn.execute("CREATE INDEX IF NOT EXISTS idx_errors_house_time ON errors (house, received_at)")
@@ -2087,6 +2114,10 @@ async def error_groups(request: Request, days: int = 14):
 
 
 BUNDLE_TTL_DAYS = 7
+# Homey-appens "Skicka logg": användaren trycker själv, loggen lagras
+# 30 dagar så koden hinner användas, raderas sedan automatiskt.
+HOMEY_LOG_TTL_DAYS = 30
+HOMEY_LOG_MAX_CHARS = 200000
 REQUEST_TTL_DAYS = 7
 _REF_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"        # utan 0/O/1/I/L som går att blanda ihop
 
@@ -2220,7 +2251,7 @@ async def ingest_support_bundle(request: Request):
                 return {"ok": True, "ref": row[2], "expires_days": BUNDLE_TTL_DAYS}
             if row[1] != "pending":
                 return JSONResponse({"error": "begäran är inte öppen"}, status_code=409)
-        c.execute("DELETE FROM support_bundles WHERE received_at < ?", ((now - timedelta(days=BUNDLE_TTL_DAYS)).isoformat(),))
+        _prune_support_bundles(c, now)
         ref = _new_ref(c)
         c.execute("INSERT INTO support_bundles (ref, received_at, house, version, text) VALUES (?, ?, ?, ?, ?)",
                   (ref, now.isoformat(), house, _str_field(body, "version", 64), text))
@@ -2229,6 +2260,51 @@ async def ingest_support_bundle(request: Request):
             c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
                       (now.isoformat(), "(huset)", "log-request", f"{house[:8]} skickad {ref}"[:200]))
     return {"ok": True, "ref": ref, "expires_days": BUNDLE_TTL_DAYS}
+
+
+@app.post("/ingest/homey-log")
+async def ingest_homey_log(request: Request):
+    """Homey-appens "Skicka logg": användaren har sett exakt texten
+    (inklusive enhetsnamn) och tryckt själv — aldrig automatiskt.
+    Saneras igen här (nycklar/lösenord/e-post/koordinater/IP bort,
+    enhetsnamn/driver/värden kvar), lagras 30 dagar i support_bundles
+    med source='homey' och får en EW-referens som appen visar.
+    Bara administratörerna kan läsa den (/api/bundle, /admin/logs).
+    Tak: 200 000 tecken, 10/timme per hus, 20/timme per IP."""
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    if not isinstance(body, dict):
+        return JSONResponse({"error": "ogiltig begäran"}, status_code=400)
+    raw = body.get("text")
+    if not isinstance(raw, str) or not raw.strip():
+        return JSONResponse({"error": "tom logg"}, status_code=400)
+    if len(raw) > HOMEY_LOG_MAX_CHARS:
+        return JSONResponse({"error": "loggen är för stor"}, status_code=413)
+    text = log_scrub.scrub_homey_log(raw)
+    if not text.strip():
+        return JSONResponse({"error": "tom logg"}, status_code=400)
+    house = _str_field(body, "house", 64).lower()
+    if not _hex_id(house, 16):
+        house = "homey"          # telemetri av: gemensam markör, inget nytt ID
+    version = _str_field(body, "version", 64)
+    if not version.startswith("homey-"):
+        version = "homey-unknown"
+    now_ts = datetime.now(timezone.utc).timestamp()
+    if not ingest_allowed("/ingest/homey-log", house, now_ts) \
+            or not ingest_allowed("/ingest/homey-log-ip", _client_ip(request), now_ts):
+        return JSONResponse({"error": "för många loggar, försök igen senare"}, status_code=429)
+    now = datetime.now(timezone.utc)
+    with _db() as c:
+        _prune_support_bundles(c, now)
+        ref = _new_ref(c)
+        c.execute("INSERT INTO support_bundles (ref, received_at, house, version, text, source) "
+                  "VALUES (?, ?, ?, ?, ?, 'homey')",
+                  (ref, now.isoformat(), house, version, text))
+        c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
+                  (now.isoformat(), "(huset)", "homey-log", f"{house[:8]} skickad {ref}"[:200]))
+    return {"ok": True, "ref": ref, "expires_days": HOMEY_LOG_TTL_DAYS}
 
 
 @app.get("/api/bundle")
@@ -2243,7 +2319,7 @@ async def bundle(request: Request, ref: str = ""):
         c.execute("INSERT INTO admin_access (at, admin, what, detail) VALUES (?, ?, ?, ?)",
                   (datetime.now(timezone.utc).isoformat(), admin or "(utan nyckel)", "bundle", f"{ref} ({'hittad' if row else 'saknas'})"[:200]))
     if not row:
-        return JSONResponse({"error": "finns inte (eller har gått ut efter 7 dagar)"}, status_code=404)
+        return JSONResponse({"error": "finns inte (eller har gått ut)"}, status_code=404)
     return {"ref": ref, "received_at": row[0], "house": (row[1] or "")[:8], "version": row[2], "text": row[3]}
 
 
