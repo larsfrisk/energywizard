@@ -4887,5 +4887,10 @@
   "Ansluten, men laddboxen har inte rapporterat någon status ännu. EnergyWizard ber den om färsk status automatiskt.": "Připojeno, ale nabíječka zatím nehlásí žádný stav. EnergyWizard ji o čerstvý stav žádá automaticky.",
   "ansluten, status okänd": "připojeno, stav neznámý",
   "Laddboxen är ansluten via OCPP men har inte rapporterat någon status ännu. EnergyWizard ber den om färsk status automatiskt; hjälper det inte, starta om laddboxen.": "Nabíječka je připojena přes OCPP, ale zatím nehlásí žádný stav. EnergyWizard ji o čerstvý stav žádá automaticky; pokud to nepomůže, nabíječku restartujte.",
-  "Hoppades över: laddboxen är ansluten men har inte rapporterat någon status, så det går inte att avgöra om bilen är inkopplad. EnergyWizard ber den om färsk status automatiskt; vänta en stund och kör testet igen, eller starta om laddboxen om statusen förblir okänd.": "Přeskočeno: nabíječka je připojena, ale nehlásí žádný stav, takže nelze určit, zda je auto připojené. EnergyWizard ji o čerstvý stav žádá automaticky; chvíli počkejte a test spusťte znovu, nebo nabíječku restartujte, pokud stav zůstane neznámý."
+  "Hoppades över: laddboxen är ansluten men har inte rapporterat någon status, så det går inte att avgöra om bilen är inkopplad. EnergyWizard ber den om färsk status automatiskt; vänta en stund och kör testet igen, eller starta om laddboxen om statusen förblir okänd.": "Přeskočeno: nabíječka je připojena, ale nehlásí žádný stav, takže nelze určit, zda je auto připojené. EnergyWizard ji o čerstvý stav žádá automaticky; chvíli počkejte a test spusťte znovu, nebo nabíječku restartujte, pokud stav zůstane neznámý.",
+  "Larm, avstängd pump, sommarläge, kallt inne, innegivare tystnat": "Alarm, vypnuté čerpadlo, letní režim, chlad v domě, neodpovídající vnitřní senzor",
+  "🔥⚡ Tillsats (elpatron)": "🔥⚡ Přídavné topení (elektrická patrona)",
+  "Notis när värmepumpen kopplar in tillsats (steg 1/2)": "Upozornění, když tepelné čerpadlo zapne přídavné topení (stupeň 1/2)",
+  "🔥💧 HGW (hetgasvarmvatten)": "🔥💧 HGW (horká voda z horkého plynu)",
+  "Notis när HGW körs under husvärme – beräknat där pumpen saknar HGW-register": "Upozornění, když HGW běží při vytápění domu – odhad, pokud čerpadlo nemá registr HGW"
 }

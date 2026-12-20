@@ -48,11 +48,27 @@ def test_message_formats_temperatures():
 
 
 def test_is_enabled_env_and_setting(monkeypatch):
+    # På som standard (Emil 2026-12-20); explicit av vinner alltid.
     monkeypatch.delenv("EW_NOTIFY_HGW", raising=False)
-    assert not hgw_watch.is_enabled(None)
+    assert hgw_watch.is_enabled(None)
     assert hgw_watch.is_enabled(True)
+    assert not hgw_watch.is_enabled(False)
     monkeypatch.setenv("EW_NOTIFY_HGW", "1")
-    assert hgw_watch.is_enabled(False)
+    assert not hgw_watch.is_enabled(False)
+    monkeypatch.setenv("EW_NOTIFY_HGW", "0")
+    assert not hgw_watch.is_enabled(None)
+
+
+def test_hgw_och_tillsats_egna_notiskategorier_pa_som_standard(monkeypatch):
+    import ew_settings
+    import notify_prefs
+    monkeypatch.setattr(ew_settings, "get", lambda k, d=None: d)
+    rows = {c["key"]: c for c in notify_prefs.listing()}
+    assert rows["hgw"]["on"] and rows["tillsats"]["on"]
+    assert notify_prefs.category_for("🔥💧 HGW aktivt på värmepumpen (beräknat)") == "hgw"
+    assert notify_prefs.category_for("🔥⚡ Värmepumpen kör på tillsats") == "tillsats"
+    main = (Path(__file__).resolve().parents[1] / "smartbox/main.py").read_text(encoding="utf-8")
+    assert 'key="hgw"' in main and main.count('key="tillsats"') == 2
 
 
 def test_thermia_h66_does_not_guess_hgw():
@@ -104,3 +120,16 @@ def test_hgw_estimated_only_opt_in_husdata_and_tile_labelled():
     assert 'hgw_estimated' in main and 'thermia_husdata' in main
     app = (root / "webdashboard/static/app.js").read_text(encoding="utf-8")
     assert "HGW (beräknad)" in app
+
+
+def test_varmepump_av_släcker_tillsats_hgw_tills_de_slas_pa_var_for_sig(monkeypatch):
+    import ew_settings
+    import notify_prefs
+    store = {"notify_off": ["varmepump"]}
+    monkeypatch.setattr(ew_settings, "get", lambda k, d=None: store.get(k, d))
+    monkeypatch.setattr(ew_settings, "update", lambda **kw: store.update(kw))
+    assert {"varmepump", "tillsats", "hgw"} <= notify_prefs.disabled()
+    # Slå på tillsats var för sig (som API:t räknar fram off-listan):
+    notify_prefs.set_disabled(["varmepump", "hgw"])
+    assert "tillsats" not in notify_prefs.disabled()
+    assert "hgw" in notify_prefs.disabled()

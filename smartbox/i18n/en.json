@@ -4887,5 +4887,10 @@
   "Ansluten, men laddboxen har inte rapporterat någon status ännu. EnergyWizard ber den om färsk status automatiskt.": "Connected, but the charger has not reported any status yet. EnergyWizard asks it for fresh status automatically.",
   "ansluten, status okänd": "connected, status unknown",
   "Laddboxen är ansluten via OCPP men har inte rapporterat någon status ännu. EnergyWizard ber den om färsk status automatiskt; hjälper det inte, starta om laddboxen.": "The charger is connected via OCPP but has not reported any status yet. EnergyWizard asks it for fresh status automatically; if that does not help, restart the charger.",
-  "Hoppades över: laddboxen är ansluten men har inte rapporterat någon status, så det går inte att avgöra om bilen är inkopplad. EnergyWizard ber den om färsk status automatiskt; vänta en stund och kör testet igen, eller starta om laddboxen om statusen förblir okänd.": "Skipped: the charger is connected but has not reported any status, so it cannot be determined whether the car is plugged in. EnergyWizard asks it for fresh status automatically; wait a while and run the test again, or restart the charger if the status remains unknown."
+  "Hoppades över: laddboxen är ansluten men har inte rapporterat någon status, så det går inte att avgöra om bilen är inkopplad. EnergyWizard ber den om färsk status automatiskt; vänta en stund och kör testet igen, eller starta om laddboxen om statusen förblir okänd.": "Skipped: the charger is connected but has not reported any status, so it cannot be determined whether the car is plugged in. EnergyWizard asks it for fresh status automatically; wait a while and run the test again, or restart the charger if the status remains unknown.",
+  "Larm, avstängd pump, sommarläge, kallt inne, innegivare tystnat": "Alarm, pump turned off, summer mode, cold indoors, indoor sensor silent",
+  "🔥⚡ Tillsats (elpatron)": "🔥⚡ Auxiliary heat (electric element)",
+  "Notis när värmepumpen kopplar in tillsats (steg 1/2)": "Notification when the heat pump switches on auxiliary heat (step 1/2)",
+  "🔥💧 HGW (hetgasvarmvatten)": "🔥💧 HGW (hot gas hot water)",
+  "Notis när HGW körs under husvärme – beräknat där pumpen saknar HGW-register": "Notification when HGW runs during house heating – estimated where the pump has no HGW register"
 }

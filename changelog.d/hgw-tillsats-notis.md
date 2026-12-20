@@ -1,0 +1,1 @@
+- **Notis vid HGW och tillsats.** HGW-notisen är nu på som standard (förut dold miljövariabel) och tillsats (elpatron) har fått ett eget reglage – båda stängs av var för sig under Inställningar → Notiser, i webben och appen. En notis per körning, inte igen förrän HGW/tillsatsen varit av en stund.

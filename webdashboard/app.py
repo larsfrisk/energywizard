@@ -2210,6 +2210,7 @@ def _notify_categories():
         present = {}
     by_key = {"elbil": present.get("ev", True), "batteri": present.get("battery", True),
               "sol": present.get("solar", True), "varmepump": present.get("heat_pump", True),
+              "tillsats": present.get("heat_pump", True), "hgw": present.get("heat_pump", True),
               "spabad": present.get("spa", True), "lampor": present.get("lamps", True)}
     return [{**c, "present": by_key.get(c["key"], True)} for c in notify_prefs.listing()]
 

@@ -1,7 +1,8 @@
 """hgw_watch.py - valfri telefonnotis när värmepumpen går på HGW (hetgasvarmvatten).
 
-Aktiveras med miljövariabeln EW_NOTIFY_HGW=1 (eller notify_hgw=true i ew_settings),
-t.ex. för att verifiera HGW fysiskt på värmepumpens display. Skickar en notis när
+På som standard (Emil 2026-12-20: "Notis vid hgw och tillsats"); stängs av under
+Inställningar -> Notiser -> HGW, eller med notify_hgw=false / EW_NOTIFY_HGW=0.
+Skickar en notis när
 hgw_running går från av till på, och inte igen förrän HGW varit av i OFF_MIN minuter.
 """
 import os
@@ -11,9 +12,11 @@ OFF_MIN = 15
 
 
 def is_enabled(settings_val=None) -> bool:
-    if os.environ.get("EW_NOTIFY_HGW", "").strip().lower() in ("1", "true", "yes", "on"):
-        return True
-    return bool(settings_val)
+    if settings_val is not None:
+        return bool(settings_val)
+    if os.environ.get("EW_NOTIFY_HGW", "").strip().lower() in ("0", "false", "no", "off"):
+        return False
+    return True
 
 
 def realtime(hgw_running, state, now_ts):
