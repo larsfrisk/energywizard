@@ -1,1 +1,0 @@
-- **Nyinstallationsmejlet ljuger inte längre om läget.** Ett hus som inte godkänt verifieringen kallas inte skarpt, och den färdiga texten till användaren är skriven i du-form så den går att klistra in direkt.

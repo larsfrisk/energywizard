@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.370 (2026-12-20)
+- **Nyinstallationsmejlet ljuger inte längre om läget.** Ett hus som inte godkänt verifieringen kallas inte skarpt, och den färdiga texten till användaren är skriven i du-form så den går att klistra in direkt.
+
 ## 1.2.369 (2026-12-19)
 - **Nyinstallationsmejlet hjälper fastnade användare igång.** Mejlet väntar nu en timme och visar plats, vald utrustning, installationssteg och fel — och begär loggen automatiskt vid strul så loggnumret följer med. Uppföljning efter 1 och 7 dygn om huset ännu inte styr skarpt, så ingen blir kvar i skuggläge utan att det märks.
 
