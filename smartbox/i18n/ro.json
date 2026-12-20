@@ -4916,5 +4916,7 @@
  "Enheternas gemensamma gränser överlappar inte.": "Limitele comune ale dispozitivelor nu se suprapun.",
  "Justera gränserna så att alla enheter kan följa samma besked.": "Ajustați limitele astfel încât toate dispozitivele să poată urma aceeași instrucțiune.",
  "Kommandot stöds inte av den här drivrutinen.": "Comanda nu este acceptată de acest driver.",
- "Ingenting skickades till enheten.": "Nu s-a trimis nimic către dispozitiv."
+ "Ingenting skickades till enheten.": "Nu s-a trimis nimic către dispozitiv.",
+ "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX prin solax_modbus: controlul nu este verificat pe un sistem real. Începeți în modul umbră și raportați defecțiunile într-un issue.",
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis prin solis_modbus: controlul nu este verificat pe un sistem real. Începeți în modul umbră și raportați defecțiunile într-un issue. Storage Mode nu este atins niciodată."
 }

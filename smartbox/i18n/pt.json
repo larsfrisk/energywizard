@@ -4916,5 +4916,7 @@
  "Enheternas gemensamma gränser överlappar inte.": "Os limites comuns dos dispositivos não se sobrepõem.",
  "Justera gränserna så att alla enheter kan följa samma besked.": "Ajuste os limites para que todos os dispositivos possam seguir a mesma instrução.",
  "Kommandot stöds inte av den här drivrutinen.": "O comando não é suportado por este driver.",
- "Ingenting skickades till enheten.": "Nada foi enviado ao dispositivo."
+ "Ingenting skickades till enheten.": "Nada foi enviado ao dispositivo.",
+ "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX via solax_modbus: o controlo não está verificado num sistema real. Comece em modo sombra e reporte falhas numa issue.",
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis via solis_modbus: o controlo não está verificado num sistema real. Comece em modo sombra e reporte falhas numa issue. O Storage Mode nunca é tocado."
 }
