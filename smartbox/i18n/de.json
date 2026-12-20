@@ -4916,5 +4916,7 @@
  "Enheternas gemensamma gränser överlappar inte.": "Die gemeinsamen Grenzen der Geräte überlappen nicht.",
  "Justera gränserna så att alla enheter kan följa samma besked.": "Passen Sie die Grenzen an, damit alle Geräte derselben Anweisung folgen können.",
  "Kommandot stöds inte av den här drivrutinen.": "Der Befehl wird von diesem Treiber nicht unterstützt.",
- "Ingenting skickades till enheten.": "Es wurde nichts an das Gerät gesendet."
+ "Ingenting skickades till enheten.": "Es wurde nichts an das Gerät gesendet.",
+ "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX über solax_modbus: Die Steuerung ist an einer echten Anlage nicht verifiziert. Starten Sie im Schattenmodus und melden Sie Fehler in einem Issue.",
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis über solis_modbus: Die Steuerung ist an einer echten Anlage nicht verifiziert. Starten Sie im Schattenmodus und melden Sie Fehler in einem Issue. Der Storage Mode wird nie angefasst."
 }

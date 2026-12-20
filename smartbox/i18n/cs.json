@@ -4916,5 +4916,7 @@
   "Enheternas gemensamma gränser överlappar inte.": "Společné limity zařízení se nepřekrývají.",
   "Justera gränserna så att alla enheter kan följa samma besked.": "Upravte limity tak, aby všechna zařízení mohla následovat stejný pokyn.",
   "Kommandot stöds inte av den här drivrutinen.": "Příkaz tento ovladač nepodporuje.",
-  "Ingenting skickades till enheten.": "Do zařízení nebylo nic odesláno."
+  "Ingenting skickades till enheten.": "Do zařízení nebylo nic odesláno.",
+  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX přes solax_modbus: řízení není ověřeno na skutečném systému. Začněte v režimu stínu a chyby hlaste v issue.",
+  "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis přes solis_modbus: řízení není ověřeno na skutečném systému. Začněte v režimu stínu a chyby hlaste v issue. Storage Mode se nikdy nemění."
 }

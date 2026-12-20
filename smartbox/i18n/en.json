@@ -4916,5 +4916,7 @@
   "Enheternas gemensamma gränser överlappar inte.": "The devices' shared limits do not overlap.",
   "Justera gränserna så att alla enheter kan följa samma besked.": "Adjust the limits so all devices can follow the same instruction.",
   "Kommandot stöds inte av den här drivrutinen.": "The command is not supported by this driver.",
-  "Ingenting skickades till enheten.": "Nothing was sent to the device."
+  "Ingenting skickades till enheten.": "Nothing was sent to the device.",
+  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX via solax_modbus: control is not verified against a real system. Start in shadow mode and report faults in an issue.",
+  "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis via solis_modbus: control is not verified against a real system. Start in shadow mode and report faults in an issue. Storage Mode is never touched."
 }

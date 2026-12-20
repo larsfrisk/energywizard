@@ -4916,5 +4916,7 @@
  "Enheternas gemensamma gränser överlappar inte.": "Batas bersama perangkat tidak tumpang tindih.",
  "Justera gränserna så att alla enheter kan följa samma besked.": "Sesuaikan batas agar semua perangkat dapat mengikuti instruksi yang sama.",
  "Kommandot stöds inte av den här drivrutinen.": "Perintah tidak didukung oleh driver ini.",
- "Ingenting skickades till enheten.": "Tidak ada yang dikirim ke perangkat."
+ "Ingenting skickades till enheten.": "Tidak ada yang dikirim ke perangkat.",
+ "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX melalui solax_modbus: kontrol belum terverifikasi pada sistem nyata. Mulai dalam mode bayangan dan laporkan gangguan dalam issue.",
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis melalui solis_modbus: kontrol belum terverifikasi pada sistem nyata. Mulai dalam mode bayangan dan laporkan gangguan dalam issue. Storage Mode tidak pernah disentuh."
 }

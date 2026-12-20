@@ -4916,5 +4916,7 @@
  "Enheternas gemensamma gränser överlappar inte.": "デバイス共通の制限が重なっていません。",
  "Justera gränserna så att alla enheter kan följa samma besked.": "すべてのデバイスが同じ指示に従えるよう制限を調整してください。",
  "Kommandot stöds inte av den här drivrutinen.": "このコマンドはこのドライバーでサポートされていません。",
- "Ingenting skickades till enheten.": "デバイスには何も送信されませんでした。"
+ "Ingenting skickades till enheten.": "デバイスには何も送信されませんでした。",
+ "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "solax_modbus 経由の SolaX：制御は実機で未検証です。シャドウモードで開始し、問題は issue で報告してください。",
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "solis_modbus 経由の Solis：制御は実機で未検証です。シャドウモードで開始し、問題は issue で報告してください。Storage Mode は決して変更しません。"
 }

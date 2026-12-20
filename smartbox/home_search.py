@@ -140,6 +140,43 @@ PROFILES = (
                  "Effektgräns-entiteterna kräver 'parameter configuration' på i "
                  "huawei_solar-integrationen, annars stöds inte håll. "
                  "Overifierad profil: skuggläge först."},
+    {"id": "solax_battery", "kind": "battery", "maker": "SolaX",
+     "match": r"solax",
+     "driver": "generic", "preset": "solax_modbus_solax", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"soc": "sensor.<prefix>_battery_capacity (laddnivå i %, "
+                        "trots namnet aldrig batteriets storlek)",
+                 "power": "batterieffekt (W)",
+                 "capacity_kwh": "sensor.<prefix>_battery_install_capacity "
+                                 "eller _battery_system_installed_capacity "
+                                 "(kWh, ofta avstängd som standard)"},
+     "pitfalls": "Via wills106/homeassistant-solax-modbus i Home Assistant: "
+                 "en Modbus-master i taget, så EnergyWizard läser och styr "
+                 "via HA-entiteterna i stället för direkt mot växelriktaren. "
+                 "Gen4-6 styrs med Charger Use Mode + Manual Mode Select, "
+                 "Gen2 bara med Charger Use Mode och vidöppna laddfönster "
+                 "(tiderna skrivs aldrig om). Installerad kapacitet är "
+                 "avstängd som standard på flera generationer: slå på "
+                 "entiteten i Home Assistant eller fyll i batteriets "
+                 "storlek för hand. Overifierad profil (0 verifierade "
+                 "hus): skuggläge först."},
+    {"id": "solis_battery", "kind": "battery", "maker": "Solis",
+     "match": r"solis",
+     "driver": "generic", "preset": "solis_modbus", "verified_houses": 0,
+     "can_control": True, "shadow_first": True,
+     "mapping": {"soc": "sensor.<prefix>_battery_soc eller "
+                        "_remaining_battery_capacity (laddnivå i %, "
+                        "aldrig batteriets storlek)",
+                 "power": "batterieffekt (W)",
+                 "capacity_kwh": "batteriets storlek i kWh, fylls i för "
+                                 "hand om ingen kapacitetsgivare finns"},
+     "pitfalls": "Via solis_modbus i Home Assistant: RC Force "
+                 "Charge/Discharge med effekt i W, omskriven före RC "
+                 "Timeout. Växelriktarens eget Storage Mode rörs aldrig. "
+                 "Datalogger-modellen avgör om Modbus TCP fungerar alls, "
+                 "och direktanslutning kan slå ut SolisCloud: en "
+                 "Modbus-master i taget. Overifierad profil "
+                 "(0 verifierade hus): skuggläge först."},
     {"id": "zaptec", "kind": "charger", "maker": "Zaptec",
      "match": r"zaptec",
      "driver": "generic", "verified_houses": 0,

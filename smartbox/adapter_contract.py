@@ -181,6 +181,29 @@ def interface_declaration(role: str, *, driver: str = "", name: str = "",
     }
 
 
+# Batteripresets via Home Assistant-entiteter (discovery._battery_control_preset).
+# De är styrbara i kod men inte provade på riktig hårdvara hos oss, så
+# deklarationen säger beta + shadow_first i stället för att låta
+# katalogträffen se ut som bevisat stöd.
+PRESET_DECLARATIONS = {
+    "solax_modbus_solax": ("SolaX Gen4-6 via solax_modbus", "SolaX"),
+    "solax_modbus_gen2": ("SolaX Gen2 via solax_modbus", "SolaX"),
+    "solis_modbus": ("Solis hybrid via solis_modbus", "Solis"),
+}
+
+
+def preset_declaration(preset: str) -> dict | None:
+    """Adapterdeklaration för ett HA-batteripreset, eller None om okänt."""
+    known = PRESET_DECLARATIONS.get(preset)
+    if not known:
+        return None
+    name, manufacturer = known
+    return interface_declaration(
+        "battery", driver=preset, name=name, manufacturer=manufacturer,
+        protocol="Home Assistant", verification="beta",
+        writable=("apply_intent", "set_mode"))
+
+
 # FTW-katalogens förmågor -> kontraktets roller. pv-curtail är ingen egen
 # roll: den gör solrollen skrivbar (exportbegränsning).
 _FTW_ROLES = {"battery": "battery", "pv": "solar", "meter": "meter",
