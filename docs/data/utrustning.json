@@ -1,6 +1,6 @@
 {
- "updated": "2026-12-19",
- "installations": 107,
+ "updated": "2026-12-20",
+ "installations": 100,
  "equipment": {
   "heatpump": [
    {
@@ -32,24 +32,28 @@
    {
     "name": "Gecko",
     "n": 3
+   },
+   {
+    "name": "Bestway",
+    "n": 1
    }
   ],
   "solar": [
    {
     "name": "Huawei",
-    "n": 5
+    "n": 6
    },
    {
     "name": "Sungrow",
     "n": 5
    },
    {
-    "name": "GoodWe",
+    "name": "Growatt",
     "n": 4
    },
    {
-    "name": "Growatt",
-    "n": 4
+    "name": "GoodWe",
+    "n": 3
    },
    {
     "name": "SolaX",
@@ -94,11 +98,11 @@
     "n": 5
    },
    {
-    "name": "Growatt",
-    "n": 3
+    "name": "Solis",
+    "n": 4
    },
    {
-    "name": "Solis",
+    "name": "Growatt",
     "n": 3
    },
    {
@@ -133,11 +137,11 @@
   "charger": [
    {
     "name": "Easee",
-    "n": 22
+    "n": 21
    },
    {
     "name": "Zaptec",
-    "n": 6
+    "n": 7
    },
    {
     "name": "Charge Amps",
@@ -174,16 +178,20 @@
     "n": 8
    },
    {
+    "name": "Kia",
+    "n": 6
+   },
+   {
     "name": "Škoda",
     "n": 6
    },
    {
-    "name": "Kia",
-    "n": 5
-   },
-   {
     "name": "Nissan",
     "n": 4
+   },
+   {
+    "name": "Zeekr",
+    "n": 3
    },
    {
     "name": "BMW",
@@ -198,11 +206,11 @@
     "n": 2
    },
    {
-    "name": "Zeekr",
-    "n": 2
+    "name": "Audi",
+    "n": 1
    },
    {
-    "name": "Audi",
+    "name": "Cupra",
     "n": 1
    },
    {
@@ -217,7 +225,7 @@
    },
    {
     "name": "HomeWizard",
-    "n": 12
+    "n": 10
    },
    {
     "name": "Victron",
@@ -225,6 +233,10 @@
    },
    {
     "name": "Remne",
+    "n": 2
+   },
+   {
+    "name": "Solis",
     "n": 2
    },
    {
@@ -245,10 +257,6 @@
    },
    {
     "name": "Perific",
-    "n": 1
-   },
-   {
-    "name": "Solis",
     "n": 1
    },
    {
