@@ -1,0 +1,171 @@
+{
+  "$defs": {
+    "diagnostic": {
+      "additionalProperties": true,
+      "properties": {
+        "action": {
+          "description": "Vad användaren ska göra.",
+          "type": "string"
+        },
+        "code": {
+          "description": "Stabil kod för logg och support, ur adapter_contract.DIAGNOSTICS.",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "message": {
+          "description": "Vad som är fel, svensk källtext som översätts via i18n.",
+          "type": "string"
+        },
+        "signal": {
+          "$ref": "#/$defs/signal"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "action"
+      ],
+      "type": "object"
+    },
+    "role": {
+      "additionalProperties": false,
+      "properties": {
+        "readable": {
+          "description": "Signaler adaptern kan läsa. Null i tillståndet betyder okänt, aldrig 0.",
+          "items": {
+            "$ref": "#/$defs/signal"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "recommended": {
+          "description": "Signaler som förbättrar planen men vars frånvaro bara varnar.",
+          "items": {
+            "$ref": "#/$defs/signal"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "required": {
+          "description": "Signaler som måste finnas för säker planering. Saknas en krävs den av användaren; den gissas aldrig och räknas aldrig som 0.",
+          "items": {
+            "$ref": "#/$defs/signal"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "role": {
+          "enum": [
+            "battery",
+            "car",
+            "charger",
+            "heatpump",
+            "solar",
+            "spa",
+            "meter"
+          ]
+        },
+        "unsupported": {
+          "description": "Rollens övriga kommandon, uttryckligen inte stödda. writable + unsupported ska täcka alla rollens kommandon exakt en gång.",
+          "items": {
+            "$ref": "#/$defs/signal"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "writable": {
+          "description": "Kommandon (contracts.COMMANDS) adaptern kan utföra.",
+          "items": {
+            "$ref": "#/$defs/signal"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "role",
+        "required",
+        "recommended",
+        "readable",
+        "writable",
+        "unsupported"
+      ],
+      "type": "object"
+    },
+    "signal": {
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "type": "string"
+    }
+  },
+  "$id": "https://github.com/murre87/energywizard/contracts/driver-adapter.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Vad en drivrutin (adapter) lovar, per roll: signaler som krävs, rekommenderas och kan läsas, kommandon som kan utföras och kommandon som uttryckligen inte stöds, samt verifieringsstatus och skuggläge. Skapas av smartbox/adapter_contract.py; tests/test_adapter_contract.py kräver att alla buntade FTW-drivrutiner och alla inbyggda rollgränssnitt har en giltig deklaration. Se docs/adapterkontrakt.md.",
+  "properties": {
+    "can_control": {
+      "description": "Sant exakt när någon roll har writable-kommandon. Förmåga, inte tillstånd: shadow_first och verifiering avgör om styrning får ske skarpt.",
+      "type": "boolean"
+    },
+    "driver": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "manufacturer": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "protocol": {
+      "type": "string"
+    },
+    "requires_account": {
+      "type": "boolean"
+    },
+    "roles": {
+      "items": {
+        "$ref": "#/$defs/role"
+      },
+      "type": "array"
+    },
+    "shadow_first": {
+      "description": "Sant för allt som inte är provat på riktig hårdvara (production/tested): styrning börjar i skuggläge.",
+      "type": "boolean"
+    },
+    "source": {
+      "enum": [
+        "native",
+        "ftw",
+        "profile"
+      ]
+    },
+    "verification": {
+      "enum": [
+        "production",
+        "tested",
+        "beta",
+        "experimental",
+        "alpha",
+        "unknown"
+      ]
+    }
+  },
+  "required": [
+    "driver",
+    "name",
+    "manufacturer",
+    "protocol",
+    "source",
+    "verification",
+    "shadow_first",
+    "can_control",
+    "requires_account",
+    "roles"
+  ],
+  "title": "Driver adapter declaration",
+  "type": "object",
+  "x-api-version": "1.5.0"
+}
