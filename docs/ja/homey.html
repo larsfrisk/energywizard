@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>Homey Pro 向け EnergyWizard — 対応状況を正直に – EnergyWizard</title>
+<meta name="description" content="Homey Pro 向け EnergyWizard はベータ版で、シャドーモードで動作します。アプリは Homey 内のエネルギー機器を見つけて読み取り、分かりやすい言葉で計画を表示しますが、まだ何も制御しません。実際の制御は構築も実機での証明もされていません。この一覧は、カテゴリごとに、何が見つかり、何が読め、何が制御でき、何が証明済みかを正確に示します。">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}
+.lead{font-size:18px;color:#2C4256}
+.tbl{overflow-x:auto;background:#fff;border:1px solid #D6E2EC;border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:start;padding:10px 12px;border-bottom:1px solid #D6E2EC;vertical-align:top;font-size:15px}
+th{background:#E3EEF7}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="../">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="../homey.html" hreflang="sv">Svenska</a><a href="../en/homey.html" hreflang="en">English</a><a href="../fr/homey.html" hreflang="fr">Français</a><a href="../it/homey.html" hreflang="it">Italiano</a><a href="../he/homey.html" hreflang="he">עברית</a><a href="../ja/homey.html" hreflang="ja" aria-current="page">日本語</a><a href="../ro/homey.html" hreflang="ro">Română</a><a href="../zh/homey.html" hreflang="zh">繁體中文</a><a href="../is/homey.html" hreflang="is">Íslenska</a><a href="../id/homey.html" hreflang="id">Bahasa Indonesia</a><a href="../ar/homey.html" hreflang="ar">العربية</a><a href="../vi/homey.html" hreflang="vi">Tiếng Việt</a><a href="../de/homey.html" hreflang="de">Deutsch</a><a href="../pt/homey.html" hreflang="pt">Português</a><a href="../cs/homey.html" hreflang="cs">Čeština</a></nav></header>
+<main>
+<h1>Homey Pro 向け EnergyWizard — 対応状況を正直に</h1>
+<p class="lead">Homey Pro 向け EnergyWizard はベータ版で、シャドーモードで動作します。アプリは Homey 内のエネルギー機器を見つけて読み取り、分かりやすい言葉で計画を表示しますが、まだ何も制御しません。実際の制御は構築も実機での証明もされていません。この一覧は、カテゴリごとに、何が見つかり、何が読め、何が制御でき、何が証明済みかを正確に示します。</p>
+<div class="tbl"><table>
+<thead><tr><th>カテゴリ</th><th>Homey で見つかる</th><th>読み取り</th><th>制御可能</th><th>実機で証明済み</th></tr></thead>
+<tbody><tr><td><strong>家庭用バッテリー</strong></td><td>はい — クラス battery</td><td>充電レベルと電力（報告される場合）</td><td>いいえ — シャドーモードの計画のみ</td><td>読み取り証明済み：実際のテスト宅で2つの Homey アプリ経由の Ferroamp バッテリー（重複はグループ化され、1つだけ数えます）</td></tr><tr><td><strong>太陽光パネル</strong></td><td>はい — クラス solarpanel</td><td>電力（報告される場合）</td><td>いいえ</td><td>実機ではまだ未証明</td></tr><tr><td><strong>EV充電器</strong></td><td>はい — クラス evcharger。OCPP 経由の直接接続も下記参照</td><td>充電状態と電力（報告される場合）</td><td>いいえ — シャドーモードの計画のみ</td><td>読み取り証明済み：同じテスト宅の CTEK CC2。OCPP 経路は実際の充電器では未証明</td></tr><tr><td><strong>電気自動車</strong></td><td>はい — クラス electricvehicle</td><td>充電レベル（報告される場合）</td><td>いいえ — 車は決して直接制御されません</td><td>実機ではまだ未証明</td></tr><tr><td><strong>ヒートポンプ</strong></td><td>提案 — 名前に Thermia、Nibe、IVT、Bosch、Mitsubishi、Daikin、Panasonic、CTC、Qvantum、Sigrin などを含むサーモスタット／ヒーター</td><td>温度と設定値（報告される場合）</td><td>いいえ — シャドーモードの計画のみ</td><td>実機ではまだ未証明</td></tr><tr><td><strong>暖房（サーモスタット）</strong></td><td>はい — クラス thermostat または heater</td><td>温度と設定値（報告される場合）</td><td>いいえ</td><td>実機ではまだ未証明</td></tr><tr><td><strong>スパ／プール</strong></td><td>提案 — 名前に spa、jacuzzi、hot tub、pool を含む</td><td>温度（報告される場合）</td><td>いいえ — シャドーモードの計画のみ</td><td>実機ではまだ未証明</td></tr><tr><td><strong>電力メーター</strong></td><td>提案 — 電力／エネルギーのセンサーで、名前に meter、P1、Pulse、HomeWizard、Tibber など</td><td>電力とエネルギー（報告される場合）</td><td>いいえ — メーターは決して制御されません</td><td>メーターとしてはまだ未証明。テスト宅の自作仮想エネルギーメーターは見つかり、重複としてグループ化されました</td></tr><tr><td><strong>スマートプラグ（負荷）</strong></td><td>提案 — 電力を測るコンセント</td><td>電力</td><td>いいえ</td><td>実機ではまだ未証明</td></tr></tbody>
+</table></div>
+<h2>ブランド — 名前の意味</h2><p>Homey 向け EnergyWizard には、アプリ内に独自のブランドドライバーはまだありません。機器は、正しいクラスと値で既に Homey に存在すれば、ブランドを問わず見つかります。上記のブランド名（Thermia、Nibe など）はヒートポンプを見分ける名前の手がかりに過ぎず、そのブランドの保証ではありません。実際の Homey Pro で証明されたのは、1軒のテスト宅での Ferroamp（2つの Homey アプリ経由）と CTEK CC2 充電器の読み取りだけです。Home Assistant 経由でしか届かない機器は Homey には引き継がれません。</p><h2>決して触れないもの</h2><p>鍵、警報、ガレージドアは常に除外されます。表示も読み取りもされず、決して制御されません。</p><h2>OCPP 経由で充電器を直接</h2><p>アプリには OCPP 1.6J サーバーが内蔵されています（既定でオフ、ワンタップで有効化）。EnergyWizard をオペレーターとして指せる充電器向けです。シミュレーション充電器で構築・テスト済みですが、実際の充電器では未証明で、制御コマンドは送りません — シャドーモードです。</p><h2>直接ドライバー — 構築中</h2><p>Homey に無い、または制御できないブランド向けの直接ドライバー（まず MQTT 経由 Ferroamp と Husdata 経由 Thermia）は別途構築中で、まだアプリには入っていません。登場時はシャドーモードで始まり、テスト宅で証明されるまで未検証と表示されます。</p><h2>この一覧の読み方</h2><p>「見つかる」とは、アプリがワンタップ承認のために機器を提案することです。何も黙って承認されません。「読み取り」は、機器の Homey アプリが実際に報告する値だけです。プレミアム計画はクラウドで計算されます。ベータは無料、将来は低料金です。この一覧は、実機で証明されたときに更新されます。それより前ではありません。</p>
+<p class="note">このページは15言語で用意されています。翻訳は機械翻訳で、ネイティブスピーカーの確認を受けていません。間違いがあれば教えてください。</p>
+<p><a href="../">トップページに戻る</a></p>
+</main>
+</div>
+</body>
+</html>

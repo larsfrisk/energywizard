@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>EnergyWizard för Homey Pro — vad som stöds, ärligt – EnergyWizard</title>
+<meta name="description" content="EnergyWizard för Homey Pro är i beta och körs i skuggläge: appen hittar dina energienheter i Homey, läser dem och visar en plan i klarspråk — men den styr ingenting ännu. Skarp sty">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}
+.lead{font-size:18px;color:#2C4256}
+.tbl{overflow-x:auto;background:#fff;border:1px solid #D6E2EC;border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:start;padding:10px 12px;border-bottom:1px solid #D6E2EC;vertical-align:top;font-size:15px}
+th{background:#E3EEF7}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="./">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="homey.html" hreflang="sv" aria-current="page">Svenska</a><a href="en/homey.html" hreflang="en">English</a><a href="fr/homey.html" hreflang="fr">Français</a><a href="it/homey.html" hreflang="it">Italiano</a><a href="he/homey.html" hreflang="he">עברית</a><a href="ja/homey.html" hreflang="ja">日本語</a><a href="ro/homey.html" hreflang="ro">Română</a><a href="zh/homey.html" hreflang="zh">繁體中文</a><a href="is/homey.html" hreflang="is">Íslenska</a><a href="id/homey.html" hreflang="id">Bahasa Indonesia</a><a href="ar/homey.html" hreflang="ar">العربية</a><a href="vi/homey.html" hreflang="vi">Tiếng Việt</a><a href="de/homey.html" hreflang="de">Deutsch</a><a href="pt/homey.html" hreflang="pt">Português</a><a href="cs/homey.html" hreflang="cs">Čeština</a></nav></header>
+<main>
+<h1>EnergyWizard för Homey Pro — vad som stöds, ärligt</h1>
+<p class="lead">EnergyWizard för Homey Pro är i beta och körs i skuggläge: appen hittar dina energienheter i Homey, läser dem och visar en plan i klarspråk — men den styr ingenting ännu. Skarp styrning är varken byggd eller provad på riktig hårdvara. Den här listan säger exakt vad som hittas, vad som läses, vad som kan styras och vad som är bevisat, kategori för kategori.</p>
+<div class="tbl"><table>
+<thead><tr><th>Kategori</th><th>Hittas i Homey</th><th>Läses</th><th>Styrbar</th><th>Hårdvaruprovad</th></tr></thead>
+<tbody><tr><td><strong>Husbatteri</strong></td><td>Ja — enheter med klassen battery</td><td>Laddnivå och effekt, om Homey-appen rapporterar dem</td><td>Nej — bara plan i skuggläge</td><td>Läsning bevisad: Ferroamp-batteri via två olika Homey-appar i ett riktigt testhus (dubbletter grupperas, bara en räknas)</td></tr><tr><td><strong>Solceller</strong></td><td>Ja — klassen solarpanel</td><td>Effekt, om den rapporteras</td><td>Nej</td><td>Inte provad på riktig hårdvara ännu</td></tr><tr><td><strong>Laddbox</strong></td><td>Ja — klassen evcharger. Även direkt via OCPP, se nedan</td><td>Laddstatus och effekt, om de rapporteras</td><td>Nej — bara plan i skuggläge</td><td>Läsning bevisad: CTEK CC2 i samma testhus. OCPP-vägen är obevisad på riktig laddbox</td></tr><tr><td><strong>Elbil</strong></td><td>Ja — klassen electricvehicle</td><td>Laddnivå, om den rapporteras</td><td>Nej — bilen styrs aldrig direkt</td><td>Inte provad på riktig hårdvara ännu</td></tr><tr><td><strong>Värmepump</strong></td><td>Förslag — termostat/värmare vars namn innehåller t.ex. Thermia, Nibe, IVT, Bosch, Mitsubishi, Daikin, Panasonic, CTC, Qvantum eller Sigrin</td><td>Temperatur och börvärde, om de rapporteras</td><td>Nej — bara plan i skuggläge</td><td>Inte provad på riktig hårdvara ännu</td></tr><tr><td><strong>Värme (termostat)</strong></td><td>Ja — klassen thermostat eller heater</td><td>Temperatur och börvärde, om de rapporteras</td><td>Nej</td><td>Inte provad på riktig hårdvara ännu</td></tr><tr><td><strong>Spabad / pool</strong></td><td>Förslag — namn med spa, jacuzzi, bubbelpool, hot tub eller pool</td><td>Temperatur, om den rapporteras</td><td>Nej — bara plan i skuggläge</td><td>Inte provad på riktig hårdvara ännu</td></tr><tr><td><strong>Elmätare</strong></td><td>Förslag — sensor med effekt/energi och namn som elmätare, P1, Pulse, HomeWizard eller Tibber</td><td>Effekt och energi, om de rapporteras</td><td>Nej — mätare styrs aldrig</td><td>Inte provad som mätare ännu; egna virtuella energimätare i testhuset hittades och grupperades som dubbletter</td></tr><tr><td><strong>Smart uttag (last)</strong></td><td>Förslag — uttag som mäter effekt</td><td>Effekt</td><td>Nej</td><td>Inte provad på riktig hårdvara ännu</td></tr></tbody>
+</table></div>
+<h2>Märken — vad namnen betyder</h2><p>EnergyWizard för Homey har inga egna märkesdrivrutiner i appen ännu. En enhet hittas om den redan finns i din Homey med rätt klass och värden — oavsett märke. Märkesnamnen ovan (Thermia, Nibe med flera) är bara namnhjälp för att känna igen en värmepump, ingen garanti för just det märket. Det enda som är bevisat på riktig Homey Pro är läsning av Ferroamp (via två Homey-appar) och en CTEK CC2-laddbox i ett testhus. Utrustning som bara nås via Home Assistant följer inte med till Homey.</p><h2>Rörs aldrig</h2><p>Lås, larm och garageportar filtreras alltid bort. De visas inte, läses inte och styrs aldrig.</p><h2>Laddbox direkt via OCPP</h2><p>Appen har en inbyggd OCPP 1.6J-server (avstängd som standard, slås på med ett tryck) för laddboxar som kan peka mot EnergyWizard som operatör. Den är byggd och testad mot en simulerad laddbox, men obevisad på riktig laddbox och skickar inga styrkommandon — skuggläge.</p><h2>Direktdrivrutiner — under byggnad</h2><p>Direkta drivrutiner för märken som saknas eller inte är styrbara i Homey (först Ferroamp via MQTT och Thermia via Husdata) byggs separat och är inte med i appen ännu. När de kommer börjar de i skuggläge och märks overifierade tills ett testhus bevisat dem.</p><h2>Så läses listan</h2><p>”Hittas” betyder att appen föreslår enheten för godkännande med ett tryck — ingenting godkänns tyst. ”Läses” gäller bara värden som enhetens Homey-app faktiskt rapporterar. Premiumplanen räknas i molnet; gratis beta, låg avgift på sikt. Listan uppdateras när något bevisas på riktig hårdvara — inte före.</p>
+<p class="note">Den här sidan finns på femton språk. Översättningarna är maskinöversatta och inte granskade av modersmålstalare — säg till om något är fel.</p>
+<p><a href="./">Till startsidan</a></p>
+</main>
+</div>
+</body>
+</html>

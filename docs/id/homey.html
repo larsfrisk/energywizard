@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>EnergyWizard untuk Homey Pro — apa yang didukung, dengan jujur – EnergyWizard</title>
+<meta name="description" content="EnergyWizard untuk Homey Pro dalam beta dan berjalan dalam mode bayangan: aplikasi menemukan perangkat energi Anda di Homey, membacanya dan menunjukkan rencana dalam bahasa sederha">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}
+.lead{font-size:18px;color:#2C4256}
+.tbl{overflow-x:auto;background:#fff;border:1px solid #D6E2EC;border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:start;padding:10px 12px;border-bottom:1px solid #D6E2EC;vertical-align:top;font-size:15px}
+th{background:#E3EEF7}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="../">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="../homey.html" hreflang="sv">Svenska</a><a href="../en/homey.html" hreflang="en">English</a><a href="../fr/homey.html" hreflang="fr">Français</a><a href="../it/homey.html" hreflang="it">Italiano</a><a href="../he/homey.html" hreflang="he">עברית</a><a href="../ja/homey.html" hreflang="ja">日本語</a><a href="../ro/homey.html" hreflang="ro">Română</a><a href="../zh/homey.html" hreflang="zh">繁體中文</a><a href="../is/homey.html" hreflang="is">Íslenska</a><a href="../id/homey.html" hreflang="id" aria-current="page">Bahasa Indonesia</a><a href="../ar/homey.html" hreflang="ar">العربية</a><a href="../vi/homey.html" hreflang="vi">Tiếng Việt</a><a href="../de/homey.html" hreflang="de">Deutsch</a><a href="../pt/homey.html" hreflang="pt">Português</a><a href="../cs/homey.html" hreflang="cs">Čeština</a></nav></header>
+<main>
+<h1>EnergyWizard untuk Homey Pro — apa yang didukung, dengan jujur</h1>
+<p class="lead">EnergyWizard untuk Homey Pro dalam beta dan berjalan dalam mode bayangan: aplikasi menemukan perangkat energi Anda di Homey, membacanya dan menunjukkan rencana dalam bahasa sederhana — tetapi belum mengendalikan apa pun. Kontrol nyata belum dibangun maupun terbukti pada perangkat keras nyata. Daftar ini menyebutkan persis apa yang ditemukan, dibaca, dapat dikendalikan dan terbukti, kategori demi kategori.</p>
+<div class="tbl"><table>
+<thead><tr><th>Kategori</th><th>Ditemukan di Homey</th><th>Dibaca</th><th>Dapat dikendalikan</th><th>Terbukti pada perangkat keras</th></tr></thead>
+<tbody><tr><td><strong>Baterai rumah</strong></td><td>Ya — kelas battery</td><td>Level pengisian dan daya, jika dilaporkan</td><td>Tidak — hanya rencana mode bayangan</td><td>Pembacaan terbukti: baterai Ferroamp melalui dua aplikasi Homey di rumah uji nyata (duplikat dikelompokkan, hanya satu yang dihitung)</td></tr><tr><td><strong>Panel surya</strong></td><td>Ya — kelas solarpanel</td><td>Daya, jika dilaporkan</td><td>Tidak</td><td>Belum terbukti pada perangkat keras nyata</td></tr><tr><td><strong>Pengisi daya EV</strong></td><td>Ya — kelas evcharger. Juga langsung via OCPP, lihat di bawah</td><td>Status pengisian dan daya, jika dilaporkan</td><td>Tidak — hanya rencana mode bayangan</td><td>Pembacaan terbukti: CTEK CC2 di rumah uji yang sama. Jalur OCPP belum terbukti pada pengisi daya nyata</td></tr><tr><td><strong>Mobil listrik</strong></td><td>Ya — kelas electricvehicle</td><td>Level pengisian, jika dilaporkan</td><td>Tidak — mobil tidak pernah dikendalikan langsung</td><td>Belum terbukti pada perangkat keras nyata</td></tr><tr><td><strong>Pompa panas</strong></td><td>Saran — termostat/pemanas yang namanya mengandung mis. Thermia, Nibe, IVT, Bosch, Mitsubishi, Daikin, Panasonic, CTC, Qvantum atau Sigrin</td><td>Suhu dan setpoint, jika dilaporkan</td><td>Tidak — hanya rencana mode bayangan</td><td>Belum terbukti pada perangkat keras nyata</td></tr><tr><td><strong>Pemanas (termostat)</strong></td><td>Ya — kelas thermostat atau heater</td><td>Suhu dan setpoint, jika dilaporkan</td><td>Tidak</td><td>Belum terbukti pada perangkat keras nyata</td></tr><tr><td><strong>Spa / kolam</strong></td><td>Saran — nama dengan spa, jacuzzi, hot tub atau pool</td><td>Suhu, jika dilaporkan</td><td>Tidak — hanya rencana mode bayangan</td><td>Belum terbukti pada perangkat keras nyata</td></tr><tr><td><strong>Meter listrik</strong></td><td>Saran — sensor dengan daya/energi dan nama seperti meter, P1, Pulse, HomeWizard atau Tibber</td><td>Daya dan energi, jika dilaporkan</td><td>Tidak — meter tidak pernah dikendalikan</td><td>Belum terbukti sebagai meter; meter energi virtual buatan sendiri di rumah uji ditemukan dan dikelompokkan sebagai duplikat</td></tr><tr><td><strong>Colokan pintar (beban)</strong></td><td>Saran — colokan yang mengukur daya</td><td>Daya</td><td>Tidak</td><td>Belum terbukti pada perangkat keras nyata</td></tr></tbody>
+</table></div>
+<h2>Merek — arti nama-nama itu</h2><p>EnergyWizard untuk Homey belum memiliki driver merek sendiri di aplikasi. Perangkat ditemukan jika sudah ada di Homey Anda dengan kelas dan nilai yang benar — apa pun mereknya. Nama merek di atas (Thermia, Nibe, dll.) hanya petunjuk nama untuk mengenali pompa panas, bukan jaminan untuk merek itu. Satu-satunya yang terbukti pada Homey Pro nyata adalah membaca Ferroamp (melalui dua aplikasi Homey) dan pengisi daya CTEK CC2 di satu rumah uji. Peralatan yang hanya dapat dijangkau via Home Assistant tidak berpindah ke Homey.</p><h2>Tidak pernah disentuh</h2><p>Kunci, alarm dan pintu garasi selalu disaring keluar. Tidak ditampilkan, tidak dibaca dan tidak pernah dikendalikan.</p><h2>Pengisi daya langsung via OCPP</h2><p>Aplikasi memiliki server OCPP 1.6J bawaan (mati secara default, satu ketukan untuk mengaktifkan) untuk pengisi daya yang dapat menunjuk EnergyWizard sebagai operator. Dibangun dan diuji terhadap pengisi daya simulasi, tetapi belum terbukti pada pengisi daya nyata dan tidak mengirim perintah kontrol — mode bayangan.</p><h2>Driver langsung — dalam pembangunan</h2><p>Driver langsung untuk merek yang hilang atau tidak dapat dikendalikan di Homey (pertama Ferroamp via MQTT dan Thermia via Husdata) dibangun terpisah dan belum ada di aplikasi. Saat tiba, mulai dalam mode bayangan dan ditandai belum terverifikasi sampai rumah uji membuktikannya.</p><h2>Cara membaca daftar ini</h2><p>“Ditemukan” berarti aplikasi menyarankan perangkat untuk persetujuan satu ketukan — tidak ada yang disetujui diam-diam. “Dibaca” hanya mencakup nilai yang benar-benar dilaporkan aplikasi Homey perangkat. Rencana premium dihitung di cloud; beta gratis, biaya rendah nanti. Daftar diperbarui saat sesuatu terbukti pada perangkat keras nyata — tidak sebelumnya.</p>
+<p class="note">Halaman ini ada dalam lima belas bahasa. Terjemahannya adalah terjemahan mesin dan tidak ditinjau penutur asli — beri tahu kami jika ada yang salah.</p>
+<p><a href="../">Kembali ke halaman utama</a></p>
+</main>
+</div>
+</body>
+</html>

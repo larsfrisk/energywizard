@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>EnergyWizard per Homey Pro — cosa è supportato, onestamente – EnergyWizard</title>
+<meta name="description" content="EnergyWizard per Homey Pro è in beta e funziona in modalità ombra: l&#x27;app trova i tuoi dispositivi energetici in Homey, li legge e mostra un piano in linguaggio chiaro — ma non cont">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}
+.lead{font-size:18px;color:#2C4256}
+.tbl{overflow-x:auto;background:#fff;border:1px solid #D6E2EC;border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:start;padding:10px 12px;border-bottom:1px solid #D6E2EC;vertical-align:top;font-size:15px}
+th{background:#E3EEF7}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="../">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="../homey.html" hreflang="sv">Svenska</a><a href="../en/homey.html" hreflang="en">English</a><a href="../fr/homey.html" hreflang="fr">Français</a><a href="../it/homey.html" hreflang="it" aria-current="page">Italiano</a><a href="../he/homey.html" hreflang="he">עברית</a><a href="../ja/homey.html" hreflang="ja">日本語</a><a href="../ro/homey.html" hreflang="ro">Română</a><a href="../zh/homey.html" hreflang="zh">繁體中文</a><a href="../is/homey.html" hreflang="is">Íslenska</a><a href="../id/homey.html" hreflang="id">Bahasa Indonesia</a><a href="../ar/homey.html" hreflang="ar">العربية</a><a href="../vi/homey.html" hreflang="vi">Tiếng Việt</a><a href="../de/homey.html" hreflang="de">Deutsch</a><a href="../pt/homey.html" hreflang="pt">Português</a><a href="../cs/homey.html" hreflang="cs">Čeština</a></nav></header>
+<main>
+<h1>EnergyWizard per Homey Pro — cosa è supportato, onestamente</h1>
+<p class="lead">EnergyWizard per Homey Pro è in beta e funziona in modalità ombra: l&#x27;app trova i tuoi dispositivi energetici in Homey, li legge e mostra un piano in linguaggio chiaro — ma non controlla ancora nulla. Il controllo reale non è né costruito né provato su hardware reale. Questo elenco dice esattamente cosa viene trovato, letto, controllabile e provato, categoria per categoria.</p>
+<div class="tbl"><table>
+<thead><tr><th>Categoria</th><th>Trovato in Homey</th><th>Letto</th><th>Controllabile</th><th>Provato su hardware</th></tr></thead>
+<tbody><tr><td><strong>Batteria domestica</strong></td><td>Sì — classe battery</td><td>Livello di carica e potenza, se riportati</td><td>No — solo piano in modalità ombra</td><td>Lettura provata: batteria Ferroamp tramite due app Homey in una vera casa di prova (duplicati raggruppati, ne conta uno solo)</td></tr><tr><td><strong>Pannelli solari</strong></td><td>Sì — classe solarpanel</td><td>Potenza, se riportata</td><td>No</td><td>Non ancora provato su hardware reale</td></tr><tr><td><strong>Wallbox / caricatore EV</strong></td><td>Sì — classe evcharger. Anche diretto via OCPP, vedi sotto</td><td>Stato di ricarica e potenza, se riportati</td><td>No — solo piano in modalità ombra</td><td>Lettura provata: CTEK CC2 nella stessa casa di prova. La via OCPP non è provata su un vero caricatore</td></tr><tr><td><strong>Auto elettrica</strong></td><td>Sì — classe electricvehicle</td><td>Livello di carica, se riportato</td><td>No — l&#x27;auto non viene mai controllata direttamente</td><td>Non ancora provato su hardware reale</td></tr><tr><td><strong>Pompa di calore</strong></td><td>Suggerimento — termostato/riscaldamento con nome contenente es. Thermia, Nibe, IVT, Bosch, Mitsubishi, Daikin, Panasonic, CTC, Qvantum o Sigrin</td><td>Temperatura e setpoint, se riportati</td><td>No — solo piano in modalità ombra</td><td>Non ancora provato su hardware reale</td></tr><tr><td><strong>Riscaldamento (termostato)</strong></td><td>Sì — classe thermostat o heater</td><td>Temperatura e setpoint, se riportati</td><td>No</td><td>Non ancora provato su hardware reale</td></tr><tr><td><strong>Spa / piscina</strong></td><td>Suggerimento — nome con spa, jacuzzi, hot tub o pool</td><td>Temperatura, se riportata</td><td>No — solo piano in modalità ombra</td><td>Non ancora provato su hardware reale</td></tr><tr><td><strong>Contatore elettrico</strong></td><td>Suggerimento — sensore con potenza/energia e nome come meter, P1, Pulse, HomeWizard o Tibber</td><td>Potenza ed energia, se riportate</td><td>No — i contatori non vengono mai controllati</td><td>Non ancora provato come contatore; contatori di energia virtuali fatti in casa sono stati trovati e raggruppati come duplicati</td></tr><tr><td><strong>Presa smart (carico)</strong></td><td>Suggerimento — presa che misura la potenza</td><td>Potenza</td><td>No</td><td>Non ancora provato su hardware reale</td></tr></tbody>
+</table></div>
+<h2>Marchi — cosa significano i nomi</h2><p>EnergyWizard per Homey non ha ancora driver di marca propri nell&#x27;app. Un dispositivo viene trovato se esiste già nel tuo Homey con la classe e i valori giusti — qualunque sia la marca. I nomi qui sopra (Thermia, Nibe…) sono solo indizi nel nome per riconoscere una pompa di calore, non una garanzia per quella marca. L&#x27;unica cosa provata su un vero Homey Pro è la lettura di Ferroamp (tramite due app Homey) e di un caricatore CTEK CC2 in una casa di prova. Le apparecchiature raggiungibili solo via Home Assistant non passano a Homey.</p><h2>Mai toccati</h2><p>Serrature, allarmi e porte del garage sono sempre filtrati. Non vengono mostrati, letti né mai controllati.</p><h2>Caricatore diretto via OCPP</h2><p>L&#x27;app ha un server OCPP 1.6J integrato (spento di default, un tocco per attivarlo) per i caricatori che possono puntare a EnergyWizard come operatore. È costruito e testato contro un caricatore simulato, ma non provato su un vero caricatore e non invia comandi di controllo — modalità ombra.</p><h2>Driver diretti — in costruzione</h2><p>I driver diretti per marchi assenti o non controllabili in Homey (prima Ferroamp via MQTT e Thermia via Husdata) sono costruiti separatamente e non sono ancora nell&#x27;app. Quando arrivano partono in modalità ombra e sono marcati non verificati finché una casa di prova non li prova.</p><h2>Come leggere questo elenco</h2><p>«Trovato» significa che l&#x27;app propone il dispositivo per l&#x27;approvazione con un tocco — nulla viene approvato in silenzio. «Letto» copre solo i valori che l&#x27;app Homey del dispositivo riporta davvero. Il piano premium è calcolato nel cloud; beta gratuita, tariffa bassa in seguito. Questo elenco si aggiorna quando qualcosa è provato su hardware reale — non prima.</p>
+<p class="note">Questa pagina esiste in quindici lingue. Le traduzioni sono automatiche e non revisionate da madrelingua — dicci se qualcosa è sbagliato.</p>
+<p><a href="../">Torna alla home page</a></p>
+</main>
+</div>
+</body>
+</html>
