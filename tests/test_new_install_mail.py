@@ -153,3 +153,41 @@ def test_onboarding_rapporterar_varje_timme_forsta_veckan(tmp_path, monkeypatch)
     assert funnel.onboarding_report_interval(t0 + 3600) == 3600.0
     funnel.record_step("sharp", now=t0 + 7200)
     assert funnel.onboarding_report_interval(t0 + 7300) == 86400.0
+
+
+def test_mode_sharp_utan_verifiering_ar_inte_skarpt_och_text_i_duform(tmp_path):
+    """Hus 193c63d1 2026-12-19: första riktiga mejlet sa "Läge i systemet:
+    sharp" fast inget steg efter installation var nått (mode:sharp betyder
+    bara skuggläge av, standard på ny installation), och inklistringstexten
+    innehöll intern tredje-persons-instruktion."""
+    mod = _mod(tmp_path, "tc_new_install_5")
+    sent = []
+    send = lambda s, b: sent.append((s, b)) or True
+    now = datetime.datetime(2026, 12, 19, 22, 44, tzinfo=UTC)
+    h = "193c63d1" + "0" * 8
+    _ingest(mod, h, ["country:SE", "area:SE3", "mode:sharp"],
+            funnel={"steps": {"installed": 0}, "commands": {}, "mode": "sharp"})
+    _set_first_seen(mod, h, now - datetime.timedelta(hours=2))
+    # Strul (utrustning ej sparad) -> logg begärs, mejlet väntar in den.
+    assert mod._new_install_tick(now, send=send) == [f"waiting-log:{h[:8]}:h1"]
+    assert mod._new_install_tick(now + datetime.timedelta(minutes=31),
+                                 send=send) == [f"sent:{h[:8]}:h1:stuck"]
+    subject, body = sent[0]
+    assert "utrustning ej sparad" in subject
+    assert "Läge i systemet: sharp" not in body
+    assert "ännu inte skarpt (verifiering ej godkänd)" in body
+    paste = body.split("klistra in detta", 1)[1]
+    assert "Vad har du för utrustning" in paste
+    assert "Fråga vad hen" not in paste and "Hjälp hen" not in paste
+
+    # Utrustning+mätare sparade, mode sharp, men verifiering ej godkänd:
+    # ska stå vid verifieringen, inte "skarpt men inget bekräftat kommando".
+    h2 = "ee" * 8
+    _ingest(mod, h2, ["country:SE", "heatpump:thermia", "meter:ha", "mode:sharp"],
+            funnel={"steps": {"installed": 0, "equipment_saved": 60,
+                              "meter_selected": 120},
+                    "commands": {}, "mode": "sharp"})
+    _set_first_seen(mod, h2, now - datetime.timedelta(hours=2))
+    assert mod._new_install_tick(now, send=send) == [f"sent:{h2[:8]}:h1:shadow"]
+    assert "verifiering ej godkänd" in sent[1][0]
+    assert "skarpt men inget" not in sent[1][0]

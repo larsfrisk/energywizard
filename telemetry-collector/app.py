@@ -611,8 +611,19 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
     cmd_bad = sum(int(r.get(o, 0)) for r in f["commands"].values()
                   for o in ("rejected", "timeout"))
     cmd_ok = sum(int(r.get("confirmed", 0)) for r in f["commands"].values())
-    sharp = f["mode"] == "sharp" or "sharp" in steps
+    # mode:sharp betyder bara att skuggläget är avstängt — en ny installation
+    # har det av som standard, utan att någon godkänt verifieringen. Skarpt
+    # kräver bevis: sharp-steget (sätts bara med verifieringskvitto),
+    # godkänd verifiering med skuggläget av, eller ett bekräftat kommando
+    # (äldre hus från före verifieringen). Annars ljuger mejlet "sharp"
+    # om ett hus som inte ens sparat utrustning (hus 193c63d1, 2026-12-19).
+    sharp = ("sharp" in steps or cmd_ok > 0
+             or ("verification_approved" in steps and f["mode"] == "sharp"))
     silent_h = ((now - f["last_seen"]).total_seconds() / 3600) if f["last_seen"] else None
+    # Inklistringstexten till användaren skrivs i du-form, separat från den
+    # interna hjälpen till Emil (help_sv/help_en) — den interna texten är
+    # instruktioner i tredje person och går inte att skicka som den är.
+    paste_sv = paste_en = ""
     # Nästa saknade steg i ordning = där användaren står just nu.
     if f["ping_only"]:
         stuck, help_sv, help_en = (
@@ -621,6 +632,12 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
             "skicka loggen med knappen i appen om hen vill ha hjälp.",
             "We cannot see equipment or errors. Ask the user to update and "
             "send the log with the button in the app if they want help.")
+        paste_sv = ("jag ser att din installation bara skickar livstecken. "
+                    "Uppdatera EnergyWizard och skicka gärna loggen med knappen "
+                    "i appen, så hjälper jag dig vidare.")
+        paste_en = ("I can see your install only sends a heartbeat. Please "
+                    "update EnergyWizard and send the log with the button in "
+                    "the app, and I will help you onward.")
     elif "equipment_saved" not in steps:
         stuck, help_sv, help_en = (
             "utrustning ej sparad",
@@ -628,6 +645,14 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
             "utrustning och om sökningen hittar den; loggen visar vad som provades.",
             "Probably stuck in the guide/Search my home. Ask what equipment "
             "they have and whether the search finds it; the log shows what was tried.")
+        paste_sv = ("jag ser att din installation står vid steget där "
+                    "utrustningen ska sparas. Vad har du för utrustning — "
+                    "värmepump, batteri, laddbox? Hittar ’Sök i mitt hem’ den? "
+                    "Skriv vad du har så hjälper jag dig vidare.")
+        paste_en = ("I can see your install is at the step where equipment "
+                    "is saved. What equipment do you have — heat pump, "
+                    "battery, charger? Does ’Search my home’ find it? Tell "
+                    "me what you have and I will help you onward.")
     elif "meter_selected" not in steps:
         stuck, help_sv, help_en = (
             "huvudmätare ej vald",
@@ -635,6 +660,14 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
             "Pulse/HomeWizard P1 eller en mätare i Home Assistant att välja.",
             "Without a meter the system cannot calculate correctly. Ask about "
             "Tibber Pulse/HomeWizard P1 or a meter in Home Assistant to pick.")
+        paste_sv = ("jag ser att din installation saknar vald huvudmätare. "
+                    "Har du Tibber Pulse, HomeWizard P1 eller en mätare i "
+                    "Home Assistant att välja? Skriv vad du har så hjälper "
+                    "jag dig vidare.")
+        paste_en = ("I can see your install has no main meter selected. Do "
+                    "you have a Tibber Pulse, HomeWizard P1 or a meter in "
+                    "Home Assistant to pick? Tell me what you have and I "
+                    "will help you onward.")
     elif "verification_approved" not in steps and not sharp:
         stuck, help_sv, help_en = (
             "verifiering ej godkänd (ännu inte skarpt)",
@@ -642,6 +675,14 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
             "blockerar, godkänn. Det är steget mellan skuggläge och skarp styrning.",
             "Help them through verification: open it, see which items block, "
             "approve. That is the step between shadow mode and sharp control.")
+        paste_sv = ("jag ser att din installation står vid verifieringen. "
+                    "Öppna den och se vilka punkter som blockerar — det är "
+                    "steget mellan skuggläge och skarp styrning. Skriv vad "
+                    "som blockerar så hjälper jag dig vidare.")
+        paste_en = ("I can see your install is at the verification step. "
+                    "Open it and see which items block — that is the step "
+                    "between shadow mode and sharp control. Tell me what "
+                    "blocks and I will help you onward.")
     elif sharp and "first_command_ok" not in steps and cmd_ok == 0:
         stuck, help_sv, help_en = (
             "skarpt men inget bekräftat kommando än",
@@ -649,8 +690,16 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
             "för avvisade anrop och om enheterna svarar i Home Assistant.",
             "Control is on but no command has been confirmed. Check the log "
             "for rejected calls and whether devices answer in Home Assistant.")
+        paste_sv = ("jag ser att din styrning är på men att inget kommando "
+                    "bekräftats än. Svarar enheterna i Home Assistant? Skriv "
+                    "vad du har för utrustning så hjälper jag dig vidare.")
+        paste_en = ("I can see your control is on but no command has been "
+                    "confirmed yet. Do your devices answer in Home Assistant? "
+                    "Tell me what equipment you have and I will help you onward.")
     elif sharp:
         stuck, help_sv, help_en = ("igång skarpt", "Inget att göra. 🎉", "Nothing to do. 🎉")
+        paste_sv = "din installation är igång skarpt. 🎉 Hör av dig om något strular."
+        paste_en = "your install is up and running sharp. 🎉 Let me know if anything misbehaves."
     else:
         stuck, help_sv, help_en = (
             "i skuggläge",
@@ -658,6 +707,12 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
             "siffrorna ser rimliga ut — annars blir det aldrig betalt värde.",
             "Remind them about the shadow report and help them go sharp when "
             "the numbers look reasonable — otherwise the value never lands.")
+        paste_sv = ("jag ser att din installation kör i skuggläge. Kolla "
+                    "skuggrapporten — ser siffrorna rimliga ut kan du slå på "
+                    "skarp styrning. Skriv om du vill ha hjälp med steget.")
+        paste_en = ("I can see your install runs in shadow mode. Check the "
+                    "shadow report — if the numbers look reasonable you can "
+                    "turn on sharp control. Tell me if you want help with that step.")
     trouble = bool(
         f["error_total"] or health or cmd_bad > cmd_ok
         or (not sharp and "equipment_saved" not in steps and not f["ping_only"])
@@ -669,6 +724,7 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
     else:
         status = "shadow"
     return {"sharp": sharp, "stuck": stuck, "help_sv": help_sv, "help_en": help_en,
+            "paste_sv": paste_sv, "paste_en": paste_en,
             "health": health, "cmd_ok": cmd_ok, "cmd_bad": cmd_bad,
             "silent_h": silent_h, "trouble": trouble, "status": status}
 
@@ -699,7 +755,10 @@ def _new_install_mail(f: dict, a: dict, stage: str, now: datetime,
         f"Senast hörd: {_sv_time(f['last_seen'])}"
         + (f" — tyst i {a['silent_h']:.0f} h, kan ha stängt av/avinstallerat"
            if a["silent_h"] and a["silent_h"] > 36 else ""),
-        f"Läge i systemet: {f['mode'] or 'okänt'}",
+        "Läge i systemet: " + (
+            "skarpt (verifierat)" if a["sharp"] else
+            "skuggläge" if f["mode"] == "shadow" else
+            "ännu inte skarpt (verifiering ej godkänd)"),
         "",
         "Vald utrustning (det användaren sparat):",
         "  " + (", ".join(equipment) if equipment else "inget sparat än"),
@@ -725,13 +784,9 @@ def _new_install_mail(f: dict, a: dict, stage: str, now: datetime,
               "Ingen kontaktväg till användaren finns i telemetrin. Om hen dyker "
               "upp i en grupp/ärende, klistra in detta (byt språk efter land):",
               "---",
-              f"Hej! Jag ser att din EnergyWizard-installation står vid steget "
-              f"\"{a['stuck']}\". {a['help_sv']} Skriv vad du har för utrustning "
-              f"så hjälper jag dig vidare — hus {f['house'][:8]} räcker som referens.",
+              f"Hej! {a['paste_sv']} Hus {f['house'][:8]} räcker som referens.",
               "---",
-              f"Hi! I can see your EnergyWizard install is at the step "
-              f"\"{a['stuck']}\". {a['help_en']} Tell me what equipment you have "
-              f"and I will help you onward — house {f['house'][:8]} is enough as a reference.",
+              f"Hi! {a['paste_en']} House {f['house'][:8]} is enough as a reference.",
               "---"]
     return subject, "\n".join(lines) + "\n"
 
