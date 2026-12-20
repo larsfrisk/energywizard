@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Machine-translated 2026-12-20, not native-reviewed. Swedish is the source text. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>Cài EnergyWizard trên Homey Pro — từng bước – EnergyWizard</title>
+<meta name="description" content="Cách cài EnergyWizard trên Homey Pro, thêm thiết bị và phê duyệt các thiết bị năng lượng của bạn bằng một chạm. Hướng dẫn mất vài phút.">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey-guide.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey-guide.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey-guide.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey-guide.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey-guide.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey-guide.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey-guide.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey-guide.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey-guide.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey-guide.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey-guide.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey-guide.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey-guide.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey-guide.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey-guide.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}h3{font-size:17px;margin:0 0 6px}
+.lead{font-size:18px;color:#2C4256}
+.btn{display:inline-block;background:#1D6FB8;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 22px;margin:8px 0}
+.card{background:#fff;border:1px solid #D6E2EC;border-radius:12px;padding:16px 18px;margin:12px 0}
+.card p{margin:0}
+.warn{border-inline-start:5px solid #1D6FB8}
+figure{margin:20px 0}figure img{width:100%;height:auto;border-radius:12px;display:block}
+figcaption{color:#51677A;font-size:14px;margin-top:6px}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+a{color:#1D6FB8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="../">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="../homey-guide.html" hreflang="sv">Svenska</a><a href="../en/homey-guide.html" hreflang="en">English</a><a href="../fr/homey-guide.html" hreflang="fr">Français</a><a href="../it/homey-guide.html" hreflang="it">Italiano</a><a href="../he/homey-guide.html" hreflang="he">עברית</a><a href="../ja/homey-guide.html" hreflang="ja">日本語</a><a href="../ro/homey-guide.html" hreflang="ro">Română</a><a href="../zh/homey-guide.html" hreflang="zh">繁體中文</a><a href="../is/homey-guide.html" hreflang="is">Íslenska</a><a href="../id/homey-guide.html" hreflang="id">Bahasa Indonesia</a><a href="../ar/homey-guide.html" hreflang="ar">العربية</a><a href="homey-guide.html" hreflang="vi" aria-current="page">Tiếng Việt</a><a href="../de/homey-guide.html" hreflang="de">Deutsch</a><a href="../pt/homey-guide.html" hreflang="pt">Português</a><a href="../cs/homey-guide.html" hreflang="cs">Čeština</a></nav></header>
+<main>
+<h1>Cài EnergyWizard trên Homey Pro — từng bước</h1>
+<p class="lead">Cách cài EnergyWizard trên Homey Pro, thêm thiết bị và phê duyệt các thiết bị năng lượng của bạn bằng một chạm. Hướng dẫn mất vài phút.</p>
+<p><a class="btn" href="https://homey.app/sv-se/app/se.energywizard.homey/test/">Cài từ liên kết thử nghiệm</a></p>
+<figure><img src="../hero-hembatteri.webp" alt="Nhà ví dụ — hình minh họa, không phải ảnh chụp màn hình từ nhà bạn."><figcaption>Nhà ví dụ — hình minh họa, không phải ảnh chụp màn hình từ nhà bạn.</figcaption></figure>
+<div class="card warn"><h3>Thành thật trước: beta và chế độ bóng</h3><p>EnergyWizard cho Homey đang ở bản beta miễn phí và chạy ở chế độ bóng. Ứng dụng tìm và đọc các thiết bị năng lượng của bạn và hiển thị kế hoạch bằng ngôn ngữ đơn giản — nhưng chưa điều khiển gì cả. Điều khiển thật chỉ được bật khi đã được chứng minh trên phần cứng thật, từng nhà một. Hãy chờ đợi thay đổi trong thời gian beta.</p></div>
+<h2>Bạn cần gì</h2>
+<ul><li>Một Homey Pro với các thiết bị năng lượng đã được thêm trong Homey (pin, mặt trời, bộ sạc, bơm nhiệt, v.v.).</li><li>Ứng dụng Homey trên điện thoại, đã đăng nhập vào Homey Pro của bạn.</li><li>Đối với widget trong phiên bản 0.6.0: firmware Homey 12.3 trở lên. Phần còn lại của ứng dụng cũng hoạt động trên firmware cũ hơn.</li></ul>
+<h2>Từng bước</h2>
+<div class="card"><h3>1. Cài ứng dụng</h3><p>Mở liên kết thử nghiệm bên dưới và cài EnergyWizard trên Homey Pro của bạn. Khi ứng dụng được chứng nhận, nó cũng sẽ có trong Homey App Store — cho đến lúc đó liên kết thử nghiệm là đường vào.</p></div><div class="card"><h3>2. Thêm thiết bị EnergyWizard</h3><p>Trong ứng dụng Homey: Thiết bị → + → EnergyWizard, và làm theo hướng dẫn. Điều này tạo một thiết bị EnergyWizard giữ mọi thứ cùng nhau.</p></div><div class="card"><h3>3. Phê duyệt vai trò bằng một chạm</h3><p>Ứng dụng quét Homey của bạn và đề xuất vai trò: pin nhà, tấm pin mặt trời, bộ sạc, ô tô điện, bơm nhiệt, sưởi, spa/hồ bơi, đồng hồ năng lượng và ổ cắm thông minh. Kiểm tra đề xuất và chạm «Phê duyệt và bắt đầu ở chế độ bóng». Không có gì được phê duyệt lặng lẽ, và các bản trùng lặp (cùng thiết bị qua hai ứng dụng) được nhóm lại để chỉ tính một.</p></div><div class="card"><h3>4. Đọc kế hoạch ở chế độ bóng</h3><p>Mở thiết bị EnergyWizard. Ở đó bạn thấy bằng ngôn ngữ đơn giản ứng dụng sẽ làm gì và vì sao — ví dụ sạc pin khi điện rẻ. Đó là kế hoạch, không phải điều khiển: thiết bị của bạn không bị chạm vào.</p></div><div class="card"><h3>5. Liên kết tài khoản cho kế hoạch premium (tùy chọn)</h3><p>Nếu bạn muốn kế hoạch đầy đủ, nó được tính trên đám mây dưới dạng premium. Liên kết tài khoản EnergyWizard bằng email trong cài đặt ứng dụng và điền những gì được hỏi, ví dụ khu vực giá, thời gian ô tô phải sẵn sàng và kích thước pin. Không có tài khoản, các chức năng cơ bản vẫn hoạt động ở chế độ bóng.</p></div><div class="card"><h3>6. Kết nối bổ sung nếu cần</h3><p>Xem phần bên dưới về bộ sạc OCPP, trình điều khiển trực tiếp và hồ sơ Modbus. Mọi thứ bổ sung đều bắt đầu tắt hoặc ở chế độ bóng.</p></div><div class="card"><h3>7. Widget và Flow</h3><p>Thêm widget EnergyWizard vào màn hình chính Homey (cần firmware 12.3+) để xem kế hoạch hôm nay. Với các công thức Flow, Homey có thể phản ứng với các sự kiện của kế hoạch, ví dụ gửi thông báo. Đây là thông tin — chưa có điều khiển thật.</p></div><div class="card"><h3>8. Xong — theo dõi vài ngày</h3><p>Để ứng dụng chạy ở chế độ bóng và so sánh kế hoạch với cách nhà bạn thực sự hoạt động. Nếu thấy gì sai, dùng «Sao chép nhật ký» (xem Khắc phục sự cố) và gửi nhật ký cho chúng tôi.</p></div>
+<h2>Kết nối bổ sung (0.6.0, tất cả ở chế độ bóng)</h2>
+<div class="card"><h3>Bộ sạc qua OCPP</h3><p>Ứng dụng có máy chủ OCPP 1.6J tích hợp, tắt theo mặc định. Bật trong cài đặt và trỏ bộ sạc của bạn tới EnergyWizard với vai trò nhà vận hành nếu bộ sạc hỗ trợ. Được xây dựng và thử nghiệm với bộ sạc mô phỏng, chưa được chứng minh trên bộ sạc thật, không gửi lệnh điều khiển.</p></div><div class="card"><h3>Trình điều khiển trực tiếp: Ferroamp và Thermia</h3><p>Trình điều khiển của chúng tôi cho Ferroamp (qua MQTT) và Thermia (qua Husdata) bao phủ thiết bị còn thiếu hoặc không điều khiển được trong Homey. Chúng đọc ở chế độ bóng và chưa được xác minh cho đến khi một nhà thử nghiệm chứng minh trên phần cứng thật.</p></div><div class="card"><h3>Hồ sơ Modbus: Sungrow, Huawei, Nibe</h3><p>Hồ sơ Modbus chung cho Sungrow, Huawei và Nibe có thể đọc giá trị trực tiếp từ thiết bị. Đọc ở chế độ bóng, chưa được thử trên phần cứng thật — đừng tin các giá trị cho đến khi chúng khớp với ứng dụng của chính thiết bị.</p></div><div class="card"><h3>Zaptec, Sigrin và Qvantum</h3><p>Chúng được tiếp cận qua OCPP (bộ sạc) và ứng dụng Homey tương ứng. Chưa có bản đồ Modbus trực tiếp cho chúng trong EnergyWizard, vì vậy chúng tôi không hứa kết nối trực tiếp.</p></div>
+<h2>Widget và công thức Flow</h2>
+<p>Widget hiển thị kế hoạch hôm nay trên màn hình chính Homey và cần firmware 12.3 trở lên (0.6.0). Các công thức Flow cho phép bạn tự tạo luồng xung quanh các sự kiện của kế hoạch. Cả hai đều để xem và phản ứng — chúng không điều khiển thiết bị nào thật sự.</p>
+<h2>Không bao giờ chạm vào</h2>
+<p>Khóa, báo động và cửa gara luôn bị lọc ra. Chúng không được hiển thị, không được đọc và không bao giờ bị điều khiển — không trong beta, không sau này.</p>
+<h2>Giá</h2>
+<p>Miễn phí trong thời gian beta. Về lâu dài, kế hoạch premium (lập kế hoạch đám mây) sẽ là một khoản phí hàng tháng thấp. Các chức năng cơ bản trong ứng dụng nên tiếp tục hoạt động mà không cần đăng ký, và các khóa an toàn luôn ở tại chỗ.</p>
+<h2>Nếu có gì trục trặc</h2>
+<ul><li>Chạm «Sao chép nhật ký» trong ứng dụng và dán nhật ký khi liên hệ với chúng tôi — nó nói chính xác ứng dụng đã tìm thấy và đề xuất gì.</li><li>Thiếu thiết bị? Kiểm tra thiết bị có tồn tại trong Homey với đúng lớp và ứng dụng Homey của nó có báo cáo giá trị không (ví dụ mức sạc hoặc công suất). EnergyWizard chỉ có thể đọc những gì Homey báo cáo.</li><li>Thấy bản trùng lặp? Cùng một thiết bị qua hai ứng dụng Homey được nhóm tự động. Nếu vẫn thấy sai, hãy gửi nhật ký.</li></ul>
+<p><a href="homey.html">Xem danh sách đầy đủ những gì được hỗ trợ, một cách thành thật</a></p>
+<p class="note">Trang này có mười lăm ngôn ngữ. Bản dịch là dịch máy và chưa được người bản ngữ kiểm tra — hãy cho chúng tôi biết nếu có gì sai.</p>
+<p><a href="../">Về trang chủ</a></p>
+</main>
+</div>
+</body>
+</html>

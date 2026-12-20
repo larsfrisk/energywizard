@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Machine-translated 2026-12-20, not native-reviewed. Swedish is the source text. -->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>Instalace EnergyWizard na Homey Pro — krok za krokem – EnergyWizard</title>
+<meta name="description" content="Jak nainstalovat EnergyWizard na Homey Pro, přidat zařízení a schválit energetická zařízení jedním klepnutím. Návod zabere pár minut.">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey-guide.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey-guide.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey-guide.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey-guide.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey-guide.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey-guide.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey-guide.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey-guide.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey-guide.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey-guide.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey-guide.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey-guide.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey-guide.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey-guide.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey-guide.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}h3{font-size:17px;margin:0 0 6px}
+.lead{font-size:18px;color:#2C4256}
+.btn{display:inline-block;background:#1D6FB8;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 22px;margin:8px 0}
+.card{background:#fff;border:1px solid #D6E2EC;border-radius:12px;padding:16px 18px;margin:12px 0}
+.card p{margin:0}
+.warn{border-inline-start:5px solid #1D6FB8}
+figure{margin:20px 0}figure img{width:100%;height:auto;border-radius:12px;display:block}
+figcaption{color:#51677A;font-size:14px;margin-top:6px}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+a{color:#1D6FB8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="../">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="../homey-guide.html" hreflang="sv">Svenska</a><a href="../en/homey-guide.html" hreflang="en">English</a><a href="../fr/homey-guide.html" hreflang="fr">Français</a><a href="../it/homey-guide.html" hreflang="it">Italiano</a><a href="../he/homey-guide.html" hreflang="he">עברית</a><a href="../ja/homey-guide.html" hreflang="ja">日本語</a><a href="../ro/homey-guide.html" hreflang="ro">Română</a><a href="../zh/homey-guide.html" hreflang="zh">繁體中文</a><a href="../is/homey-guide.html" hreflang="is">Íslenska</a><a href="../id/homey-guide.html" hreflang="id">Bahasa Indonesia</a><a href="../ar/homey-guide.html" hreflang="ar">العربية</a><a href="../vi/homey-guide.html" hreflang="vi">Tiếng Việt</a><a href="../de/homey-guide.html" hreflang="de">Deutsch</a><a href="../pt/homey-guide.html" hreflang="pt">Português</a><a href="homey-guide.html" hreflang="cs" aria-current="page">Čeština</a></nav></header>
+<main>
+<h1>Instalace EnergyWizard na Homey Pro — krok za krokem</h1>
+<p class="lead">Jak nainstalovat EnergyWizard na Homey Pro, přidat zařízení a schválit energetická zařízení jedním klepnutím. Návod zabere pár minut.</p>
+<p><a class="btn" href="https://homey.app/sv-se/app/se.energywizard.homey/test/">Nainstalovat z testovacího odkazu</a></p>
+<figure><img src="../hero-hembatteri.webp" alt="Ukázkový dům — ilustrace, ne snímek obrazovky z vašeho domu."><figcaption>Ukázkový dům — ilustrace, ne snímek obrazovky z vašeho domu.</figcaption></figure>
+<div class="card warn"><h3>Nejdřív upřímně: beta a stínový režim</h3><p>EnergyWizard pro Homey je v bezplatné betě a běží ve stínovém režimu. Aplikace najde a čte vaše energetická zařízení a zobrazí plán srozumitelně — ale zatím nic neovládá. Skutečné ovládání se zapne, až bude prokázáno na skutečném hardwaru, dům od domu. Během bety počítejte se změnami.</p></div>
+<h2>Co potřebujete</h2>
+<ul><li>Homey Pro s energetickými zařízeními již přidanými v Homey (baterie, soláry, nabíječka, tepelné čerpadlo atd.).</li><li>Aplikaci Homey v telefonu, přihlášenou k vašemu Homey Pro.</li><li>Pro widget ve verzi 0.6.0: firmware Homey 12.3 nebo novější. Zbytek aplikace funguje i na starším firmwaru.</li></ul>
+<h2>Krok za krokem</h2>
+<div class="card"><h3>1. Nainstalujte aplikaci</h3><p>Otevřete testovací odkaz níže a nainstalujte EnergyWizard na Homey Pro. Po certifikaci bude aplikace i v Homey App Store — do té doby je cestou dovnitř testovací odkaz.</p></div><div class="card"><h3>2. Přidejte zařízení EnergyWizard</h3><p>V aplikaci Homey: Zařízení → + → EnergyWizard a postupujte podle průvodce. Vytvoří se jedno zařízení EnergyWizard, které drží vše pohromadě.</p></div><div class="card"><h3>3. Schvalte role jedním klepnutím</h3><p>Aplikace prohledá váš Homey a navrhne role: domácí baterie, solární panely, nabíječka, elektromobil, tepelné čerpadlo, vytápění, vířivka/bazén, měřič energie a chytré zásuvky. Zkontrolujte návrhy a klepněte na „Schválit a začít ve stínovém režimu“. Nic se neschvaluje potichu a duplicity (stejné zařízení přes dvě aplikace) se seskupí, aby se počítalo jen jedno.</p></div><div class="card"><h3>4. Přečtěte si plán ve stínovém režimu</h3><p>Otevřete zařízení EnergyWizard. Uvidíte srozumitelně, co by aplikace udělala a proč — například nabila baterii, když je elektřina levná. Je to plán, ne ovládání: vašich zařízení se nikdo nedotýká.</p></div><div class="card"><h3>5. Propojte účet pro premium plán (volitelné)</h3><p>Pokud chcete plný plán, počítá se v cloudu jako premium. Propojte svůj účet EnergyWizard e-mailem v nastavení aplikace a vyplňte, na co se ptá, například cenovou oblast, čas, kdy má být auto připravené, a velikost baterie. Bez účtu fungují základy i tak ve stínovém režimu.</p></div><div class="card"><h3>6. Další připojení podle potřeby</h3><p>Viz část níže o nabíječkách OCPP, přímých ovladačích a profilech Modbus. Vše navíc začíná vypnuté nebo ve stínovém režimu.</p></div><div class="card"><h3>7. Widget a Flow</h3><p>Přidejte widget EnergyWizard na domovskou obrazovku Homey (vyžaduje firmware 12.3+), abyste viděli dnešní plán. S recepty Flow může Homey reagovat na události plánu, například poslat oznámení. Jsou to informace — zatím žádné skutečné ovládání.</p></div><div class="card"><h3>8. Hotovo — sledujte pár dní</h3><p>Nechte aplikaci běžet ve stínovém režimu a porovnejte plán s tím, jak se váš dům skutečně chová. Pokud něco vypadá špatně, použijte „Kopírovat protokol“ (viz Řešení potíží) a pošlete nám protokol.</p></div>
+<h2>Další připojení (0.6.0, vše ve stínovém režimu)</h2>
+<div class="card"><h3>Nabíječka přes OCPP</h3><p>Aplikace má vestavěný server OCPP 1.6J, ve výchozím stavu vypnutý. Zapněte ho v nastavení a nasměrujte nabíječku na EnergyWizard jako operátora, pokud to nabíječka podporuje. Postaveno a testováno proti simulované nabíječce, neprokázáno na skutečné nabíječce, neposílá žádné ovládací příkazy.</p></div><div class="card"><h3>Přímé ovladače: Ferroamp a Thermia</h3><p>Naše vlastní ovladače pro Ferroamp (přes MQTT) a Thermia (přes Husdata) pokrývají vybavení, které v Homey chybí nebo není ovladatelné. Čtou ve stínovém režimu a jsou neověřené, dokud je testovací dům neprokáže na skutečném hardwaru.</p></div><div class="card"><h3>Profily Modbus: Sungrow, Huawei, Nibe</h3><p>Obecné profily Modbus pro Sungrow, Huawei a Nibe mohou číst hodnoty přímo z vybavení. Čtení ve stínovém režimu, zatím netestováno na skutečném hardwaru — hodnotám nevěřte, dokud nesouhlasí s vlastní aplikací vybavení.</p></div><div class="card"><h3>Zaptec, Sigrin a Qvantum</h3><p>Dosahují se přes OCPP (nabíječka), respektive přes jejich aplikace Homey. Přímá mapa Modbus pro ně v EnergyWizard zatím neexistuje, takže žádné přímé připojení neslibujeme.</p></div>
+<h2>Widget a recepty Flow</h2>
+<p>Widget zobrazuje dnešní plán na domovské obrazovce Homey a vyžaduje firmware 12.3 nebo novější (0.6.0). Recepty Flow vám umožní stavět vlastní toky kolem událostí plánu. Obojí je pro dívání a reagování — žádná zařízení skutečně neovládají.</p>
+<h2>Nikdy se jich nedotýkáme</h2>
+<p>Zámky, alarmy a garážová vrata se vždy odfiltrují. Nezobrazují se, nečtou se a nikdy se neovládají — ani v betě, ani později.</p>
+<h2>Cena</h2>
+<p>Během bety zdarma. Dlouhodobě bude premium plán (cloudové plánování) nízký měsíční poplatek. Základy aplikace by měly fungovat i bez předplatného a bezpečnostní blokace zůstávají vždy lokální.</p>
+<h2>Když něco nefunguje</h2>
+<ul><li>Klepněte v aplikaci na „Kopírovat protokol“ a protokol vložte, když nás kontaktujete — říká přesně, co aplikace našla a navrhla.</li><li>Chybí zařízení? Zkontrolujte, že v Homey existuje se správnou třídou a že jeho aplikace Homey hlásí hodnoty (například úroveň nabití nebo výkon). EnergyWizard může číst jen to, co Homey hlásí.</li><li>Vidíte duplicity? Stejné zařízení přes dvě aplikace Homey se seskupí automaticky. Pokud to stále vypadá špatně, pošlete protokol.</li></ul>
+<p><a href="homey.html">Podívejte se na úplný seznam toho, co je podporováno, upřímně</a></p>
+<p class="note">Tato stránka existuje v patnácti jazycích. Překlady jsou strojové a nezkontrolované rodilými mluvčími — řekněte nám, pokud je něco špatně.</p>
+<p><a href="../">Na úvodní stránku</a></p>
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- Machine-translated 2026-12-20, not native-reviewed. Swedish is the source text. -->
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F4F7FA">
+<title>在 Homey Pro 上安裝 EnergyWizard — 逐步說明 – EnergyWizard</title>
+<meta name="description" content="如何在 Homey Pro 上安裝 EnergyWizard、新增裝置，並以一次點按核准您的能源裝置。本指南只需幾分鐘。">
+<link rel="alternate" hreflang="sv" href="https://murre87.github.io/energywizard/homey-guide.html">
+<link rel="alternate" hreflang="en" href="https://murre87.github.io/energywizard/en/homey-guide.html">
+<link rel="alternate" hreflang="fr" href="https://murre87.github.io/energywizard/fr/homey-guide.html">
+<link rel="alternate" hreflang="it" href="https://murre87.github.io/energywizard/it/homey-guide.html">
+<link rel="alternate" hreflang="he" href="https://murre87.github.io/energywizard/he/homey-guide.html">
+<link rel="alternate" hreflang="ja" href="https://murre87.github.io/energywizard/ja/homey-guide.html">
+<link rel="alternate" hreflang="ro" href="https://murre87.github.io/energywizard/ro/homey-guide.html">
+<link rel="alternate" hreflang="zh" href="https://murre87.github.io/energywizard/zh/homey-guide.html">
+<link rel="alternate" hreflang="is" href="https://murre87.github.io/energywizard/is/homey-guide.html">
+<link rel="alternate" hreflang="id" href="https://murre87.github.io/energywizard/id/homey-guide.html">
+<link rel="alternate" hreflang="ar" href="https://murre87.github.io/energywizard/ar/homey-guide.html">
+<link rel="alternate" hreflang="vi" href="https://murre87.github.io/energywizard/vi/homey-guide.html">
+<link rel="alternate" hreflang="de" href="https://murre87.github.io/energywizard/de/homey-guide.html">
+<link rel="alternate" hreflang="pt" href="https://murre87.github.io/energywizard/pt/homey-guide.html">
+<link rel="alternate" hreflang="cs" href="https://murre87.github.io/energywizard/cs/homey-guide.html">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;background:#F4F7FA;color:#142433;margin:0;line-height:1.6}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+.brand{font-weight:800;color:#0F4C81;text-decoration:none;font-size:20px}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs a{color:#1D6FB8;text-decoration:none;border:1px solid #D6E2EC;background:#fff;border-radius:999px;padding:2px 10px;font-size:14px}
+.langs a[aria-current]{background:#1D6FB8;color:#fff;border-color:#1D6FB8}
+h1{font-size:32px;line-height:1.25}h2{font-size:22px;margin-top:36px}h3{font-size:17px;margin:0 0 6px}
+.lead{font-size:18px;color:#2C4256}
+.btn{display:inline-block;background:#1D6FB8;color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:12px 22px;margin:8px 0}
+.card{background:#fff;border:1px solid #D6E2EC;border-radius:12px;padding:16px 18px;margin:12px 0}
+.card p{margin:0}
+.warn{border-inline-start:5px solid #1D6FB8}
+figure{margin:20px 0}figure img{width:100%;height:auto;border-radius:12px;display:block}
+figcaption{color:#51677A;font-size:14px;margin-top:6px}
+.note{color:#51677A;font-size:14px;margin-top:40px}
+a{color:#1D6FB8}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="../">EnergyWizard</a><nav class="langs" aria-label="Language"><a href="../homey-guide.html" hreflang="sv">Svenska</a><a href="../en/homey-guide.html" hreflang="en">English</a><a href="../fr/homey-guide.html" hreflang="fr">Français</a><a href="../it/homey-guide.html" hreflang="it">Italiano</a><a href="../he/homey-guide.html" hreflang="he">עברית</a><a href="../ja/homey-guide.html" hreflang="ja">日本語</a><a href="../ro/homey-guide.html" hreflang="ro">Română</a><a href="homey-guide.html" hreflang="zh" aria-current="page">繁體中文</a><a href="../is/homey-guide.html" hreflang="is">Íslenska</a><a href="../id/homey-guide.html" hreflang="id">Bahasa Indonesia</a><a href="../ar/homey-guide.html" hreflang="ar">العربية</a><a href="../vi/homey-guide.html" hreflang="vi">Tiếng Việt</a><a href="../de/homey-guide.html" hreflang="de">Deutsch</a><a href="../pt/homey-guide.html" hreflang="pt">Português</a><a href="../cs/homey-guide.html" hreflang="cs">Čeština</a></nav></header>
+<main>
+<h1>在 Homey Pro 上安裝 EnergyWizard — 逐步說明</h1>
+<p class="lead">如何在 Homey Pro 上安裝 EnergyWizard、新增裝置，並以一次點按核准您的能源裝置。本指南只需幾分鐘。</p>
+<p><a class="btn" href="https://homey.app/sv-se/app/se.energywizard.homey/test/">從測試連結安裝</a></p>
+<figure><img src="../hero-hembatteri.webp" alt="範例房屋 — 插圖，不是您房屋的螢幕截圖。"><figcaption>範例房屋 — 插圖，不是您房屋的螢幕截圖。</figcaption></figure>
+<div class="card warn"><h3>先說實話：測試版與影子模式</h3><p>Homey 版 EnergyWizard 處於免費測試版，並以影子模式運行。應用程式會找到並讀取您的能源裝置，以簡單語言顯示計畫 — 但尚未控制任何東西。真正的控制只有在真實硬體上逐戶證明後才會開啟。測試期間請預期會有變更。</p></div>
+<h2>您需要什麼</h2>
+<ul><li>一台 Homey Pro，您的能源裝置已加入 Homey（電池、太陽能、充電器、熱泵等）。</li><li>手機上的 Homey 應用程式，已登入您的 Homey Pro。</li><li>0.6.0 版的小工具需要 Homey 韌體 12.3 或更新版本。應用程式其餘部分在較舊韌體上也能運作。</li></ul>
+<h2>逐步說明</h2>
+<div class="card"><h3>1. 安裝應用程式</h3><p>開啟下方測試連結，將 EnergyWizard 安裝到 Homey Pro。應用程式通過認證後也會上架 Homey App Store — 在此之前，測試連結是入口。</p></div><div class="card"><h3>2. 新增 EnergyWizard 裝置</h3><p>在 Homey 應用程式中：裝置 → + → EnergyWizard，並依照精靈操作。這會建立一個 EnergyWizard 裝置，把一切整合在一起。</p></div><div class="card"><h3>3. 一次點按核准角色</h3><p>應用程式掃描您的 Homey 並提出角色：家用電池、太陽能板、充電器、電動車、熱泵、暖氣、SPA／泳池、能源表與智慧插座。檢查提案並點按「核准並以影子模式開始」。沒有任何東西會被默默核准，重複項目（同一裝置透過兩個應用程式）會被分組，只計算一個。</p></div><div class="card"><h3>4. 在影子模式閱讀計畫</h3><p>開啟 EnergyWizard 裝置。您會以簡單語言看到應用程式會做什麼以及原因 — 例如電價便宜時為電池充電。這是計畫，不是控制：您的裝置不會被觸碰。</p></div><div class="card"><h3>5. 連結帳戶以使用進階計畫（可選）</h3><p>如果您想要完整計畫，它會以進階方案在雲端計算。在應用程式設定中以電子郵件連結您的 EnergyWizard 帳戶，並填寫所詢問的內容，例如電價區域、汽車必須準備好的時間與電池大小。沒有帳戶，基本功能仍以影子模式運作。</p></div><div class="card"><h3>6. 需要時額外連接</h3><p>請參閱下方關於 OCPP 充電器、直接驅動程式與 Modbus 設定檔的章節。所有額外功能都以關閉或影子模式開始。</p></div><div class="card"><h3>7. 小工具與 Flow</h3><p>將 EnergyWizard 小工具加入 Homey 主畫面（需要韌體 12.3+）以查看今日計畫。透過 Flow 配方，Homey 可以對計畫事件做出反應，例如傳送通知。這是資訊 — 尚無真正的控制。</p></div><div class="card"><h3>8. 完成 — 觀察幾天</h3><p>讓應用程式以影子模式運行，將計畫與您房屋的實際行為比較。如果看起來有問題，請使用「複製記錄」（見疑難排解）並把記錄傳給我們。</p></div>
+<h2>額外連接（0.6.0，全部為影子模式）</h2>
+<div class="card"><h3>透過 OCPP 的充電器</h3><p>應用程式內建 OCPP 1.6J 伺服器，預設關閉。在設定中開啟，並在充電器支援時將充電器指向 EnergyWizard 作為營運商。已以模擬充電器建置與測試，尚未在真實充電器上證明，不傳送控制命令。</p></div><div class="card"><h3>直接驅動程式：Ferroamp 與 Thermia</h3><p>我們為 Ferroamp（透過 MQTT）與 Thermia（透過 Husdata）開發的驅動程式，涵蓋 Homey 中缺少或無法控制的設備。它們以影子模式讀取，在測試房屋以真實硬體證明前均未驗證。</p></div><div class="card"><h3>Modbus 設定檔：Sungrow、Huawei、Nibe</h3><p>Sungrow、Huawei 與 Nibe 的通用 Modbus 設定檔可直接從設備讀取值。影子模式讀取，尚未在真實硬體上測試 — 在數值與設備自身應用程式一致前，請勿信任這些數值。</p></div><div class="card"><h3>Zaptec、Sigrin 與 Qvantum</h3><p>它們分別透過 OCPP（充電器）與其 Homey 應用程式連接。EnergyWizard 尚無它們的直接 Modbus 對照表，因此我們不承諾直接連接。</p></div>
+<h2>小工具與 Flow 配方</h2>
+<p>小工具在 Homey 主畫面顯示今日計畫，需要韌體 12.3 或更新版本（0.6.0）。Flow 配方讓您圍繞計畫事件建立自己的流程。兩者都是為了查看與反應 — 它們不會真正控制任何裝置。</p>
+<h2>永遠不觸碰</h2>
+<p>門鎖、警報與車庫門一律被過濾掉。它們不會被顯示、讀取，也永遠不會被控制 — 測試版不會，以後也不會。</p>
+<h2>價格</h2>
+<p>測試期間免費。長期而言，進階計畫（雲端規劃）將是低額月費。應用程式的基本功能應在無訂閱下繼續運作，安全聯鎖始終保留在本機。</p>
+<h2>如果出現問題</h2>
+<ul><li>在應用程式中點按「複製記錄」，聯絡我們時貼上記錄 — 它會準確說明應用程式找到並提出了什麼。</li><li>缺少裝置？檢查它是否存在於 Homey 且類別正確，以及其 Homey 應用程式是否回報數值（例如充電程度或功率）。EnergyWizard 只能讀取 Homey 回報的內容。</li><li>看到重複項目？同一裝置透過兩個 Homey 應用程式會自動分組。如果看起來仍有問題，請傳送記錄。</li></ul>
+<p><a href="homey.html">誠實查看完整支援清單</a></p>
+<p class="note">本頁有十五種語言。翻譯為機器翻譯，未經母語人士審閱 — 如有錯誤請告訴我們。</p>
+<p><a href="../">回首頁</a></p>
+</main>
+</div>
+</body>
+</html>
