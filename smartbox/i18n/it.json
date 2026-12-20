@@ -4918,5 +4918,7 @@
  "Kommandot stöds inte av den här drivrutinen.": "Il comando non è supportato da questo driver.",
  "Ingenting skickades till enheten.": "Non è stato inviato nulla al dispositivo.",
  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX tramite solax_modbus: il controllo non è verificato su un impianto reale. Inizia in modalità ombra e segnala i guasti in una issue.",
- "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis tramite solis_modbus: il controllo non è verificato su un impianto reale. Inizia in modalità ombra e segnala i guasti in una issue. Lo Storage Mode non viene mai toccato."
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis tramite solis_modbus: il controllo non è verificato su un impianto reale. Inizia in modalità ombra e segnala i guasti in una issue. Lo Storage Mode non viene mai toccato.",
+ "HA-adressen i .env är ogiltig och räknas som inte ifylld": "L'indirizzo Home Assistant in .env non è valido e conta come non compilato",
+ "Fyll i rätt adress och token här nedan, eller rätta .env och starta om.": "Inserisci l'indirizzo e il token corretti qui sotto, oppure correggi .env e riavvia."
 }
