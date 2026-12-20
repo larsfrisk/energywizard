@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.378 (2026-12-20)
+- **Homey-installationer larmar inte längre falskt i nyinstallationsmejlet.** Ett Homey-hus som godkänt utrustning och kör i skuggläge räknas som igång, inte som fastnat vid "utrustning ej sparad"; bara uteblivet godkännande eller rapporterade fel ger SOS, och loggen begärs inte automatiskt av Homey-appen.
+
 ## 1.2.377 (2026-12-20)
 - **Adapterkontrakt för drivrutiner.** Varje drivrutin deklarerar nu ärligt vad den kräver, kan läsa, kan styra och inte kan, och om den är provad på riktig hårdvara eller börjar i skuggläge. Flera batterier vägs efter kapacitet, en okänd källa gör totalen okänd i stället för en delsumma, och dubbla elmätare valideras mot varandra i stället för att summeras.
 

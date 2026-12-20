@@ -1,1 +1,0 @@
-- **Homey-installationer larmar inte längre falskt i nyinstallationsmejlet.** Ett Homey-hus som godkänt utrustning och kör i skuggläge räknas som igång, inte som fastnat vid "utrustning ej sparad"; bara uteblivet godkännande eller rapporterade fel ger SOS, och loggen begärs inte automatiskt av Homey-appen.
