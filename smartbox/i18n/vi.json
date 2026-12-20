@@ -4900,5 +4900,21 @@
  "Bekräfta under Inställningar": "Xác nhận dưới thiết lập",
  "Aktiv styrning är bekräftad för den overifierade pumpen. Bekräftelsen gäller även efter omstart och uppdatering, så länge pumpens inställningar (preset och entiteter) är desamma. Ändras de krävs en ny bekräftelse.": "Xác nhận khả năng điều khiển máy bơm nhiệt không được sửa chữa. Việc xác nhận vẫn còn hiệu lực sau khi khởi động lại và cập nhật, miễn là thiết lập máy bơm ( tiền định và thực thể) vẫn còn nguyên. Nếu thay đổi, cần xác nhận mới.",
  "Pumpens inställningar (preset eller entiteter) har ändrats sedan du bekräftade aktiv styrning, så pumpen kör i skuggläge igen. Bekräfta på nytt för att styra den skarpt.": "Thiết lập bơm (đã chuẩn hoặc thực thể) đã thay đổi kể từ khi bạn xác nhận khả năng điều khiển hoạt động, vì vậy máy bơm đã trở lại chế độ bóng. Hãy xác nhận lại để điều khiển nó.",
- "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Điều khiển trực tiếp đã bật, nhưng máy bơm nhiệt đang chờ xác nhận trên bảng điều khiển web và chưa được kiểm soát đúng lúc."
+ "Skarp styrning är på, men värmepumpen väntar på bekräftelse i webdashboarden och styrs inte skarpt än.": "Điều khiển trực tiếp đã bật, nhưng máy bơm nhiệt đang chờ xác nhận trên bảng điều khiển web và chưa được kiểm soát đúng lúc.",
+ "En nödvändig signal saknas.": "Thiếu tín hiệu bắt buộc.",
+ "Välj sensorn i Sök i mitt hem.": "Chọn cảm biến trong Tìm trong nhà của tôi.",
+ "Värdet är okänt just nu.": "Giá trị hiện chưa biết.",
+ "Kontrollera att enheten svarar; planen räknar inte med gissade värden.": "Kiểm tra thiết bị có phản hồi không; kế hoạch không dùng giá trị đoán.",
+ "Drivrutinen är inte provad på riktig hårdvara ännu.": "Trình điều khiển chưa được thử trên phần cứng thật.",
+ "Börja i skuggläge och godkänn först efter verifiering.": "Bắt đầu ở chế độ bóng và chỉ phê duyệt sau khi xác minh.",
+ "Enheten kan läsas men inte styras ännu.": "Thiết bị có thể đọc nhưng chưa thể điều khiển.",
+ "Låt den vara i skuggläge tills styrning är bevisad.": "Để ở chế độ bóng cho đến khi điều khiển được chứng minh.",
+ "Två elmätare visar olika värden.": "Hai đồng hồ điện cho giá trị khác nhau.",
+ "Kontrollera vilken mätare som är huvudmätare; värdena summeras inte.": "Kiểm tra đồng hồ nào là đồng hồ chính; các giá trị không được cộng lại.",
+ "En källa svarar inte, så totalen är okänd.": "Một nguồn không phản hồi nên tổng chưa biết.",
+ "Kontrollera enheten som inte svarar.": "Kiểm tra thiết bị không phản hồi.",
+ "Enheternas gemensamma gränser överlappar inte.": "Giới hạn chung của các thiết bị không chồng lấp.",
+ "Justera gränserna så att alla enheter kan följa samma besked.": "Điều chỉnh giới hạn để mọi thiết bị có thể theo cùng một lệnh.",
+ "Kommandot stöds inte av den här drivrutinen.": "Lệnh không được trình điều khiển này hỗ trợ.",
+ "Ingenting skickades till enheten.": "Không có gì được gửi tới thiết bị."
 }
