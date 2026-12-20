@@ -4916,5 +4916,7 @@
   "Enheternas gemensamma gränser överlappar inte.": "Sameiginleg mörk tækjanna skarast ekki.",
   "Justera gränserna så att alla enheter kan följa samma besked.": "Stilltu mörkin svo öll tæki geti fylgt sömu fyrirmælum.",
   "Kommandot stöds inte av den här drivrutinen.": "Skipunin er ekki studd af þessum rekli.",
-  "Ingenting skickades till enheten.": "Ekkert var sent til tækisins."
+  "Ingenting skickades till enheten.": "Ekkert var sent til tækisins.",
+  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX í gegnum solax_modbus: stjórnunin er ekki sannreynd á raunverulegu kerfi. Byrjaðu í skuggaham og tilkynntu bilanir í issue.",
+  "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis í gegnum solis_modbus: stjórnunin er ekki sannreynd á raunverulegu kerfi. Byrjaðu í skuggaham og tilkynntu bilanir í issue. Storage Mode er aldrei snert."
 }
