@@ -172,7 +172,8 @@ function checkScreenshotCards(lang,tr) {
     const line={sv:`94 kWh köpt för 39 ${currency}, mot 50 ${currency} utan styrning (inkl. moms)`,en:`94 kWh bought for 39 ${currency}, compared with 50 ${currency} without control (incl. VAT)`,cs:`94 kWh nakoupeno za 39 ${currency} oproti 50 ${currency} bez řízení (včetně DPH)`}[lang];
     assert(rendered.includes(line),`${lang}: ${rendered}`);
   }
-  const shadow=web.match(/🕶️ <b>Skuggläge:<\/b>[\s\S]*?<\/div>/)[0];
+  // #1121: rubriken är villkorad (globalt skuggläge eller bara pumpen).
+  const shadow=web.match(/🕶️ <b>[\s\S]*?<\/div>/)[0];
   const supportStart=web.indexOf('id="supportcard"');
   const support=web.slice(supportStart,supportStart+2000);
   const description=support.match(/<div class="note"[^>]*>([\s\S]*?)<\/div>/)[1];
