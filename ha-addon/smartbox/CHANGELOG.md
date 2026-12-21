@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.398 (2026-12-21)
+- **Skuggläge rör aldrig batteriet, och okänt är inte senaste värdet.** Det schemalagda nattliga batteriprovet körs inte längre i skuggläge (bara knappen du själv trycker på går igenom, som systemtestet). Svarar en av flera växelriktare eller batteribankar inte är totalen nu okänd i stället för summan av resten, så en tyst enhet aldrig ser ut som 0 eller som sitt senaste värde.
+
 ## 1.2.397 (2026-12-21)
 - **OCPP-laddboxar och faser.** EnergyWizard läser nu om boxen kan växla mellan 1 och 3 faser. Kan den inte det räknas en enfasorder om till de faser boxen är kopplad på, så 6 A enfas aldrig blir 6 A på tre faser mot huvudsäkringen.
 - **OCPP efter omstart.** När laddboxen startat om skickas strömgränsen om på riktigt i stället för att boxen kan bli stående på 0 A trots pågående laddning.

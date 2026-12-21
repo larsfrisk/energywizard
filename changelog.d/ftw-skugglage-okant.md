@@ -1,1 +1,0 @@
-- **Skuggläge rör aldrig batteriet, och okänt är inte senaste värdet.** Det schemalagda nattliga batteriprovet körs inte längre i skuggläge (bara knappen du själv trycker på går igenom, som systemtestet). Svarar en av flera växelriktare eller batteribankar inte är totalen nu okänd i stället för summan av resten, så en tyst enhet aldrig ser ut som 0 eller som sitt senaste värde.
