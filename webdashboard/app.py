@@ -5409,9 +5409,11 @@ def _current_limit_service_lines(charger: dict, indent: str) -> list:
         return []
     name = str(svc.get("service") or "").strip()
     field = str(svc.get("field") or "max_current").strip()
-    if not re.fullmatch(r"[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*", name):
+    # Längdtak före regex: obetrodd indata får aldrig nå mönstermatchningen
+    # obegränsad (CodeQL: polynomisk regex på okontrollerad data).
+    if len(name) > 64 or not re.fullmatch(r"[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*", name):
         return []
-    if not re.fullmatch(r"[a-z_][a-z0-9_]*", field):
+    if len(field) > 32 or not re.fullmatch(r"[a-z_][a-z0-9_]*", field):
         return []
     lines = [f"{indent}current_limit_service:  # strömgräns via integrationens tjänst (ingen number-entitet)",
              f"{indent}  service: {name}",
@@ -5419,13 +5421,14 @@ def _current_limit_service_lines(charger: dict, indent: str) -> list:
     data = svc.get("data") if isinstance(svc.get("data"), dict) else {}
     safe = {}
     for key, val in data.items():
-        if not (isinstance(key, str) and re.fullmatch(r"[a-z_][a-z0-9_]*", key)):
+        if not (isinstance(key, str) and len(key) <= 32
+                and re.fullmatch(r"[a-z_][a-z0-9_]*", key)):
             continue
         if isinstance(val, bool):
             continue
         if isinstance(val, int) and 0 <= val <= 999:
             safe[key] = str(val)
-        elif isinstance(val, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", val):
+        elif isinstance(val, str) and len(val) <= 64 and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", val):
             safe[key] = f'"{val}"'
     if safe:
         lines.append(f"{indent}  data: {{{', '.join(f'{k}: {v}' for k, v in safe.items())}}}")
