@@ -1,15 +1,15 @@
 {
- "updated": "2026-12-20",
- "installations": 100,
+ "updated": "2026-12-21",
+ "installations": 105,
  "equipment": {
   "heatpump": [
    {
     "name": "NIBE",
-    "n": 25
+    "n": 24
    },
    {
     "name": "Thermia",
-    "n": 8
+    "n": 9
    },
    {
     "name": "Mitsubishi Electric",
@@ -41,14 +41,14 @@
   "solar": [
    {
     "name": "Huawei",
-    "n": 6
-   },
-   {
-    "name": "Sungrow",
-    "n": 5
+    "n": 7
    },
    {
     "name": "Growatt",
+    "n": 4
+   },
+   {
+    "name": "Sungrow",
     "n": 4
    },
    {
@@ -60,15 +60,15 @@
     "n": 3
    },
    {
-    "name": "Solis",
-    "n": 3
-   },
-   {
     "name": "Ferroamp",
     "n": 2
    },
    {
     "name": "SolarEdge",
+    "n": 2
+   },
+   {
+    "name": "Solis",
     "n": 2
    },
    {
@@ -82,23 +82,19 @@
    {
     "name": "Hypontech",
     "n": 1
-   },
-   {
-    "name": "SAJ",
-    "n": 1
    }
   ],
   "battery": [
    {
     "name": "Huawei",
-    "n": 6
-   },
-   {
-    "name": "Sungrow",
     "n": 5
    },
    {
     "name": "Solis",
+    "n": 4
+   },
+   {
+    "name": "Sungrow",
     "n": 4
    },
    {
@@ -137,7 +133,7 @@
   "charger": [
    {
     "name": "Easee",
-    "n": 21
+    "n": 20
    },
    {
     "name": "Zaptec",
@@ -167,7 +163,7 @@
   "car": [
    {
     "name": "Tesla",
-    "n": 16
+    "n": 17
    },
    {
     "name": "Volkswagen",
@@ -190,19 +186,15 @@
     "n": 4
    },
    {
+    "name": "BMW",
+    "n": 3
+   },
+   {
     "name": "Zeekr",
     "n": 3
    },
    {
-    "name": "BMW",
-    "n": 2
-   },
-   {
     "name": "Mercedes-Benz",
-    "n": 2
-   },
-   {
-    "name": "Polestar",
     "n": 2
    },
    {
@@ -216,12 +208,16 @@
    {
     "name": "Mazda",
     "n": 1
+   },
+   {
+    "name": "Polestar",
+    "n": 1
    }
   ],
   "meter": [
    {
     "name": "Tibber",
-    "n": 33
+    "n": 31
    },
    {
     "name": "HomeWizard",
