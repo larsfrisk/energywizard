@@ -4938,5 +4938,19 @@
   "Kopierat": "コピーしました",
   "Kunde inte kopiera loggen": "ログをコピーできませんでした",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "任意のメッセージと連絡先、ログ（2日分、サニタイズ済み）はチェックした場合のみ。受領証としてEWコードが表示されます。7日後に削除されます。",
-  "Kunde inte skicka felrapporten": "エラーレポートを送信できませんでした"
+  "Kunde inte skicka felrapporten": "エラーレポートを送信できませんでした",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "EnergyWizard が実際に制御する前に、これらが不足しています。すべて揃うとこのカードは自動的に消えます。",
+  "Elmätare saknas": "電力メーターがありません",
+  "Huvudsäkringen är inte vald": "主ヒューズのサイズが選択されていません",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "制御する機器はまだありません。タップして不足しているものを確認してください",
+  "Ingen utrustning än": "機器はまだありません",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "ヒートポンプ、電気暖房、充電器、車、バッテリー、スパ、その他の制御可能な機器が保存されていないため、実際に制御するものがありません。",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "ヒートポンプ、充電器、車、バッテリー、その他の制御可能な機器が保存されていないため、実際に制御するものがありません。",
+  "Innetemperaturgivare saknas": "室内温度センサーがありません",
+  "Installationen är inte klar än": "インストールはまだ完了していません",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "設定の「家の中を検索」で機器を追加してください。その後、確認をもう一度実行します。",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "サイズは、あなたの家のために誰も選んでいない既定値です。分電盤にあるサイズを選んでください。間違ったサイズでは保護が正しく働きません。",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "制御する機器がなければ、実際の制御は開始できません。まず設定の「家の中を検索」で機器を追加してください。",
+  "Utrustning att styra saknas": "制御する機器がありません",
+  "Utrustning att styra: saknas": "制御する機器：ありません"
 }

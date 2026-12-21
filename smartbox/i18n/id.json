@@ -4938,5 +4938,19 @@
   "Kopierat": "Disalin",
   "Kunde inte kopiera loggen": "Tidak dapat menyalin log",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "Pesan dan kontak opsional, log (2 hari, dibersihkan) hanya jika Anda mencentangnya. Anda mendapat kode EW sebagai tanda terima. Dihapus setelah 7 hari.",
-  "Kunde inte skicka felrapporten": "Tidak dapat mengirim laporan kesalahan"
+  "Kunde inte skicka felrapporten": "Tidak dapat mengirim laporan kesalahan",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "Ini yang kurang sebelum EnergyWizard dapat mengontrol secara nyata. Kartu ini hilang dengan sendirinya saat semuanya sudah terpasang.",
+  "Elmätare saknas": "Meteran listrik tidak ada",
+  "Huvudsäkringen är inte vald": "Ukuran sekring utama belum dipilih",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "Belum ada peralatan untuk dikontrol — ketuk untuk melihat yang kurang",
+  "Ingen utrustning än": "Belum ada peralatan",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Tidak ada pompa panas, pemanas listrik, pengisi daya, mobil, baterai, spa, atau peralatan lain yang dapat dikontrol tersimpan, jadi tidak ada yang dapat dikontrol secara nyata.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Tidak ada pompa panas, pengisi daya, mobil, baterai, atau peralatan lain yang dapat dikontrol tersimpan, jadi tidak ada yang dapat dikontrol secara nyata.",
+  "Innetemperaturgivare saknas": "Sensor suhu dalam ruangan tidak ada",
+  "Installationen är inte klar än": "Instalasi belum selesai",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "Tambahkan peralatan dengan Cari di rumah saya di Pengaturan, lalu kami menjalankan verifikasi lagi.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "Ukurannya adalah nilai bawaan yang tidak dipilih siapa pun untuk rumah Anda. Pilih ukuran di panel listrik Anda — ukuran yang salah memberikan perlindungan yang salah.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Tanpa peralatan untuk dikontrol, kontrol nyata tidak dapat dimulai. Tambahkan peralatan terlebih dahulu dengan Cari di rumah saya di Pengaturan.",
+  "Utrustning att styra saknas": "Tidak ada peralatan untuk dikontrol",
+  "Utrustning att styra: saknas": "Peralatan untuk dikontrol: tidak ada"
 }

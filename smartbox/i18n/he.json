@@ -4938,5 +4938,19 @@
   "Kopierat": "הועתק",
   "Kunde inte kopiera loggen": "לא ניתן היה להעתיק את היומן",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "הודעה ופרטי קשר אופציונליים, היומן (יומיים, מנוקה) רק אם סימנתם אותו. תקבלו קוד EW כקבלה. נמחק לאחר 7 ימים.",
-  "Kunde inte skicka felrapporten": "לא ניתן היה לשלוח את דיווח השגיאה"
+  "Kunde inte skicka felrapporten": "לא ניתן היה לשלוח את דיווח השגיאה",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "זה חסר לפני ש-EnergyWizard יוכל לשלוט באמת. הכרטיס נעלם מעצמו כשהכול במקום.",
+  "Elmätare saknas": "מד החשמל חסר",
+  "Huvudsäkringen är inte vald": "גודל הנתיך הראשי לא נבחר",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "עדיין אין ציוד לשליטה — הקישו כדי לראות מה חסר",
+  "Ingen utrustning än": "עדיין אין ציוד",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "לא נשמרה משאבת חום, חימום חשמלי, עמדת טעינה, רכב, סוללה, ספא או ציוד אחר הניתן לשליטה, כך שאין מה לשלוט בו באמת.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "לא נשמרה משאבת חום, עמדת טעינה, רכב, סוללה או ציוד אחר הניתן לשליטה, כך שאין מה לשלוט בו באמת.",
+  "Innetemperaturgivare saknas": "חיישן טמפרטורה פנימי חסר",
+  "Installationen är inte klar än": "ההתקנה עדיין לא הושלמה",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "הוסיפו את הציוד עם חיפוש בבית שלי בהגדרות, ואז נריץ את האימות שוב.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "הגודל הוא ערך ברירת מחדל שאף אחד לא בחר לבית שלכם. בחרו את הגודל בלוח החשמל — גודל שגוי נותן הגנה שגויה.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "בלי ציוד לשליטה, השליטה האמיתית לא יכולה להתחיל. הוסיפו קודם את הציוד עם חיפוש בבית שלי בהגדרות.",
+  "Utrustning att styra saknas": "אין ציוד לשליטה",
+  "Utrustning att styra: saknas": "ציוד לשליטה: חסר"
 }

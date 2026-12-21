@@ -4938,5 +4938,19 @@
   "Kopierat": "Afritað",
   "Kunde inte kopiera loggen": "Ekki tókst að afrita dagbókina",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "Valfrjáls skilaboð og tengiliður, dagbókin (2 dagar, hreinsuð) aðeins ef þú hakast við hana. Þú færð EW-kóða sem kvittun. Eytt eftir 7 daga.",
-  "Kunde inte skicka felrapporten": "Ekki tókst að senda villuskýrsluna"
+  "Kunde inte skicka felrapporten": "Ekki tókst að senda villuskýrsluna",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "Þetta vantar áður en EnergyWizard getur stjórnað í raun. Spjaldið hverfur af sjálfu sér þegar allt er komið á sinn stað.",
+  "Elmätare saknas": "Rafmagnsmælir vantar",
+  "Huvudsäkringen är inte vald": "Stærð aðalöryggisins er ekki valin",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "Enginn búnaður til að stjórna enn — ýttu til að sjá hvað vantar",
+  "Ingen utrustning än": "Enginn búnaður enn",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Engin varmadæla, rafhitun, hleðslustöð, bíll, rafhlaða, heitur pottur eða annar stjórnanlegur búnaður er vistaður, svo það er ekkert til að stjórna í raun.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Engin varmadæla, hleðslustöð, bíll, rafhlaða eða annar stjórnanlegur búnaður er vistaður, svo það er ekkert til að stjórna í raun.",
+  "Innetemperaturgivare saknas": "Innihitanemi vantar",
+  "Installationen är inte klar än": "Uppsetningunni er ekki lokið enn",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "Bættu við búnaðinum með Leita á heimili mínu í Stillingum, þá keyrum við staðfestinguna aftur.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "Stærðin er sjálfgefið gildi sem enginn valdi fyrir húsið ykkar. Veldu stærðina í rafmagnstöflunni — röng stærð gefur ranga vörn.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Án búnaðar til að stjórna getur raunstjórnun ekki hafist. Bættu fyrst við búnaðinum með Leita á heimili mínu í Stillingum.",
+  "Utrustning att styra saknas": "Engan búnað til að stjórna",
+  "Utrustning att styra: saknas": "Búnaður til að stjórna: vantar"
 }
