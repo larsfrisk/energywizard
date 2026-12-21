@@ -14,8 +14,11 @@ def test_solax_profil_i_sok_i_mitt_hem():
     assert profile["id"] == "solax_battery"
     assert profile["verified_houses"] == 0 and profile["shadow_first"]
     assert "avstängd som standard" in profile["pitfalls"]
-    # Solprofilen för samma växelriktare får inte bli batteriprofilen.
-    assert match_profile({"kind": "solar", "maker": "SolaX"}) is None
+    # Solprofilen för samma växelriktare får inte bli batteriprofilen:
+    # den känns igen som sol ur märkesregistret (#1018), med egen nivå.
+    solar = match_profile({"kind": "solar", "maker": "SolaX"})
+    assert solar["kind"] == "solar" and solar["id"] != "solax_battery"
+    assert solar["level"] == "styrbar_skugglage"
 
 
 def test_solis_profil_i_sok_i_mitt_hem():

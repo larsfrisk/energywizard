@@ -78,6 +78,13 @@ def diagnostics(brand, role, ents):
     matched = match_entities(brand, role, ents)
     keys = [k for k in matched if not k.startswith("_")]
     if not keys:
+        if ents:
+            # Entiteter finns men ingen säker styrväg är bekräftad
+            # (t.ex. lägesväljaren avstängd): säg det, påstå inte att
+            # integrationen saknas och gissa aldrig styrning.
+            return [{"code": "control_unconfirmed",
+                     "message": f"{brand}: entiteter hittades men ingen säker styrväg är bekräftad ännu ({prof['integration']}).",
+                     "action": "Slå på lägesväljaren/styrentiteterna i Home Assistant och sök i mitt hem igen. Börja i skuggläge."}]
         return [{"code": "missing_required_signal",
                  "message": f"Inga styrentiteter hittades för {brand}. Installera {prof['integration']} i Home Assistant och slå på entiteterna.",
                  "action": "Sök i mitt hem igen efter installation."}]
