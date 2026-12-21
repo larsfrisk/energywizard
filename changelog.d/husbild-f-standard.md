@@ -1,1 +1,0 @@
-- **Husbilden F Raka ledningar är nu standard i webbläsaren.** Den som själv valt E Energibalans behåller sitt val, och mobilen visar fortfarande G In och ut.

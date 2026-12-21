@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.386 (2026-12-21)
+- **Husbilden F Raka ledningar är nu standard i webbläsaren.** Den som själv valt E Energibalans behåller sitt val, och mobilen visar fortfarande G In och ut.
+
 ## 1.2.385 (2026-12-21)
 - **Home Assistant som startar om ger inte längre felrapporter.** Svarar Home Assistant 400 på läsningen (till exempel under en omstart eller uppdatering) väntar EnergyWizard lugnt med en varning i loggen i stället för att rapportera det som ett programfel, och lägesväljare vars alternativ bara skiljer i stor/liten bokstav (Low mot low) skickas nu med Home Assistants egen stavning.
 
