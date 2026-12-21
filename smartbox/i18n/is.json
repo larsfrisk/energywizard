@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Hvernig borgar þú fyrir rafmagnið? Á Norðurlöndum og öðrum hluta Nord Pool-svæðisins er spotverðið sótt sjálfkrafa. Utan svæðisins, t.d. í Perth, er fast verð algengast: stilltu það undir Stillingar, Rafmagnsverð og gjöld, og það er notað beint án verðskynjara. Ef verðið þitt fylgir markaðnum skaltu í staðinn velja verðskynjara hér að neðan.",
   "Tjänst": "Þjónusta",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "Þjónustan er ekki til í Home Assistant (innsláttarvilla, eða samþættingin er ekki uppsett?).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Ekki tókst að athuga þjónustuna: ekki tókst að sækja þjónustulista Home Assistant."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Ekki tókst að athuga þjónustuna: ekki tókst að sækja þjónustulista Home Assistant.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "Hleðslumörkin voru sett aftur á # A eftir prófið.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "Hleðslusnið prófsins var fjarlægt eftir prófið, svo eigin mörk hleðslutækisins gilda aftur.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "Athugið: ekki tókst að endurheimta hleðslumörkin eftir prófið. Athugaðu hleðslutækið."
 }
