@@ -449,22 +449,29 @@ def update_states():
                 body = " ".join(str(e.response.text or "").split())[:200]
             except Exception:
                 body = ""
-        ha_not_ready = status == 400 and "not ready" in body.lower()
-        supervisor_400 = (
-            status == 400
-            and ("supervisor" in str(_BASE).lower() or "not running" in body.lower())
-        )
-        # #119: svarskroppen bevisar att HA inte kör (Supervisor-omstart) - det blir aldrig ett
-        # programfel hur länge omstarten än tar, precis som 502/503/504 (#228). 429 = HA ber oss
-        # vänta, också drift.
-        restart = status in (429, 502, 503, 504) or dropped or ha_not_ready or supervisor_400
+        # 400 på GET /states (telemetri 16-20 dec 2026: 8 rapporter, 7 hus, alla på
+        # novemberversioner utan svarskropp i loggen): anropet har varken parametrar
+        # eller kropp, så det finns inget värde i anropet att laga - HA/Supervisor/
+        # proxyn svarar 400 för sitt eget tillstånd ("System is not ready with
+        # state: setup", "Home Assistant is not running", tom proxy-400). Det är
+        # drift (⚠️) oavsett svarskroppens ordalydelse, precis som 502/503/504
+        # (#228) och 429. Svarskroppen skrivs med i varningen så att nästa
+        # förekomst går att läsa i loggen/felrapporten utan gissning; håller det
+        # i sig ~1 timme sägs det rakt ut att adressen kan peka fel.
+        restart = status in (400, 429, 502, 503, 504) or dropped
+        detail = f"{type(e).__name__}{' ' + str(status) if status else ''}"
+        if body:
+            detail += f": {body}"
         if restart and n < 30:
             if n in (1, 10, 20):
-                print(f"⚠️ HA svarar inte än ({type(e).__name__}{' ' + str(status) if status else ''}) - väntar, troligen en omstart")
+                print(f"⚠️ HA svarar inte än ({detail}) - väntar, troligen en omstart")
             return False
         if restart:
-            if n % 10 == 0:
-                print(f"⚠️ HA svarar inte ({n} i rad, {type(e).__name__}) - fortsätter försöka")
+            if status == 400 and n % 360 == 0:
+                print(f"⚠️ HA har svarat 400 på läsningen i {n} försök i rad ({detail}) - "
+                      "kontrollera att HA-adressen pekar på Home Assistant; fortsätter försöka")
+            elif n % 60 == 0:
+                print(f"⚠️ HA svarar inte ({n} i rad, {detail}) - fortsätter försöka")
             return False
         if n < 3 and net:
             print(f"⚠️ HA svarade inte ({type(e).__name__}) - försöker igen")
@@ -1097,7 +1104,14 @@ def _already(entity_id: str, want) -> bool:
         r = requests.get(f"{_BASE}/states/{entity_id}", headers=_HEADERS, timeout=5, verify=_VERIFY)
         if r.status_code != 200:
             return False
-        cur = r.json().get("state")
+        data = r.json()
+        if isinstance(data, dict) and data.get("entity_id"):
+            # Attributen (options/min/max/min_temp) följer med svaret - spara dem
+            # så att _invalid_for_entity kan validera även när bulk-cachen är tom
+            # (rensad efter ett HA-avbrott). Annars skickades t.ex. select "Low"
+            # ovaliderat och HA svarade 400 (telemetri 16-17 dec 2026).
+            _states_cache[entity_id] = data
+        cur = data.get("state")
         if isinstance(want, (int, float)) and not isinstance(want, bool):
             c = float(cur)
             return abs(c - float(want)) <= max(0.01, abs(float(want)) * 0.005)
@@ -1148,6 +1162,7 @@ def _call_service(entity_id: str, service: str, payload: dict, *, retry: bool = 
         if new_id != payload["entity_id"]:
             payload = {**payload, "entity_id": new_id}
             entity_id = new_id
+    payload = _correct_select_option(entity_id, service, payload)
     if _refuse_invalid(entity_id, service, payload):
         return False
     if not _BASE:
@@ -1198,6 +1213,50 @@ def _call_service(entity_id: str, service: str, payload: dict, *, retry: bool = 
     return False
 
 
+
+_VALIDATED_SERVICES = ("number/set_value", "select/select_option",
+                       "climate/set_temperature", "water_heater/set_temperature")
+
+
+def _ensure_entity_cached(entity_id: str, service: str) -> None:
+    """Valideringen (_invalid_for_entity) läser entitetens attribut ur cachen.
+    Saknas entiteten där (bulk-cachen rensad efter HA-avbrott, eller skrivning
+    utan läs-före-skriv) hämtas just den entiteten en gång - annars skickas
+    värdet ovaliderat och HA:s 400 blir ett ❌ i stället för en ⚠️-vägran.
+    Har HA nyss inte svarat (<30 s) hämtas inget: ingen timeout-spam."""
+    if service not in _VALIDATED_SERVICES or not _BASE or entity_id in _states_cache:
+        return
+    if time.time() - _ha_fail.get("at", 0) < 30:
+        return
+    try:
+        r = requests.get(f"{_BASE}/states/{entity_id}", headers=_HEADERS, timeout=5, verify=_VERIFY)
+        if r.status_code == 200:
+            data = r.json()
+            if isinstance(data, dict) and data.get("entity_id"):
+                _states_cache[entity_id] = data
+    except Exception:
+        pass
+
+
+def _correct_select_option(entity_id: str, service: str, payload: dict) -> dict:
+    """Select-alternativ är skiftlägeskänsliga i HA: "Low" avvisades med 400 när
+    alternativen är low/high (telemetri 16-17 dec 2026, Balboa/BWA). Finns exakt
+    ett alternativ som bara skiljer i skiftläge skickas HA:s egen stavning -
+    samma läge, rättat - i stället för att vägra eller få 400. Finns inget eller
+    flera matchningar rörs ingenting; _invalid_for_entity vägrar då som förut."""
+    if service != "select/select_option" or not isinstance(payload, dict):
+        return payload
+    _ensure_entity_cached(entity_id, service)
+    options = ((_states_cache.get(entity_id) or {}).get("attributes") or {}).get("options")
+    want = payload.get("option")
+    if not isinstance(options, list) or not isinstance(want, str) or want in options:
+        return payload
+    matches = [o for o in options if isinstance(o, str) and o.casefold() == want.casefold()]
+    if len(matches) == 1:
+        return {**payload, "option": matches[0]}
+    return payload
+
+
 def _invalid_for_entity(entity_id: str, service: str, payload: dict) -> str | None:
     """#629: ett värde som HA ändå skulle avvisa med 400 (utanför number-entitetens min/max, eller ett
     select-alternativ som inte finns) skickas inte. Skälet sägs som ⚠️ och räknas som avvisat, så att
@@ -1240,6 +1299,7 @@ def _invalid_for_entity(entity_id: str, service: str, payload: dict) -> str | No
 
 
 def _refuse_invalid(entity_id: str, service: str, payload: dict) -> bool:
+    _ensure_entity_cached(entity_id, service)
     why = _invalid_for_entity(entity_id, service, payload)
     if not why:
         return False

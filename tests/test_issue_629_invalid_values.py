@@ -125,3 +125,56 @@ def test_400_med_forklaring_fragar_inte_ha(capsys, _ha_fail_clean):
     get.assert_not_called()
     out = capsys.readouterr().out
     assert out.startswith("❌") and "Option Low" in out
+
+
+def test_select_case_mismatch_is_corrected_to_ha_spelling():
+    """Telemetri 16-17 dec 2026: "Low" gav 400, alternativen är low/high.
+    Exakt en skiftlägesmatchning skickas med HA:s egen stavning."""
+    _with_state("select.range", options=["low", "high"])
+    with patch.object(ha.requests, "post") as post:
+        post.return_value.raise_for_status.return_value = None
+        assert ha.set_select("select.range", "Low", force=True) is True
+    assert post.call_args.kwargs["json"]["option"] == "low"
+
+
+def test_select_ambiguous_or_unknown_case_is_still_refused(capsys):
+    _with_state("select.mode", options=["Auto", "auto", "Charge"])
+    with patch.object(ha.requests, "post") as post:
+        assert ha.set_select("select.mode", "AUTO", force=True) is False
+        assert ha.set_select("select.mode", "Discharge", force=True) is False
+    post.assert_not_called()
+
+
+def test_validation_fetches_entity_when_cache_miss(monkeypatch):
+    """Bulk-cachen rensad efter HA-avbrott: attributen hämtas för just den
+    entiteten före skrivning, så ogiltig climate-temp vägras (⚠️) i stället
+    för att skickas och ge 400 (❌)."""
+    monkeypatch.setattr(ha, "_BASE", "http://ha.local:8123/api")
+    saved = dict(ha._ha_fail)
+    ha._ha_fail.clear(); ha._ha_fail["n"] = 0
+    try:
+        with patch.object(ha.requests, "get",
+                          return_value=_Resp(200, payload={
+                              "entity_id": "climate.spa", "state": "heat",
+                              "attributes": {"min_temp": 26.5, "max_temp": 40}})) as get, \
+             patch.object(ha.requests, "post") as post:
+            assert ha.set_climate_temperature("climate.spa", 10) is False
+        get.assert_called_once()
+        post.assert_not_called()
+    finally:
+        ha._ha_fail.clear(); ha._ha_fail.update(saved)
+
+
+def test_no_entity_fetch_when_ha_just_failed(monkeypatch):
+    """HA svarade inte nyss: ingen extra timeout-hämtning före skrivningen."""
+    monkeypatch.setattr(ha, "_BASE", "http://ha.local:8123/api")
+    saved = dict(ha._ha_fail)
+    ha._ha_fail.clear(); ha._ha_fail["n"] = 5; ha._ha_fail["at"] = ha.time.time()
+    try:
+        with patch.object(ha.requests, "get") as get, \
+             patch.object(ha.requests, "post") as post:
+            post.return_value.raise_for_status.return_value = None
+            assert ha.set_climate_temperature("climate.spa", 38) is True
+        get.assert_not_called()
+    finally:
+        ha._ha_fail.clear(); ha._ha_fail.update(saved)
