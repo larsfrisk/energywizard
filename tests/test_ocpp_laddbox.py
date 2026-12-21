@@ -90,13 +90,20 @@ class FakeCharger:
             return msg
 
     def expect_command(self, timeout=5):
-        self.sock.settimeout(timeout)
-        msg = json.loads(_read_frame(self.sock))
-        assert msg[0] == 2, msg
-        self.received.append(msg)
-        self.sock.sendall(_client_frame(json.dumps(
-            [3, msg[1], {"status": "Accepted"}]).encode()))
-        return msg
+        # GetConfiguration (fasförmåga) besvaras och bokförs men returneras
+        # inte: testerna nedan väntar på styr-/triggerkommandon.
+        while True:
+            self.sock.settimeout(timeout)
+            msg = json.loads(_read_frame(self.sock))
+            assert msg[0] == 2, msg
+            self.received.append(msg)
+            reply = {"status": "Accepted"}
+            if msg[2] == "GetConfiguration":
+                reply = {"configurationKey": getattr(self, "config_keys", [])}
+            self.sock.sendall(_client_frame(json.dumps(
+                [3, msg[1], reply]).encode()))
+            if msg[2] != "GetConfiguration":
+                return msg
 
     def close(self):
         try:

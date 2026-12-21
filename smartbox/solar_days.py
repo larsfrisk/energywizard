@@ -69,6 +69,14 @@ def load(conn, now=None):
     except Exception:
         pass
     import ha_solar_forecast
+    try:
+        import solar_snow
+        if solar_snow.covered():
+            # Snö på panelerna: visad prognos är 0 oavsett källa (solar_snow.py)
+            return summarize({day0 + timedelta(hours=i): 0.0 for i in range(72)},
+                             now, float(produced[0]) if produced and produced[0] is not None else None)
+    except Exception:
+        pass
     hourly = {}
     for ts, cloud in rows:
         t = ts if ts.tzinfo else ts.replace(tzinfo=SWE)

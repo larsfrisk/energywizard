@@ -467,7 +467,8 @@ def _build_charger_driver(charger_cfg: dict):
     if driver_cls is OcppChargerDriver:
         # Laddboxen kopplar upp sig mot den inbyggda OCPP-servern (ocpp_server.py);
         # id:t är laddboxens OCPP-identitet. Skuggspärr som alla andra boxar.
-        drv = OcppChargerDriver(id=charger_cfg.get("id", ""), phases=charger_cfg.get("phases"))
+        drv = OcppChargerDriver(id=charger_cfg.get("id", ""), phases=charger_cfg.get("phases"),
+                                phase_switch=charger_cfg.get("phase_switch"))
         return _shadow_guard_charger(drv)
     if driver_cls is GenericChargerDriver:
         drv = GenericChargerDriver(id=charger_cfg.get("id", ""), entities=(charger_cfg.get("entities") or {}),

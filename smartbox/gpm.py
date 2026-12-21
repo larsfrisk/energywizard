@@ -748,6 +748,12 @@ class GlobalPriorityManager:
                     if solar_needs[car_id]:
                         fixed = specs[car_id]["phases"]
                         target_phases_for_car = 1 if fixed == "1" else 3 if fixed == "3" else target_phases
+                        if state.get(f'{car_id}_phase_switch') is False:
+                            # Boxen kan bevisligen inte växla (OCPP-avläsning/bevis):
+                            # be aldrig om fasbyte, räkna på kopplade faser. En
+                            # enfasorder till en trefasbox vore tredubbel effekt
+                            # mot huvudsäkringen (FTW-lärdom).
+                            target_phases_for_car = 1 if fixed == "1" else 3
                         current_phases = ev_power.phase_count(phases_str)
                         if current_phases is None:
                             # Okänt fasläge (Easee går inte att läsa; minnet nollas vid omstart): räkna med 3 faser för en bil
@@ -784,6 +790,14 @@ class GlobalPriorityManager:
                         # Solströmmen delas bara mellan bilar som sitter i laddaren (inte en som är på väg hem)
                         _cars = [c for c in car_ids if solar_needs[c] and state.get(f"{c}_plugged", True)] or [c for c in car_ids if solar_needs[c]]
                         for c, a in _split_amps(final_ev_amps, _cars, prios, specs, EV_MIN_CHARGE_AMPS, other_share=0.4).items():
+                            if (state.get(f'{c}_phase_switch') is False
+                                    and self.ev_solar_target_phases == 1
+                                    and specs[c]["phases"] != "1" and a > 0):
+                                # Strömmen räknades för 1 fas men boxen kör 3:
+                                # samma totala effekt per fas, under 6 A paus.
+                                a = a // 3
+                                if a < EV_MIN_CHARGE_AMPS:
+                                    a = 0
                             actions[f"{c}_limit_a"] = a
                     else:
                         for c in car_ids:
@@ -810,6 +824,8 @@ class GlobalPriorityManager:
             for c in car_ids:
                 if actions.get(f"{c}_set_phases"):
                     continue
+                if state.get(f'{c}_phase_switch') is False:
+                    continue    # kan inte växla: be aldrig om det (se ovan)
                 _ph = ev_power.phase_count(state.get(f'{c}_phases'))
                 if specs[c]["phases"] == "1" and _ph != 1 and not any(solar_needs.values()):
                     # Okänt fasläge (None, ingen fassensor/state under rätt id) ska också

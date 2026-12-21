@@ -3679,6 +3679,7 @@ while True:
                     f'{_c}_solar_balance_w': ev_rules.get(_c)["solar_balance_w"],
                     f'{_c}_charge_completed': ev_connection_state[_c]['charge_completed'],
                     f'{_c}_phases': (car_charger_data.get(_c) or {}).get('phases'),
+                    f'{_c}_phase_switch': (car_charger_data.get(_c) or {}).get('phase_switch_supported'),
                     f'{_c}_habit_profile': _cached_ev_profiles.get(_c, {}),
                     f'{_c}_prio': cfg.get(f'ev_{_c}_prio', 2),
                     f'{_c}_force_amps': _gr_force.get(_c) or _override_amps(all_overrides.get(f"{_c}_force_amps", "0")),  # #930 garanti

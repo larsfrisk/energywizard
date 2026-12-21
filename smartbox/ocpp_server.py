@@ -90,6 +90,10 @@ class Station:
         self.power_w = None
         self.current_a = None         # uppmätt, största fasen
         self.phases_seen = None
+        self.phases_seen_max = None   # flesta faser mätvärden någonsin visat (kopplingsbevis)
+        # ConnectorSwitch3to1PhaseSupported ur GetConfiguration: True/False,
+        # None = boxen har inte svarat/nyckeln saknas (okänt, aldrig gissat).
+        self.phase_switch_supported = None
         self.energy_wh = None
         self.soc = None
         self.transaction_id = None
@@ -120,6 +124,8 @@ class Station:
             "firmware": self.firmware, "status": self.status,
             "error_code": self.error_code, "power_w": self.power_w,
             "current_a": self.current_a, "phases": self.phases_seen,
+            "phases_seen_max": self.phases_seen_max,
+            "phase_switch_supported": self.phase_switch_supported,
             "energy_wh": self.energy_wh, "soc": self.soc,
             "transaction_id": self.transaction_id,
             "last_seen": self.last_seen, "limit_a": self.limit_a,
@@ -159,6 +165,12 @@ class Registry:
             st.serial = str(snap.get("serial") or "")[:64]
             st.firmware = str(snap.get("firmware") or "")[:64]
             st.energy_wh = snap.get("energy_wh") if isinstance(snap.get("energy_wh"), (int, float)) else None
+            # Inlärd fasförmåga/koppling överlever omstart: annars måste en box
+            # som inte kan växla bevisa det igen genom att dra för mycket.
+            if snap.get("phases_seen_max") in (1, 3):
+                st.phases_seen_max = snap["phases_seen_max"]
+            if isinstance(snap.get("phase_switch_supported"), bool):
+                st.phase_switch_supported = snap["phase_switch_supported"]
             st.last_seen = float(snap.get("last_seen") or 0) if isinstance(snap.get("last_seen"), (int, float)) else 0.0
             st.connected = False
             self._stations[st.id] = st
@@ -346,7 +358,37 @@ class _Connection:
                          name=f"ocpp-trigger-{st.id}").start()
         return True
 
+    def _read_phase_capability(self) -> None:
+        """Läs om boxen kan växla 3->1 fas (standardnyckeln
+        ConnectorSwitch3to1PhaseSupported). Bara läsning, bara tillagd box.
+        Saknas nyckeln förblir förmågan okänd (None) - drivrutinen lär sig
+        då av profilavslag/mätvärden i stället för att gissa."""
+        try:
+            result = self.call("GetConfiguration",
+                               {"key": ["ConnectorSwitch3to1PhaseSupported"]},
+                               timeout=10.0)
+        except Exception:
+            result = None
+        for entry in (result or {}).get("configurationKey") or []:
+            if not isinstance(entry, dict):
+                continue
+            if str(entry.get("key") or "") != "ConnectorSwitch3to1PhaseSupported":
+                continue
+            value = str(entry.get("value") or "").strip().lower()
+            if value in ("true", "1"):
+                self.station.phase_switch_supported = True
+            elif value in ("false", "0"):
+                self.station.phase_switch_supported = False
+            else:
+                return
+            print(f"🔌 OCPP {self.station.id}: fasväxling 3->1 "
+                  f"{'stöds' if self.station.phase_switch_supported else 'stöds INTE'} "
+                  "(ConnectorSwitch3to1PhaseSupported)")
+            self.registry.publish_status(self.port)
+            return
+
     def _trigger_fresh(self) -> None:
+        self._read_phase_capability()
         for requested in ("StatusNotification", "MeterValues"):
             try:
                 result = self.call("TriggerMessage",
@@ -388,6 +430,11 @@ class _Connection:
         reply = None
         trigger_reason = None
         if action == "BootNotification":
+            # Boot = boxen har startat om (även på samma anslutning): profilen
+            # kan vara borta eller 0 A trots pågående laddning (FTW #1940).
+            # Generationshöjningen ogiltigförklarar drivrutins dedupe, så
+            # motorns nästa order verkligen skickas om i stället för fake-True.
+            st.generation += 1
             st.reset_session()
             st.vendor = str(payload.get("chargePointVendor") or "")[:64]
             st.model = str(payload.get("chargePointModel") or "")[:64]
@@ -531,6 +578,8 @@ def _apply_meter_values(st: Station, payload: dict) -> None:
             named = [p for p in currents if p.startswith("L")]
             if named:
                 st.phases_seen = len(named)
+                if st.phases_seen_max is None or len(named) > st.phases_seen_max:
+                    st.phases_seen_max = len(named)
 
 
 # ------------------------------------------------------------------- server
