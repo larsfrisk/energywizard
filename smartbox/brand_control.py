@@ -88,6 +88,7 @@ BRANDS = (
     ("Mitsubishi", "heatpump", "styrbar_skugglage", "ha", "MELCloud climate-preset"),
     ("Panasonic", "heatpump", "styrbar_skugglage", "ha", "Aquarea via HeishaMon"),
     ("Qvantum", "heatpump", "styrbar_skugglage", "ha", "qvantum_qe6 preset"),
+    ("Sigrin", "heatpump", "styrbar_skugglage", "ha", "thermia_sigrin preset (Genesis, aldrig Husdata)"),
     ("IVT", "heatpump", "styrbar_skugglage", "ha", "climate-preset via HA (Rego/myUplink-väg)"),
     ("Bosch", "heatpump", "styrbar_skugglage", "ha", "climate-preset / myUplink"),
     ("Vaillant", "heatpump", "styrbar_skugglage", "ha", "climate-preset via HA (myVaillant)"),

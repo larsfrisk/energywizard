@@ -49,6 +49,8 @@ SG Ready (fyra lägen), och EEBus/Matter/OpenADR där pumpen eller
 integrationen exponerar det via HA-entiteter. EnergyWizard bygger
 ingen egen protokollserver som enheterna inte talar.
 
+Lampor är ej prisstyrda.
+
 """
 
 FOOTER = """

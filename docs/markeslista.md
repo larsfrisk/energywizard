@@ -37,10 +37,12 @@ SG Ready (fyra lägen), och EEBus/Matter/OpenADR där pumpen eller
 integrationen exponerar det via HA-entiteter. EnergyWizard bygger
 ingen egen protokollserver som enheterna inte talar.
 
+Lampor är ej prisstyrda.
+
 ### 🌡️ Värmepump
 
 - **✅ provad skarp:** Thermia (Husdata H66 Modbus)
-- **🕶️ styrbar i skuggläge (ej hårdvaruprovad):** NIBE (S-serien lokalt API / F370/F730 preset / myUplink) · CTC (climate-preset) · Daikin (climate-preset (Onecta/Altherma)) · Mitsubishi (MELCloud climate-preset) · Panasonic (Aquarea via HeishaMon) · Qvantum (qvantum_qe6 preset) · IVT (climate-preset via HA (Rego/myUplink-väg)) · Bosch (climate-preset / myUplink) · Vaillant (climate-preset via HA (myVaillant)) · Viessmann (climate-preset via HA (ViCare)) · Ecoforest (climate-preset via HA) · Stiebel Eltron (climate-preset via HA (ISG)) · Toshiba (climate-preset via HA) · Hitachi (climate-preset via HA (Hi-Kumo)) · Fujitsu (climate-preset via HA) · Samsung (EHS climate-preset via HA (SmartThings)) · LG (Therma V climate-preset via HA (ThinQ)) · Mitsubishi Heavy (climate-preset via HA) · Atlantic (Cozytouch/Overkiz climate+water_heater (moln, modellberoende)) · Aira (SG Ready / climate via HA där den finns) · SG Ready (fyra lägen block/normal/extra/max via select/switch)
+- **🕶️ styrbar i skuggläge (ej hårdvaruprovad):** NIBE (S-serien lokalt API / F370/F730 preset / myUplink) · CTC (climate-preset) · Daikin (climate-preset (Onecta/Altherma)) · Mitsubishi (MELCloud climate-preset) · Panasonic (Aquarea via HeishaMon) · Qvantum (qvantum_qe6 preset) · Sigrin (thermia_sigrin preset (Genesis, aldrig Husdata)) · IVT (climate-preset via HA (Rego/myUplink-väg)) · Bosch (climate-preset / myUplink) · Vaillant (climate-preset via HA (myVaillant)) · Viessmann (climate-preset via HA (ViCare)) · Ecoforest (climate-preset via HA) · Stiebel Eltron (climate-preset via HA (ISG)) · Toshiba (climate-preset via HA) · Hitachi (climate-preset via HA (Hi-Kumo)) · Fujitsu (climate-preset via HA) · Samsung (EHS climate-preset via HA (SmartThings)) · LG (Therma V climate-preset via HA (ThinQ)) · Mitsubishi Heavy (climate-preset via HA) · Atlantic (Cozytouch/Overkiz climate+water_heater (moln, modellberoende)) · Aira (SG Ready / climate via HA där den finns) · SG Ready (fyra lägen block/normal/extra/max via select/switch)
 
 ### 🔋 Husbatteri
 
@@ -127,6 +129,7 @@ ingen egen protokollserver som enheterna inte talar.
 | Mitsubishi | heatpump | 🕶️ styrbar i skuggläge (ej hårdvaruprovad) | HA core melcloud climate | core |
 | Panasonic | heatpump | 🕶️ styrbar i skuggläge (ej hårdvaruprovad) | HeishaMon lokal HTTP | se repo |
 | Qvantum | heatpump | 🕶️ styrbar i skuggläge (ej hårdvaruprovad) | HA-integration för märket (användaren installerar i HA/HACS) | integrationens egen licens; EW kopierar ingen kod |
+| Sigrin | heatpump | 🕶️ styrbar i skuggläge (ej hårdvaruprovad) | HA-integration för märket (användaren installerar i HA/HACS) | integrationens egen licens; EW kopierar ingen kod |
 | IVT | heatpump | 🕶️ styrbar i skuggläge (ej hårdvaruprovad) | HA climate via Rego/myUplink-community | se repo |
 | Bosch | heatpump | 🕶️ styrbar i skuggläge (ej hårdvaruprovad) | myUplink / HA climate | se repo |
 | Vaillant | heatpump | 🕶️ styrbar i skuggläge (ej hårdvaruprovad) | myVaillant community (HACS) climate | se repo |

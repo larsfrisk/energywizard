@@ -1691,6 +1691,10 @@ def _brand_charger_preset(head, ents):
                        "styrförslag, och EnergyWizard gissar inte vilken switch som är "
                        "start/stopp. Kontrollera integrationen i Home Assistant.",
                        complete=False)
+    # Fox A-series har egen väg nedan (Foxcloud-notis + OCPP/Modbus, #1029):
+    # generiska presetet får aldrig skriva över den ärliga Fox-notisen.
+    if _has(candidate, FOX_MAKER):
+        return None
     # Generisk HA-väg för övriga märken (Alfen, KEBA, Mennekes, ABB, CTEK,
     # zappi, Tesla Wall Connector, EVBox, Hypervolt, Ohme, Wattpilot m.fl.):
     # status + säker switch/lägesväljare + strömgräns, skuggläge först.
