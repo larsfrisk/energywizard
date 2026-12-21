@@ -1,6 +1,14 @@
 # Ändringar
 
-❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
+Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
+
+## 2026.12.1 (2026-12-21)
+- Byggd på originalets 1.2.403.
+- Planeringen körs alltid i huset. Molnplaneraren och registreringen är borttagna, och en sparad molnnyckel används inte.
+- Telemetri, felrapporter, supportåtkomst, begäran om logg, veckobrev och versionsfråga är borttagna.
+- Husets koordinater skickas inte för att slå upp ortnamn.
+- Diagrambiblioteket ligger i appen, och inga typsnitt hämtas från Google.
+- Knappen för felrapport kopierar i stället den sanerade loggen.
 
 ## 1.2.403 (2026-12-21)
 - **Batterikommandots utfall bevisas, inte bara antas (#256).** EnergyWizard skiljer nu tydligt på att en order skickades, att enheten bekräftade den, att referensen lästes tillbaka och att uppmätt effekt verkligen följde ordern — med drivrutinspecifika toleranser, fel riktning skild från för liten respons, och gammal eller saknad mätdata som aldrig räknas som bevis. Utfallet syns ärligt i loggen och statuskanalen, även i skuggläge där inget fysiskt kommando skickas. Inga automatiska omförsök har lagts till.

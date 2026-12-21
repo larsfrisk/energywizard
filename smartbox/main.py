@@ -8,6 +8,8 @@ import statistics
 from datetime import datetime, timedelta
 import re
 import requests
+import lokal
+lokal.install()                     # spärren mot externa servrar, före alla nätanrop
 import zoneinfo
 import nordpool  # Hämtar elpriser från Nordpool
 import heartbeat   # livstecken till containerns HEALTHCHECK (heartbeat.py)

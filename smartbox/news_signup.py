@@ -7,6 +7,7 @@ första sidan är bortklickad. Inget hus-ID skickas med, så listan kan inte kop
 import requests
 
 import ew_settings
+import lokal
 import telemetry
 
 KEY = "news_signup"
@@ -22,6 +23,8 @@ class NewsError(Exception):
 
 
 def public_error_message(error: NewsError) -> str:
+    if str(error) == lokal.MESSAGE:
+        return lokal.MESSAGE
     return _PUBLIC_ERRORS.get(str(error), "Kunde inte uppdatera nyhetsbrevet.")
 
 
@@ -44,6 +47,8 @@ def _saved() -> dict:
 
 
 def state(refresh: bool = False) -> dict:
+    if lokal.LOKAL:
+        return {"status": "none", "email": None, "dismissed": True}
     """{status: none|pending|confirmed, email, dismissed}. Med refresh frågas samlaren om en väntande anmälan hunnit bekräftas."""
     d = _saved()
     dismissed = bool(d.get("dismissed"))
@@ -65,6 +70,8 @@ def state(refresh: bool = False) -> dict:
 
 
 def subscribe(email: str, lang: str) -> dict:
+    if lokal.LOKAL:
+        raise NewsError(lokal.MESSAGE)
     email = str(email or "").strip().lower()
     if not valid_email(email):
         raise NewsError(_INVALID_EMAIL)
@@ -88,7 +95,7 @@ def subscribe(email: str, lang: str) -> dict:
 
 def cancel() -> dict:
     d = _saved()
-    if d.get("token"):
+    if d.get("token") and not lokal.LOKAL:
         try:
             requests.post(f"{telemetry.ENDPOINT}/news/cancel", json={"t": d["token"]}, timeout=10)
         except Exception:

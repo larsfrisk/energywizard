@@ -24,6 +24,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import contracts
+import lokal
 import parity
 
 MODES = ("local", "shadow", "remote")
@@ -45,7 +46,7 @@ def _http_post(base_url, path, wire, timeout, token=None):
         return json.loads(raw.decode("utf-8"))
 
 
-DEFAULT_CLOUD_PLANNER_URL = "https://energywizzard.profitalgos.com/planner"
+DEFAULT_CLOUD_PLANNER_URL = ""      # lokal version: ingen molnplanerare (lokal.py)
 
 
 def _http_error_text(e):
@@ -60,6 +61,8 @@ def _http_error_text(e):
 
 def _saved_remote_config():
     """Läser sparad molnoptimerare ur ew_settings (från 1-klicksregistreringen i dashboarden)."""
+    if lokal.LOKAL:
+        return None                                  # en sparad nyckel får aldrig flytta planeringen från huset
     try:
         import ew_settings
         tok = str(ew_settings.get("planner_token") or "").strip()
@@ -250,6 +253,9 @@ class Bridge:
         mode = (mode if mode is not None else os.environ.get("EW_PLANNER_MODE", "local")).strip().lower()
         if mode not in MODES:
             echo(f"⚠️ Planerare: okänt läge '{mode}' (EW_PLANNER_MODE), kör local.")
+            mode = "local"
+        if lokal.LOKAL and mode != "local":
+            echo("🔒 Lokal version: planeringen körs alltid i huset.")
             mode = "local"
         self.mode = mode
         self.port = int(port if port is not None else os.environ.get("EW_PLANNER_PORT", "8610"))

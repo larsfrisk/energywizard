@@ -1,9 +1,9 @@
-name: "EnergyWizard"
-version: "1.2.403"
-image: "ghcr.io/murre87/energywizard"
-slug: "smartbox"
+name: "EnergyWizard Lokal"
+version: "2026.12.1"          # egen numrering (år.månad.löpnummer), byggd på originalets 1.2.403
+image: "ghcr.io/larsfrisk/energywizard-lokal"
+slug: "energywizard_lokal"
 description: "Minut-för-minut styrning av elbil, värmepump, solcellsexport, spabad och huvudsäkring efter spotpriset - helt via Home Assistants egna entiteter."
-url: "https://github.com/murre87/energywizard"
+url: "https://github.com/larsfrisk/energywizard/tree/lokal"
 arch:
   - amd64
   - aarch64
@@ -33,22 +33,14 @@ ports_description:
 ingress: true
 ingress_port: 8503
 panel_icon: mdi:lightning-bolt
-panel_title: EnergyWizard
+panel_title: EnergyWizard Lokal
 # Bara HA-administratörer ser panelen: via Ingress räknas den inloggade som ägare
 # (smartbox/webauth.py), så ett vanligt HA-konto ska inte nå den. Familjen använder
 # mobilappen (8502) eller dashboardens egna familjeinloggning i stället.
 panel_admin: true
-# Telemetrin är obligatorisk sedan 1.2.45. De gamla telemetrivalen finns kvar som valfria i schemat bara så att
-# befintliga installationer (som har dem sparade) inte stoppas av Supervisors validering - de läses inte.
 options: {}
 schema:
   dashboard_password: "password?"
-  telemetry_opt_in: "bool?"
-  anonymous_ping: "bool?"
-  telemetry_endpoint: "str?"
-  # Flottvy (#265): valfritt. På din egen installation — se anonyma Installationer från samlaren.
-  telemetry_stats_url: "str?"
-  telemetry_stats_token: "password?"
   nibe_local_username: "str?"
   nibe_local_password: "password?"
   nibe_local_tls_pin_sha256: "str?"

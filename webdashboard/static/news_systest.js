@@ -80,7 +80,7 @@ async function systemTestCard(host, opts) {
       <div style="font-weight:700;margin-bottom:6px">${esc(st.summary || "")}</div>
       ${reads ? `<div style="margin-top:8px"><b>Läsningar</b></div>${reads}` : ""}${steps ? `<div style="margin-top:8px"><b>Styrning</b></div>${steps}` : ""}
       ${steps ? '<div class="note" style="margin-top:6px"><span>Det som ändrades under testet har satts tillbaka.</span></div>' : ""}
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="icobtn" id="systestagain">Kör om testet</button><button class="icobtn" data-sendlog>📨 Skicka felrapport</button></div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="icobtn" id="systestagain">Kör om testet</button><button class="icobtn" data-sendlog>📋 Kopiera logg</button></div>`;
   } else {
     const boxes = (d.tests || []).map((t) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:4px 0;${t.eligible ? "" : "opacity:.55"}"><input type="checkbox" class="systestpick" data-id="${esc(t.id)}" ${t.eligible ? "checked" : "disabled"}><span><span data-noi18n>${esc(t.label)}</span>${t.eligible ? "" : `<span class="note" style="display:block" data-noi18n>${esc(t.reason || "")}</span>`}</span></label>`).join("");
     body = `<div style="margin-bottom:8px">${opts.guide ? "Installationen och alla dina val är sparade. " : ""}Som sista steg kontrollerar EnergyWizard allt du har valt. Först läser den av alla valda enheter och sensorer, utan att ändra något. Sedan kan den prova styrningen av det du kryssar i nedan, och sätter tillbaka allt den ändrat.</div>

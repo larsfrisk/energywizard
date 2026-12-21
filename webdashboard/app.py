@@ -30,6 +30,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, text
 
+import lokal
+lokal.install()                     # spärren mot externa servrar, före alla nätanrop
 import webauth
 try:
     import device_tokens
@@ -1471,7 +1473,7 @@ async def shadow_set(request: Request):
     return {"ok": True}
 
 
-_CLOUD_PLANNER_URL = os.environ.get("EW_PLANNER_URL", "").strip().rstrip("/") or "https://energywizzard.profitalgos.com/planner"
+_CLOUD_PLANNER_URL = os.environ.get("EW_PLANNER_URL", "").strip().rstrip("/") or ""
 
 
 def _planner_cloud_status() -> dict:
@@ -1498,6 +1500,8 @@ async def planner_status(request: Request):
 @app.post("/api/planner/register")
 async def planner_register(request: Request):
     """1-klicks gratis beta-registrering mot EnergyWizards molnoptimerare (energywizard-planner)."""
+    if lokal.LOKAL:
+        return JSONResponse({"error": lokal.MESSAGE}, status_code=410)
     role, _ = AUTH.session(request)
     if role != "owner":
         return JSONResponse({"error": "Bara ägaren kan aktivera molnoptimeraren"}, status_code=403)
@@ -1539,6 +1543,8 @@ async def planner_register(request: Request):
 @app.post("/api/planner/portal")
 async def planner_portal(request: Request):
     """Öppnar Stripes kundportal (kortbyte/kvitton/uppsägning) när Stripe är påslaget på planner-servern."""
+    if lokal.LOKAL:
+        return JSONResponse({"error": lokal.MESSAGE}, status_code=410)
     role, _ = AUTH.session(request)
     if role != "owner":
         return JSONResponse({"error": "Bara ägaren kan hantera kontot"}, status_code=403)
@@ -1872,7 +1878,7 @@ async def ha_support_get(request: Request):
     if AUTH.session(request)[0] != "owner":
         return JSONResponse({"error": "Bara ägaren kan se det här"}, status_code=403)
     import ha_support
-    return {"ok": True, "ha_configured": homeassistant.configured(), **ha_support.status()}
+    return {"ok": True, "ha_configured": homeassistant.configured() and not lokal.LOKAL, **ha_support.status()}
 
 
 @app.post("/api/ha-support/grant")

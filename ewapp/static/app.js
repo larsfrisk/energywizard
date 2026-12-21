@@ -54,7 +54,7 @@ function applyReportLink(link) {
 function reportOpenedHtml() {
   if (!mrMonth) return "";
   if (!MR) return `<section class="card" id="mrcard"><h3>Månadsrapport</h3><div class="note">Laddar ${esc(mrMonth)}…</div></section>`;
-  if (MR.error) return `<section class="card" id="mrcard"><h3>Månadsrapport ${esc(mrMonth)}</h3><div class="note">${esc(MR.error)}</div><button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka felrapport</button></section>`;
+  if (MR.error) return `<section class="card" id="mrcard"><h3>Månadsrapport ${esc(mrMonth)}</h3><div class="note">${esc(MR.error)}</div><button class="mini" data-a="sendlog" style="margin-top:8px">📋 Kopiera logg</button></section>`;
   const u = MR.unit || moneyUnit();
   const kr = (v) => (v == null ? "okänt" : `${Math.round(v)} ${u}`);
   const gr = MR.grid_rewards_unknown ? "Grid Rewards okänd" : `Grid Rewards ${kr(MR.grid_rewards_kr)}`;
@@ -295,7 +295,7 @@ function planChart(p, cars) {
 function pageBil() {
   if (!S) return `<div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div>`;
   if (!S.cars.length) {
-    if (S.ok === false) return `<div class="page"><section class="card"><div class="note">${esc(S.error || (S.health || []).join(" · ") || "Kunde inte hämta bilar.")}</div><button class="mini" data-a="retry" style="margin-top:10px">Försök igen</button><button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka felrapport</button></section></div>`;
+    if (S.ok === false) return `<div class="page"><section class="card"><div class="note">${esc(S.error || (S.health || []).join(" · ") || "Kunde inte hämta bilar.")}</div><button class="mini" data-a="retry" style="margin-top:10px">Försök igen</button><button class="mini" data-a="sendlog" style="margin-top:8px">📋 Kopiera logg</button></section></div>`;
     return `<div class="page"><section class="card"><b>Inga bilar hittades</b><div class="note" style="margin-top:4px">Lägg till en bil i webbens inställningar (Utrustning → Entitetsväljare) om du vill styra elbilsladdning.</div><button class="mini" data-a="tab" data-v="hem" style="margin-top:10px">Gå till Hem</button></section></div>`;
   }
   const p = primary(), main = S.cars.find((c) => c.key === p) || S.cars[0], other = S.cars.find((c) => c !== main), simple = LS.get("ew_simple", "") === "1";
@@ -645,7 +645,7 @@ function pageHem() {
   if (!EN) return `<div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div>`;
   const s = EN.solar, g = EN.grid, net = g.net_w;
   const alerts = (EN.alerts || []).map((a) => CL()
-    ? `<section class="card" style="border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}"><b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : `<button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka felrapport</button>`}</section>`
+    ? `<section class="card" style="border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}"><b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : `<button class="mini" data-a="sendlog" style="margin-top:8px">📋 Kopiera logg</button>`}</section>`
     : `<section class="card"><b><span class="alertdot ${a.level === "info" ? "info" : ""}"></span><span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></section>`).join("");
   // Planklockan/Skyline ligger bara under Plan (Emil 2026-11-08: framsidan visar vad som händer just nu)
   return `<div class="page">${alerts}${typeof svLine === "function" ? svLine() : ""}${typeof shadowReportCard === "function" ? shadowReportCard() : ""}${flowCard()}${planNow()}${quickGrid(s, g, net, !!(FL && FL.ok))}${carsRow()}${ljusRow()}${newsLine()}</div>`;
@@ -1318,13 +1318,13 @@ async function settingsSheet() {
       + (NL && window.EWJournal ? `<div style="margin-top:14px">${EWJournal.notifyHtml(NL, { compact: true })}</div>` : `<div class="note" style="margin-top:14px">Hämtar skickade aviseringar…</div>`),
     logg: () => `<div class="seg">${[["", "Allt"], ["fel", "Fel"], ["varning", "Varningar"], ["notis", "Notiser"]].map(([v, t]) => `<button data-s="lg:${v}" class="${LGL === v ? "on" : ""}">${t}</button>`).join("")}</div>
       <div class="note">Allt EnergyWizard läst in, bestämt, skickat och fått för fel de senaste 6 timmarna. <a href="api/journal/download?days=2">Ladda ner 2 dygn</a> (att bifoga i en issue).</div>
-      <div class="setrow"><span>Skicka felrapport<div class="note">Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.</div></span><button class="mini" data-a="sendlog">Skicka felrapport</button></div><div class="note" id="lgref"></div>
-      ${LOGREQ ? `<div class="setrow"><span>Kräv mitt godkännande<div class="note">När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.</div></span><button class="sw${LOGREQ.approval_required ? " on" : ""}" data-a="logapproval"></button></div>${LOGREQ.pending ? `<div class="note">En administratör har bett om den fullständiga loggen (14 dygn, sanerad). Den raderas efter 7 dagar.</div><div class="seg"><button class="mini" data-a="logsend">Skicka loggen</button><button class="mini" data-a="logdeny">Avvisa</button></div>` : ""}` : `<div class="note">Laddar…</div>`}
+      <div class="setrow"><span>Kopiera logg<div class="note">2 dygn, sanerad. Ingenting skickas.</div></span><button class="mini" data-a="sendlog">Kopiera logg</button></div><div class="note" id="lgref"></div>
+      ${false && LOGREQ ? `<div class="setrow"><span>Kräv mitt godkännande<div class="note">När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.</div></span><button class="sw${LOGREQ.approval_required ? " on" : ""}" data-a="logapproval"></button></div>${LOGREQ.pending ? `<div class="note">En administratör har bett om den fullständiga loggen (14 dygn, sanerad). Den raderas efter 7 dagar.</div><div class="seg"><button class="mini" data-a="logsend">Skicka loggen</button><button class="mini" data-a="logdeny">Avvisa</button></div>` : ""}` : `<div class="note">Laddar…</div>`}
       ${LG ? (LG.length ? LG.map((r) => `<div class="plrow" style="display:block;font-size:.8rem"><span class="note">${esc(new Date(r.ts).toLocaleTimeString("sv-SE"))} · ${esc(r.lvl)} · ${esc(r.src)}</span><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.msg)}</div></div>`).join("") : `<div class="note">Inget i loggen.</div>`) : `<div class="note">Laddar…</div>`}`,
     appen: () => `<div class="note" style="margin-top:2px">Stil</div><div class="seg"><button data-s="style:new" class="${CL() ? "" : "on"}">Ny (standard)</button><button data-s="style:classic" class="${CL() ? "on" : ""}">Klassisk</button></div><div class="seg">${((S && S.cars) || []).map((c) => `<button data-s="car:${esc(c.key)}" class="${primary() === c.key ? "on" : ""}">Huvudbil: ${esc(c.name)}</button>`).join("")}</div><div class="seg"><button data-s="glass" class="${LS.get("ew_glass", CL() ? "1" : "0") === "1" ? "on" : ""}">Glasdesign</button><button data-s="ambient" class="${LS.get("ew_ambient", CL() ? "1" : "0") === "1" ? "on" : ""}">Dygnsfärger</button></div><div class="seg"><button data-s="simple" class="${LS.get("ew_simple", "") === "1" ? "on" : ""}">Enkel vy (bara huvudbilen)</button>${standalone ? "" : `<button data-s="install">${installEvt ? "Installera appen" : "Lägg till på hemskärmen"}</button>`}</div><div class="seg"><button data-s="reload">Ladda om appen</button></div>
       <div class="note" style="margin-top:6px">Språk / Language</div><div class="seg" data-noi18n>${Object.entries(I18N.languages).map(([k, v]) => `<button data-s="lang:${k}" class="${I18N.lang === k ? "on" : ""}">${esc(v)}</button>`).join("")}</div>
       <div class="seg"><a class="mini" href="${I18N.TRANSLATE_URL}" target="_blank" rel="noopener">Hjälp till att översätta</a><a class="mini" href="${SPONSOR_URL}" target="_blank" rel="noopener">❤️ Sponsra EnergyWizard</a></div>
-      ${ER() === "owner" ? `<div class="setrow"><span>Veckobrev med nyheter<div class="note">${NEWS && NEWS.status === "confirmed" ? "Du får det varje torsdag kl 11" : NEWS && NEWS.status === "pending" ? "Väntar på att du bekräftar via mejlet" : "Varje torsdag kl 11, via e-post"}</div></span><button class="mini" data-a="newsopen">${NEWS && NEWS.status !== "none" ? "Visa" : "Anmäl"}</button></div>` : ""}
+      ${false ? `<div class="setrow"><span>Veckobrev med nyheter<div class="note">${NEWS && NEWS.status === "confirmed" ? "Du får det varje torsdag kl 11" : NEWS && NEWS.status === "pending" ? "Väntar på att du bekräftar via mejlet" : "Varje torsdag kl 11, via e-post"}</div></span><button class="mini" data-a="newsopen">${NEWS && NEWS.status !== "none" ? "Visa" : "Anmäl"}</button></div>` : ""}
       ${ER() === "owner" ? `<div class="seg"><button data-s="sponsornotice" class="${SPONSOR && SPONSOR.enabled ? "on" : ""}">Påminn mig en gång i månaden</button></div>` : ""}`,
     konto: () => `${ROLE === "owner" ? `<div class="seg"><button data-a="viewas" data-v="" class="${!VIEWAS ? "on" : ""}">Jag (admin)</button><button data-a="viewas" data-v="family" class="${VIEWAS === "family" ? "on" : ""}">Visa som familj</button><button data-a="viewas" data-v="guest" class="${VIEWAS === "guest" ? "on" : ""}">Visa som gäst</button></div>` : ""}${ER() !== "owner" ? `<div class="note">${ER() === "guest" ? "Gästläge: du kan titta på allt men inte ändra." : "Dina inställningar är bara bil, schema och ljus."}</div>` : ""}<button class="mini" data-a="log">Visa familjelogg</button><div class="note" style="text-align:center">Inloggad som ${esc(ME === "owner" ? "ägare" : ME)}</div><div class="seg"><button data-s="logout">Logga ut</button></div>`,
   }[setSec]();
@@ -1362,7 +1362,7 @@ async function settingsSheet() {
     if (s === "logout") { try { await api("logout", {}); } catch {} hardReload(); return; } closeSheet();
   };
 }
-function healthSheet() { sheet(`<h3>Varningar</h3>${S.health.map((h) => `<div class="setrow"><span>${esc(h)}</span></div>`).join("")}<button class="mini" data-a="sendlog" style="margin-top:8px">📨 Skicka felrapport</button><div class="note" id="lgref"></div>`); }
+function healthSheet() { sheet(`<h3>Varningar</h3>${S.health.map((h) => `<div class="setrow"><span>${esc(h)}</span></div>`).join("")}<button class="mini" data-a="sendlog" style="margin-top:8px">📋 Kopiera logg</button><div class="note" id="lgref"></div>`); }
 const pad2 = (n) => String(n).padStart(2, "0");
 function clockHTML(h, m) { return `<div class="clock"><div class="cg"><button data-v="h+">+</button><b>${pad2(h)}</b><button data-v="h-">−</button></div><b class="cc">:</b><div class="cg"><button data-v="m+">+</button><b>${pad2(m)}</b><button data-v="m-">−</button></div></div>`; }
 function clockStep(v, h, m) { if (v === "h+") h = (h + 1) % 24; else if (v === "h-") h = (h + 23) % 24; else if (v === "m+") m = (m + 15) % 60; else if (v === "m-") m = (m + 45) % 60; return [h, m]; }
@@ -1413,43 +1413,11 @@ document.addEventListener("click", async (e) => {
   if (a === "home" && b.dataset.k === "away" && v === "away" && !(H && H.away)) return awaySheet();
   if (a === "home") { buzz(); try { const r = await api("home/" + b.dataset.k, { value: v }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } return; }
   if (a === "spabath") { spaBathSheet(); return; }
-  if (a === "sendlog") {                    // Skicka felrapport (2026-12-21): samma flöde som WD/Homey
+  if (a === "sendlog") {                    // Lokal version: loggen skickas aldrig, den kopieras (2 dygn, sanerad)
     const host = b.closest("section, .card, .panel, div");
-    let context = host ? String(host.innerText || "") : "";
-    context = context.replace(/📨 Skicka felrapport/g, "").replace(/Skicka felrapport/g, "").replace(/\s+/g, " ").trim().slice(0, 1000);
-    sheet(`<h3>Skicka felrapport</h3>
-      <label class="note">Vad hände? (frivilligt)<textarea id="frmessage" rows="3" maxlength="2000" style="width:100%;box-sizing:border-box;margin-top:4px"></textarea></label>
-      <label class="note">Kontaktuppgift om du vill bli nådd (frivilligt)<input id="frcontact" type="text" maxlength="200" style="width:100%;box-sizing:border-box;margin-top:4px"></label>
-      <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input id="frlog" type="checkbox" checked> Ta med loggen (2 dygn, sanerad)</label>
-      ${context ? `<div class="note" style="margin-top:8px"><span>Fel som följer med automatiskt:</span> <span data-noi18n>${esc(context)}</span></div>` : ""}
-      <div class="note" style="margin-top:8px;line-height:1.5">Det här skickas: meddelandet och kontaktuppgiften om du fyllt i dem, felet som visas här och loggen om du kryssat i den. Inga nycklar, lösenord eller personnummer följer med. Rapporten lagras i 7 dagar, kan bara läsas av utvecklarna och du får en EW-kod som kvitto.</div>
-      <div class="seg" style="margin-top:10px"><button class="mini" id="frsend">Skicka</button><button class="mini" id="frcancel">Avbryt</button></div>
-      <div class="note" id="frstatus" style="margin-top:8px"></div>`);
-    document.getElementById("frcancel").onclick = () => closeSheet();
-    document.getElementById("frsend").onclick = async (ev) => {
-      const send = ev.target, status = document.getElementById("frstatus");
-      send.disabled = true; status.textContent = window.I18N ? I18N.tr("Skickar…") : "Skickar…";
-      const payload = { message: document.getElementById("frmessage").value,
-        contact: document.getElementById("frcontact").value,
-        include_log: document.getElementById("frlog").checked, context };
-      try {
-        const r = await api("support/send", payload);
-        if (!r || !/^EW-[A-HJ-KM-NP-Z2-9]{5}$/.test(r.ref || "")) throw new Error("invalid");
-        status.innerHTML = `<span>Felrapporten är skickad. Din EW-kod:</span> <b data-noi18n>${esc(r.ref)}</b> <span>(skriv den i ärendet).</span>`;
-        toast("Skickat: " + r.ref);
-      } catch (er) {
-        send.disabled = false;
-        status.innerHTML = `<span>Felrapporten kunde inte skickas. Ingenting har lagrats. Prova igen eller kopiera loggen och skicka den själv.</span> <button class="mini" id="frcopy">Kopiera logg</button>`;
-        document.getElementById("frcopy").onclick = async () => {
-          try {
-            const d = await api("support/log-text");
-            const head = [payload.context, payload.message].filter(Boolean).join("\n");
-            await navigator.clipboard.writeText((head ? head + "\n\n" : "") + (d.text || ""));
-            toast("Kopierat");
-          } catch (_) { toast("Kunde inte kopiera loggen"); }
-        };
-      }
-    };
+    const context = (host ? String(host.innerText || "") : "").replace(/\s+/g, " ").trim().slice(0, 1000);
+    try { const d = await api("support/log-text"); await navigator.clipboard.writeText((context ? context + "\n\n" : "") + (d.text || "")); toast("Kopierat"); }
+    catch (_) { toast("Kunde inte kopiera loggen"); }
     return;
   }
   if (a === "logapproval") {

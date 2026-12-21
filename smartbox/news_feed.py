@@ -7,6 +7,7 @@ import time
 
 import requests
 
+import lokal
 import telemetry
 
 _cache = {}
@@ -14,6 +15,8 @@ TTL_S = 300
 
 
 def issues(lang: str, limit: int = 8, now=time.time, get=requests.get) -> list:
+    if lokal.LOKAL:
+        return []
     lang = (lang or "en")[:2].lower()
     lang = lang if lang in ("sv", "en", "cs") else "en"
     hit = _cache.get(lang)

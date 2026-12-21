@@ -73,6 +73,13 @@ def record_evidence(kind, mode, why=None, now=None, update=None):
 def cloud_status(get, environ=None, shadow_house=False, now=None):
     """Molnplaneringens läge ur ew_settings (get) + miljö, med samma regler
     som bryggan så active och status aldrig motsäger varandra."""
+    import lokal
+    if lokal.LOKAL:
+        # Inget läge att visa: planeringen körs alltid i huset, så varken remsa eller erbjudande om molnet ritas.
+        return {"active": False, "status": "local", "mode": "local", "email": None,
+                "registered": False, "state": None, "last_ok_at": None,
+                "last_fallback_at": None, "last_fallback_why": None,
+                "shadow_house": bool(shadow_house)}
     environ = os.environ if environ is None else environ
     now = now or datetime.now(timezone.utc)
     try:

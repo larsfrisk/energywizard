@@ -4,7 +4,7 @@ name: tester
 on:
   pull_request:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, lokal]     # lokal har eget bygge: lokal.yml
   workflow_call:
 permissions:
   contents: read

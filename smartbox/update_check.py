@@ -24,14 +24,16 @@ import re
 import threading
 import time
 
+import lokal
+
 log = logging.getLogger(__name__)
 
 REFRESH_S = 6 * 3600
 # Collectorn (telemetry.py ENDPOINT): publik läsning, bara plattform +
 # versionsnummer skickas dit, ingenting om huset. Frågas högst var
 # sjätte timme (REFRESH_S) — ingen hamring, nätfel behåller förra svaret.
-COLLECTOR_LATEST_URL = "https://energywizzard.profitalgos.com/telemetry/api/latest-version"
-CHANGELOG_URL = "https://github.com/murre87/energywizard/blob/main/ha-addon/smartbox/CHANGELOG.md"
+COLLECTOR_LATEST_URL = ""      # lokal version: bara Supervisors egen uppgift (lokal.py)
+CHANGELOG_URL = "https://github.com/larsfrisk/energywizard/blob/lokal/ha-addon/smartbox/CHANGELOG.md"
 CHANNELS_URL = "https://murre87.github.io/energywizard/data/channels.json"
 CHANNELS = ("dev", "stable")
 _state: dict = {"at": 0.0, "result": None, "busy": False}
@@ -50,6 +52,8 @@ def _collector_latest(platform: str):
     """Senaste version enligt collectorn, eller None om den inte vet/svarar.
     Okänd senaste = inget påstående, aldrig en gissning. Fel loggas en
     gång per kontroll (var sjätte timme), ingen spam-loop."""
+    if lokal.LOKAL:
+        return None
     import requests
     try:
         r = requests.get(COLLECTOR_LATEST_URL, params={"platform": platform},
@@ -148,7 +152,9 @@ def _refresh():
         if os.environ.get("SUPERVISOR_TOKEN"):
             res = _addon_info()
         else:
-            res = _docker_info(os.environ.get("APP_VERSION", "").strip())
+            v = running_version()
+            res = ({"kind": "docker" if v else "unknown", "running": v, "latest": None, "outdated": False}
+                   if lokal.LOKAL else _docker_info(os.environ.get("APP_VERSION", "").strip()))
         res["checked"] = int(time.time())
         res["channel"] = channel()
         res["changelog"] = CHANGELOG_URL
@@ -220,6 +226,8 @@ def _android_refresh():
 
 def android_status(block: bool = False) -> dict | None:
     """Senaste Android-release ({latest,url,checked}) eller None om okänt. Högst var 6:e timme."""
+    if lokal.LOKAL:
+        return None                              # originalets app, inte den här versionens
     with _lock:
         stale = time.time() - _android_state["at"] > REFRESH_S
         if stale and not _android_state["busy"]:

@@ -1,5 +1,6 @@
-"""Telemetri: alltid på i EnergyWizards byggen sedan 2026-11-06 (Emils beslut), mot samlaren Emil driftsätter
-(https://energywizzard.profitalgos.com/telemetry). Ingen avstängning i byggena. Koden är AGPL-3.0: den som vill får
+"""AVSTÄNGD i den här lokala versionen (lokal.py): ingenting nedan skickas. Texten beskriver originalet.
+
+Telemetri: alltid på i EnergyWizards byggen sedan 2026-11-06 (Emils beslut), mot samlaren Emil driftsätter. Ingen avstängning i byggena. Koden är AGPL-3.0: den som vill får
 ändra bort den i en egen version (licensen tillåter det och får inte inskränkas, #231). Står i README under "Telemetri".
 
 Vad som skickas (och bara det):
@@ -51,18 +52,29 @@ from pathlib import Path
 
 import requests
 
+import lokal
+
 # Alltid på i byggena (Emils beslut 2026-11-06), ingen avstängning. Inget användningsvillkor: AGPL ger rätt att ändra
 # bort den i en egen version (#231). Vad som skickas står i README ("Telemetri") och nedan.
 # TELEMETRY_OPT_IN och tilläggets telemetry_opt_in/anonymous_ping läses inte längre.
-OPT_IN = True
+OPT_IN = not lokal.LOKAL
 # Tom sträng = standard: docker-compose skickar TELEMETRY_ENDPOINT= (tom) när .env saknar raden, och då
 # skickades ingenting alls (upptäckt 2026-11-03 - Emils eget hus syntes aldrig i samlaren).
-ENDPOINT = "https://energywizzard.profitalgos.com/telemetry"      # fast: telemetrin är obligatorisk (2026-11-06)
+ENDPOINT = ""      # lokal version: ingen samlare (lokal.py)
 SNAPSHOT_EVERY = timedelta(hours=24)        # daglig signal: samlaren räknar "aktiva" som hörda de senaste 3 dygnen
 _last_snapshot: datetime | None = None
 _last_log_poll: datetime | None = None
 
 _ERROR_SEEN: dict[str, datetime] = {}  # (modul, feltyp) -> senast skickad, i minnet räcker - processen kör kontinuerligt
+
+
+class CollectorOff(RuntimeError):
+    """Den lokala versionen har ingen samlare att skicka till."""
+
+
+def _require_collector() -> None:
+    if lokal.LOKAL:
+        raise CollectorOff(lokal.MESSAGE)
 
 
 def _hashed_house_id(house_id: str) -> str:
@@ -472,6 +484,7 @@ def send_support_bundle(text: str, cfg: dict | None = None, request_id: int | No
     en referens, t.ex. EW-7K3F2, att skriva i ärendet. request_id fyller en begäran från en administratör, och bara då.
     Saneras här (log_scrub) och igen i samlaren, sparas 7 dagar och kan bara läsas av administratörerna. Till skillnad från
     telemetrin kastar den fel: användaren tryckte på en knapp och ska få veta."""
+    _require_collector()
     import log_scrub
     # Husets känsliga ord (namn/plats/bilnamn ur HA, inställningar och
     # config) ska skrubbas ur den FULLA loggen också, inte bara ur
@@ -561,7 +574,7 @@ def maybe_poll_log_request(cfg: dict, now: datetime | None = None) -> None:
     """Högst var 15:e minut, i en egen tråd, så att en långsam samlare inte bromsar huvudloopen."""
     global _last_log_poll
     now = now or datetime.now(timezone.utc)
-    if not ENDPOINT:
+    if lokal.LOKAL or not ENDPOINT:
         return
     if _last_log_poll is not None and now - _last_log_poll < timedelta(minutes=15):
         return
@@ -607,6 +620,7 @@ def register_ha_grant(cfg: dict | None, until_iso: str | None) -> None:
     """Berätta för samlaren att ägaren gett (until) eller återkallat (None) supportåtkomst,
     så en administratör bara kan begära en ögonblicksbild medan åtkomsten gäller.
     Kastar vid nätfel: ägaren tryckte på en knapp och ska få veta om det inte nådde fram."""
+    _require_collector()
     r = requests.post(f"{ENDPOINT}/api/ha-support/grant", timeout=15,
                       json={"house": house_hash(cfg), "until": until_iso})
     r.raise_for_status()
@@ -616,6 +630,7 @@ def open_ha_support_case(cfg: dict | None, until_iso: str, description: str) -> 
     """Variant A: ägaren trycker på supportkortet under felvarningen. Samlaren
     skapar supportkoden, registrerar 7-dygnsåtkomsten och mailar ärendet med
     felbeskrivning + kod till supporten. HA-token skickas aldrig."""
+    _require_collector()
     r = requests.post(f"{ENDPOINT}/api/ha-support/case", timeout=20,
                       json={"house": house_hash(cfg), "version": _software_version(),
                             "until": until_iso, "description": str(description or "")[:2000]})
@@ -632,6 +647,7 @@ def send_ha_snapshot(cfg: dict | None = None, request_id: int | None = None) -> 
     """Skickar HA-ögonblicksbilden (ha_support.build_snapshot, bara läsning lokalt) och ger
     tillbaka referensen. Saneringen sker i ha_support (hemligheter/adresser/känsliga domäner
     bort, entitets-ID:n kvar med ägarens godkännande) och igen i samlaren."""
+    _require_collector()
     import ha_support
     text = ha_support.build_snapshot()
     payload = {"house": house_hash(cfg), "version": _software_version(), "text": text}
@@ -674,7 +690,7 @@ def maybe_poll_ha_support(cfg: dict, now: datetime | None = None) -> None:
     annars aldrig. Egen tråd, så huvudloopen aldrig bromsas."""
     global _last_ha_support_poll
     now = now or datetime.now(timezone.utc)
-    if not ENDPOINT:
+    if lokal.LOKAL or not ENDPOINT:
         return
     try:
         import ha_support

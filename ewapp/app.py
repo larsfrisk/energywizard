@@ -12,6 +12,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, text
 
+import lokal
+lokal.install()                     # spärren mot externa servrar, före alla nätanrop
 import homeassistant as H
 try:
     import device_tokens

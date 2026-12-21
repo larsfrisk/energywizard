@@ -3,6 +3,7 @@ import math
 import time
 import requests
 import urllib3
+import lokal
 # Tysta varning om självsignerat HA-cert (verify=False) – samma mönster som homeassistant.py.
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 from datetime import datetime, timedelta
@@ -145,6 +146,8 @@ def place_name(lat, lon, lang=None) -> str | None:
             return entry.get("name") or None
     except Exception:
         stored = {}
+    if lokal.LOKAL and not os.environ.get("EW_GEOCODING_URL"):
+        return None                              # husets läge skickas inte till någon
     name = None
     try:
         response = requests.get(

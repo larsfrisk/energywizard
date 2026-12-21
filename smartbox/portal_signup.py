@@ -10,11 +10,10 @@ Registreringen går till plannerns POST /register med husets anonymiserade hash 
 telemetrin) + e-post, och ger en API-nyckel tillbaka. Nyckeln sparas lokalt i
 /data/energywizard.json och lämnas aldrig ut via webb-API:t.
 """
-import os
-
 import requests
 
 import ew_settings
+import lokal
 import news_signup
 import telemetry
 
@@ -24,12 +23,12 @@ KEY = "portal_signup"
 # (/data/energywizard.json: "premium_admin": true) — det finns ingen UI-/API-väg att
 # sätta den, så vanliga användare kan inte låsa upp premium själva.
 ADMIN_KEY = "premium_admin"
-ENDPOINT = os.environ.get("EW_PLANNER_ENDPOINT", "https://energywizzard.profitalgos.com/planner").rstrip("/")
+ENDPOINT = ""      # lokal version: ingen registrering (lokal.py)
 
 _INVALID_EMAIL = "Skriv en giltig e-postadress."
 _UNREACHABLE = "Kunde inte nå servern just nu. Försök igen om en stund."
 _FAILED = "Registreringen gick inte igenom. Försök igen senare."
-_PUBLIC_ERRORS = {m: m for m in (_INVALID_EMAIL, _UNREACHABLE, _FAILED)}
+_PUBLIC_ERRORS = {m: m for m in (_INVALID_EMAIL, _UNREACHABLE, _FAILED, lokal.MESSAGE)}
 
 
 class PortalError(Exception):
@@ -67,10 +66,12 @@ def state() -> dict:
             "entitled": registered or is_admin,
             "email": d.get("email") if registered else None,
             "plan": d.get("plan") if registered else None,
-            "dismissed": bool(d.get("dismissed"))}
+            "dismissed": lokal.LOKAL or bool(d.get("dismissed"))}
 
 
 def register(email: str) -> dict:
+    if lokal.LOKAL:
+        raise PortalError(lokal.MESSAGE)
     email = str(email or "").strip().lower()
     if not news_signup.valid_email(email):
         raise PortalError(_INVALID_EMAIL)

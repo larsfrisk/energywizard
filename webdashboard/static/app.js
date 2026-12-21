@@ -16,10 +16,8 @@ let currentPage = null;
 // #774: pris är alltid två decimaler och valutatecknet, aldrig öre. Anroparen lägger till /kWh.
 // Emil 2026-12-18: Skicka logg på alla ställen ett fel visas för användaren
 // när autoheal inte löst det. Emil 2026-12-21: samma knapp är nu
-// "Skicka felrapport" — frivilligt meddelande + kontakt, loggen (2 dygn,
-// sanerad, #559) bara med kryss, felkontext automatiskt från felstället,
-// EW-kod som kvitto. Samma flöde och text i WD, appen och Homey.
-function sendLogBtn() { return `<div style="margin-top:8px"><button class="icobtn" type="button" data-sendlog>📨 Skicka felrapport</button></div>`; }
+// Lokal version: loggen skickas aldrig någonstans. Knappen kopierar den sanerade loggen (2 dygn).
+function sendLogBtn() { return `<div style="margin-top:8px"><button class="icobtn" type="button" data-sendlog>📋 Kopiera logg</button></div>`; }
 // Råa JS-fel (TypeError m.m.) ska aldrig visas för användaren - bara serverns
 // egna svenska feltexter. Okänt fel sägs ärligt utan teknisk text.
 function userErr(e) { const m = String((e && e.message) || ""); return (!m || /^(Cannot read|Cannot destructure|.*is not a function|.*is not iterable|Failed to fetch|NetworkError|Load failed|not authed)/.test(m)) ? "Servern svarade inte som väntat just nu. Försök igen om en stund." : m; }
@@ -31,49 +29,13 @@ function felrapportContext(b) {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-sendlog]"); if (!b || b.disabled) return;
-  const old = b.parentElement.querySelector("[data-felrapport]");
-  if (old) { old.remove(); return; }
   const context = felrapportContext(b);
-  const panel = document.createElement("div");
-  panel.setAttribute("data-felrapport", "1");
-  panel.style.cssText = "margin-top:10px;display:grid;gap:8px;max-width:560px";
-  panel.innerHTML =
-    `<label class="note">Vad hände? (frivilligt)<textarea data-fr-message rows="3" maxlength="2000" style="width:100%;box-sizing:border-box;margin-top:4px"></textarea></label>` +
-    `<label class="note">Kontaktuppgift om du vill bli nådd (frivilligt)<input data-fr-contact type="text" maxlength="200" style="width:100%;box-sizing:border-box;margin-top:4px"></label>` +
-    `<label style="display:flex;gap:8px;align-items:center"><input data-fr-log type="checkbox" checked> Ta med loggen (2 dygn, sanerad)</label>` +
-    (context ? `<div class="note"><span>Fel som följer med automatiskt:</span> <span data-noi18n>${esc(context)}</span></div>` : "") +
-    `<div class="note" style="line-height:1.5">Det här skickas: meddelandet och kontaktuppgiften om du fyllt i dem, felet som visas här och loggen om du kryssat i den. Inga nycklar, lösenord eller personnummer följer med. Rapporten lagras i 7 dagar, kan bara läsas av utvecklarna och du får en EW-kod som kvitto.</div>` +
-    `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="icobtn" type="button" data-fr-send style="font-weight:700">Skicka</button>` +
-    `<button class="icobtn" type="button" data-fr-cancel>Avbryt</button></div><div class="note" data-fr-status></div>`;
-  b.insertAdjacentElement("afterend", panel);
-  panel.querySelector("[data-fr-cancel]").onclick = () => panel.remove();
-  panel.querySelector("[data-fr-send]").onclick = async (ev) => {
-    const send = ev.target, status = panel.querySelector("[data-fr-status]");
-    send.disabled = true; status.textContent = window.I18N ? I18N.tr("Skickar…") : "Skickar…";
-    const payload = { message: panel.querySelector("[data-fr-message]").value,
-      contact: panel.querySelector("[data-fr-contact]").value,
-      include_log: panel.querySelector("[data-fr-log]").checked, context };
-    try {
-      const r = await postJSON("api/support/send", payload);
-      if (!r || !/^EW-[A-HJ-KM-NP-Z2-9]{5}$/.test(r.ref || "")) throw new Error("invalid");
-      panel.innerHTML = `<div><span>Felrapporten är skickad. Din EW-kod:</span> <b data-noi18n>${esc(r.ref)}</b> <span>(skriv den i ärendet).</span></div>`;
-      b.textContent = "📨 " + r.ref; b.disabled = true;
-    } catch (err) {
-      // Ärligt fel, aldrig fake-success: erbjud Kopiera logg (samma
-      // sanerade text som rapporten skulle ha skickat).
-      send.disabled = false;
-      status.innerHTML = `<span>Felrapporten kunde inte skickas. Ingenting har lagrats. Prova igen eller kopiera loggen och skicka den själv.</span> ` +
-        `<button class="icobtn" type="button" data-fr-copy>Kopiera logg</button>`;
-      status.querySelector("[data-fr-copy]").onclick = async () => {
-        try {
-          const d = await api("api/support/log-text");
-          const head = [payload.context, payload.message].filter(Boolean).join("\n");
-          await navigator.clipboard.writeText((head ? head + "\n\n" : "") + (d.text || ""));
-          toast("Kopierat");
-        } catch (_) { toast("Kunde inte kopiera loggen"); }
-      };
-    }
-  };
+  b.disabled = true;
+  api("api/support/log-text")
+    .then((d) => navigator.clipboard.writeText((context ? context + "\n\n" : "") + (d.text || "")))
+    .then(() => toast("Kopierat"))
+    .catch(() => toast("Kunde inte kopiera loggen"))
+    .finally(() => { b.disabled = false; });
 });
 
 // Variant A (Emil 2026-12-19): supportkort direkt under felvarningen. Ett tryck
@@ -2048,7 +2010,7 @@ async function renderLogg() {
   const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(cur) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select>`;
   main.innerHTML = `<div class="card" style="margin-bottom:16px">
       <h2>📜 Logg</h2>
-      <div class="note">Allt EnergyWizard läser in, bestämmer (med orsak), skickar till dina enheter, aviserar och får för fel - från motorn, appen och webben. Sparas i ditt hus i två veckor. Den lämnar huset bara när du skickar den, eller när en administratör ber om den fullständiga loggen (Inställningar kan kräva ditt godkännande först).</div>
+      <div class="note">Allt EnergyWizard läser in, bestämmer (med orsak), skickar till dina enheter, aviserar och får för fel - från motorn, appen och webben. Sparas i ditt hus i två veckor och skickas aldrig någonstans. </div>
       <div id="lgreq"></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center">
         ${sel("lgh", [[1, "Senaste timmen"], [6, "6 timmar"], [24, "Dygnet"], [72, "3 dygn"], [336, "14 dygn"]], loggF.hours)}
@@ -2057,7 +2019,7 @@ async function renderLogg() {
         <input id="lgq" type="search" placeholder="Sök i loggen" value="${esc(loggF.q)}" style="flex:1 1 180px;min-width:0">
         <label style="display:flex;gap:6px;align-items:center;font-size:.85rem;white-space:nowrap"><input type="checkbox" id="lglive"${loggLive() ? " checked" : ""}> Live (10 s)</label>
         <button class="icobtn" id="lgdl">⬇️ Ladda ner (2 dygn)</button>
-        <button class="icobtn" data-sendlog>📨 Skicka felrapport</button><div class="note" id="lgref" style="width:100%"></div>
+        <button class="icobtn" data-sendlog>📋 Kopiera logg</button><div class="note" id="lgref" style="width:100%"></div>
       </div>
       <div class="note" id="lgts" style="margin-top:6px;font-size:.8rem"></div></div>
     <div class="card"><div id="lgrows" class="note">Laddar…</div></div>`;
@@ -6371,30 +6333,9 @@ async function renderInstallningar() {
     <div class="card" style="margin-bottom:16px" id="notifylogcard" hidden>
       <div id="notifylog"></div>
     </div>
-    <div class="card" style="margin-bottom:16px" id="supportcard">
-      <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
-        <div style="font-size:1.1rem;font-weight:700">🩺 Felsökningsutdrag vid fel</div>
-        <div class="note" style="margin-top:4px;line-height:1.5"><span>När något går fel skickas ett</span> <b>sanerat</b> <span>utdrag (senaste felloggrader utan entiteter/IP) till utvecklaren tillsammans med felrapporten, så att auto-ärenden på GitHub blir begripliga. På som standard. Stäng av om du inte vill skicka mer än felklass + var i koden.</span></div></div>
-        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supporttoggle"><span class="slider"></span></label></div>
-      <div class="togglerow" style="align-items:flex-start;gap:14px;margin-top:14px"><div>
-        <div style="font-size:1.1rem;font-weight:700">Kräv mitt godkännande</div>
-        <div class="note" style="margin-top:4px;line-height:1.5">När en administratör ber om den fullständiga loggen (14 dygn, sanerad) skickas den direkt. Kryssa i om appen ska fråga dig först. Loggen raderas efter 7 dagar.</div></div>
-        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="supportapproval"><span class="slider"></span></label></div>
-      <div id="supportreq"></div>
-      <div style="margin-top:16px;border-top:1px solid var(--line,#ddd);padding-top:14px">
-        <div style="font-size:1.1rem;font-weight:700">🛟 Supportåtkomst till Home Assistant</div>
-        <div class="note" style="margin-top:4px;line-height:1.5"><span>Om supporten behöver se varför en bil, laddbox eller givare inte hittas kan du ge tillfällig läsåtkomst.</span> <span>Supporten kan då begära en ögonblicksbild med entitetsnamn och värden från Home Assistant.</span> <span>Inget kan styras eller ändras, din nyckel till Home Assistant lämnar aldrig huset och ingen port behöver öppnas.</span> <span>Personer, plats, kameror, lås och larm följer aldrig med.</span> <span>Bilden sparas i 7 dagar och kan bara läsas av administratörerna.</span></div>
-        <div id="hasupportbody" style="margin-top:10px"><div class="note">Laddar…</div></div>
-      </div>
-    </div>
-    <div class="card" style="margin-bottom:16px" id="glcard">
-      <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
-        <div style="font-size:1.1rem;font-weight:700">📊 Anonym felrapportering</div>
-        <div class="note" style="margin-top:4px;line-height:1.5">En gång per dygn skickas bara felkoder ur en fast lista, vilka typer av utrustning du har, versionen och elområdet. Aldrig entitetsnamn, adress, temperaturer, priser, förbrukning eller vem du är. Avsändaren är ett slumpat id som inte hör ihop med något annat. Stänger du av raderas id:t här. Utvecklaren sparar rapporterna i 90 dagar.</div></div>
-        <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="gltoggle"><span class="slider"></span></label></div>
-      <div class="note" style="margin-top:10px">Exakt det som skickas nästa gång:</div>
-      <pre id="glpayload" data-noi18n style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;margin:6px 0 0">…</pre>
-      <div class="note" id="glsent" style="margin-top:6px"></div>
+    <div class="card" style="margin-bottom:16px" id="lokalcard">
+      <div style="font-size:1.1rem;font-weight:700">🔒 Lokal version</div>
+      <div class="note" style="margin-top:4px;line-height:1.5">All planering och styrning sker här i huset. Molnplaneraren, telemetrin, felrapporterna och supportåtkomsten är borttagna. Det som hämtas från nätet är elpriser och väderprognos, och det du själv kopplat in.</div>
     </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
@@ -7646,6 +7587,9 @@ async function renderOm() {
         <div class="note" style="margin-top:4px">Den jämför bara sina beslut med den lokala styrningen och styr ingenting ännu.</div>
         ${st.state === "shadow_working" ? `<div class="note" style="margin-top:4px">${premiumTimeHtml(st.last_ok_at, "Senaste jämförelse kl {tid}.")}</div>` : ""}
       </div>`
+    : st.status === "local"
+    ? `<div style="margin:14px 0;padding:10px 14px;border-radius:10px;border:1px solid var(--line)">
+        <b>🔒 Lokal version</b><div class="note" style="margin-top:4px">All planering sker i huset. Texten nedan är originalets.</div></div>`
     : `<div style="margin:14px 0;padding:12px 14px;border-radius:10px;border:1px solid var(--acc,#10b981)">
         <b>✨ Aktivera molnoptimeraren gratis (öppen beta)</b>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
@@ -7771,10 +7715,7 @@ function setupHA(total, prev, invalidEnv) {
        I Home Assistant: klicka på ditt namn längst ner till vänster, välj fliken <b>Säkerhet</b>,
        scrolla längst ner till <b>Långlivade åtkomsttoken</b> och tryck <b>Skapa token</b>. Kopiera den och klistra in här.
      </details>
-     <details class="note"><summary>Vad skickas till utvecklaren?</summary>
-       <p style="margin:6px 0">En gång per dygn: vilken utrustning du har (drivrutin, märke och modell), priskälla och land, ungefärliga storlekar, inne-/utetemperatur i hela grader. Vid fel: var i koden + feltyp. Om felsökningsutdrag är på (standard) skickas också ett sanerat loggutdrag utan entiteter/IP. Du kan stänga av utdraget under Inställningar. Felen blir auto-ärenden på GitHub. Aldrig namn, adress eller entitets-id.</p><p style="margin:6px 0">Grundtelemetrin är på i EnergyWizards byggen. Koden är AGPL-3.0.</p>
-       <p style="margin:6px 0">Anonym felrapportering är också på: en gång per dygn bara felkoder ur en fast lista, typer av utrustning, version och elområde, från ett slumpat id som inte hör ihop med något annat. Ingenting skickas förrän du sett exakt innehåll under Inställningar → Appen, där du också stänger av den med ett tryck. Exempel:</p>
-       <pre data-noi18n style="white-space:pre-wrap;font-size:.8rem;margin:6px 0">{"findings": [{"code": "spa_enabled_without_entities", "equipment": "spa"}], "equipment": ["heat_pump", "spa"], "version": "1.2.3", "price_area": "SE3"}</pre></details>`,
+     <div class="note">Lokal version: ingenting skickas till utvecklaren.</div>`,
     "Testa och spara", async () => {
       const j = await postJSON("api/setup/ha", { url: document.getElementById("s_url").value, token: document.getElementById("s_tok").value });
       document.getElementById("setupok").textContent = j.message || "Kopplat!";

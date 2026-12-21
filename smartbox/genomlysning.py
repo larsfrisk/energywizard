@@ -22,6 +22,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import house_config
+import lokal
 
 # Fasta listor: allt annat tvättas bort före sändning (och samlaren avvisar det).
 CODES = frozenset({
@@ -135,6 +136,8 @@ def _settings() -> dict:
 
 
 def enabled(settings: dict | None = None) -> bool:
+    if lokal.LOKAL:
+        return False
     s = _settings() if settings is None else settings
     return s.get("genomlysning_enabled", True) is not False
 
