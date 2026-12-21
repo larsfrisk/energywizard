@@ -66,6 +66,22 @@ def _charger_id(car: dict):
     return charger.get("id") or charger.get("physical") or None
 
 
+def _profile_summary(text, kind: str):
+    """Igenkänt märke + ärlig nivå på förslaget (#1018), eller None."""
+    try:
+        import home_search
+        summary = home_search.brand_summary(text, kind)
+    except Exception:
+        return None
+    if not summary:
+        return None
+    return {"maker": summary["brand"], "level": summary["level"],
+            "level_sv": summary["level_sv"],
+            "pitfalls": summary["pitfalls"],
+            "can_control": summary["can_control"],
+            "shadow_first": summary["shadow_first"]}
+
+
 def proposals(cfg: dict, discovery_result: dict, dismissed=None) -> list:
     """Förslag ur en läsande HA-sökning, jämförda mot sparad installation."""
     cfg = cfg or {}
@@ -118,6 +134,9 @@ def proposals(cfg: dict, discovery_result: dict, dismissed=None) -> list:
                         "battery_kwh": found.get("battery_kwh_suggestion"),
                         # En enda ledig laddbox kopplas, och det står på kortet.
                         "charger_id": unassigned[0]["id"] if len(unassigned) == 1 else None}
+        proposal["profile"] = _profile_summary(
+            " ".join(str(x) for x in (base["maker"], base["model"],
+                                      base["found_name"]) if x), "car")
         proposal["fingerprint"] = _fingerprint(kind, proposal["target_id"], soc_entity)
         if proposal["fingerprint"] in dismissed:
             continue
@@ -191,6 +210,10 @@ def _battery_proposal(cfg: dict, discovery_result: dict, dismissed: set):
     if not attach:
         return None
     proposal = {
+        "profile": _profile_summary(
+            " ".join(str(x) for x in (found.get("maker"),
+                                      found.get("device_name")) if x),
+            "battery"),
         "kind": "attach_battery_sensors", "target_id": "battery",
         "target_name": bat.get("name") or found.get("device_name") or "Husbatteri",
         "found_name": found.get("device_name") or found.get("maker") or "Husbatteri",

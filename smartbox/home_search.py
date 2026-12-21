@@ -329,8 +329,127 @@ PROFILES = (
 )
 
 
+# #1018: handprofilerna ovan täcker de märken som har egna fallgropar.
+# Alla andra märken i brand_control-registret (175 profiler, PR #1144)
+# ska också kännas igen när skanningen hittar dem - annars står en
+# Sungrow/Sigenergy/Alfen/CTC som "okänd enhet" trots att nivån, vägen
+# och fallgroparna redan är kända. Registret är fallback, aldrig
+# gissad styrning: nivån (provad/skuggläge/läses/saknas) följer med.
+_ROLE_BY_KIND = {"heat_pump": "heatpump", "battery": "battery",
+                 "charger": "charger", "solar": "solar", "spa": "spa",
+                 "car": "car", "meter": "meter"}
+# Märkesnamn som också är vanliga ord: kräver tillverkarfältet, annars
+# blir varje "smart"-enhet en Smart-bil.
+_GENERIC_BRANDS = {"smart", "sense", "lg", "abb"}
+_BRAND_ALIASES = {"myenergi": "myenergi zappi", "zappi": "myenergi zappi",
+                  "wattpilot": "Fronius Wattpilot",
+                  "enector": "Kostal Enector",
+                  "fusioncharge": "Huawei FusionCharge",
+                  "tibber": "Tibber Pulse", "homewizard": "HomeWizard P1"}
+_REGISTRY_MAPPING = {
+    "battery": {"soc": "laddnivå i %", "power": "batterieffekt i W",
+                "mode_select": "lägesväljare (auto/ladda/urladda/håll)",
+                "charge_power": "laddeffekt i W",
+                "discharge_power": "urladdningseffekt i W"},
+    "charger": {"status": "laddstatus", "switch": "start/stopp",
+                "current_limit": "strömgräns i A", "power": "laddeffekt i W"},
+    "heat_pump": {"climate": "climate-entitet (rumsbörvärde)",
+                  "water_heater": "varmvatten",
+                  "outdoor_temp": "utegivare", "indoor_temp": "rumsgivare"},
+    "solar": {"power": "soleffekt i W", "export_limit": "exportgräns"},
+    "spa": {"climate": "climate/water_heater måltemperatur",
+            "water_temp": "vattentemperatur"},
+    "car": {"soc": "laddnivå i %", "plugged_in": "inkopplad",
+            "climate": "climate", "charge_limit": "laddgräns i %"},
+    "meter": {"power": "effekt i W", "energy": "energi i kWh"},
+}
+
+
+def _registry_row(brand: str, role: str):
+    import brand_control
+    return next((r for r in brand_control.BRANDS
+                 if r[0] == brand and r[1] == role), None)
+
+
+def brand_summary(text, kind: str) -> dict | None:
+    """Igenkänt märke ur brand_control-registret för en sort, eller None.
+
+    `text` är tillverkare/modell/namn/integration. Längsta märkesnamnet
+    vinner (Tesla Wall Connector före Tesla, Charge Amps före Amps).
+    """
+    role = _ROLE_BY_KIND.get(kind or "")
+    blob = str(text or "")
+    if not role or not blob.strip():
+        return None
+    import brand_control
+    rows = sorted((r for r in brand_control.BRANDS if r[1] == role),
+                  key=lambda r: -len(r[0]))
+    for brand, _role, level, path, desc in rows:
+        if brand.lower() in _GENERIC_BRANDS:
+            if not re.match(rf"\s*{re.escape(brand)}\b", blob, re.I):
+                continue
+        pattern = r"(?<![a-z0-9åäö])" + re.escape(brand).replace(
+            r"\ ", r"[\s_-]+") + r"(?![a-z0-9åäö])"
+        alias_hit = any(target == brand and re.search(
+            rf"(?<![a-z0-9åäö]){re.escape(alias)}(?![a-z0-9åäö])",
+            blob, re.I) for alias, target in _BRAND_ALIASES.items())
+        if alias_hit or re.search(pattern, blob, re.I):
+            prof = brand_control.profile(brand, role)
+            return {"brand": brand, "role": role, "level": level,
+                    "level_sv": brand_control.LEVEL_SV[level],
+                    "path": path, "description": desc,
+                    "integration": prof["integration"],
+                    "pitfalls": prof["pitfalls"],
+                    "can_control": level in ("provad", "styrbar_skugglage"),
+                    "shadow_first": level == "styrbar_skugglage"}
+    return None
+
+
+def _enrich_with_registry(out: dict, device: dict) -> dict:
+    """Nivå ur registret på handprofilen; läses/saknas slår av styrning."""
+    role = _ROLE_BY_KIND.get(out.get("kind") or device.get("kind") or "")
+    maker = out.get("maker") or ""
+    brand = _BRAND_ALIASES.get(maker.lower(), maker)
+    row = _registry_row(brand, role) if role else None
+    if row is None and role:
+        # Generisk handprofil (OCPP-laddboxar, Spabad): verkliga märket
+        # står i enhetsnamnet, nivån ska vara märkets, inte generisk.
+        text = " ".join(str(device.get(k) or "")
+                        for k in ("maker", "model", "name"))
+        summary = brand_summary(text, out.get("kind") or device.get("kind"))
+        # Bara när registermärket hör till handprofilens tillverkare
+        # (Tesla -> Tesla Wall Connector, OCPP/Spabad -> verkligt märke);
+        # ThermIQ får aldrig Thermias provad-nivå via namnet.
+        if summary and (maker in ("OCPP", "Spabad")
+                        or summary["brand"].lower().startswith(maker.lower())):
+            row = _registry_row(summary["brand"], role)
+    if row is not None:
+        import brand_control
+        out["registry_brand"] = row[0]
+        out["level"] = row[2]
+        out["level_sv"] = brand_control.LEVEL_SV[row[2]]
+        if row[2] in ("lases", "saknas"):
+            out["can_control"] = False
+            out["shadow_first"] = False
+        elif row[2] == "styrbar_skugglage":
+            out.setdefault("can_control", True)
+            out["shadow_first"] = True
+    try:
+        import brand_control
+        out["install"] = brand_control.install_card(
+            out.get("registry_brand") or maker, role) if role else None
+    except Exception:
+        out["install"] = None
+    return out
+
+
 def match_profile(device: dict) -> dict | None:
-    """Profil ur fingeravtrycket (integration/tillverkare/modell/topic/mDNS)."""
+    """Profil ur fingeravtrycket (integration/tillverkare/modell/topic/mDNS).
+
+    Handprofil först (egna fallgropar), annars märkesregistret
+    (brand_control, 175 profiler) så hittad utrustning blir igenkänt
+    märke med ärlig nivå i stället för tyst generic/okänd (#1018).
+    """
     blob = " ".join(str(device.get(k) or "") for k in
                     ("name", "maker", "model", "integration", "fingerprint"))
     for path in device.get("paths") or []:
@@ -344,17 +463,87 @@ def match_profile(device: dict) -> dict | None:
             continue
         if re.search(profile["match"], blob, re.I):
             out = {k: v for k, v in profile.items() if k != "match"}
-            # Docker/WD-kort: rätt integration, länk, entiteter att slå
-            # på, fällor, Sök igen och godkänn. Ingen automatisk
-            # HACS-installation lovas (kräver HA-admin).
-            try:
-                import brand_control
-                role = {"heat_pump": "heatpump"}.get(profile["kind"], profile["kind"])
-                out["install"] = brand_control.install_card(profile["maker"], role)
-            except Exception:
-                out["install"] = None
-            return out
-    return None
+            return _enrich_with_registry(out, device)
+    kind = device.get("kind") or ""
+    summary = brand_summary(
+        " ".join(str(device.get(k) or "") for k in
+                 ("maker", "model", "name", "integration")), kind)
+    if not summary:
+        return None
+    level_note = {
+        "provad": "Provad skarp i riktiga hus.",
+        "styrbar_skugglage": "Overifierad profil: skuggläge först, "
+                             "styrning låses upp efter verifiering.",
+        "lases": "Läses bara: EnergyWizard föreslår ingen styrning "
+                 "för det här märket.",
+        "saknas": "Ingen lokal väg ännu: EnergyWizard kan varken läsa "
+                  "eller styra den här vägen.",
+    }[summary["level"]]
+    out = {
+        "id": "brand_" + re.sub(r"[^a-z0-9]+", "_",
+                                summary["brand"].lower()).strip("_"),
+        "kind": kind, "maker": summary["brand"],
+        "driver": "ocpp" if summary["path"] == "ocpp" else "generic",
+        "verified_houses": 0,
+        "mapping": dict(_REGISTRY_MAPPING.get(kind) or {}),
+        "pitfalls": f"{summary['description']}. {summary['pitfalls']}. "
+                    f"{level_note}",
+        "can_control": summary["can_control"],
+        "shadow_first": summary["shadow_first"],
+    }
+    return _enrich_with_registry(out, device)
+
+
+def proposed_mapping(device: dict) -> list[dict]:
+    """Föreslagen mappning med verkliga entiteter (#1018).
+
+    Rader ur profilens mappning; entiteten är den skanningen faktiskt
+    hittade (entity_roles från discovery), annars beskrivningen av vad
+    som kopplas vid godkännande - aldrig en påhittad entitet.
+    """
+    roles: dict[str, str] = {}
+    for path in device.get("paths") or []:
+        for key, entity in (path.get("entity_roles") or {}).items():
+            if isinstance(entity, str) and entity:
+                roles.setdefault(key, entity)
+    profile = device.get("profile") or {}
+    rows, used = [], set()
+    for key, description in (profile.get("mapping") or {}).items():
+        entity = roles.get(key)
+        if entity:
+            used.add(key)
+        rows.append({"key": key, "description": description,
+                     "entity": entity})
+    for key, entity in roles.items():
+        if key not in used and entity not in [r["entity"] for r in rows]:
+            rows.append({"key": key, "description": "", "entity": entity})
+    return rows[:8]
+
+
+def device_diagnostics(device: dict) -> list[dict]:
+    """Adaptermotorns ärliga diagnostik, inkopplad i produkten (#1018).
+
+    Bara för igenkänt märke ur registret; entiteterna är de skanningen
+    hittade. Läses/saknas-märken får rakt besked i stället för
+    styrförslag, saknad styrväg sägs som den är.
+    """
+    profile = device.get("profile") or {}
+    brand = profile.get("registry_brand")
+    role = _ROLE_BY_KIND.get(device.get("kind") or "")
+    if not brand or not role:
+        return []
+    ents, seen = [], set()
+    for path in device.get("paths") or []:
+        for entity in list(path.get("entities") or []) + \
+                list((path.get("entity_roles") or {}).values()):
+            if isinstance(entity, str) and entity not in seen:
+                seen.add(entity)
+                ents.append({"e": entity})
+    try:
+        import adapter_engine
+        return adapter_engine.diagnostics(brand, role, ents)
+    except Exception:
+        return []
 
 
 def unknown_guidance(device: dict) -> dict:
@@ -371,11 +560,21 @@ def unknown_guidance(device: dict) -> dict:
                     "batteriets storlek i kWh"],
         "charger": ["status (laddar/pausad/klar)", "effekt i W",
                     "energi totalt i kWh"],
+        "car": ["laddnivå i %", "om bilen är inkopplad",
+                "räckvidd eller batteristorlek i kWh"],
+        "spa": ["vattentemperatur just nu", "måltemperaturen",
+                "om värmen går att ändra eller bara läsa"],
     }.get(kind, ["värdet just nu", "enheten (W, kWh, °C eller %)",
                  "om värdet går att ändra eller bara läsa"])
-    return {"known": False, "wanted": wanted,
-            "why": "Vi känner inte igen den här enheten ännu. Peka ut tre "
-                   "värden så kopplar vi den ändå, i skuggläge först."}
+    name = " ".join(str(device.get(k)) for k in ("maker", "model")
+                    if device.get(k)) or device.get("name")
+    if name and name != "Okänd enhet":
+        why = (f"Vi känner inte igen din {name} ännu. Peka ut tre "
+               "värden så kopplar vi den ändå, i skuggläge först.")
+    else:
+        why = ("Vi känner inte igen den här enheten ännu. Peka ut tre "
+               "värden så kopplar vi den ändå, i skuggläge först.")
+    return {"known": False, "wanted": wanted, "why": why}
 
 
 def anonymized_fingerprint(device: dict) -> dict:
@@ -477,7 +676,14 @@ def dedupe(devices: list[dict]) -> list[dict]:
             target["uncertain"] = True
     for device in merged:
         device["profile"] = match_profile(device)
+        # Ärlig nivå vinner över vägens påstående: läses/saknas-märke
+        # får aldrig en ägare som "får styra" (#1018).
+        if (device["profile"] or {}).get("level") in ("lases", "saknas"):
+            for path in device["paths"]:
+                path["can_control"] = False
         device["guidance"] = None if device["profile"] else unknown_guidance(device)
+        device["proposed_mapping"] = proposed_mapping(device)
+        device["diagnostics"] = device_diagnostics(device)
         device["recommendation"] = recommend(device)
         device["id"] = _device_id(device)
     merged.sort(key=lambda d: (d.get("kind") or "", (d.get("name") or "").lower()))
@@ -514,6 +720,9 @@ def _clean_path(path: dict) -> dict:
         "missing": list(path.get("missing") or []),
         "detail": path.get("detail") or "",
         "entities": list(path.get("entities") or []),
+        "entity_roles": {str(k): v for k, v in
+                         (path.get("entity_roles") or {}).items()
+                         if isinstance(v, str) and v},
         "topics": list(path.get("topics") or []),
         "availability": path.get("availability"),
         "single_client": bool(path.get("single_client")),
@@ -611,6 +820,8 @@ def recommend(device: dict) -> dict:
                         "och reserv, aldrig en andra skrivare.",
         "shadow_first": bool(device.get("uncertain")
                              or (device.get("profile") or {}).get(
+                                 "level") == "styrbar_skugglage"
+                             or (device.get("profile") or {}).get(
                                  "verified_houses", 1) == 0
                              or (best["source"] == "ftw" and
                                  (best.get("ftw") or {}).get("verification")
@@ -656,15 +867,23 @@ def ha_candidates(discovery_result: dict) -> list[dict]:
 
 def _ha_device(kind: str, item: dict) -> dict:
     entities = []
-    for value in (item.get("entities") or {}).values():
-        if isinstance(value, str):
-            entities.append(value)
-        elif isinstance(value, list):
-            entities += [v for v in value if isinstance(v, str)]
-    for key in ("entity", "power_entity", "soc_entity", "status_entity",
-                "climate_entity", "plugged_in_entity"):
+    entity_roles: dict[str, str] = {}
+    for source in (item.get("entities"),
+                   (item.get("generic_suggestion") or {}).get("entities"),
+                   (item.get("control_preset") or {}).get("entities")):
+        for key, value in (source or {}).items():
+            if isinstance(value, str):
+                entities.append(value)
+                entity_roles.setdefault(str(key), value)
+            elif isinstance(value, list):
+                entities += [v for v in value if isinstance(v, str)]
+    for key, role in (("entity", "entity"), ("power_entity", "power"),
+                      ("soc_entity", "soc"), ("status_entity", "status"),
+                      ("climate_entity", "climate"),
+                      ("plugged_in_entity", "plugged_in")):
         if isinstance(item.get(key), str):
             entities.append(item[key])
+            entity_roles.setdefault(role, item[key])
     driver = str(item.get("driver") or "")
     cloud = bool(item.get("cloud")) or driver in ("easee", "tibber")
     can_control = bool(item.get("can_control", kind in
@@ -694,6 +913,7 @@ def _ha_device(kind: str, item: dict) -> dict:
             "missing": list(item.get("missing") or []),
             "detail": driver,
             "entities": sorted(set(entities)),
+            "entity_roles": entity_roles,
         }],
     }
 

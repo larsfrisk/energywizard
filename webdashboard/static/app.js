@@ -771,6 +771,11 @@ function rightNowCard() {
 // Auto-hitta (Pavan 2026-12-19): systemet har självt sökt i Home Assistant
 // och hittat en bil som inte är sparad. Kortet visar de verkliga värdena
 // och en verifieringsknapp - användaren ska aldrig behöva skanna igen.
+function autoFoundProfile(p) {
+  // #1018: igenkänt märke + ärlig nivå även på auto-hitta-kortet.
+  if (!p.profile) return "";
+  return `<div class="note" style="margin-top:6px"><b>${esc(p.profile.maker)}</b> · ${esc(I18N.tr(p.profile.level_sv || ""))}${p.profile.pitfalls ? `<br>${esc(p.profile.pitfalls)}` : ""}</div>`;
+}
 function autoFoundCard(p) {
   if (p.kind === "attach_battery_sensors") {
     return `<div class="card autofound-card" data-fingerprint="${esc(p.fingerprint)}"
@@ -783,6 +788,7 @@ function autoFoundCard(p) {
         <div><span>Sensor</span>: <code>${esc(p.soc_entity)}</code></div>
         ${p.power_entity ? `<div><span>Effektsensor</span>: <code>${esc(p.power_entity)}</code></div>` : ""}
       </div>
+      ${autoFoundProfile(p)}
       <div class="note" style="margin-top:6px">Ingenting ändras förrän du trycker på knappen. Skuggläge och styrning påverkas inte av det här valet.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <button type="button" class="icobtn autofound-accept" style="font-weight:700">✓ <span>Koppla sensorerna</span></button>
@@ -814,6 +820,7 @@ function autoFoundCard(p) {
       <div><span>Sensor</span>: <code>${esc(p.soc_entity)}</code></div>
       ${kwhRow}${chargerRow}
     </div>
+    ${autoFoundProfile(p)}
     <div class="note" style="margin-top:6px">Ingenting ändras förrän du trycker på knappen. Skuggläge och styrning påverkas inte av det här valet.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button type="button" class="icobtn autofound-accept" style="font-weight:700">✓ <span>Använd den här bilen</span></button>
@@ -6542,15 +6549,23 @@ function renderHomeSearch(d) {
   const commonWhy = Object.keys(whyCount).filter(w => whyCount[w] > 1);
   const cardHtml = (device) => {
     const rec = device.recommendation || {};
+    // #1018: igenkänt märke med ärlig nivå (provad/skuggläge/läses/
+    // saknas) direkt på kortet, inte bara i märkeslistan.
     const profile = device.profile
-      ? `<span class="hs-badge">${esc(device.profile.maker)}-profil${device.profile.verified_houses ? `, verifierad på ${device.profile.verified_houses} hus` : ", overifierad, skuggläge först"}</span>`
+      ? `<span class="hs-badge">${esc(device.profile.maker)}-profil${device.profile.level_sv ? ` · ${esc(I18N.tr(device.profile.level_sv))}` : device.profile.verified_houses ? `, ${esc(I18N.tr("verifierad på # hus").replace("#", device.profile.verified_houses))}` : ", overifierad, skuggläge först"}</span>`
       : `<span class="hs-badge hs-reserve">Okänd enhet, vi guidar dig</span>`;
+    const mappingRows = (device.proposed_mapping || []).filter(r => r.entity || r.description);
+    const mapping = mappingRows.length
+      ? `<div class="note hs-mapping"><b>${esc(I18N.tr("Föreslagen koppling"))}:</b>${mappingRows.map(r =>
+          `<br><span data-noi18n>${esc(r.key)}</span>: ${r.entity ? `<code>${esc(r.entity)}</code>` : esc(r.description)}`).join("")}</div>` : "";
+    const diagnostics = (device.diagnostics || []).map(x =>
+      `<div class="note">⚠️ ${esc(x.message)} ${esc(x.action || "")}</div>`).join("");
     const guidance = device.guidance
       ? `<div class="note">${esc(device.guidance.why)} Peka ut: ${esc((device.guidance.wanted || []).join(", "))}.</div>`
       : device.profile && device.profile.pitfalls
         ? `<div class="note">${esc(device.profile.pitfalls)}</div>` : "";
     const inst = device.profile && device.profile.install;
-    const install = inst ? `<div class="note"><b>${esc(I18N.tr("Så kopplar du styrningen"))}:</b> ${esc(inst.integration)}${inst.link ? ` <a href="${esc(inst.link)}" target="_blank" rel="noopener">${esc(I18N.tr("Öppna integrationen"))}</a>` : ""}
+    const install = inst ? `<div class="note"><b>${esc(I18N.tr(inst.level === "lases" || inst.level === "saknas" ? "Så kopplar du läsningen" : "Så kopplar du styrningen"))}:</b> ${esc(inst.integration)}${inst.link ? ` <a href="${esc(inst.link)}" target="_blank" rel="noopener">${esc(I18N.tr("Öppna integrationen"))}</a>` : ""}
       <br>${esc(I18N.tr("Slå på i Home Assistant"))}: ${esc((inst.enable_entities || []).join(", "))}
       ${(inst.steps || []).map(s => `<br>• ${esc(s)}`).join("")}</div>` : "";
     const paths = device.paths || [];
@@ -6565,6 +6580,8 @@ function renderHomeSearch(d) {
       <div class="note">${esc([device.maker, device.model, device.area].filter(Boolean).join(" · "))}</div>
       ${rec.why && !commonWhy.includes(rec.why) ? `<div class="hs-why">${esc(rec.why)}</div>` : ""}
       ${paths.map(p => homeSearchPathRow(device, p)).join("")}
+      ${mapping}
+      ${diagnostics}
       ${guidance}
       ${install}
       ${confirm}

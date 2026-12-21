@@ -659,7 +659,17 @@ def install_card(brand, role, has_ha=True):
     brand = _BRAND_ALIAS.get(brand, brand)
     prof = profile(brand, role)
     steps = []
-    if has_ha:
+    if has_ha and prof["level"] in ("lases", "saknas"):
+        steps = [
+            f"Installera {prof['integration']} i Home Assistant (HACS eller HA core). "
+            "EnergyWizard kan inte installera den åt dig - det kräver HA-admin.",
+            "Slå på entiteterna nedan i integrationen (vissa är avstängda som standard).",
+            "Tryck Sök i mitt hem igen och godkänn förslaget. "
+            + ("EnergyWizard läser bara det här märket och föreslår ingen styrning."
+               if prof["level"] == "lases" else
+               "Det finns ingen lokal väg ännu, så EnergyWizard kan varken läsa eller styra den här vägen."),
+        ]
+    elif has_ha:
         steps = [
             f"Installera {prof['integration']} i Home Assistant (HACS eller HA core). "
             "EnergyWizard kan inte installera den åt dig - det kräver HA-admin.",
