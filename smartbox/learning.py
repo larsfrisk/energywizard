@@ -618,6 +618,32 @@ def _mark_too_little_data(kind, now):
     _too_little_data_at[kind] = now
 
 
+_PROFILE_COLUMNS = {"solar_profile", "base_load_profile"}
+
+def _stored_profile(column):
+    """Sparad inlärd profil + ålder i timmar, eller (None, None).
+
+    Profilen nycklas på mätningens betydelse (pv_power_w resp. net_power i watt per
+    månad/veckodag och timme), inte på vilken drivrutin eller imageversion som skrev den:
+    en uppdatering ska aldrig nollställa inlärningen (FTW #2088). Därför får en gammal
+    profil tjäna vidare när omräkningen just nu saknar underlag, med loggad orsak, i
+    stället för att kastas till {}."""
+    if column not in _PROFILE_COLUMNS:
+        return None, None
+    from datetime import datetime
+    try:
+        with sm_logger.get_db() as conn:
+            with conn.cursor() as cur:
+                cur.execute(f"SELECT {column}, {column}_time FROM system_settings WHERE id = 1")
+                row = cur.fetchone()
+        if row and row[0] and row[1]:
+            age_h = (datetime.now() - row[1].replace(tzinfo=None)).total_seconds() / 3600.0
+            return pickle.loads(row[0]), age_h
+    except Exception:
+        pass
+    return None, None
+
+
 def get_solar_profile(max_age_hours=24, force_recalculation=False):
     """
     Skapar en Digital Tvilling-profil för solcellerna. Lär sig exakt hur mycket 
@@ -632,6 +658,11 @@ def get_solar_profile(max_age_hours=24, force_recalculation=False):
         if (now - _cached_solar_time) < timedelta(hours=max_age_hours):
             return _cached_solar_profile
     if not force_recalculation and _too_little_data_recently("solar", now):
+        stored, age_h = _stored_profile("solar_profile")
+        if stored:
+            _cached_solar_profile = stored
+            _cached_solar_time = now - timedelta(hours=max(0, max_age_hours - 1))
+            return stored
         return {}
             
     try:
@@ -644,13 +675,11 @@ def get_solar_profile(max_age_hours=24, force_recalculation=False):
                     conn.commit()
 
                 if not force_recalculation:
-                    cur.execute("SELECT solar_profile, solar_profile_time FROM system_settings WHERE id = 1")
-                    row = cur.fetchone()
-                    if row and row[0] and row[1]:
-                        if (now - row[1].replace(tzinfo=None)) < timedelta(hours=max_age_hours):
-                            _cached_solar_profile = pickle.loads(row[0])
-                            _cached_solar_time = now
-                            return _cached_solar_profile
+                    stored, age_h = _stored_profile("solar_profile")
+                    if stored and age_h is not None and age_h < max_age_hours:
+                        _cached_solar_profile = stored
+                        _cached_solar_time = now
+                        return _cached_solar_profile
     except Exception as e:
         traceback.print_exc()
 
@@ -667,6 +696,13 @@ def get_solar_profile(max_age_hours=24, force_recalculation=False):
             
         if df.empty or len(df) < 100:
             _mark_too_little_data("solar", now)
+            stored, age_h = _stored_profile("solar_profile")
+            if stored:
+                print(f"🧠 Solprofilen räknas inte om (för lite soldata just nu): behåller inlärd profil "
+                      f"från för {age_h:.0f} h sedan, samma mätbetydelse (pv_power_w per månad/timme).")
+                _cached_solar_profile = stored
+                _cached_solar_time = now - timedelta(hours=max(0, max_age_hours - 1))
+                return stored
             return {}
             
         df['ts'] = pd.to_datetime(df['ts']).dt.tz_localize(None)
@@ -686,7 +722,7 @@ def get_solar_profile(max_age_hours=24, force_recalculation=False):
             
         _cached_solar_profile = profile
         _cached_solar_time = now
-        print("✅ Digital Solcells-tvilling genererad.")
+        print(f"✅ Digital Solcells-tvilling genererad (ny revision: {len(df)} solprover senaste året).")
         return profile
     except Exception as e:
         print(f"❌ Fel vid ML för solceller: {e}")
@@ -711,6 +747,11 @@ def get_base_load_profile(max_age_hours=24, force_recalculation=False):
         if (now - _cached_base_load_time) < timedelta(hours=max_age_hours):
             return _cached_base_load_profile
     if not force_recalculation and _too_little_data_recently("base_load", now):
+        stored, age_h = _stored_profile("base_load_profile")
+        if stored:
+            _cached_base_load_profile = stored
+            _cached_base_load_time = now - timedelta(hours=max(0, max_age_hours - 1))
+            return stored
         return {}
             
     try:
@@ -723,14 +764,11 @@ def get_base_load_profile(max_age_hours=24, force_recalculation=False):
                     conn.commit()
 
                 if not force_recalculation:
-                    cur.execute("SELECT base_load_profile, base_load_profile_time FROM system_settings WHERE id = 1")
-                    row = cur.fetchone()
-                    if row and row[0] and row[1]:
-                        if (now - row[1].replace(tzinfo=None)) < timedelta(hours=max_age_hours):
-                            # FIX: deserialisera bara en gång och returnera cache-variabeln (undviker dubbelt pickle.loads)
-                            _cached_base_load_profile = pickle.loads(row[0])
-                            _cached_base_load_time = now
-                            return _cached_base_load_profile
+                    stored, age_h = _stored_profile("base_load_profile")
+                    if stored and age_h is not None and age_h < max_age_hours:
+                        _cached_base_load_profile = stored
+                        _cached_base_load_time = now
+                        return _cached_base_load_profile
     except Exception as e:
         print(f"❌ DB-fel vid läsning av base_load_profile: {e}")
         traceback.print_exc()
@@ -751,6 +789,13 @@ def get_base_load_profile(max_age_hours=24, force_recalculation=False):
             
         if df.empty or len(df) < 1000:
             _mark_too_little_data("base_load", now)
+            stored, age_h = _stored_profile("base_load_profile")
+            if stored:
+                print(f"🧠 Baslastprofilen räknas inte om (för lite lastdata just nu): behåller inlärd profil "
+                      f"från för {age_h:.0f} h sedan, samma mätbetydelse (net_power per veckodag/timme).")
+                _cached_base_load_profile = stored
+                _cached_base_load_time = now - timedelta(hours=max(0, max_age_hours - 1))
+                return stored
             return {}
 
         df['ts'] = pd.to_datetime(df['ts']).dt.tz_localize(None)
@@ -770,7 +815,9 @@ def get_base_load_profile(max_age_hours=24, force_recalculation=False):
             print(f"❌ Fel vid sparande av base_load_profile till databasen: {e}")
             traceback.print_exc()
             
-        print("✅ Dynamisk baslast-modell genererad.")
+        _cached_base_load_profile = profile
+        _cached_base_load_time = now
+        print(f"✅ Dynamisk baslast-modell genererad (ny revision: {len(df)} lastprover senaste 30 dagarna).")
         return profile
     except Exception as e:
         print(f"❌ Fel vid ML för baslast: {e}")

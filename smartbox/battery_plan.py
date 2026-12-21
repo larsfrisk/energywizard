@@ -16,8 +16,12 @@ full_sell_income, samma som resten av motorn). I en månad med elstöd är köpp
 köppriset minus stödet per kWh. Säljintäkten är oförändrad, så det lönar sig oftare att köpa på
 en billig timme och sälja på en dyr. Timpriserna som värme, spabad och elbil rangordnar rörs inte.
 Verkningsgraden räknas på vägen in och ut.
-Energi kvar vid horisontens slut värderas till vad den sparar senare (25:e percentilen av köppriset × urladdnings-
-verkningsgrad, försiktigt satt) - annars skulle planen tömma batteriet bara för att horisonten tar slut.
+Energi kvar vid horisontens slut värderas till nästa laddnings kostnad (stilens percentil av
+senaste veckans köppriser × urladdningsverkningsgrad, plan_from_db skickar den som
+terminal_next_charge_buy) - annars skulle planen tömma batteriet bara för att horisonten tar slut.
+Percentilen av bara de kvarvarande kvartarna duger inte: en kväll när morgondagens priser ännu
+inte publicerats (~13:00) eller hämtningen misslyckats är alla kvarvarande timmar dyra, slutvärdet
+blir dyrt och batteriet hamstrar i stället för att ladda ur på kvällens dyra timmar (FTW-lärdom).
 
 Gränser: aldrig under reservnivån, aldrig över maxnivån, och aldrig urladdning medan elbilen är
 planerad att ladda (töm inte batteriet i bilen - samma regel som battery_control.py).
@@ -249,7 +253,8 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
              balance_target_kwh=0.0, balance_hold_slots=0, balance_deadline_slots=0,
              charge_efficiency=None, discharge_efficiency=None, standby_kw=0.01, balance_standby=False,
              grid_limit_kw=None, wear_ore_per_kwh=0.0,
-             peak_penalty_sek_per_kwh=DEFAULT_PEAK_PENALTY_SEK_PER_KWH, early_bias=0.0):
+             peak_penalty_sek_per_kwh=DEFAULT_PEAK_PENALTY_SEK_PER_KWH, early_bias=0.0,
+             terminal_next_charge_buy=None):
     """early_bias: kr per kWh och timme som laddning från nätet kostar extra för varje timme bort från nu.
     Bryter oavgjort mellan nästan lika billiga timmar till förmån för de tidigare, så planen börjar ladda
     så snart priset gått ner. Räknas bara i valet, aldrig i den redovisade kostnaden eller besparingen.
@@ -367,10 +372,21 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
         value = vlo + weight * (vhi - vlo)
         return value, value - rounded if math.isfinite(rounded) else 0.0
 
-    # Energi kvar vid slutet värderas FÖRSIKTIGT (25:e percentilen av köppriset): med medianen
+    # Energi kvar vid slutet värderas till NÄSTA LADDNINGS kostnad, inte till de kvarvarande
+    # timmarnas pris: terminal_next_charge_buy är stilens percentil av senaste veckans köppriser
+    # (plan_from_db), så en kvällshorisont med bara dyra timmar kvar (morgondagens priser ännu
+    # inte publicerade) inte gör slutvärdet dyrt och batteriet hamstrande. Saknas den (äldre
+    # anrop/tester) gäller som förut stilens percentil av horisontens köppriser - med medianen
     # blev värdet så högt en dag med dyr kväll att planen hellre hamstrade än använde batteriet.
     buys = sorted(s["buy"] for s in slots)
-    terminal_value = buys[min(len(buys) - 1, int(len(buys) * terminal_pct / 100))] * eff_d   # kr per kWh kvar vid slutet
+    horizon_buy = buys[min(len(buys) - 1, int(len(buys) * terminal_pct / 100))]
+    if terminal_next_charge_buy is not None and math.isfinite(terminal_next_charge_buy):
+        terminal_buy = max(0.0, float(terminal_next_charge_buy))
+        terminal_source = "next_charge_history"
+    else:
+        terminal_buy = horizon_buy
+        terminal_source = "horizon_percentile"
+    terminal_value = terminal_buy * eff_d   # kr per kWh kvar vid slutet
 
     INF = float("inf")
     # State: energy index, previous mode and last nonzero physical direction.
@@ -561,7 +577,9 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
     # cost och radkostnaderna är fortfarande bara energi + slitage, som förut.
     saving = (base_cost + base_reversals * reversal_cost_sek - end_base * terminal_value) - (total + reversal_total + drift_total - end_plan * terminal_value)
     result = {"rows": rows, "cost": total, "baseline_cost": base_cost, "saving_kr": round(saving, 2),
-              "wear_cost_sek": wear_total, "reversal_cost_sek": reversal_total}
+              "wear_cost_sek": wear_total, "reversal_cost_sek": reversal_total,
+              "terminal_value_sek_per_kwh": round(terminal_value, 4),
+              "terminal_value_source": terminal_source}
     if peak_active:
         result["peak_penalty_sek"] = peak_total
     return result
@@ -617,6 +635,29 @@ def _charge_samples(engine, now):
     return [(float(t), float(p)) for t, p in rows if t is not None and p is not None]
 
 
+def _next_charge_buy(history_prices, terminal_pct, tz, tariff_model=None):
+    """Nästa laddnings kostnad (kr/kWh, fullt köppris): stilens percentil av senaste veckans
+    köppriser. Det är vad energin kvar vid horisontens slut ersätter - nästa billiga laddning -
+    inte kvällens dyra timmar. None när historiken är för tunn (< ett dygn kvartar / fyra dygn
+    timmar), då faller optimize() tillbaka på horisontens percentil som förut. Jämförelseplanen
+    (comparison) använder samma historik och samma tariffmodell som resten av planen."""
+    import nordpool
+    buys = []
+    for t, p in history_prices or []:
+        if p is None:
+            continue
+        ts = t.replace(tzinfo=tz) if t.tzinfo is None else t.astimezone(tz)
+        if tariff_model is not None:
+            import comparison_tariff
+            buys.append(comparison_tariff.prices(tariff_model, float(p))[0])
+        else:
+            buys.append(nordpool.full_buy_cost(float(p), ts))
+    if len(buys) < 96:
+        return None
+    buys.sort()
+    return max(0.0, buys[min(len(buys) - 1, int(len(buys) * terminal_pct / 100))])
+
+
 def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc_evidence=None, comparison=False, pv_forecast=None, tariff_model=None, hot_water=None, support_fuse_a=None, flex_rows=None):
     """Bygger kvartarna från nu till slutet av kända elpriser och kör optimize(). Sparar planen i
     battery_plan_slots. Returnerar resultatet + 'action_now' för pågående kvart.
@@ -660,6 +701,13 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
     with engine.connect() as c:
         prices = c.execute(text("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= :a AND time_start < :b "
                                 "ORDER BY time_start"), {"a": q0, "b": q0 + timedelta(hours=36)}).fetchall()
+        try:
+            # Nästa laddnings kostnad för slutvärdet: senaste veckans priser (se optimize()).
+            history_prices = c.execute(text("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= :a AND time_start < :b "
+                                            "ORDER BY time_start"), {"a": q0 - timedelta(days=7), "b": q0}).fetchall()
+        except Exception:
+            c.rollback()
+            history_prices = []
         try:
             ev = c.execute(text("SELECT t_slot, SUM(kw) FROM ev_plan_slots GROUP BY t_slot")).fetchall()
         except Exception:
@@ -817,6 +865,7 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
                   peak_penalty_sek_per_kwh=settings.get("capacity_peak_penalty_sek_per_kwh",
                                                         DEFAULT_PEAK_PENALTY_SEK_PER_KWH),
                   terminal_pct=terminal_pct,
+                  terminal_next_charge_buy=_next_charge_buy(history_prices, terminal_pct, now.tzinfo, tariff_model),
                   allow_export=allow_export,
                   charge_wear_cost_sek_per_kwh=settings.get("charge_wear_cost_sek_per_kwh", 0.0),
                   discharge_wear_cost_sek_per_kwh=settings.get("discharge_wear_cost_sek_per_kwh", 0.0),

@@ -39,6 +39,17 @@ SOLID_POWER_QUARTERS = 8    # två timmar: då är 15 %-golvet tillåtet (Solis 
 POWER_PCTL = 75             # kvartar under den här percentilen får inte styra; toppar över den heller inte
 SOLAR_BOUNDS = (0.3, 2.0)
 
+# Mätningens betydelse, inte drivrutinsfilens innehåll (FTW #2088: 25 dagars lastinlärning
+# nollställdes för att ett Lua-skript ändrats). Inlärningen nycklas på vad kolumnerna i
+# sensor_log BETYDER: battery_power_w i watt med + = laddar, battery_soc i procent,
+# pv_power_w/net_power i watt med + net = köper. En drivrutins- eller imageuppdatering som
+# inte ändrar betydelsen ska aldrig nollställa inlärningen. Ändras betydelsen (tecken, enhet,
+# kolumn) höjs revisionen här i samma PR, och merge_previous() loggar varför den gamla
+# inlärningen då inte längre får fylla i luckor.
+MEASUREMENT_REVISION = "battery-power-w-pos-charge/soc-pct/pv-w/net-w-pos-buy-v1"
+SETTING_MODEL = "battery_learning_model"   # sista goda modellen i ew_settings (överlever omstart/uppdatering)
+MODEL_MAX_AGE_DAYS = 30                    # äldre sparad modell återställs inte (batteribyte m.m.)
+
 
 def _median(v):
     s = sorted(v)
@@ -169,7 +180,7 @@ def learn(samples, solar_pairs, configured):
     learned["solar_factor"] = factors
     if factors:
         use["solar_factor"] = factors
-    return {"learned": learned, "use": use}
+    return {"learned": learned, "use": use, "measurement_revision": MEASUREMENT_REVISION}
 
 
 def median_load_profile(rows, min_days=3):
@@ -220,6 +231,74 @@ def planning_kw(settings, direction):
     if learned:
         return float(learned)
     return _positive_kw(settings, "max_power_w") or 5.0
+
+
+def merge_previous(previous, new):
+    """Ny inlärning + förra modellen -> (modell, loggrad eller None).
+
+    Samma mätbetydelse (revision): värden den nya inlärningen saknar - för tunn historik
+    efter en drivrutins-/imageuppdatering, en omdöpt entitet, en rensad historik - fylls i
+    från förra modellen i stället för att tyst nollställas till configens värden. Ny data
+    vinner alltid per nyckel. Ändrad revision: förra modellen får INTE fylla i (den lärdes
+    på en annan betydelse) och orsaken loggas. Loggraden är för driftloggen, inte användartext.
+    """
+    prev_use = (previous or {}).get("use") or {}
+    if not prev_use:
+        return new, None
+    prev_rev = (previous or {}).get("measurement_revision")
+    if prev_rev != MEASUREMENT_REVISION:
+        return new, (f"inlärningens mätbetydelse ändrad ({prev_rev or 'okänd'} -> "
+                     f"{MEASUREMENT_REVISION}): förra modellen används inte, lär om från historiken")
+    use = dict(new.get("use") or {})
+    kept = [k for k in prev_use if k not in use]
+    if not kept:
+        return new, None
+    for k in kept:
+        use[k] = prev_use[k]
+    merged = dict(new, use=use, kept_from_previous=sorted(kept))
+    return merged, (f"ny inlärning saknar {', '.join(sorted(kept))} (för tunn historik just nu): "
+                    f"behåller förra modellens värden, samma mätbetydelse {MEASUREMENT_REVISION}")
+
+
+def model_to_dict(model, now=None):
+    """Modellen som JSON-säker dict för ew_settings, med revision och tidpunkt."""
+    use = dict((model or {}).get("use") or {})
+    if not use:
+        return None
+    if isinstance(use.get("solar_factor"), dict):
+        use["solar_factor"] = {str(h): v for h, v in use["solar_factor"].items()}
+    if isinstance(use.get("load_profile"), dict):
+        use["load_profile"] = {f"{dow},{hour}": v for (dow, hour), v in use["load_profile"].items()}
+    return {"measurement_revision": MEASUREMENT_REVISION,
+            "saved_at": (now or datetime.now()).isoformat(),
+            "use": use, "learned": (model or {}).get("learned") or {}}
+
+
+def model_from_dict(data, now=None):
+    """Sparad modell tillbaka, eller None: fel revision, för gammal eller trasig form
+    återställs aldrig tyst - då lärs det om från historiken som förut."""
+    if not isinstance(data, dict) or data.get("measurement_revision") != MEASUREMENT_REVISION:
+        return None
+    try:
+        saved = datetime.fromisoformat(data["saved_at"])
+        age_days = ((now or datetime.now()) - saved.replace(tzinfo=None)).total_seconds() / 86400.0
+        if not 0 <= age_days <= MODEL_MAX_AGE_DAYS:
+            return None
+        use = dict(data.get("use") or {})
+        if isinstance(use.get("solar_factor"), dict):
+            use["solar_factor"] = {int(h): float(v) for h, v in use["solar_factor"].items()}
+        if isinstance(use.get("load_profile"), dict):
+            profile = {}
+            for key, v in use["load_profile"].items():
+                dow, hour = key.split(",")
+                profile[(int(dow), int(hour))] = float(v)
+            use["load_profile"] = profile
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+    if not use:
+        return None
+    return {"learned": data.get("learned") or {}, "use": use,
+            "measurement_revision": MEASUREMENT_REVISION, "restored": True}
 
 
 def apply(settings, model, power_test=None, now=None):
