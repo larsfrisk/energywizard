@@ -4956,5 +4956,13 @@
   "Hittade Home Assistant på": "Fann Home Assistant á",
   "Använd den här adressen": "Nota þetta vistfang",
   "Adressen är bytt. EnergyWizard pratar med Home Assistant igen.": "Vistfanginu hefur verið breytt. EnergyWizard talar aftur við Home Assistant.",
-  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "Þegar allt er vistað: paraðu símann með QR-kóða undir App-flipanum og veldu tilkynningar undir Tilkynningar. Það virkar jafn vel síðar."
+  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "Þegar allt er vistað: paraðu símann með QR-kóða undir App-flipanum og veldu tilkynningar undir Tilkynningar. Það virkar jafn vel síðar.",
+  "Tidsstyrt pris": "Verð eftir tíma dags",
+  "Spotpris via sensor": "Spotverð í gegnum skynjara",
+  "Samma pris hela dygnet, t.ex. #/kWh vid köp och # vid försäljning.": "Sama verð allan sólarhringinn, t.d. #/kWh við kaup og # við sölu.",
+  "Olika pris olika tider, t.ex. dyrare på dagen och billigare på natten.": "Mismunandi verð á mismunandi tímum, t.d. dýrara á daginn og ódýrara á nóttunni.",
+  "Priset följer marknaden och läses från en sensor i Home Assistant.": "Verðið fylgir markaðnum og er lesið af skynjara í Home Assistant.",
+  "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.": "Land þitt er ekki með spotverð frá Nord Pool og enginn verðskynjari fannst í Home Assistant.",
+  "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara #. Då läggs inget ovanpå priset.": "Ef verðið á reikningnum er heildarverð með öllu inniföldu skrifar þú það hér og lætur gjöldin hér að ofan vera #. Þá bætist ekkert ofan á verðið.",
+  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Hvernig borgar þú fyrir rafmagnið? Á Norðurlöndum og öðrum hluta Nord Pool-svæðisins er spotverðið sótt sjálfkrafa. Utan svæðisins, t.d. í Perth, er fast verð algengast: stilltu það undir Stillingar, Rafmagnsverð og gjöld, og það er notað beint án verðskynjara. Ef verðið þitt fylgir markaðnum skaltu í staðinn velja verðskynjara hér að neðan."
 }

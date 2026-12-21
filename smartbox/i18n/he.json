@@ -4956,5 +4956,13 @@
   "Hittade Home Assistant på": "נמצא Home Assistant בכתובת",
   "Använd den här adressen": "להשתמש בכתובת הזו",
   "Adressen är bytt. EnergyWizard pratar med Home Assistant igen.": "הכתובת שונתה. EnergyWizard מדבר שוב עם Home Assistant.",
-  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "כשהכול שמור: חברו את הטלפון עם קוד QR בלשונית App ובחרו התראות תחת התראות. זה עובד באותה מידה גם מאוחר יותר."
+  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "כשהכול שמור: חברו את הטלפון עם קוד QR בלשונית App ובחרו התראות תחת התראות. זה עובד באותה מידה גם מאוחר יותר.",
+  "Tidsstyrt pris": "מחיר לפי שעה",
+  "Spotpris via sensor": "מחיר ספוט דרך חיישן",
+  "Samma pris hela dygnet, t.ex. #/kWh vid köp och # vid försäljning.": "אותו מחיר כל היום, למשל #/kWh בקנייה ו-# במכירה.",
+  "Olika pris olika tider, t.ex. dyrare på dagen och billigare på natten.": "מחירים שונים בשעות שונות, למשל יקר יותר ביום וזול יותר בלילה.",
+  "Priset följer marknaden och läses från en sensor i Home Assistant.": "המחיר עוקב אחר השוק ונקרא מחיישן ב-Home Assistant.",
+  "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.": "במדינה שלך אין מחיר ספוט של Nord Pool ולא נמצא חיישן מחיר ב-Home Assistant.",
+  "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara #. Då läggs inget ovanpå priset.": "אם המחיר בחשבון מלא, כולל הכול, הזן אותו כאן והשאר את העמלות למעלה על #. כך לא מתווסף דבר למחיר.",
+  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "איך אתה משלם על חשמל? במדינות הנורדיות ובשאר אזור Nord Pool מחיר הספוט נשלף אוטומטית. מחוץ לאזור, למשל בפרת', מחיר קבוע הוא הנפוץ ביותר: הגדר אותו תחת הגדרות, מחיר חשמל ועמלות, והוא ישמש מיד בלי חיישן מחיר. אם המחיר שלך עוקב אחר השוק, בחר במקום זאת חיישן מחיר למטה."
 }
