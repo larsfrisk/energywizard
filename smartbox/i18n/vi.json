@@ -4970,5 +4970,13 @@
   "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "Kích thước là giá trị mặc định mà chưa ai chọn cho nhà bạn. Hãy chọn kích thước trong tủ điện — sai kích thước sẽ bảo vệ sai.",
   "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Không có thiết bị để điều khiển thì điều khiển thật không thể bắt đầu. Hãy thêm thiết bị bằng Tìm trong nhà tôi trong Cài đặt trước.",
   "Utrustning att styra saknas": "Chưa có thiết bị để điều khiển",
-  "Utrustning att styra: saknas": "Thiết bị để điều khiển: thiếu"
+  "Utrustning att styra: saknas": "Thiết bị để điều khiển: thiếu",
+  "Tidsstyrt pris": "Giá theo thời gian",
+  "Spotpris via sensor": "Giá giao ngay qua cảm biến",
+  "Samma pris hela dygnet, t.ex. #/kWh vid köp och # vid försäljning.": "Cùng một giá cả ngày, ví dụ #/kWh khi mua và # khi bán.",
+  "Olika pris olika tider, t.ex. dyrare på dagen och billigare på natten.": "Giá khác nhau vào các thời điểm khác nhau, ví dụ đắt hơn ban ngày và rẻ hơn ban đêm.",
+  "Priset följer marknaden och läses från en sensor i Home Assistant.": "Giá theo thị trường và được đọc từ một cảm biến trong Home Assistant.",
+  "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.": "Quốc gia của bạn không có giá giao ngay Nord Pool và không tìm thấy cảm biến giá nào trong Home Assistant.",
+  "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara #. Då läggs inget ovanpå priset.": "Nếu giá trên hóa đơn đã trọn gói, bao gồm mọi thứ, hãy nhập tại đây và để các khoản phí ở trên là #. Khi đó không có gì cộng thêm vào giá.",
+  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Bạn trả tiền điện như thế nào? Ở các nước Bắc Âu và phần còn lại của khu vực Nord Pool, giá giao ngay được lấy tự động. Ngoài khu vực, ví dụ ở Perth, giá cố định là phổ biến nhất: đặt tại Cài đặt, Giá điện và phí, rồi giá được dùng trực tiếp không cần cảm biến giá. Nếu giá của bạn theo thị trường, hãy chọn cảm biến giá ở dưới thay vào đó."
 }

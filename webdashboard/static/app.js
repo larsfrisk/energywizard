@@ -3521,11 +3521,20 @@ async function mountPriceSettings() {
     const num = (x) => String(x).replace(".", I18N.lang === "en" ? "." : ",");
     const usedNow = d.source === "fixed"
       ? `<div class="note" style="margin-bottom:10px"><b>${esc(I18N.tr("Elpris som används"))}:</b> ${esc(I18N.tr("fast"))} <span data-noi18n>${esc(num(d.buy_fixed))} ${esc(sym)}/kWh</span> ${esc(I18N.tr("vid köp"))} · <span data-noi18n>${esc(num(d.sell_fixed))} ${esc(sym)}/kWh</span> ${esc(I18N.tr("vid försäljning"))}</div>` : "";
-    const fixBtn = `<button type="button" class="icobtn" id="pfixednow" style="margin-top:8px;font-weight:700">${esc(I18N.tr("Byt till fast pris"))}</button>`;
+    // #1085 krav 2: en fråga i klartext med tre val och exempel. Förvalet kommer
+    // från servern efter land (fast i Perth, spot via sensor i Tjeckien) och är
+    // markerat; inget sparas förrän användaren trycker på ett val.
+    const qdef = d.price_question_default || "fixed";
+    const choice = (id, key, label, example) => `<button type="button" class="icobtn" id="${id}" style="flex:1 1 180px;min-width:0;height:auto;min-height:44px;padding:10px 12px;text-align:left;justify-content:flex-start;${qdef === key ? "border-color:var(--primary);background:var(--soft);font-weight:700" : ""}"><span><span>${label}</span><br><span class="note" style="font-weight:400">${example}</span></span></button>`;
+    const choices = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      ${choice("pfixednow", "fixed", "Fast pris", "Samma pris hela dygnet, t.ex. 0,33/kWh vid köp och 0,02 vid försäljning.")}
+      ${choice("ptounow", "tou", "Tidsstyrt pris", "Olika pris olika tider, t.ex. dyrare på dagen och billigare på natten.")}
+      ${choice("pspotnow", "spot", "Spotpris via sensor", "Priset följer marknaden och läses från en sensor i Home Assistant.")}
+      </div>`;
     const sensorWarn = d.sensor_problem ? `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Prissensorn svarar inte"))}</b>
-      <div class="note"><code data-noi18n>${esc(d.sensor_problem.entity)}</code> ${esc(I18N.tr("har slutat svara i Home Assistant, så planen går inte på riktiga priser just nu. Betalar du ett fast pris kan du byta till det."))}</div>${fixBtn}</div>`
+      <div class="note"><code data-noi18n>${esc(d.sensor_problem.entity)}</code> ${esc(I18N.tr("har slutat svara i Home Assistant, så planen går inte på riktiga priser just nu. Betalar du ett fast pris kan du byta till det."))}</div>${choices}</div>`
       : d.suggest_fixed ? `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Hur betalar du för elen?"))}</b>
-      <div class="note">${esc(I18N.tr("Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant. De flesta här har ett fast pris per kWh."))}</div>${fixBtn}</div>` : "";
+      <div class="note">Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.</div>${choices}</div>` : "";
     body.innerHTML = `${sensorWarn}${usedNow}${estNote}
       <div id="pimplausible"></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -3544,7 +3553,7 @@ async function mountPriceSettings() {
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:0"><span class="note">Köpavtal</span><select id="pbuymode"><option value="spot"${!["fixed", "hdo"].includes(d.buy_mode) ? " selected" : ""}>Spotpris</option><option value="fixed"${d.buy_mode === "fixed" ? " selected" : ""}>Fast pris</option>${d.country === "CZ" ? `<option value="hdo"${d.buy_mode === "hdo" ? " selected" : ""}>NT/VT enligt HDO</option>` : ""}</select></label>
-        ${field("pbuyfixed", `<span>Fast inköpspris</span> (${esc(sym)}/kWh, <span>inkl. moms</span>)`, d.buy_fixed ?? "", "Endast elhandel; avgifter och distribution läggs till separat")}
+        ${field("pbuyfixed", `<span>Fast inköpspris</span> (${esc(sym)}/kWh, <span>inkl. moms</span>)`, d.buy_fixed ?? "", "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara 0. Då läggs inget ovanpå priset.")}
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:0"><span class="note">Säljavtal</span><select id="psellmode"><option value="spot"${d.sell_mode !== "fixed" ? " selected" : ""}>Spotpris</option><option value="fixed"${d.sell_mode === "fixed" ? " selected" : ""}>Fast pris</option></select></label>
         ${field("psellfixed", `<span>Fast försäljningspris</span> (${esc(sym)}/kWh)`, d.sell_fixed ?? "", "Slutpris enligt avtal; justeringen ovan läggs till")}
       </div>
@@ -3621,8 +3630,14 @@ async function mountPriceSettings() {
       <div id="priceexample" style="margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card2);line-height:1.5">
         Exempel: spotpris <span data-noi18n>1,00 ${esc(sym)}</span> exkl. moms blir <b>${kr((d.example || {}).buy)} ${esc(sym)}/kWh</b> att köpa och <b>${kr((d.example || {}).sell)} ${esc(sym)}/kWh</b> att sälja.</div>
       <button class="icobtn" id="psave" style="margin-top:10px">Spara</button>`;
-    if (typeof foldSection === "function") foldSection(body, `${(countries[d.country] || {}).name || d.country || ""} ${d.area || ""} · ${
-      d.buy_mode === "fixed" ? "Fast pris" : d.buy_mode === "hdo" ? "NT/VT enligt HDO" : "Spotpris"}`, false);
+    // #1085 krav 5: ihopfällt syns priserna som faktiskt används, med Ändra-pil.
+    const foldSummary = d.buy_mode === "fixed" && d.buy_fixed != null && d.buy_fixed !== ""
+      ? `${I18N.tr("Elpris")}: ${I18N.tr("fast")} ${num(d.buy_fixed)} ${sym}/kWh ${I18N.tr("vid köp")} · ${
+          d.sell_mode === "fixed" && d.sell_fixed != null && d.sell_fixed !== ""
+            ? `${num(d.sell_fixed)} ${sym}/kWh ${I18N.tr("vid försäljning")}` : `${I18N.tr("Spotpris")} ${I18N.tr("vid försäljning")}`}`
+      : `${(countries[d.country] || {}).name || d.country || ""} ${d.area || ""} · ${
+          d.buy_mode === "hdo" ? "NT/VT enligt HDO" : I18N.tr("Spotpris")}`;
+    if (typeof foldSection === "function") foldSection(body, foldSummary, !!(d.sensor_problem || d.suggest_fixed));
     const loadSchedules = async () => {
       if (d.country !== "CZ" || !document.getElementById("phdodetails").open) return;
       const select = document.getElementById("phdo");
@@ -3697,6 +3712,25 @@ async function mountPriceSettings() {
       if (saved) { document.getElementById("psave").click(); return; }
       const f = document.getElementById("pbuyfixed");
       if (f) { f.scrollIntoView({ block: "center" }); f.focus(); }
+    };
+    const touNow = document.getElementById("ptounow");
+    if (touNow) touNow.onclick = () => {
+      // Tidsstyrt = fast grundpris + tillägg under dyra timmar (tidstariffen).
+      // Inget sparas förrän användaren fyllt i priserna och tryckt Spara.
+      Object.assign(d, { buy_mode: "fixed", sell_mode: "fixed", sensor_problem: null, suggest_fixed: false });
+      draw();
+      const det = document.getElementById("ptoudetails");
+      if (det) det.open = true;
+      const f = document.getElementById("pbuyfixed");
+      if (f) { f.scrollIntoView({ block: "center" }); f.focus(); }
+    };
+    const spotNow = document.getElementById("pspotnow");
+    if (spotNow) spotNow.onclick = () => {
+      // Spot via sensor: visa sensorvalet, ändra och spara inget i tysthet.
+      const slot = document.getElementById("pricesrc");
+      if (slot) slot.scrollIntoView({ block: "center" });
+      const sel = document.getElementById("psrc");
+      if (sel) sel.focus();
     };
     const confirmHigh = new Set();
     document.getElementById("psave").onclick = async () => {
@@ -7132,7 +7166,7 @@ async function runDiscovery(ev, cached) {
   html += `</div>`;
 
   html += `<div class="card" data-guide-step="elpris_klart" style="margin-bottom:16px"><h2>💶 Elpris${helpBtn("price")}</h2>
-    <div class="note">Varifrån spotpriset hämtas. Utanför Sverige hämtas det automatiskt från Nord Pool, utom i Tjeckien och Australien där du väljer en prissensor i Home Assistant. Moms och avgifter ställer du in under Elpris och avgifter.</div>
+    <div class="note">Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.</div>
     <div id="discprice" style="margin-top:8px"></div></div>`;
 
   html += `<div data-guide-step="elpris_klart"><button class="icobtn" id="savebtn" style="margin-top:6px;display:none">Spara och starta</button>

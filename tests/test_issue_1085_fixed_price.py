@@ -223,3 +223,78 @@ def test_api_fragar_menar_du_aven_for_avgifter(perth, monkeypatch):
                                                    "confirm_high": ["buy_extra"]}))) == {"ok": True}
     assert ew_settings.get("price_buy_extra") == 33
     assert asyncio.run(app.price_settings_set(req({**base, "buy_extra": "0,05"}))) == {"ok": True}
+
+
+@pytest.mark.parametrize("country,kw,expected", [
+    ("SE", {}, None), ("NO", {}, None), ("DK", {}, None), ("FI", {}, None),
+    ("DE", {}, None), ("GB", {}, None),                       # Nord Pool: spot, ingen fråga
+    ("AU", {}, "fixed"),                                      # Perth: fast förvalt
+    ("AU", {"has_sensor": True}, None),                       # Amber-sensor hittad: spot
+    ("AU", {"has_sensor": True, "sensor_dead": True}, "fixed"),
+    ("CZ", {}, "spot"),                                       # OTE-sensor vanligast
+    ("NZ", {}, "fixed"),                                      # okänt land utanför området
+    ("AU", {"buy_mode": "fixed"}, None),                      # redan valt: ingen fråga
+])
+def test_landforval_fraga_och_forval(country, kw, expected):
+    assert nordpool.price_question(country, **kw) == expected
+
+
+def test_okant_land_arvs_fran_ha_och_blir_aldrig_sverige(perth, monkeypatch):
+    """Ett nytt hus i t.ex. Nya Zeeland ska ärva land/tidszon/valuta från HA och
+    få fastprisfrågan - aldrig tyst bli Sverige/SE3 med Nord Pool som förval."""
+    ew_settings.update(price_country=None, price_timezone=None, price_currency=None, price_ha_entity=None)
+    monkeypatch.setattr(nordpool, "_ha_country_checked_at", 0.0)
+    import homeassistant
+    monkeypatch.setattr(homeassistant, "_BASE", "http://ha/api")
+    monkeypatch.setattr(homeassistant, "_HEADERS", {})
+    monkeypatch.setattr(homeassistant, "_VERIFY", True)
+    monkeypatch.setattr(nordpool.requests, "get", lambda *a, **kw: Mock(
+        status_code=200, json=lambda: {"country": "NZ", "time_zone": "Pacific/Auckland", "currency": "NZD"}))
+    assert nordpool.adopt_ha_country(now=30_000.0) is True
+    c = nordpool.cost_settings()
+    assert c["country"] == "NZ" and c["timezone"] == "Pacific/Auckland" and c["currency"] == "NZD"
+    assert nordpool.price_question(c["country"]) == "fixed"
+    monkeypatch.setattr(nordpool, "auto_price_entity", lambda c=None: (None, None))
+    assert nordpool._price_entities() == []          # ingen sensor.nordpool-probe, ingen 404
+
+
+def test_api_okant_land_och_valuta_vid_landbyte(perth, monkeypatch):
+    """Pavan-fallet i ett land utan profil går att spara, och valutan följer
+    landet vid landbyte i stället för att A$ ligger kvar på svenska priser."""
+    from test_solax_modbus_battery import _builder
+    _builder()
+    app = sys.modules["webdashboard_app"]
+    monkeypatch.setattr(app.AUTH, "session", lambda request: ("owner", "test"))
+
+    def req(data):
+        async def json_body():
+            return data
+        return Mock(json=json_body)
+
+    ew_settings.update(price_country="NZ", price_timezone="Pacific/Auckland", price_currency="NZD",
+                       price_buy_mode="spot", price_sell_mode="spot", price_ha_entity=None)
+    monkeypatch.setattr(nordpool, "auto_price_entity", lambda c=None: (None, None))
+    got = asyncio.run(app.price_settings_get())
+    assert got["suggest_fixed"] is True and got["price_question_default"] == "fixed"
+    assert got["countries"]["NZ"]["currency"] == "NZD"
+    body = {"country": "NZ", "timezone": "Pacific/Auckland", "buy_mode": "fixed", "buy_fixed": "0,33",
+            "sell_mode": "fixed", "sell_fixed": "0,02", "buy_extra": "0", "sell_extra": "0"}
+    assert asyncio.run(app.price_settings_set(req(body))) == {"ok": True}
+    assert nordpool.price_source() == "fixed"
+    # Landbyte till Sverige: valutan ska bli SEK, inte ärvda NZD/A$
+    assert asyncio.run(app.price_settings_set(req({**body, "country": "SE", "area": "SE3",
+                                                   "timezone": "Europe/Stockholm"}))) == {"ok": True}
+    assert nordpool.cost_settings()["currency"] == "SEK"
+
+
+def test_ui_tre_val_ihopfalld_rad_och_startguide():
+    """Krav 2+5 i gränssnittet: tre val med exempel, ihopfälld rad med priserna
+    som används, och startguiden säger fast pris utanför Nord Pool-området."""
+    import os
+    root = os.path.join(os.path.dirname(__file__), "..")
+    js = open(os.path.join(root, "webdashboard", "static", "app.js"), encoding="utf-8").read()
+    for needle in ('"pfixednow"', '"ptounow"', '"pspotnow"',
+                   "Samma pris hela dygnet", "Olika pris olika tider", "Spotpris via sensor",
+                   "price_question_default", "foldSummary", "avgifterna ovan vara 0",
+                   "Utanför området, t.ex. i Perth, är fast pris vanligast"):
+        assert needle in js, needle

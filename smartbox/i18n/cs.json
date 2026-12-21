@@ -4970,5 +4970,13 @@
   "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "Velikost je výchozí hodnota, kterou pro váš dům nikdo nevybral. Vyberte velikost v rozvaděči — špatná velikost znamená špatnou ochranu.",
   "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Bez zařízení k řízení nelze ostré řízení spustit. Nejprve přidejte zařízení pomocí Hledat v mém domě v Nastavení.",
   "Utrustning att styra saknas": "Chybí zařízení k řízení",
-  "Utrustning att styra: saknas": "Zařízení k řízení: chybí"
+  "Utrustning att styra: saknas": "Zařízení k řízení: chybí",
+  "Tidsstyrt pris": "Cena podle času",
+  "Spotpris via sensor": "Spotová cena ze senzoru",
+  "Samma pris hela dygnet, t.ex. #/kWh vid köp och # vid försäljning.": "Stejná cena celý den, např. #/kWh při nákupu a # při prodeji.",
+  "Olika pris olika tider, t.ex. dyrare på dagen och billigare på natten.": "Různé ceny v různou dobu, např. dražší přes den a levnější v noci.",
+  "Priset följer marknaden och läses från en sensor i Home Assistant.": "Cena sleduje trh a čte se ze senzoru v Home Assistant.",
+  "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.": "Vaše země nemá spotovou cenu Nord Pool a v Home Assistant nebyl nalezen žádný cenový senzor.",
+  "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara #. Då läggs inget ovanpå priset.": "Pokud je cena na vyúčtování kompletní, se vším započítaným, zadejte ji sem a poplatky výše nechte na #. Pak se k ceně nic nepřičítá.",
+  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Jak platíte za elektřinu? V severských zemích a zbytku oblasti Nord Pool se spotová cena načítá automaticky. Mimo oblast, např. v Perthu, je nejběžnější pevná cena: nastavte ji v Nastavení, Cena elektřiny a poplatky, a použije se přímo bez cenového senzoru. Pokud vaše cena sleduje trh, vyberte místo toho cenový senzor níže."
 }
