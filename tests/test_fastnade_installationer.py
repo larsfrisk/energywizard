@@ -10,12 +10,25 @@ Låser: sharp kräver styrbar utrustning på varje yta (funnel, telemetri,
 verifiering, samlare/mejl), onboarding-listan säger exakt vad som
 saknas och rensar sig själv, Pulse via drivrutin räknas som mätare.
 """
+import importlib.util
 import os
+import pathlib
 import sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "smartbox"))
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "telemetry-collector"))
+
+
+def _collector():
+    # Inte `import app`: i full suite är sys.modules["app"] redan
+    # webdashboardens app, och samlarens funktioner saknas där.
+    path = (pathlib.Path(__file__).resolve().parent.parent
+            / "telemetry-collector" / "app.py")
+    spec = importlib.util.spec_from_file_location(
+        "collector_fastnade_test", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 import funnel  # noqa: E402
 import onboarding_status  # noqa: E402
@@ -112,7 +125,7 @@ def _facts(tags, steps=None, mode="sharp", commands=None):
 
 
 def test_samlare_sharp_utan_utrustning_ar_inte_skarpt():
-    import app as collector
+    collector = _collector()
     f = _facts(["size:fuse_25A", "mode:sharp", "indoor:none",
                 "entityhealth:sakring:default_unconfirmed"],
                steps={"installed": 0, "verification_opened": 12,
@@ -129,7 +142,7 @@ def test_samlare_sharp_utan_utrustning_ar_inte_skarpt():
 
 
 def test_samlare_matare_via_steg_jagas_inte_och_skarpt_med_utrustning():
-    import app as collector
+    collector = _collector()
     # Äldre klient: Pulse via drivrutin gav ingen mätartagg, men steget
     # meter_selected finns — mejlet ska inte påstå att mätare saknas.
     f = _facts(["heatpump:shelly", "mode:shadow", "indoor:ha_sensors_1"],
@@ -149,7 +162,7 @@ def test_samlare_matare_via_steg_jagas_inte_och_skarpt_med_utrustning():
 
 
 def test_samlare_effective_mode():
-    import app as collector
+    collector = _collector()
     assert collector._effective_mode(["mode:sharp"], "sharp") == "shadow"
     assert collector._effective_mode(["solar:generic"], "sharp") == "shadow"
     assert collector._effective_mode(["heatpump:shelly"], "sharp") == "sharp"
