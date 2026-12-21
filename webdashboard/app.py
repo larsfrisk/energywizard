@@ -543,7 +543,8 @@ async def api_setup_status(request: Request):
            "needs_setup_code": not has_pw and _setup_code_needed(request),
            "ha_ok": homeassistant.configured(), "devices_chosen": _devices_chosen()}
     if role == "owner":
-        out.update(ha_url=homeassistant.HA_URL or "", ha_from_env=bool(homeassistant._ENV_URL or homeassistant.HA_IP),
+        out.update(ha_url=homeassistant.HA_URL or "", ha_from_env=homeassistant.env_address_managed(),
+                   ha_invalid_env=homeassistant.invalid_env_address(),
                    can_save_config=_config_writable())
     return out
 
@@ -576,7 +577,7 @@ async def api_setup_ha_suggest(request: Request):
     role, _ = AUTH.session(request)
     if role != "owner":
         return JSONResponse({"detail": "Bara ägaren"}, status_code=403)
-    if homeassistant.SUPERVISOR_TOKEN or homeassistant._ENV_URL or homeassistant.HA_IP:
+    if homeassistant.SUPERVISOR_TOKEN or homeassistant.env_address_managed():
         return {"ok": True, "found": None}
     import ha_locate
     import home_search
@@ -599,7 +600,7 @@ async def api_setup_ha(request: Request):
         return JSONResponse({"detail": "Bara ägaren kan ändra anslutningen"}, status_code=403)
     if homeassistant.SUPERVISOR_TOKEN:
         return {"ok": True, "message": "Körs som Home Assistant-tillägg: anslutningen sköts av Home Assistant."}
-    if homeassistant._ENV_URL or homeassistant.HA_IP:
+    if homeassistant.env_address_managed():
         return JSONResponse({"detail": "Anslutningen styrs av HA_URL/HA_IP i .env och ändras där."}, status_code=409)
     body = await request.json()
     url, token = str(body.get("url", "")).strip(), str(body.get("token", "")).strip()
@@ -632,7 +633,7 @@ async def api_ha_auth():
         return hit[1]
     checks = await run_in_threadpool(_precheck_ha_token_clock)
     out = {"ok": True, "rejected": checks.get("ha_token") is False,
-           "managed": "env" if (homeassistant._ENV_URL or homeassistant.HA_IP or homeassistant._ENV_TOKEN) else "ui",
+           "managed": "env" if (homeassistant.env_address_managed() or homeassistant._ENV_TOKEN) else "ui",
            "ha_ui": (homeassistant.HA_URL or "").rstrip("/") or None}
     _HA_AUTH_CACHE["v"] = (time.time(), out)
     return out
@@ -4979,7 +4980,7 @@ def _run_home_search() -> dict:
         try:
             import ftw_discovery
             import urllib.parse
-            base = os.environ.get("PUMP_IP") or homeassistant.HA_IP
+            base = homeassistant.clean_env_value(os.environ.get("PUMP_IP")) or homeassistant.HA_IP
             if not base and homeassistant.HA_URL:
                 base = urllib.parse.urlparse(homeassistant.HA_URL).hostname
             if not base:

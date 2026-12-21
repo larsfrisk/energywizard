@@ -6124,8 +6124,10 @@ async function renderInstallningar() {
   setupStatus().then(st => {
     if (!st || st.supervisor || st.ha_from_env || st.ha_url === undefined) return;
     document.getElementById("hacard").hidden = false;
-    document.getElementById("hainfo").textContent = st.ha_ok ? `Kopplat till ${st.ha_url}.` : "Inte kopplat.";
-    document.getElementById("habtn").onclick = () => setupHA(3, st.ha_url);
+    document.getElementById("hainfo").textContent = st.ha_invalid_env
+      ? `${I18N.tr("HA-adressen i .env är ogiltig och räknas som inte ifylld")} (${st.ha_invalid_env.var}=${st.ha_invalid_env.value}). ${I18N.tr("Fyll i rätt adress och token här nedan, eller rätta .env och starta om.")}`
+      : st.ha_ok ? `Kopplat till ${st.ha_url}.` : "Inte kopplat.";
+    document.getElementById("habtn").onclick = () => setupHA(3, st.ha_url, st.ha_invalid_env);
   });
 }
 
@@ -7368,9 +7370,10 @@ function setupDevices(total) {
     });
 }
 
-function setupHA(total, prev) {
+function setupHA(total, prev, invalidEnv) {
   showSetup(2, total, "koppla Home Assistant",
-    `<div class="note">EnergyWizard läser och styr allt via Home Assistant. Detta kan du ändra senare under Inställningar.${helpBtn("setup_ha")}</div>
+    `${invalidEnv ? `<div class="note"><b>${esc(I18N.tr("HA-adressen i .env är ogiltig och räknas som inte ifylld"))} (<span data-noi18n>${esc(invalidEnv.var)}=${esc(invalidEnv.value)}</span>).</b> ${esc(I18N.tr("Fyll i rätt adress och token här nedan, eller rätta .env och starta om."))}</div>` : ""}
+     <div class="note">EnergyWizard läser och styr allt via Home Assistant. Detta kan du ändra senare under Inställningar.${helpBtn("setup_ha")}</div>
      <input type="text" id="s_url" placeholder="Adress, t.ex. 192.168.1.10 eller http://homeassistant.local:8123" value="${esc(prev || "")}" required>
      <div class="note" id="s_found" hidden></div>
      <input type="password" id="s_tok" placeholder="Token" required>
@@ -7442,7 +7445,7 @@ async function boot() {
     moneyCurrency = me.currency || "SEK";
     moneySymbol = me.currency_symbol || "kr";
     houseTimezone = me.timezone || null;
-    if (st && me.role === "owner" && !st.ha_ok && !st.supervisor) { setupHA(total, st.ha_url); return; }
+    if (st && me.role === "owner" && !st.ha_ok && !st.supervisor) { setupHA(total, st.ha_url, st.ha_invalid_env); return; }
     showShell();
     showRunningVersion(me.version);
     const hid = document.getElementById("house-id");

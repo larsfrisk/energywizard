@@ -589,6 +589,10 @@ async def delete_device_token(token_id: str, request: Request):
 
 # -- data --------------------------------------------------------------------------------------------------------------
 def states() -> dict:
+    if not H._BASE:
+        H.reconfigure()   # startguiden kan ha sparat anslutningen sedan start
+        if not H._BASE:
+            raise ConnectionError("Home Assistant är inte kopplat (adress saknas eller är ogiltig)")
     if time.time() - _cache["t"] < 3:
         return _cache["states"]
     last = None
@@ -2983,7 +2987,17 @@ def watch_once():
 def _watch_loop():
     import threading
     time.sleep(20)
+    warned = False
     while True:
+        if not H.configured():
+            H.reconfigure()   # plocka upp startguidens anslutning utan omstart
+            if not H.configured():
+                if not warned:
+                    warned = True
+                    print("⚠️ bevakning: Home Assistant är inte kopplat än - väntar på startguiden.", flush=True)
+                time.sleep(60)
+                continue
+        warned = False
         try:
             watch_once()
         except Exception as e:
@@ -3195,7 +3209,22 @@ def bridge_tick(publish: bool) -> None:
 
 def _bridge_loop():
     n = 0
+    warned = False
     while True:
+        if not H.configured():
+            # EW-NSW4R: HA_IP=none gav ett fel var 5:e sekund (89 % av loggen).
+            # Ingen/ogiltig adress: en tydlig rad, sedan väntan - och plocka upp
+            # startguidens anslutning när den sparas, utan omstart.
+            H.reconfigure()
+            if not H.configured():
+                if not warned:
+                    warned = True
+                    bad = H.invalid_env_address()
+                    extra = f" ({bad['var']}={bad['value']} i .env räknas som inte ifylld)" if bad else ""
+                    print(f"HA-brygga: Home Assistant är inte kopplat än{extra} - väntar på startguiden.", flush=True)
+                time.sleep(60)
+                continue
+        warned = False
         try:
             bridge_tick(publish=(n % 12 == 0))                              # väljaren var 5:e sekund, planen var minut
         except Exception as e:
