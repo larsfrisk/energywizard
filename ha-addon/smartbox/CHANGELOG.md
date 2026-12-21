@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.402 (2026-12-21)
+- **Ny version syns även när Home Assistant inte märkt den (#1023).** EnergyWizard frågar nu själv efter senaste add-on-/Docker-version i stället för att bara lita på Home Assistants egen uppgift, som kan vara gammal — så ingen sitter kvar på en gammal version utan att se bannern. Bannern säger också exakt hur man uppdaterar: Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard → Uppdatera. Ingen tvingas uppdatera; det är fortfarande du som trycker.
+
 ## 1.2.401 (2026-12-21)
 - **Hittad utrustning blir igenkänt märke (#1018).** Sök i mitt hem känner nu igen alla märken i märkeslistan, inte bara handprofilerna: kortet visar märke, ärlig nivå (provad/skuggläge/läses/saknas), föreslagen koppling med de verkliga entiteterna och kända fallgropar. Märken som bara läses får aldrig en styrägare, okänd enhet namnges med tre värden att peka ut, och auto-hitta-kortet på Översikt visar samma profil och nivå.
 
