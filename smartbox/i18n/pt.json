@@ -4956,5 +4956,13 @@
   "Hittade Home Assistant på": "Home Assistant encontrado em",
   "Använd den här adressen": "Usar este endereço",
   "Adressen är bytt. EnergyWizard pratar med Home Assistant igen.": "O endereço foi mudado. O EnergyWizard está a falar novamente com o Home Assistant.",
-  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "Quando tudo estiver guardado: emparelhe o telefone com um código QR no separador App e escolha as notificações em Notificações. Funciona igualmente bem mais tarde."
+  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "Quando tudo estiver guardado: emparelhe o telefone com um código QR no separador App e escolha as notificações em Notificações. Funciona igualmente bem mais tarde.",
+  "Tidsstyrt pris": "Preço por horário",
+  "Spotpris via sensor": "Preço spot via sensor",
+  "Samma pris hela dygnet, t.ex. #/kWh vid köp och # vid försäljning.": "O mesmo preço o dia todo, por ex. #/kWh na compra e # na venda.",
+  "Olika pris olika tider, t.ex. dyrare på dagen och billigare på natten.": "Preços diferentes em horários diferentes, por ex. mais caro durante o dia e mais barato à noite.",
+  "Priset följer marknaden och läses från en sensor i Home Assistant.": "O preço segue o mercado e é lido de um sensor no Home Assistant.",
+  "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.": "O seu país não tem preço spot da Nord Pool e nenhum sensor de preço foi encontrado no Home Assistant.",
+  "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara #. Då läggs inget ovanpå priset.": "Se o preço na fatura for completo, com tudo incluído, escreva-o aqui e deixe as taxas acima em #. Assim nada é acrescentado ao preço.",
+  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Como paga a eletricidade? Nos países nórdicos e no resto da área Nord Pool, o preço spot é obtido automaticamente. Fora da área, por ex. em Perth, o preço fixo é o mais comum: defina-o em Definições, Preço da eletricidade e taxas, e é usado diretamente sem sensor de preço. Se o seu preço segue o mercado, escolha antes um sensor de preço abaixo."
 }

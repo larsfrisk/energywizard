@@ -4956,5 +4956,13 @@
   "Hittade Home Assistant på": "Home Assistant ditemukan di",
   "Använd den här adressen": "Gunakan alamat ini",
   "Adressen är bytt. EnergyWizard pratar med Home Assistant igen.": "Alamat telah diganti. EnergyWizard berbicara dengan Home Assistant lagi.",
-  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "Saat semuanya tersimpan: pasangkan telepon dengan kode QR di tab App dan pilih notifikasi di Notifikasi. Itu juga bisa dilakukan nanti."
+  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "Saat semuanya tersimpan: pasangkan telepon dengan kode QR di tab App dan pilih notifikasi di Notifikasi. Itu juga bisa dilakukan nanti.",
+  "Tidsstyrt pris": "Harga menurut waktu",
+  "Spotpris via sensor": "Harga spot lewat sensor",
+  "Samma pris hela dygnet, t.ex. #/kWh vid köp och # vid försäljning.": "Harga yang sama sepanjang hari, misalnya #/kWh saat membeli dan # saat menjual.",
+  "Olika pris olika tider, t.ex. dyrare på dagen och billigare på natten.": "Harga berbeda pada waktu berbeda, misalnya lebih mahal di siang hari dan lebih murah di malam hari.",
+  "Priset följer marknaden och läses från en sensor i Home Assistant.": "Harga mengikuti pasar dan dibaca dari sensor di Home Assistant.",
+  "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.": "Negaramu tidak punya harga spot Nord Pool dan tidak ada sensor harga yang ditemukan di Home Assistant.",
+  "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara #. Då läggs inget ovanpå priset.": "Jika harga di tagihanmu sudah lengkap, semuanya termasuk, tulis di sini dan biarkan biaya di atas tetap #. Maka tidak ada yang ditambahkan di atas harga.",
+  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Bagaimana kamu membayar listrik? Di negara Nordik dan wilayah Nord Pool lainnya, harga spot diambil otomatis. Di luar wilayah, misalnya di Perth, harga tetap paling umum: atur di Pengaturan, Harga listrik dan biaya, lalu langsung dipakai tanpa sensor harga. Jika hargamu mengikuti pasar, pilih sensor harga di bawah ini."
 }

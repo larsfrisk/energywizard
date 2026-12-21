@@ -4956,5 +4956,13 @@
   "Hittade Home Assistant på": "在以下地址找到 Home Assistant：",
   "Använd den här adressen": "使用此地址",
   "Adressen är bytt. EnergyWizard pratar med Home Assistant igen.": "地址已更改。EnergyWizard 再次與 Home Assistant 通訊。",
-  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "全部儲存後：在 App 分頁用 QR 碼配對手機，並在通知中選擇通知。稍後做也一樣。"
+  "När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.": "全部儲存後：在 App 分頁用 QR 碼配對手機，並在通知中選擇通知。稍後做也一樣。",
+  "Tidsstyrt pris": "分時電價",
+  "Spotpris via sensor": "透過感測器的現貨價格",
+  "Samma pris hela dygnet, t.ex. #/kWh vid köp och # vid försäljning.": "全天同一價格，例如買入 #/kWh、賣出 #。",
+  "Olika pris olika tider, t.ex. dyrare på dagen och billigare på natten.": "不同時段價格不同，例如白天較貴、夜晚較便宜。",
+  "Priset följer marknaden och läses från en sensor i Home Assistant.": "價格隨市場變動，從 Home Assistant 的感測器讀取。",
+  "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.": "你所在的國家沒有 Nord Pool 現貨價格，Home Assistant 中也找不到價格感測器。",
+  "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara #. Då läggs inget ovanpå priset.": "如果帳單上的價格是含一切的完整價格，就填在這裡，並讓上方費用保持 #。這樣價格之上不會再加任何費用。",
+  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "你如何支付電費？在北歐和 Nord Pool 區域其他地方，現貨價格會自動取得。在區域外，例如伯斯，固定價格最常見：在「設定、電價與費用」中設定後，即可直接使用，無需價格感測器。如果你的價格隨市場變動，請改在下方選擇價格感測器。"
 }
