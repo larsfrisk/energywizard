@@ -25,6 +25,15 @@ från HA/mDNS går först, och en stark träff stoppar provningen av den
 värden i stället för att hamra den med resten av katalogen. Tidsbudgeten
 är hård; det som inte hann provas sägs rakt ut i resultatet.
 
+SunSpec-familjen (Fronius, Pixii, SolarEdge, Kostal, SMA) läser alla
+samma common block på 40000 för att identifiera enheten. Mot en långsam
+wifi-logger med en anslutning i taget är det slöseri och timeout-risk
+att låta varje drivrutin läsa det igen (FTW #2515). Därför läses
+blocket en gång per värd/port/unit före provningen: är tillverkaren
+känd provas bara matchande SunSpec-drivrutiner, övriga hoppas över.
+Svarar enheten inte med SunS-markören faller provningen tillbaka på
+vanlig ordning — okänt är inte ett nej.
+
 MQTT-, moln-, serieports- och inloggningsdrivrutiner kan inte nätverks-
 testas så här (de behöver broker, konto eller P1-port). De listas med
 orsak i stället för att låtsas vara provade.
@@ -52,6 +61,14 @@ _POPULAR = ("sungrow", "huawei", "growatt", "saj", "solax", "solis",
             "solaredge", "victron", "pixii", "zap", "sonnen", "easee",
             "zaptec", "garo", "wallbox", "goe", "keba", "alfen", "ctek",
             "abb", "mennekes", "shelly", "heishamon", "ctc", "nibe")
+
+# Drivrutiner som identifierar enheten via SunSpec common block (40000).
+# SMA läser sin karta från 30000, men en enhet som svarar med en annan
+# tillverkare på 40000 är ändå inte en SMA — den hoppas över då.
+_SUNSPEC_DRIVERS = frozenset({
+    "fronius", "fronius_smart_meter", "kostal", "pixii", "sma", "sma_pv",
+    "solaredge", "solaredge_legacy", "solaredge_pv",
+})
 
 _STR = r'"([^"]*)"'
 
@@ -304,14 +321,119 @@ def test_driver(meta: dict, host: str, timeout: float = 2.0) -> dict:
             pass
 
 
+def read_sunspec_common(host: str, port: int, unit_id: int,
+                        timeout: float = 2.0) -> str | None:
+    """Tillverkare ur SunSpec common block, läst en gång. Bara läsning.
+
+    Holding först (Fronius/Pixii/Kostal), input om holding inte gav
+    SunS-markören (SolarEdge speglar blocket på input). None = enheten
+    svarade inte som SunSpec på 40000, eller gick inte att läsa.
+    """
+    try:
+        from pymodbus.client import ModbusTcpClient
+    except ImportError:
+        return None
+    try:
+        import sunspec
+    except ImportError:                      # paketimport i stället för platt
+        from smartbox import sunspec         # type: ignore
+    client = None
+    try:
+        try:
+            client = ModbusTcpClient(host, port=int(port),
+                                     timeout=timeout, retries=0)
+        except TypeError:                    # äldre pymodbus
+            client = ModbusTcpClient(host, port=int(port), timeout=timeout)
+        if not client.connect():
+            return None
+        for fn in (client.read_holding_registers,
+                   client.read_input_registers):
+            try:
+                try:
+                    r = fn(40000, count=20, device_id=int(unit_id))
+                except TypeError:
+                    r = fn(40000, count=20, slave=int(unit_id))
+            except Exception:
+                continue
+            if r is None or r.isError():
+                continue
+            maker = sunspec.parse_common_block(list(r.registers))
+            if maker:
+                return maker
+        return None
+    except Exception:
+        return None
+    finally:
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+
+
+def _maker_matches(maker: str, meta: dict) -> bool:
+    norm = lambda s: re.sub(r"[^a-z0-9]", "", str(s).lower())  # noqa: E731
+    a, b = norm(maker), norm(meta.get("manufacturer") or "")
+    return bool(a and b and (a.startswith(b) or b.startswith(a)))
+
+
+def _sunspec_order(candidates: list[dict], host: str, deadline: float,
+                   reader) -> tuple[list[dict], dict]:
+    """Läs common block en gång per (port, unit) med ≥2 SunSpec-kandidater.
+
+    Känd tillverkare: matchande SunSpec-drivrutiner först, övriga
+    SunSpec-drivrutiner bort (de skulle bara läsa samma block och få
+    fel märke). Okänd: kandidaterna orörda. Returnerar (ordning,
+    {(port, unit): tillverkare}) — läsningen cachas i anropet, så
+    blocket läses aldrig två gånger mot samma enhet.
+    """
+    groups: dict[tuple[int, int], list[dict]] = {}
+    for m in candidates:
+        if m["driver"] in _SUNSPEC_DRIVERS and m["protocol"] == "modbus":
+            groups.setdefault((int(m["port"]), int(m["unit_id"])),
+                              []).append(m)
+    makers = {}
+    for (port, unit), group in groups.items():
+        if len(group) < 2:
+            continue
+        remaining = deadline - time.monotonic()
+        if remaining < 0.5:
+            break
+        try:
+            maker = reader(host, port, unit, min(2.0, remaining))
+        except Exception:
+            maker = None
+        if maker:
+            makers[(port, unit)] = maker
+    if not makers:
+        return candidates, makers
+    matching, rest = [], []
+    for m in candidates:
+        key = (int(m["port"]), int(m["unit_id"]))
+        if m["driver"] in _SUNSPEC_DRIVERS and key in makers:
+            if _maker_matches(makers[key], m):
+                matching.append(m)
+            # Annars: fel märke på samma block — prova inte alls.
+        else:
+            rest.append(m)
+    return matching + rest, makers
+
+
 def probe_host(host: str, open_ports: list[int], metas: list[dict],
-               hints: list[str], deadline: float, tester=None) -> dict:
+               hints: list[str], deadline: float, tester=None,
+               sunspec_reader=None) -> dict:
     """Prova drivrutiner sekventiellt mot en värd tills stark träff/budget."""
+    # Riktig common-block-läsning bara i riktig provning; injicerad
+    # tester (tester) ska aldrig utlösa nätverkstrafik av sig själv.
+    reader = sunspec_reader or (read_sunspec_common if tester is None
+                                else lambda *a: None)
     tester = tester or test_driver
     candidates = [m for m in metas if not m["not_testable"]
                   and int(m["port"]) in open_ports]
+    ordered = order_drivers(candidates, hints)
+    ordered, makers = _sunspec_order(ordered, host, deadline, reader)
     tried, best = 0, None
-    for meta in order_drivers(candidates, hints):
+    for meta in ordered:
         if time.monotonic() >= deadline:
             break
         tried += 1
@@ -328,7 +450,9 @@ def probe_host(host: str, open_ports: list[int], metas: list[dict],
         if scored["strong"]:
             break
     return {"host": host, "open_ports": open_ports, "tried": tried,
-            "candidates": len(candidates), "best": best}
+            "candidates": len(ordered), "best": best,
+            "sunspec_makers": {f"{p}/{u}": maker
+                               for (p, u), maker in makers.items()}}
 
 
 def proposal(hit: dict) -> dict:
