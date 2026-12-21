@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.400 (2026-12-21)
+- **Premiumplaneringen syns nu på Översikt och i mobilappen (#1119).** Överst i plankortet står det ärligt om premiumplaneringen arbetar, när den senast räknade en plan och vad som planerats härnäst — eller om den väntar på första planen, är pausad eller inte svarar, då den fria lokala grunden styr huset som vanligt. Utan premium visas lugnt vad premium tillför, utan att grunden känns låst; säkerhetsspärrarna är alltid lokala och husets skuggläge märks som simulering.
+
 ## 1.2.399 (2026-12-21)
 - **Batterikalibrering med evidensgrind och laddkurva nära fullt.** Uppmätt verkningsgrad och användbar kapacitet används först när laddnings- och urladdningspassen spänner över minst två dagar, är samstämmiga och laddnivån rör sig åt samma håll som effekten - annars gäller konfigurerade värden och gränssnittet säger att kalibreringen väntar på mer bevis. Dessutom mäts hur långsamt batteriet laddar nära fullt (bara från minuter då huset samtidigt exporterade, så det bevisligen erbjöds mer än det tog) och planen räknar med den avtrappningen i stället för full effekt ända upp till maxnivån.
 
