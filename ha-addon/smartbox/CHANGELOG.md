@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.394 (2026-12-21)
+- **Sök i mitt hem hittar fler enheter och väntar på långsamma.** Huawei via SDongle (port 6607), SolarEdge och Kostal (port 1502) och Victron GX (unit 100) hittas nu på sina verkliga portar, bara matchande drivrutiner provas på varje port, och en långsam enhet får upp till tolv sekunder på sig att svara innan den döms ut. Allt läsande i skuggläge som förut.
+
 ## 1.2.393 (2026-12-21)
 - Systemtestet lämnar inte längre laddboxen på 0 A i skuggläge: tidigare gräns återställs, OCPP-profilen tas bort så boxens egen gräns gäller igen, och texten säger ärligt vad som gjordes.
 
