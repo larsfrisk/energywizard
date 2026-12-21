@@ -152,7 +152,11 @@ def test_onboarding_rapporterar_varje_timme_forsta_veckan(tmp_path, monkeypatch)
     funnel.record_step("installed", now=t0)
     assert funnel.onboarding_report_interval(t0 + 3600) == 3600.0
     funnel.record_step("sharp", now=t0 + 7200)
-    assert funnel.onboarding_report_interval(t0 + 7300) == 86400.0
+    # Sharp-steg utan sparad utrustning (före #1143) är fortfarande fast:
+    # timrapporteringen fortsätter tills utrustning finns.
+    assert funnel.onboarding_report_interval(t0 + 7300) == 3600.0
+    funnel.record_step("equipment_saved", now=t0 + 7400)
+    assert funnel.onboarding_report_interval(t0 + 7500) == 86400.0
 
 
 def test_mode_sharp_utan_verifiering_ar_inte_skarpt_och_text_i_duform(tmp_path):
@@ -175,7 +179,10 @@ def test_mode_sharp_utan_verifiering_ar_inte_skarpt_och_text_i_duform(tmp_path):
     subject, body = sent[0]
     assert "utrustning ej sparad" in subject
     assert "Läge i systemet: sharp" not in body
-    assert "ännu inte skarpt (verifiering ej godkänd)" in body
+    # Samlaren normaliserar gamla klienters mode:sharp utan utrustning
+    # till skuggläge och namnger exakt vad som saknas.
+    assert "Läge i systemet: skuggläge" in body
+    assert "Saknas exakt: utrustning att styra, elmätare" in body
     paste = body.split("klistra in detta", 1)[1]
     assert "Vad har du för utrustning" in paste
     assert "Fråga vad hen" not in paste and "Hjälp hen" not in paste

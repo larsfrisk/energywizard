@@ -452,6 +452,27 @@ def build_items(cfg, settings=None, indoor_labels=None, grid_rewards=None, facts
             fix="Lägg till solcellerna först, så planen räknar med produktionen."))
 
     # ---- Styr ----
+    # Inget styrbart alls (Hoevelaken 4115abf3, 2026-12-20: verifieringen
+    # öppnad, allt "inga" bekräftat, ändå mode:sharp): skarp styrning utan
+    # utrustning är en lögn, så den blockerar tills något lagts till.
+    # Solceller räknas inte — de mäts bara. Posten finns bara då, så
+    # befintliga hus kvitton påverkas inte.
+    import funnel as _funnel
+    if not _funnel.has_controllable(cfg):
+        items.append(_item(
+            "utrustning", "Styr", "Utrustning att styra: saknas",
+            "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller "
+            "annan styrbar utrustning är sparad, så det finns ingenting att "
+            "styra skarpt.",
+            warn=True,
+            warn_note="Utan utrustning att styra kan skarp styrning inte "
+                      "startas. Lägg till utrustningen med Sök i mitt hem "
+                      "under Inställningar först.",
+            yes="Stämmer", no="Lägg till utrustning",
+            confirmed="Ingen styrbar utrustning",
+            fix="Lägg till utrustningen med Sök i mitt hem under "
+                "Inställningar, så kör vi verifieringen igen.",
+            blocking=True))
     evs = [e for e in (cfg.get("evs") or []) if isinstance(e, dict)]
     chargers = _charger_ids(cfg)
     if evs:

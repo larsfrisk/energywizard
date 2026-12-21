@@ -236,10 +236,26 @@ def _driver_summary(cfg: dict, maker_fn=None) -> list[str]:
             out.append(f"charger:{ev['charger']['driver']}{_brand(ev['charger'], maker_fn)}")
     for ch in cfg.get("chargers", []) or []:
         out.append(f"charger:{ch.get('driver', '?')}{_brand(ch, maker_fn)}")
+    # Lampor/smarta uttag är styrbar utrustning: utan tagg normaliserar
+    # samlaren ett sådant hus sharp-läge till shadow (felaktigt).
+    eh = cfg.get("electric_heat") or {}
+    if eh.get("enabled") and eh.get("zones"):
+        out.append("electric_heat:zones")
+    if (cfg.get("lamps") or {}).get("groups"):
+        out.append("lamps:groups")
+    if cfg.get("smart_plugs"):
+        out.append("smartplug:plugs")
     # Elmätaren (märket ur HA, t.ex. Tibber/Shelly/IAMMETER), priskällan och landet, och hur EnergyWizard körs.
     pm = (cfg.get("power_meter") or {})
     if pm.get("entities"):
         out.append(f"meter:ha{_brand(pm, maker_fn)}")
+    elif pm.get("driver"):
+        # Pulse/HomeWizard via drivrutin utan entiteter i configen är en
+        # riktig mätare: utan taggen såg huset mätarlöst ut i telemetrin
+        # och nyinstallationsmejlet jagade en mätare som redan fanns.
+        drv = "".join(ch for ch in str(pm["driver"]).lower()
+                      if ch.isalnum() or ch in "_-")[:30] or "driver"
+        out.append(f"meter:{drv}{_brand(pm, maker_fn)}")
     out.extend(_setup_summary(cfg))
     return out
 
@@ -379,7 +395,7 @@ def maybe_send_daily(cfg: dict, now: datetime | None = None) -> None:
     interval = SNAPSHOT_EVERY
     try:
         import funnel
-        interval = timedelta(seconds=funnel.onboarding_report_interval(now.timestamp()))
+        interval = timedelta(seconds=funnel.onboarding_report_interval(now.timestamp(), cfg))
     except Exception:
         pass
     if not first_temps and _last_snapshot is not None and now - _last_snapshot < interval:

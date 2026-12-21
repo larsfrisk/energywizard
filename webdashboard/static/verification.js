@@ -392,19 +392,25 @@
         if (!d) { unknownButton(btn, "⚡ " + tr("Skarp ?"),
           tr("Skarp styrning kunde inte läsas - läget är okänt. Tryck för att försöka igen.")); return; }
         btn.hidden = false;
-        btn.classList.toggle("shadow", !!d.active);
+        btn.classList.toggle("shadow", !!d.active || !!d.no_equipment);
         // Mobil toppbar A (Emil 2026-12-18): kort etikett ("Skarp på") på smal
         // skärm så sidtiteln syns hel; full text på dator. aria-label nedan
         // bär alltid hela förklaringen.
-        var full = d.active ? tr("Skarp styrning")
+        // Utan styrbar utrustning styrs ingenting: knappen får aldrig
+        // säga "Skarp styrning på" (Hoevelaken 4115abf3, 2026-12-20).
+        var full = d.no_equipment ? tr("Ingen utrustning än")
+          : d.active ? tr("Skarp styrning")
           : d.needs_reverification ? tr("Verifiera igen")
           : tr("Skarp styrning på");
-        var short = d.active ? tr("Skarp av")
+        var short = d.no_equipment ? tr("Skarp av")
+          : d.active ? tr("Skarp av")
           : d.needs_reverification ? tr("Verifiera")
           : tr("Skarp på");
         btn.innerHTML = (d.needs_reverification && !d.active ? "⚠ " : "⚡ ")
           + '<span class="tb-full">' + full + '</span><span class="tb-short">' + short + "</span>";
-        btn.title = d.active
+        btn.title = d.no_equipment
+          ? tr("Ingen utrustning att styra än — tryck för att se vad som saknas")
+          : d.active
           ? tr("Skuggläge — tryck för att verifiera och starta skarp styrning")
           : d.needs_reverification
             ? tr("Utrustningen har ändrats sedan verifieringen — tryck för att bekräfta igen")
