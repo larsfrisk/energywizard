@@ -292,3 +292,31 @@ def test_en_annan_matare_ursaktar_inte_en_frusen(monkeypatch):
 def test_batteriinlarningen_aterstalls_vid_start():
     s = (ROOT / "smartbox/main.py").read_text(encoding="utf-8")
     assert s.index("import ew_settings as _ew_settings") < s.index("_ew_settings.get(battery_learning.SETTING_MODEL)")
+
+
+# ---- bygget (lokal.yml, lokal/Dockerfile*) ----
+def _las(namn):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(namn, ROOT / "lokal" / f"{namn}.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_varje_testfil_kors_pa_exakt_en_maskin():
+    d = _las("dela_tester")
+    delar = d.dela(4)
+    alla = [f for h in delar for f in h]
+    assert sorted(alla) == d.filer() and len(alla) == len(set(alla)) and all(delar)
+    assert "tests/test_lokal.py" in alla
+    antal = re.search(r"del: \[([^\]]+)\]", (ROOT / ".github/workflows/lokal.yml").read_text(encoding="utf-8"))[1].split(",")
+    assert len(antal) == 4
+
+
+def test_grunden_har_samma_paket_som_originalets_dockerfile():
+    def rader(p):
+        t = re.sub(r"^\s*#.*\n", "", (ROOT / p).read_text(encoding="utf-8"), flags=re.M)
+        t = re.sub(r"\\\n\s*", " ", t).replace("/smartbox/requirements.txt", "REQ").replace("/tmp/requirements.txt", "REQ")
+        return [re.sub(r"\s+", " ", r).strip() for r in t.splitlines()
+                if r.startswith("FROM") or (r.startswith("RUN") and re.search(r"apt-get|pip install", r))]
+    assert rader("lokal/Dockerfile.bas") == rader("ha-addon/smartbox/Dockerfile")

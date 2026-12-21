@@ -1,0 +1,10 @@
+**
+!LICENSE
+!ha-addon/smartbox/rootfs/run.sh
+!smartbox/**
+!ewapp/**
+!webdashboard/**
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*

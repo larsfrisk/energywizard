@@ -16,10 +16,13 @@ env:
   IMAGE: ghcr.io/larsfrisk/energywizard-lokal
 jobs:
   tester:
+    name: tester ${{ matrix.del }}/4
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        del: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:16
@@ -32,11 +35,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: version
-        run: |
-          v="$(python3 ha-addon/smartbox/addon_version.py config)"
-          [ "$v" = "$(python3 ha-addon/smartbox/addon_version.py changelog)" ] || { echo "::error::config.yaml och CHANGELOG.md har olika version"; exit 1; }
-          echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11.18"
@@ -46,12 +44,17 @@ jobs:
           python -m pip --disable-pip-version-check install --upgrade pip==26.3 setuptools==84.2.1 wheel==0.46.3
           pip --disable-pip-version-check install -r smartbox/requirements.txt pytest jsonschema==4.26.0
       - run: bash -n lokal/flytta.sh
-      - run: python -m pytest -q
+      - name: Kör den här maskinens del av testerna
+        run: |
+          set -o pipefail
+          python lokal/dela_tester.py 4 ${{ matrix.del }} > filer.txt
+          echo "$(wc -l < filer.txt) testfiler"
+          xargs python -m pytest -q --durations=15 < filer.txt
         env:
           POSTGRES_HOST: localhost
 
+  # Byggs samtidigt som testerna. Bilden får sitt versionsnummer först i publicera, när allt är grönt.
   bygg:
-    needs: tester
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 40
     permissions:
@@ -65,14 +68,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Hämta grunden, eller bygg den om den ändrats
+        run: |
+          KEY="$(cat lokal/Dockerfile.bas smartbox/requirements.txt | sha256sum | cut -c1-12)"
+          BAS="$IMAGE:bas-$(date -u +%Y%m)-$KEY-${{ matrix.arch }}"
+          echo "BAS=$BAS" >> "$GITHUB_ENV"
+          if docker pull -q "$BAS"; then
+            echo "::notice::Grunden återanvänds: ${BAS##*:}"
+            exit 0
+          fi
+          docker build --pull -f lokal/Dockerfile.bas -t "$BAS" .
+          for i in 1 2 3 4; do
+            docker push "$BAS" && break
+            [ "$i" = 4 ] && exit 1
+            sleep $((i * 15))
+          done
+          echo "::notice::Ny grund: ${BAS##*:}"
       - name: Bygg appen
         run: |
-          docker build --pull \
-            --build-arg ENERGYWIZARD_REF=lokal \
-            --build-arg ENERGYWIZARD_COMMIT="$GITHUB_SHA" \
-            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
-            --label org.opencontainers.image.licenses=AGPL-3.0 \
-            -t "$IMAGE:$GITHUB_SHA-${{ matrix.arch }}" ha-addon/smartbox
+          docker build -f lokal/Dockerfile --build-arg BAS="$BAS" --build-arg ENERGYWIZARD_COMMIT="$GITHUB_SHA" \
+            -t "$IMAGE:$GITHUB_SHA-${{ matrix.arch }}" .
       - name: Starta appen utan nät och kontrollera den
         run: |
           mkdir -p addon-data addon-config
@@ -88,17 +108,12 @@ jobs:
           [ "${ok:-}" = 1 ]
           docker exec ew sh -c 'cd /smartbox && python3 -c "import lokal; assert lokal.LOKAL"'
           docker exec ew python3 -c "import urllib.request as u; assert len(u.urlopen('http://127.0.0.1:8503/static/vendor/echarts/echarts.min.js').read()) > 500000"
-          sleep 30
+          sleep 20
           [ "$(docker inspect -f '{{.State.Running}}' ew)" = true ]
           docker logs ew 2>&1 | grep -q "Startar EnergyWizard (smartbox)"
       - name: Loggar
         if: always()
         run: docker logs ew 2>&1 | tail -80 || true
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Ladda upp bilden (registret svarar ibland fel, därför omförsök)
         run: |
           for i in 1 2 3 4; do
@@ -114,9 +129,14 @@ jobs:
     permissions:
       contents: read
       packages: write
-    env:
-      VERSION: ${{ needs.tester.outputs.version }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          v="$(python3 ha-addon/smartbox/addon_version.py config)"
+          [ "$v" = "$(python3 ha-addon/smartbox/addon_version.py changelog)" ] || { echo "::error::config.yaml och CHANGELOG.md har olika version"; exit 1; }
+          echo "VERSION=$v" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

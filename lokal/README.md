@@ -46,3 +46,9 @@ python -m pytest -q
 ```
 
 Höj sedan `version` i `ha-addon/smartbox/config.yaml` och lägg en rubrik överst i `CHANGELOG.md`. Egen numrering: år.månad.löpnummer.
+
+## Bygget
+
+`lokal.yml` kör testerna på fyra maskiner och bygger appen samtidigt. Versionen publiceras först när allt är grönt.
+Appen byggs i två delar: grunden (`Dockerfile.bas`, Postgres och Python-paketen) återanvänds tills den ändras eller månaden tar slut,
+och koden (`Dockerfile`) läggs ovanpå. Därför hämtar Home Assistant bara lite vid en vanlig uppdatering.
