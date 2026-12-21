@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.387 (2026-12-21)
+- **Exportstyrningen gråas ut och fälls ihop när växelriktaren inte kan styras.** Korten på Solceller-sidan såg aktiva ut fast exportgränsen inte gick att sätta (en animation skrev över gråtonen). Nu är de utgråade och ihopfällda som standard med avstängd toggle; förklaringen syns när man fäller ut. Samma ärliga gråton i appens exportblad.
+
 ## 1.2.386 (2026-12-21)
 - **Husbilden F Raka ledningar är nu standard i webbläsaren.** Den som själv valt E Energibalans behåller sitt val, och mobilen visar fortfarande G In och ut.
 
