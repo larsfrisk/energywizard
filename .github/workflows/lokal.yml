@@ -58,6 +58,7 @@ jobs:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       matrix:
         arch: [arm64, amd64]
     steps:
@@ -98,7 +99,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - run: docker push "$IMAGE:$GITHUB_SHA-${{ matrix.arch }}"
+      - name: Ladda upp bilden (registret svarar ibland fel, därför omförsök)
+        run: |
+          for i in 1 2 3 4; do
+            docker push "$IMAGE:$GITHUB_SHA-${{ matrix.arch }}" && exit 0
+            echo "::warning::Uppladdningen misslyckades, försök $i av 4"
+            sleep $((i * 15))
+          done
+          exit 1
 
   publicera:
     needs: [tester, bygg]
