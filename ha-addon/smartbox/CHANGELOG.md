@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.384 (2026-12-21)
+- **Återbetalningen ihopfälld.** Uppgifter om anläggningen (inköpskostnad med mera) är nu ihopfällda på Solceller-sidan även innan kostnaden fyllts i, så formuläret inte tar upp hela sidan.
+
 ## 1.2.383 (2026-12-21)
 - **Databasen svarar inte fryser inte längre hela huset.** Står databasen still (full disk, överbelastad dator) väntade varje del av styrningen på databasen var för sig, så allt stod still i minuter och historiken fick hål. Nu pausas databasförsöken en kort stund med växande mellanrum och styrningen fortsätter direkt med senast kända värden tills databasen svarar igen.
 
