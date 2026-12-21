@@ -4938,5 +4938,19 @@
   "Kopierat": "Kopiert",
   "Kunde inte kopiera loggen": "Protokoll konnte nicht kopiert werden",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "Optionale Nachricht und Kontaktdaten, das Protokoll (2 Tage, bereinigt) nur, wenn Sie es ankreuzen. Sie erhalten einen EW-Code als Beleg. Wird nach 7 Tagen gelöscht.",
-  "Kunde inte skicka felrapporten": "Fehlerbericht konnte nicht gesendet werden"
+  "Kunde inte skicka felrapporten": "Fehlerbericht konnte nicht gesendet werden",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "Das fehlt noch, bevor EnergyWizard wirklich steuern kann. Die Karte verschwindet von selbst, wenn alles an seinem Platz ist.",
+  "Elmätare saknas": "Stromzähler fehlt",
+  "Huvudsäkringen är inte vald": "Die Größe der Hauptsicherung ist nicht gewählt",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "Noch keine steuerbare Ausrüstung — tippen, um zu sehen, was fehlt",
+  "Ingen utrustning än": "Noch keine Ausrüstung",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Keine Wärmepumpe, Elektroheizung, Wallbox, kein Auto, Akku, Whirlpool oder andere steuerbare Ausrüstung ist gespeichert, also gibt es nichts wirklich zu steuern.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Keine Wärmepumpe, Wallbox, kein Auto, Akku oder andere steuerbare Ausrüstung ist gespeichert, also gibt es nichts wirklich zu steuern.",
+  "Innetemperaturgivare saknas": "Innentemperatursensor fehlt",
+  "Installationen är inte klar än": "Die Installation ist noch nicht abgeschlossen",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "Fügen Sie die Ausrüstung mit In meinem Zuhause suchen in den Einstellungen hinzu, dann führen wir die Prüfung erneut aus.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "Die Größe ist ein Standardwert, den niemand für Ihr Haus gewählt hat. Wählen Sie die Größe in Ihrem Sicherungskasten — die falsche Größe gibt den falschen Schutz.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Ohne steuerbare Ausrüstung kann die echte Steuerung nicht starten. Fügen Sie die Ausrüstung zuerst mit In meinem Zuhause suchen in den Einstellungen hinzu.",
+  "Utrustning att styra saknas": "Keine steuerbare Ausrüstung",
+  "Utrustning att styra: saknas": "Steuerbare Ausrüstung: fehlt"
 }

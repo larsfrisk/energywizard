@@ -4938,5 +4938,19 @@
   "Kopierat": "Copié",
   "Kunde inte kopiera loggen": "Impossible de copier le journal",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "Message et coordonnées facultatifs, le journal (2 jours, nettoyé) seulement si vous le cochez. Vous recevez un code EW comme reçu. Supprimé après 7 jours.",
-  "Kunde inte skicka felrapporten": "Impossible d'envoyer le rapport d'erreur"
+  "Kunde inte skicka felrapporten": "Impossible d'envoyer le rapport d'erreur",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "Il manque ceci avant qu'EnergyWizard puisse piloter réellement. La carte disparaît d'elle-même quand tout est en place.",
+  "Elmätare saknas": "Compteur électrique manquant",
+  "Huvudsäkringen är inte vald": "La taille du fusible principal n'est pas choisie",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "Aucun équipement à piloter pour l'instant — touchez pour voir ce qui manque",
+  "Ingen utrustning än": "Aucun équipement pour l'instant",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Aucune pompe à chaleur, chauffage électrique, borne, voiture, batterie, spa ou autre équipement pilotable n'est enregistré, il n'y a donc rien à piloter réellement.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Aucune pompe à chaleur, borne, voiture, batterie ou autre équipement pilotable n'est enregistré, il n'y a donc rien à piloter réellement.",
+  "Innetemperaturgivare saknas": "Sonde de température intérieure manquante",
+  "Installationen är inte klar än": "L'installation n'est pas encore terminée",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "Ajoutez l'équipement avec Rechercher dans ma maison dans les Réglages, puis nous relancerons la vérification.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "La taille est une valeur par défaut que personne n'a choisie pour votre maison. Choisissez la taille dans votre tableau électrique — une mauvaise taille donne une mauvaise protection.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Sans équipement à piloter, le pilotage réel ne peut pas démarrer. Ajoutez d'abord l'équipement avec Rechercher dans ma maison dans les Réglages.",
+  "Utrustning att styra saknas": "Aucun équipement à piloter",
+  "Utrustning att styra: saknas": "Équipement à piloter : manquant"
 }

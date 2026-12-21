@@ -4938,5 +4938,19 @@
   "Kopierat": "تم النسخ",
   "Kunde inte kopiera loggen": "تعذّر نسخ السجل",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "رسالة وبيانات اتصال اختيارية، والسجل (يومان، منظّف) فقط إذا حددته. تحصل على رمز EW كإيصال. يُحذف بعد 7 أيام.",
-  "Kunde inte skicka felrapporten": "تعذّر إرسال تقرير الخطأ"
+  "Kunde inte skicka felrapporten": "تعذّر إرسال تقرير الخطأ",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "هذا مفقود قبل أن يتمكن EnergyWizard من التحكم فعليًا. تختفي البطاقة من تلقاء نفسها عندما يكون كل شيء في مكانه.",
+  "Elmätare saknas": "عداد الكهرباء مفقود",
+  "Huvudsäkringen är inte vald": "لم يتم اختيار حجم المصهر الرئيسي",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "لا توجد معدات للتحكم بها بعد — اضغط لترى ما ينقص",
+  "Ingen utrustning än": "لا توجد معدات بعد",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "لم يتم حفظ مضخة حرارة أو تدفئة كهربائية أو شاحن أو سيارة أو بطارية أو سبا أو معدات أخرى قابلة للتحكم، لذا لا يوجد ما يمكن التحكم به فعليًا.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "لم يتم حفظ مضخة حرارة أو شاحن أو سيارة أو بطارية أو معدات أخرى قابلة للتحكم، لذا لا يوجد ما يمكن التحكم به فعليًا.",
+  "Innetemperaturgivare saknas": "مستشعر درجة الحرارة الداخلية مفقود",
+  "Installationen är inte klar än": "لم يكتمل التثبيت بعد",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "أضف المعدات باستخدام البحث في منزلي في الإعدادات، ثم نجري التحقق مرة أخرى.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "الحجم هو قيمة افتراضية لم يخترها أحد لمنزلك. اختر الحجم الموجود في لوحة الكهرباء — الحجم الخاطئ يعطي حماية خاطئة.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "بدون معدات للتحكم بها، لا يمكن أن يبدأ التحكم الفعلي. أضف المعدات أولًا باستخدام البحث في منزلي في الإعدادات.",
+  "Utrustning att styra saknas": "لا توجد معدات للتحكم بها",
+  "Utrustning att styra: saknas": "معدات للتحكم بها: مفقودة"
 }

@@ -4938,5 +4938,19 @@
   "Kopierat": "Copied",
   "Kunde inte kopiera loggen": "Could not copy the log",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "Optional message and contact details, the log (2 days, sanitised) only if you tick it. You get an EW code as a receipt. Deleted after 7 days.",
-  "Kunde inte skicka felrapporten": "Could not send the error report"
+  "Kunde inte skicka felrapporten": "Could not send the error report",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "This is missing before EnergyWizard can control for real. The card disappears by itself when everything is in place.",
+  "Elmätare saknas": "Electricity meter missing",
+  "Huvudsäkringen är inte vald": "The main fuse size is not chosen",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "No equipment to control yet — tap to see what is missing",
+  "Ingen utrustning än": "No equipment yet",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "No heat pump, electric heating, charger, car, battery, spa or other controllable equipment is saved, so there is nothing to control for real.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "No heat pump, charger, car, battery or other controllable equipment is saved, so there is nothing to control for real.",
+  "Innetemperaturgivare saknas": "Indoor temperature sensor missing",
+  "Installationen är inte klar än": "The installation is not finished yet",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "Add the equipment with Search my home under Settings, then we run the verification again.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "The size is a default that nobody chose for your house. Choose the size in your fuse box — the wrong size gives the wrong protection.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Without equipment to control, live control cannot start. Add the equipment with Search my home under Settings first.",
+  "Utrustning att styra saknas": "No equipment to control",
+  "Utrustning att styra: saknas": "Equipment to control: missing"
 }
