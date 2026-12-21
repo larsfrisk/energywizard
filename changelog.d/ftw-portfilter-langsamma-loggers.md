@@ -1,0 +1,1 @@
+- **Sök i mitt hem hittar fler enheter och väntar på långsamma.** Huawei via SDongle (port 6607), SolarEdge och Kostal (port 1502) och Victron GX (unit 100) hittas nu på sina verkliga portar, bara matchande drivrutiner provas på varje port, och en långsam enhet får upp till tolv sekunder på sig att svara innan den döms ut. Allt läsande i skuggläge som förut.
