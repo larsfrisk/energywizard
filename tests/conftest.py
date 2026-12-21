@@ -15,6 +15,11 @@ sys.path.insert(0, str(ROOT / "tests"))
 os.environ.setdefault("POSTGRES_USER", "postgres")
 os.environ.setdefault("POSTGRES_PASSWORD", "test")
 os.environ.setdefault("POSTGRES_DB", "smartbox_test")
+# Enhetstesterna mockar HA-svar och förutsätter ett kopplat hus. Utan adress
+# gör homeassistant numera inga nätverksförsök alls (EW-NSW4R), så testmiljön
+# får en giltig låtsasadress; tester för okopplat läge sätter om fälten själva.
+os.environ.setdefault("HA_URL", "http://ha.local:8123")
+os.environ.setdefault("HA_TOKEN", "test-token")
 from contract_guard import _contract_guard_install, contract_guard  # noqa: E402,F401  (kontraktsvakten: autouse-fixturer, se tests/contract_guard.py)
 try:                                             # installeras redan här: testmoduler som gör "from battery_control import decide" ska få den vaktade funktionen
     import contract_guard as _cg
