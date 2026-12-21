@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.403 (2026-12-21)
+- **Batterikommandots utfall bevisas, inte bara antas (#256).** EnergyWizard skiljer nu tydligt på att en order skickades, att enheten bekräftade den, att referensen lästes tillbaka och att uppmätt effekt verkligen följde ordern — med drivrutinspecifika toleranser, fel riktning skild från för liten respons, och gammal eller saknad mätdata som aldrig räknas som bevis. Utfallet syns ärligt i loggen och statuskanalen, även i skuggläge där inget fysiskt kommando skickas. Inga automatiska omförsök har lagts till.
+
 ## 1.2.402 (2026-12-21)
 - **Ny version syns även när Home Assistant inte märkt den (#1023).** EnergyWizard frågar nu själv efter senaste add-on-/Docker-version i stället för att bara lita på Home Assistants egen uppgift, som kan vara gammal — så ingen sitter kvar på en gammal version utan att se bannern. Bannern säger också exakt hur man uppdaterar: Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard → Uppdatera. Ingen tvingas uppdatera; det är fortfarande du som trycker.
 
