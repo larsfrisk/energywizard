@@ -183,7 +183,7 @@ def test_autofound_kort_aven_pa_system_och_tom_sokning_cachas_kort():
     assert "else 60" in web_app
     systest_js = open(os.path.join(root, "webdashboard/static/news_systest.js"),
                       encoding="utf-8").read()
-    assert "<span>Skriv den i ett ärende på GitHub.</span>" in systest_js
+    assert "Skicka felrapport" in systest_js  # felrapportformuläret ger EW-koden som kvitto
     import json
     for lang in ("en", "cs"):
         data = json.load(open(os.path.join(
