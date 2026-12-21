@@ -27,6 +27,23 @@ try:                                             # installeras redan här: testm
 except Exception:                                # saknas något beroende är vakten bara av, inte ett fel för resten av sviten
     pass
 
+@pytest.fixture(autouse=True)
+def _restore_ha_globals():
+    """homeassistant.reconfigure() skriver globaler (_BASE m.fl.) som
+    monkeypatch inte återställer. Utan detta läcker ett tests okopplade
+    läge (_BASE="") till efterföljande tester i full svit (EW-NSW4R)."""
+    try:
+        import homeassistant as ha
+    except Exception:
+        yield
+        return
+    orig = (ha._BASE, ha._HEADERS, ha._VERIFY, ha.HA_URL, ha.HA_TOKEN,
+            ha._unconfigured_warned)
+    yield
+    (ha._BASE, ha._HEADERS, ha._VERIFY, ha.HA_URL, ha.HA_TOKEN,
+     ha._unconfigured_warned) = orig
+
+
 DB_HOST = os.environ.get("TEST_DB_HOST", "localhost")
 
 SCHEMA = """
