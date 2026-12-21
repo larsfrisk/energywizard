@@ -123,6 +123,10 @@
     if (dict[s] !== undefined && dict[s] !== "") return dict[s]; // exakt katalognyckel, även med avslutande blanksteg
     const complete = lookup(s.trim(), true);
     if (complete !== null) return (s.match(/^\s*/) || [""])[0] + complete + (s.match(/\s*$/) || [""])[0];
+    // Namngiven mall på hela texten: nycklar som börjar med emoji ("🏠 Givare …{v1}")
+    // matchar annars aldrig, eftersom ledande emoji skalas av före uppslaget nedan.
+    const namedWhole = namedLookup(s.trim());
+    if (namedWhole !== null) return (s.match(/^\s*/) || [""])[0] + namedWhole + (s.match(/\s*$/) || [""])[0];
     // Notification bodies contain paragraphs; match each line independently.
     if (/[\r\n]/.test(s)) return s.split(/(\r?\n)/).map((p) => /[\r\n]/.test(p) ? p : tr(p)).join("");
     const lead = (s.match(LEAD) || [""])[0];
@@ -144,7 +148,7 @@
       if (r !== null) return lead + r + trail.slice(cut);
     }
     // flera meningar eller delar: översätt var för sig
-    for (const sep of [/(?<=[.!?]) (?=[A-ZÅÄÖ])/, / · /, / – /, / - /]) {
+    for (const sep of [/(?<=[.!?]) (?=[A-ZÅÄÖ0-9])/, / · /, / – /, / - /]) {
       // Keep each part's punctuation: a catalog key may include its final dot.
       const parts = rest.split(sep);
       if (parts.length > 1) {

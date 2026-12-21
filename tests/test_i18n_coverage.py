@@ -12,11 +12,14 @@ sys.path.insert(0, os.path.join(ROOT, "smartbox"))
 
 import i18n_py
 
-FILES = [os.path.join(ROOT, app, "static", f) for app in ("ewapp", "webdashboard")
-         for f in sorted(os.listdir(os.path.join(ROOT, app, "static"))) if f.endswith(".js") and f != "sw.js"] + \
-    [os.path.join(ROOT, "smartbox", "static", f) for f in sorted(os.listdir(os.path.join(ROOT, "smartbox", "static"))) if f.endswith(".js")]
-FILES += [os.path.join(ROOT, app, 'static', f) for app in ('ewapp', 'webdashboard')
-          for f in sorted(os.listdir(os.path.join(ROOT, app, 'static'))) if f.endswith('.html')]
+# Rekursivt: wd2/wd2.js (Kurvlabb) låg i underkatalog och missades, så Rumstemp/Börvärde/
+# Utetemp/Insikter stod på svenska i engelska UI:t (Pavan 2026-12-21).
+FILES = []
+for _app in ("ewapp", "webdashboard", "smartbox"):
+    for _dir, _dirs, _names in os.walk(os.path.join(ROOT, _app, "static")):
+        for _f in sorted(_names):
+            if (_f.endswith(".js") and _f != "sw.js") or _f.endswith(".html"):
+                FILES.append(os.path.join(_dir, _f))
 SV_HINT = re.compile(r"[åäöÅÄÖ]|\b(och|inte|för|att|är|på|till|med|eller|när|kvar|idag|imorgon|ingen|laddar|laddat|veckan|månad|dygn|"
                      r"timmar|minuter|sparat|billig|dyr|elpris|bilen|huset|pumpen|planen|visa|stäng|spara|avbryt|välj|ladda|sol|nät|inne|"
                      r"ute|mål|läge|klar|borta|hemma|vilar|går|köper|säljer|totalt|senast|nästa|förra|alla|inga|okänd|saknas)\b", re.I)
