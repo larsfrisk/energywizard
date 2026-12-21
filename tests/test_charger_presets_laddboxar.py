@@ -10,9 +10,9 @@ from unittest.mock import patch
 from discovery import discover_house
 
 
-def _ent(e, n, d, m, mo=None, dn=None, dc=None, u=None, st="0", options=None):
+def _ent(e, n, d, m, mo=None, dn=None, dc=None, u=None, st="0", options=None, ids=None):
     row = {"e": e, "n": n, "a": "Garage", "d": d, "dn": dn or m, "m": m,
-           "mo": mo, "dc": dc, "u": u, "st": st}
+           "mo": mo, "dc": dc, "u": u, "st": st, "ids": ids}
     if options is not None:
         row["options"] = options
     return row
@@ -102,19 +102,48 @@ def test_chargeamps_hela_kontraktet():
     }
 
 
-def test_chargeamps_utan_number_grans_sager_tjansten_rakt_ut():
+def test_chargeamps_utan_number_grans_foreslar_tjansten_automatiskt():
+    # pearldrums fork: äldre hass-chargeamps saknar number-entitet, gränsen
+    # sätts med chargeamps.set_max_current. Skanningen ska föreslå tjänsten
+    # själv (chargepoint ur identifieraren, connector ur vald switch) i
+    # stället för att kräva handskriven config.
+    ids = [["chargeamps", "2409085367M"]]
     ents = [
-        _ent("sensor.aura_status", "Status", "dev_ca2", "Charge Amps", "Aura", st="available"),
-        _ent("switch.aura_connector_1", "Connector 1", "dev_ca2", "Charge Amps", "Aura", st="off"),
-        _ent("switch.aura_connector_2", "Connector 2", "dev_ca2", "Charge Amps", "Aura", st="off"),
-        _ent("sensor.aura_power", "Power", "dev_ca2", "Charge Amps", "Aura", dc="power", u="W", st="0"),
+        _ent("sensor.aura_status", "Status", "dev_ca2", "Charge Amps", "Aura", st="available", ids=ids),
+        _ent("switch.aura_connector_1", "Connector 1", "dev_ca2", "Charge Amps", "Aura", st="off", ids=ids),
+        _ent("switch.aura_connector_2", "Connector 2", "dev_ca2", "Charge Amps", "Aura", st="off", ids=ids),
+        _ent("sensor.aura_power", "Power", "dev_ca2", "Charge Amps", "Aura", dc="power", u="W", st="0", ids=ids),
     ]
     charger = _charger(ents)
     ents_out = charger["generic_suggestion"]["entities"]
     assert ents_out["switch"] == "switch.aura_connector_1"
     assert "current_limit" not in ents_out
+    assert charger["generic_suggestion"]["current_limit_service"] == {
+        "service": "chargeamps.set_max_current", "field": "max_current",
+        "data": {"chargepoint": "2409085367M", "connector": 1}}
     assert "chargeamps.set_max_current" in charger["note"]
+    assert "för hand" not in charger["note"]
     assert "Flera uttag" in charger["note"]
+
+
+def test_chargeamps_tjanst_connector_ur_vald_switch_utan_id():
+    ents = [
+        _ent("sensor.halo_status", "Status", "dev_ca3", "Charge Amps", "Halo", st="available"),
+        _ent("switch.halo_connector_2", "Connector 2", "dev_ca3", "Charge Amps", "Halo", st="off"),
+    ]
+    charger = _charger(ents)
+    svc = charger["generic_suggestion"]["current_limit_service"]
+    assert svc["data"] == {"connector": 2}  # inget id: tjänstens standard (första laddpunkten)
+    assert "första laddpunkten" in charger["note"]
+
+
+def test_chargeamps_med_number_grans_foreslar_ingen_tjanst():
+    charger = _charger([
+        _ent("sensor.halo_status", "Status", "dev_ca4", "Charge Amps", "Halo", st="charging"),
+        _ent("switch.halo_1", "Halo 1", "dev_ca4", "Charge Amps", "Halo", st="on"),
+        _ent("number.halo_max_current", "Max current", "dev_ca4", "Charge Amps", "Halo", u="A", st="16"),
+    ])
+    assert "current_limit_service" not in charger["generic_suggestion"]
 
 
 def test_garo_lagesvaljare_ar_start_stopp_inte_charge_limiter():
@@ -232,3 +261,52 @@ def test_home_search_profiler_for_mankena():
         assert profile["id"] == profile_id, maker
         assert profile["verified_houses"] == 0
         assert profile["kind"] == "charger"
+
+
+def test_guidens_yaml_skriver_current_limit_service_och_validerar():
+    """Förslaget ska överleva hela vägen till house_config.yaml (bil + lös
+    laddare), och obetrodd frontend-data ska aldrig hamna i configen."""
+    import importlib.util
+    import os
+    import sys
+    from pathlib import Path
+
+    import yaml
+
+    root = Path(__file__).resolve().parent.parent
+    cwd = os.getcwd()
+    os.chdir(root / "webdashboard")
+    try:
+        mod = sys.modules.get("webdashboard_app")
+        if mod is None:
+            spec = importlib.util.spec_from_file_location(
+                "webdashboard_app", root / "webdashboard" / "app.py")
+            mod = importlib.util.module_from_spec(spec)
+            sys.modules["webdashboard_app"] = mod
+            spec.loader.exec_module(mod)
+        svc = {"service": "chargeamps.set_max_current", "field": "max_current",
+               "data": {"chargepoint": "2409085367M", "connector": 1}}
+        charger = {"device_name": "Aura", "driver": "generic",
+                   "entities": {"status": "sensor.aura_status",
+                                "switch": "switch.aura_connector_1"},
+                   "current_limit_service": svc}
+        text = mod._build_house_config_yaml(
+            {"cars": [{"id": "bil", "battery_kwh": 60, "charger": charger}],
+             "chargers": [charger]})
+        cfg = yaml.safe_load(text)
+        assert cfg["evs"][0]["charger"]["current_limit_service"] == svc
+        assert cfg["chargers"][0]["current_limit_service"] == svc
+        # Ogiltig tjänst/fält/data tappas, skrivs aldrig in i configen.
+        bad = {**charger, "current_limit_service": {
+            "service": "chargeamps.set_max_current; rm -rf", "field": "x",
+            "data": {"connector": 1}}}
+        assert "current_limit_service" not in mod._build_house_config_yaml(
+            {"chargers": [bad]})
+        bad_data = {**charger, "current_limit_service": {
+            "service": "chargeamps.set_max_current", "field": "max_current",
+            "data": {"chargepoint": 'x"\ninjected: true', "connector": 2}}}
+        cfg2 = yaml.safe_load(mod._build_house_config_yaml({"chargers": [bad_data]}))
+        assert cfg2["chargers"][0]["current_limit_service"]["data"] == {"connector": 2}
+        assert "injected" not in cfg2
+    finally:
+        os.chdir(cwd)
