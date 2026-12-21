@@ -578,9 +578,12 @@ _INIT_DB_RETRY_S = 60
 
 
 def _is_db_timeout(e) -> bool:
-    """lock_timeout/statement_timeout (settings.CONNECT_OPTS) avbröt frågan: databasen hann inte svara
-    i tid. Drift, inte programfel (samma klassning som logger._is_lock_contention/_is_query_canceled)."""
-    return e.__class__.__name__ in ("LockNotAvailable", "QueryCanceled") or \
+    """lock_timeout/statement_timeout (settings.CONNECT_OPTS) avbröt frågan, poolen var tom eller
+    databasbrytaren pausar försök: databasen hann inte svara i tid. Drift, inte programfel (samma
+    klassning som logger._is_lock_contention/_is_query_canceled). PoolTimeout/DatabaseBackoff saknades
+    här, så init_db/prisläsningen loggade ❌ per varv hos hus vars databas stod still (556484fe)."""
+    return e.__class__.__name__ in ("LockNotAvailable", "QueryCanceled", "PoolTimeout",
+                                    "DatabaseBackoff", "TooManyConnections") or \
         getattr(e, "sqlstate", None) in ("55P03", "57014")
 
 

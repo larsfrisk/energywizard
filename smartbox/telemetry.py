@@ -894,7 +894,7 @@ def install_error_hook(cfg: dict) -> None:
                 import env_errors
                 line = str(args[0])
                 if (exc is not None and env_errors.is_env(exc.__name__, sys.exc_info()[1])) or \
-                        any(t in line for t in ("No space left on device", "53100", "DiskFull", "PoolTimeout",
+                        any(t in line for t in ("No space left on device", "53100", "DiskFull", "PoolTimeout", "DatabaseBackoff",
                                                 "couldn't get a connection", "QueryCanceled", "LockNotAvailable",
                                                 "canceling statement due to")):
                     kind_env = ("DiskFull" if ("53100" in line or "No space" in line or "DiskFull" in line

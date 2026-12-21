@@ -332,7 +332,13 @@ def get_weather_at(dt):
                     wind = float(row[1]) if row[1] is not None else None
                     return cloud, wind, temp, wind_d
     except Exception as e:
-        print(f"❌ Fel vid läsning av väder från DB: {e}")
+        # Databasen svarar inte (QueryCanceled/PoolTimeout/brytaren pausar, hus 684a1da6): drift,
+        # degradera ärligt till okänt väder med ⚠️ som nordpool/learning - inte ett ❌-ärende per modul.
+        if type(e).__name__ in ("QueryCanceled", "LockNotAvailable", "PoolTimeout", "DatabaseBackoff",
+                                "TooManyConnections") or getattr(e, "sqlstate", None) in ("57014", "55P03"):
+            print(f"⚠️ Väderläsningen avbröts, databasen svarar inte ({type(e).__name__}) - vädret är okänt det här varvet.")
+        else:
+            print(f"❌ Fel vid läsning av väder från DB: {e}")
     # #800: ingen prognosrad är saknad data, inte klar himmel, vindstilla och 0 °C.
     return None, None, None, None
 
