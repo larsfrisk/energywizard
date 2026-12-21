@@ -34,7 +34,7 @@ PARAMS = {
     'reversal_cost_sek', 'ev_mode', 'allowed',
     'balance_target_kwh', 'balance_hold_slots', 'balance_deadline_slots', 'balance_standby',
     'charge_efficiency', 'discharge_efficiency', 'standby_kw', 'grid_limit_kw',
-    'wear_ore_per_kwh', 'peak_penalty_sek_per_kwh', 'early_bias',
+    'wear_ore_per_kwh', 'peak_penalty_sek_per_kwh', 'early_bias', 'terminal_next_charge_buy',
 }
 SLOT_NUMBERS = ('buy', 'sell', 'load_kw', 'solar_kw', 'ev_kw')
 _queue = Queue(maxsize=1)
@@ -126,7 +126,7 @@ def normalize_inputs(slots, params):
                 raise ValueError(f'{k} must be boolean')
             clean[k] = v
         else:
-            clean[k] = None if k in ('step_kwh', 'charge_efficiency', 'discharge_efficiency', 'grid_limit_kw') and v is None else number(v)
+            clean[k] = None if k in ('step_kwh', 'charge_efficiency', 'discharge_efficiency', 'grid_limit_kw', 'terminal_next_charge_buy') and v is None else number(v)
     # Bind all defaults, so future changes cannot silently change captured semantics.
     import inspect
     from battery_plan import optimize
@@ -142,6 +142,8 @@ def normalize_inputs(slots, params):
         bound.arguments.pop('wear_ore_per_kwh', None)    # slitage av (#801): äldre fångster behåller sin identitet
     if not any('peak_limit_kw' in slot for slot in out):
         bound.arguments.pop('peak_penalty_sek_per_kwh', None)    # ingen effekttariff (#781): straffet styr ingenting
+    if bound.arguments.get('terminal_next_charge_buy') is None:
+        bound.arguments.pop('terminal_next_charge_buy', None)   # ingen prishistorik: slutvärde som före alternativet fanns
     if not bound.arguments.get('early_bias'):
         bound.arguments.pop('early_bias', None)       # utan tidig-start-bias: som före alternativet fanns, äldre fångster behåller sin identitet
     from battery_efficiency import resolve
