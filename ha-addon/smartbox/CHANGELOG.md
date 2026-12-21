@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.399 (2026-12-21)
+- **Batterikalibrering med evidensgrind och laddkurva nära fullt.** Uppmätt verkningsgrad och användbar kapacitet används först när laddnings- och urladdningspassen spänner över minst två dagar, är samstämmiga och laddnivån rör sig åt samma håll som effekten - annars gäller konfigurerade värden och gränssnittet säger att kalibreringen väntar på mer bevis. Dessutom mäts hur långsamt batteriet laddar nära fullt (bara från minuter då huset samtidigt exporterade, så det bevisligen erbjöds mer än det tog) och planen räknar med den avtrappningen i stället för full effekt ända upp till maxnivån.
+
 ## 1.2.398 (2026-12-21)
 - **Skuggläge rör aldrig batteriet, och okänt är inte senaste värdet.** Det schemalagda nattliga batteriprovet körs inte längre i skuggläge (bara knappen du själv trycker på går igenom, som systemtestet). Svarar en av flera växelriktare eller batteribankar inte är totalen nu okänd i stället för summan av resten, så en tyst enhet aldrig ser ut som 0 eller som sitt senaste värde.
 
