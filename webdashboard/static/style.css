@@ -116,6 +116,13 @@ details.ov-details > summary { cursor:pointer; font-weight:700; padding:4px 0 8p
 /* Utgraade kort: .card/.stat har fadeUp med fill both (slutar opacity 1) som annars skriver over
    row-disabled-opacityn - kortet sag aktivt ut fast det inte gick att styra (exportstyrning 2026-12-21). */
 .card.row-disabled, .stat.row-disabled { animation:none; opacity:.5; filter:grayscale(.75); background:var(--bg); box-shadow:none; }
+/* Ihopfalld exportstyrning nar vaxelriktaren inte kan styras: graat men utfällbart,
+   forklaringen syns vid utfallning, reglagen ar avstangda var for sig. */
+.card.row-disabled.export-fold { pointer-events:auto; }
+.export-fold > summary { cursor:pointer; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:14px; list-style:none; }
+.export-fold > summary::-webkit-details-marker { display:none; }
+.export-fold-title { display:block; font-size:1.02rem; font-weight:700; }
+.export-fold-status { display:block; margin-top:6px; font-weight:600; }
 .numfield { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }          /* radbryts i stället för att klippas på smala skärmar */
 @media (max-width:480px) { .numfield input[type=number] { width:76px; } .numfield input.hhmm { width:5.6em; } }
 .numfield input[type=number] { width:88px; font-size:15px; padding:9px 10px; border-radius:var(--r-sm); border:1px solid var(--line); background:var(--card2); color:var(--txt); }
