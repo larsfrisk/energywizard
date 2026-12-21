@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.396 (2026-12-21)
+- **Översättningar i hela appen.** Kurvlabb, import av månader från fakturorna och många andra texter stod kvar på svenska i andra språk. Nu finns de på alla 15 språk, och testet som vaktar översättningarna letar även i underkataloger så att ingen sida missas igen.
+
 ## 1.2.395 (2026-12-21)
 - **Batteriet laddar ur på dyr kväll även innan morgondagens priser publicerats.** Energin kvar vid midnatt värderas nu till nästa laddnings kostnad (senaste veckans billiga timmar) i stället för kvällens dyra timmar, så planen inte hamstrar i onödan.
 - **Inlärningen nollställs inte av uppdateringar.** Batteriets inlärda verkningsgrad, kapacitet och sol-/lastprofiler behålls över omstarter och drivrutinsuppdateringar så länge mätningen betyder samma sak; ändras betydelsen loggas orsaken och det lärs om.

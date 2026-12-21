@@ -1,1 +1,0 @@
-- **Översättningar i hela appen.** Kurvlabb, import av månader från fakturorna och många andra texter stod kvar på svenska i andra språk. Nu finns de på alla 15 språk, och testet som vaktar översättningarna letar även i underkataloger så att ingen sida missas igen.
