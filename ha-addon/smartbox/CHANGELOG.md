@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.382 (2026-12-21)
+- **Skicka felrapport med meddelande.** Där ett fel visas kan du nu skicka en felrapport med ett frivilligt meddelande och kontaktuppgift, loggen bara om du kryssar i den, och du får en EW-kod som kvitto. Samma flöde i webbgränssnittet, appen och Homey.
+
 ## 1.2.381 (2026-12-21)
 - **Alla märken styrbara i skuggläge.** Generiska vägar först (Home Assistant climate/switch/number/select, inbyggd OCPP-server, SG Ready, MQTT), sedan namngivna profiler: GivEnergy, Zendure, EcoFlow, Anker Solix, Sofar och E3/DC-batterier, IVT/Bosch/Vaillant/Viessmann med flera värmepumpar, Alfen/KEBA/CTEK/zappi/Tesla Wall Connector med flera laddboxar, Jacuzzi/Bestway/MSpa-spabad och bilens laddgräns. Allt nytt börjar i skuggläge och kräver verifiering plus ditt påslag innan skarp styrning. Stängda system utan lokal väg (SMA, Enphase, BYD/Pylontech via växelriktaren med flera) markeras ärligt som läsning i den genererade märkeslistan — ingen fake-styrning.
 
