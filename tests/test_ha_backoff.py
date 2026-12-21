@@ -33,7 +33,7 @@ def test_paus_efter_misslyckande_och_lugnare_logg(monkeypatch, capsys):
     assert out.count("❌") == 0 and "väntar, troligen en omstart" in out
     assert "Traceback" not in out
     with patch.object(ha.requests, "get", side_effect=boom):
-        for _ in range(30):
+        for _ in range(55):
             ha.update_states()
     out = capsys.readouterr().out
     assert "❌" not in out and "fortsätter försöka" in out                   # avbrott är drift, inte programfel (#228)
@@ -111,15 +111,21 @@ def test_supervisor_400_during_restart_warns_then_escalates_with_body(monkeypatc
         for _ in range(29):
             assert ha.update_states() is False
         out_warn = capsys.readouterr().out
-        assert "⚠️ HA svarar inte än (HTTPError 400)" in out_warn
+        assert "⚠️ HA svarar inte än (HTTPError 400: " in out_warn
+        assert "Home Assistant is not running" in out_warn
         assert "❌" not in out_warn
         for _ in range(31):                            # förbi gamla 30-gränsen: fortfarande bara ⚠️
             assert ha.update_states() is False
         out_err = capsys.readouterr().out
-        assert "❌" not in out_err and "fortsätter försöka" in out_err
+        assert "❌" not in out_err
 
 
-def test_non_supervisor_400_still_escalates_after_three_attempts(monkeypatch, capsys):
+def test_non_supervisor_400_is_drift_with_body_not_error(monkeypatch, capsys):
+    """Telemetri 16-20 dec 2026: 8 rapporter/7 hus, update_states 400 på gamla
+    versioner utan svarskropp i loggen. GET /states har inga parametrar att
+    laga - 400 är HA/proxyns tillstånd (drift ⚠️), med svarskroppen i raden så
+    nästa förekomst kan läsas i felrapporten. Håller det i sig ~1 timme
+    (360 försök à 10 s) sägs det att adressen kan peka fel."""
     monkeypatch.setattr(ha, "_states_cache", {})
     monkeypatch.setattr(ha, "_ha_fail", {"n": 0})
     monkeypatch.setattr(ha, "_BASE", "http://ha.local:8123/api")
@@ -128,7 +134,10 @@ def test_non_supervisor_400_still_escalates_after_three_attempts(monkeypatch, ca
     resp._content = b'{"message":"Bad Request"}'
     err = requests.HTTPError("400 Client Error: Bad Request", response=resp)
     with patch.object(ha.requests, "get", side_effect=err):
-        for _ in range(3):
+        for _ in range(360):
             assert ha.update_states() is False
     out = capsys.readouterr().out
-    assert "❌ HA: Fel vid update_states (3 i rad)" in out and "HA svarade 400:" in out
+    assert "❌" not in out
+    assert "⚠️ HA svarar inte än (HTTPError 400:" in out and "Bad Request" in out
+    assert "kontrollera att HA-adressen" in out
+    assert out.count("⚠️") <= 10          # ingen spam: 1/10/20, sedan var 60:e
