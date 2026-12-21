@@ -4918,5 +4918,7 @@
  "Kommandot stöds inte av den här drivrutinen.": "Perintah tidak didukung oleh driver ini.",
  "Ingenting skickades till enheten.": "Tidak ada yang dikirim ke perangkat.",
  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX melalui solax_modbus: kontrol belum terverifikasi pada sistem nyata. Mulai dalam mode bayangan dan laporkan gangguan dalam issue.",
- "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis melalui solis_modbus: kontrol belum terverifikasi pada sistem nyata. Mulai dalam mode bayangan dan laporkan gangguan dalam issue. Storage Mode tidak pernah disentuh."
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis melalui solis_modbus: kontrol belum terverifikasi pada sistem nyata. Mulai dalam mode bayangan dan laporkan gangguan dalam issue. Storage Mode tidak pernah disentuh.",
+ "HA-adressen i .env är ogiltig och räknas som inte ifylld": "Alamat Home Assistant di .env tidak valid dan dianggap belum diisi",
+ "Fyll i rätt adress och token här nedan, eller rätta .env och starta om.": "Isi alamat dan token yang benar di bawah, atau perbaiki .env lalu mulai ulang."
 }

@@ -401,14 +401,20 @@ def onboarding_report_interval(now: float | None = None) -> float:
     return 86400.0
 
 
-def mode(settings: dict | None = None) -> str:
-    """Läget, alltid angivet: 'shadow' eller 'sharp'. Aldrig okänt."""
+def mode(settings: dict | None = None, cfg: dict | None = None) -> str:
+    """Läget, alltid angivet: 'shadow' eller 'sharp'. Aldrig okänt.
+
+    Utan sparad utrustning styrs ingenting alls, så läget är 'shadow' även om
+    skuggläget aldrig slagits på (EW-NSW4R: ett hus utan HA-koppling och utan
+    utrustning rapporterade mode:sharp i telemetri och nyinstallationsmejl)."""
     try:
         if settings is None:
             import ew_settings
             settings = ew_settings.load()
     except Exception:
         settings = settings or {}
+    if cfg is not None and not _has_equipment(cfg):
+        return "shadow"
     if bool((settings or {}).get("shadow_mode")) or \
             os.environ.get("SHADOW_MODE", "").strip().lower() in ("1", "true", "ja", "yes"):
         return "shadow"
@@ -436,7 +442,7 @@ def payload(cfg: dict | None = None, settings: dict | None = None,
                if isinstance((outcomes or {}).get(o), (int, float)) and outcomes[o] > 0}
         if row:
             commands[typ] = row
-    out = {"steps": steps, "commands": commands, "mode": mode(settings)}
+    out = {"steps": steps, "commands": commands, "mode": mode(settings, cfg)}
     scan = st.get("last_scan")
     if isinstance(scan, dict) and isinstance(scan.get("at"), (int, float)):
         roles = _clean_scan_roles(scan.get("roles"))

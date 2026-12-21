@@ -4918,5 +4918,7 @@
  "Kommandot stöds inte av den här drivrutinen.": "הפקודה אינה נתמכת על ידי מנהל זה.",
  "Ingenting skickades till enheten.": "שום דבר לא נשלח למכשיר.",
  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX דרך solax_modbus: הבקרה לא אומתה מול מערכת אמיתית. התחילו במצב צל ודווחו על תקלות ב-issue.",
- "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis דרך solis_modbus: הבקרה לא אומתה מול מערכת אמיתית. התחילו במצב צל ודווחו על תקלות ב-issue. Storage Mode לא משתנה לעולם."
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis דרך solis_modbus: הבקרה לא אומתה מול מערכת אמיתית. התחילו במצב צל ודווחו על תקלות ב-issue. Storage Mode לא משתנה לעולם.",
+ "HA-adressen i .env är ogiltig och räknas som inte ifylld": "כתובת Home Assistant בקובץ .env אינה תקפה ונחשבת כלא מולאה",
+ "Fyll i rätt adress och token här nedan, eller rätta .env och starta om.": "מלאו את הכתובת והאסימון הנכונים למטה, או תקנו את .env והפעילו מחדש."
 }

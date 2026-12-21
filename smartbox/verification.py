@@ -104,7 +104,7 @@ def _husdata_hosts(cfg) -> list:
         out = []
         for candidate in candidates:
             host = str(candidate or "").strip()
-            if host and "XXX" not in host and host not in out:
+            if host and host.lower() not in ("none", "null") and "XXX" not in host and host not in out:
                 out.append(host)
         return out
 

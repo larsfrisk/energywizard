@@ -15,12 +15,34 @@ sys.path.insert(0, str(ROOT / "tests"))
 os.environ.setdefault("POSTGRES_USER", "postgres")
 os.environ.setdefault("POSTGRES_PASSWORD", "test")
 os.environ.setdefault("POSTGRES_DB", "smartbox_test")
+# Enhetstesterna mockar HA-svar och förutsätter ett kopplat hus. Utan adress
+# gör homeassistant numera inga nätverksförsök alls (EW-NSW4R), så testmiljön
+# får en giltig låtsasadress; tester för okopplat läge sätter om fälten själva.
+os.environ.setdefault("HA_URL", "http://ha.local:8123")
+os.environ.setdefault("HA_TOKEN", "test-token")
 from contract_guard import _contract_guard_install, contract_guard  # noqa: E402,F401  (kontraktsvakten: autouse-fixturer, se tests/contract_guard.py)
 try:                                             # installeras redan här: testmoduler som gör "from battery_control import decide" ska få den vaktade funktionen
     import contract_guard as _cg
     _cg.install()
 except Exception:                                # saknas något beroende är vakten bara av, inte ett fel för resten av sviten
     pass
+
+@pytest.fixture(autouse=True)
+def _restore_ha_globals():
+    """homeassistant.reconfigure() skriver globaler (_BASE m.fl.) som
+    monkeypatch inte återställer. Utan detta läcker ett tests okopplade
+    läge (_BASE="") till efterföljande tester i full svit (EW-NSW4R)."""
+    try:
+        import homeassistant as ha
+    except Exception:
+        yield
+        return
+    orig = (ha._BASE, ha._HEADERS, ha._VERIFY, ha.HA_URL, ha.HA_TOKEN,
+            ha._unconfigured_warned)
+    yield
+    (ha._BASE, ha._HEADERS, ha._VERIFY, ha.HA_URL, ha.HA_TOKEN,
+     ha._unconfigured_warned) = orig
+
 
 DB_HOST = os.environ.get("TEST_DB_HOST", "localhost")
 

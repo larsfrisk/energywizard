@@ -4918,5 +4918,7 @@
  "Kommandot stöds inte av den här drivrutinen.": "الأمر غير مدعوم من برنامج التشغيل هذا.",
  "Ingenting skickades till enheten.": "لم يتم إرسال أي شيء إلى الجهاز.",
  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX عبر solax_modbus: التحكم غير مُتحقق منه على نظام حقيقي. ابدأ بوضع الظل وأبلغ عن الأعطال في issue.",
- "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis عبر solis_modbus: التحكم غير مُتحقق منه على نظام حقيقي. ابدأ بوضع الظل وأبلغ عن الأعطال في issue. لا يتم لمس Storage Mode أبدًا."
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis عبر solis_modbus: التحكم غير مُتحقق منه على نظام حقيقي. ابدأ بوضع الظل وأبلغ عن الأعطال في issue. لا يتم لمس Storage Mode أبدًا.",
+ "HA-adressen i .env är ogiltig och räknas som inte ifylld": "عنوان Home Assistant في ملف .env غير صالح ويُحسب كأنه غير مُدخل",
+ "Fyll i rätt adress och token här nedan, eller rätta .env och starta om.": "أدخل العنوان والرمز الصحيحين أدناه، أو صحّح ملف .env وأعد التشغيل."
 }

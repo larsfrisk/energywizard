@@ -4918,5 +4918,7 @@
  "Kommandot stöds inte av den här drivrutinen.": "此驅動程式不支援此命令。",
  "Ingenting skickades till enheten.": "沒有向裝置傳送任何內容。",
  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "透過 solax_modbus 的 SolaX：控制尚未在真實系統上驗證。請先以影子模式開始，並在 issue 中回報故障。",
- "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "透過 solis_modbus 的 Solis：控制尚未在真實系統上驗證。請先以影子模式開始，並在 issue 中回報故障。永遠不會更動 Storage Mode。"
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "透過 solis_modbus 的 Solis：控制尚未在真實系統上驗證。請先以影子模式開始，並在 issue 中回報故障。永遠不會更動 Storage Mode。",
+ "HA-adressen i .env är ogiltig och räknas som inte ifylld": ".env 中的 Home Assistant 地址無效，視為未填寫",
+ "Fyll i rätt adress och token här nedan, eller rätta .env och starta om.": "在下方填入正確的地址和權杖，或修正 .env 後重新啟動。"
 }

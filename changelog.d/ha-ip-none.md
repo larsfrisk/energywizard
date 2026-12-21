@@ -1,0 +1,1 @@
+- **HA_IP=none låser inte längre installationen.** En ogiltig HA-adress i .env (till exempel `HA_IP=none`) räknas nu som inte ifylld: startguiden tar över och kan laga det i webben, felspammet var 5:e sekund är borta och hus utan utrustning rapporterar skuggläge i stället för skarp styrning.

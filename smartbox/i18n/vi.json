@@ -4918,5 +4918,7 @@
  "Kommandot stöds inte av den här drivrutinen.": "Lệnh không được trình điều khiển này hỗ trợ.",
  "Ingenting skickades till enheten.": "Không có gì được gửi tới thiết bị.",
  "SolaX via solax_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende.": "SolaX qua solax_modbus: điều khiển chưa được kiểm chứng trên hệ thống thật. Hãy bắt đầu ở chế độ bóng và báo lỗi trong issue.",
- "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis qua solis_modbus: điều khiển chưa được kiểm chứng trên hệ thống thật. Hãy bắt đầu ở chế độ bóng và báo lỗi trong issue. Storage Mode không bao giờ bị chạm tới."
+ "Solis via solis_modbus: styrningen är inte verifierad mot en riktig anläggning. Börja i skuggläge och rapportera fel i ett ärende. Storage Mode rörs aldrig.": "Solis qua solis_modbus: điều khiển chưa được kiểm chứng trên hệ thống thật. Hãy bắt đầu ở chế độ bóng và báo lỗi trong issue. Storage Mode không bao giờ bị chạm tới.",
+ "HA-adressen i .env är ogiltig och räknas som inte ifylld": "Địa chỉ Home Assistant trong .env không hợp lệ và được tính là chưa điền",
+ "Fyll i rätt adress och token här nedan, eller rätta .env och starta om.": "Điền địa chỉ và token đúng bên dưới, hoặc sửa .env rồi khởi động lại."
 }

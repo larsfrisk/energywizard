@@ -341,7 +341,7 @@ def _setup_summary(cfg: dict) -> list[str]:
     # mode:shadow eller mode:sharp i varje rapport, aldrig ingetdera.
     try:
         import funnel
-        out.append(f"mode:{funnel.mode()}")
+        out.append(f"mode:{funnel.mode(cfg=cfg)}")
     except Exception:
         pass
     return out
