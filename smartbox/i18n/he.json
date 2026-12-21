@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "איך אתה משלם על חשמל? במדינות הנורדיות ובשאר אזור Nord Pool מחיר הספוט נשלף אוטומטית. מחוץ לאזור, למשל בפרת', מחיר קבוע הוא הנפוץ ביותר: הגדר אותו תחת הגדרות, מחיר חשמל ועמלות, והוא ישמש מיד בלי חיישן מחיר. אם המחיר שלך עוקב אחר השוק, בחר במקום זאת חיישן מחיר למטה.",
   "Tjänst": "שירות",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "השירות אינו קיים ב-Home Assistant (שגיאת כתיב, או שהאינטגרציה אינה מותקנת?).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "לא ניתן היה לבדוק את השירות: לא ניתן היה להביא את רשימת השירותים של Home Assistant."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "לא ניתן היה לבדוק את השירות: לא ניתן היה להביא את רשימת השירותים של Home Assistant.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "מגבלת הטעינה הוחזרה ל־# A לאחר הבדיקה.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "פרופיל הטעינה של הבדיקה הוסר לאחר הבדיקה, כך שמגבלת המטען עצמו חלה שוב.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "הערה: לא ניתן היה לשחזר את מגבלת הטעינה לאחר הבדיקה. בדוק את המטען."
 }

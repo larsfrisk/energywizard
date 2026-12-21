@@ -406,7 +406,7 @@ def _shadow_guard_charger(drv):
     PR #976 skrevs över av en drivers-synk och loggen ljög igen på odlan).
     Manuella kommandon och systemtestet går via shadow.bypass() och passerar;
     då är shadow.active() False här. Returnerar False = inget skickades."""
-    for name in ("set_limit_a", "set_phases", "turn_on", "turn_off"):
+    for name in ("set_limit_a", "set_phases", "turn_on", "turn_off", "clear_limit"):
         orig = getattr(drv, name, None)
         if not callable(orig):
             continue

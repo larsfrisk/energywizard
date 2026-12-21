@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Bagaimana kamu membayar listrik? Di negara Nordik dan wilayah Nord Pool lainnya, harga spot diambil otomatis. Di luar wilayah, misalnya di Perth, harga tetap paling umum: atur di Pengaturan, Harga listrik dan biaya, lalu langsung dipakai tanpa sensor harga. Jika hargamu mengikuti pasar, pilih sensor harga di bawah ini.",
   "Tjänst": "Layanan",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "Layanan tidak ada di Home Assistant (salah ketik, atau integrasinya belum terpasang?).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Tidak dapat memeriksa layanan: daftar layanan Home Assistant tidak dapat diambil."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Tidak dapat memeriksa layanan: daftar layanan Home Assistant tidak dapat diambil.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "Batas pengisian dikembalikan ke # A setelah pengujian.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "Profil pengisian pengujian dihapus setelah pengujian, jadi batas pengisi daya itu sendiri berlaku lagi.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "Catatan: batas pengisian tidak dapat dipulihkan setelah pengujian. Periksa pengisi daya."
 }

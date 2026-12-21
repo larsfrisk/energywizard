@@ -408,7 +408,7 @@ def _system_test_ctx():
         ch = ev.get("charger") or {}
         drv = physical_charger_drivers.get(ch.get("id")) or physical_charger_drivers.get(str(ch.get("id")))
         if drv is not None and ch.get("id") is not None:
-            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ev.get('name') or ev.get('id')})",
+            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ev.get('name') or ev.get('id')})", "max_a": ch.get("max_a") or 16,
                                        "connected": lambda st: charger_connected(st),
                                        "blocked": ("Laddboxen styrs av Tibber (Grid Rewards) - EnergyWizard "
                                                    "skriver inte på den, inte ens i systemtestet.")
@@ -418,7 +418,7 @@ def _system_test_ctx():
             continue
         drv = physical_charger_drivers.get(ch.get("id")) or physical_charger_drivers.get(str(ch.get("id")))
         if drv is not None:
-            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ch['id']})",
+            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ch['id']})", "max_a": ch.get("max_a") or 16,
                                        "connected": lambda st: charger_connected(st),
                                        "blocked": ("Laddboxen styrs av Tibber (Grid Rewards) - EnergyWizard "
                                                    "skriver inte på den, inte ens i systemtestet.")

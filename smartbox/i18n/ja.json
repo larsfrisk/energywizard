@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "電気料金はどのように支払っていますか？北欧と Nord Pool エリアのその他の地域では、スポット価格が自動で取得されます。エリア外、例えばパースでは固定価格が最も一般的です。設定の「電気価格と料金」で設定すれば、価格センサーなしで直接使われます。価格が市場に連動する場合は、下で価格センサーを選んでください。",
   "Tjänst": "サービス",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "サービスがHome Assistantに存在しません（タイプミスか、連携がインストールされていない可能性があります）。",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "サービスを確認できませんでした：Home Assistantのサービス一覧を取得できませんでした。"
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "サービスを確認できませんでした：Home Assistantのサービス一覧を取得できませんでした。",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "テスト後、充電上限は # A に戻されました。",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "テストの充電プロファイルはテスト後に削除されたため、充電器自体の上限が再び適用されます。",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "注：テスト後に充電上限を復元できませんでした。充電器を確認してください。"
 }

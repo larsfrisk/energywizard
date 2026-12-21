@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Jak platíte za elektřinu? V severských zemích a zbytku oblasti Nord Pool se spotová cena načítá automaticky. Mimo oblast, např. v Perthu, je nejběžnější pevná cena: nastavte ji v Nastavení, Cena elektřiny a poplatky, a použije se přímo bez cenového senzoru. Pokud vaše cena sleduje trh, vyberte místo toho cenový senzor níže.",
   "Tjänst": "Služba",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "Služba v Home Assistantu neexistuje (překlep, nebo integrace není nainstalovaná?).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Službu se nepodařilo zkontrolovat: seznam služeb Home Assistantu se nepodařilo načíst."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Službu se nepodařilo zkontrolovat: seznam služeb Home Assistantu se nepodařilo načíst.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "Limit nabíjení byl po testu vrácen na # A.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "Nabíjecí profil testu byl po testu odstraněn, takže znovu platí vlastní limit nabíječky.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "Poznámka: limit nabíjení se po testu nepodařilo obnovit. Zkontrolujte nabíječku."
 }
