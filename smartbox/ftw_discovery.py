@@ -37,6 +37,22 @@ vanlig ordning — okänt är inte ett nej.
 MQTT-, moln-, serieports- och inloggningsdrivrutiner kan inte nätverks-
 testas så här (de behöver broker, konto eller P1-port). De listas med
 orsak i stället för att låtsas vara provade.
+
+Portfilter (FTW #2516): varje drivrutin deklarerar sina portar
+(connection_defaults.ports, eller port). Skanningen probar bara portar
+som någon testbar drivrutin deklarerar — ingen onödig port som 503 —
+och på en värd provas bara drivrutiner som deklarerar en öppen port.
+En Huawei på SDongle-porten 6607 får alltså bara Huawei-drivrutinen
+provad, och en SolarEdge på 1502 bara SolarEdge/Kostal/Konja, inte
+hela Modbus-katalogen.
+
+Långsamma loggers: en identifierad drivrutin (märkesledtråd eller
+SunSpec-tillverkare) provkörs tålmodigt på en enda anslutning —
+poll efter poll i upp till tolv sekunder, så första värden som kommer
+efter mer än åtta sekunder accepteras i stället för att enheten döms
+ut som tyst. Hittas ingen stark träff i snabba varvet får övriga
+kandidater samma tålmodiga chans i popularitetsordning tills
+tidsbudgeten tar slut; det som inte hann provas sägs ärligt.
 """
 from __future__ import annotations
 
@@ -52,8 +68,34 @@ FTW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ftw_drivers"
 # Protokoll som går att prova direkt mot en värd på LAN:et.
 _TESTABLE = ("modbus", "http", "tcp")
 _DEFAULT_PORT = {"modbus": 502, "http": 80, "tcp": 23}
-# Kända enhets-id som avviker från 1 men inte står i connection_defaults.
-_KNOWN_UNIT = {"sigenergy": 247, "solis": 1}
+# Kända enhets-id som avviker från drivrutinsfilens connection_defaults.
+# Lua-filerna synkas veckovis från FTW, så rättelsen bor här, inte i dem:
+# Victron GX svarar på unit 100 (systemaggregatet, står i filens egen
+# kommentar men defaults säger 1) och FoxESS H3-Smart på 247.
+_KNOWN_UNIT = {"sigenergy": 247, "solis": 1, "victron": 100,
+               "foxess_h3_smart": 247}
+# Portar drivrutinen verkligen kan svara på, när filen bara deklarerar
+# en. Huawei via SDongle lyssnar ofta på 6607 i stället för 502,
+# SolarEdge ofta på 1502, och Kostal-drivrutinen säger själv i sin
+# setup_hint att Kostal använder 1502 fast defaults säger 502.
+# Första porten är förstahandsvalet när flera är öppna.
+_KNOWN_PORTS = {
+    "huawei": (502, 6607),
+    "solaredge": (502, 1502),
+    "solaredge_pv": (502, 1502),
+    "solaredge_legacy": (502, 1502),
+    "kostal": (1502, 502),
+}
+# Varianter av samma märke: den som läser mest först, legacy sist.
+# SolarEdge väljs alltså på vad enheten rapporterar, inte på att
+# användaren ska veta rätt Unit ID eller variant i förväg.
+_VARIANT_RANK = {"solaredge": 0, "solaredge_pv": 1,
+                 "solaredge_legacy": 2, "fronius": 0,
+                 "fronius_smart_meter": 1, "sma": 0, "sma_pv": 1}
+# Tålmodig provning av långsam logger: första värden efter >8 s ska
+# accepteras. Snabba varvet ger varje kandidat en kort chans först.
+_PATIENT_WAIT_S = 12.0
+_QUICK_WAIT_S = 2.5
 # Populära märken i svenska hus provas först när ingen ledtråd finns.
 _POPULAR = ("sungrow", "huawei", "growatt", "saj", "solax", "solis",
             "foxess_h3_smart", "sigenergy", "ferroamp_modbus", "deye",
@@ -88,13 +130,29 @@ def _list_field(src: str, name: str) -> list:
 def parse_driver(name: str, src: str) -> dict:
     """Metadata ur en .lua-fil, utan att köra den."""
     proto = _field(src, "PROTOCOL") or (_list_field(src, "protocols") or [""])[0]
-    defaults = re.search(r"connection_defaults\s*=\s*\{([^}]*)\}", src)
-    port = unit = None
-    if defaults:
-        pm = re.search(r"\bport\s*=\s*(\d+)", defaults.group(1))
-        um = re.search(r"\bunit_id\s*=\s*(\d+)", defaults.group(1))
-        port = int(pm.group(1)) if pm else None
-        unit = int(um.group(1)) if um else None
+    # connection_defaults kan innehålla ports = {502, 1502} (FTW #2516:
+    # drivrutinen deklarerar sina portar), så blocket läses som ett
+    # textfönster i stället för fram till första }.
+    at = src.find("connection_defaults")
+    window = src[at:at + 400] if at >= 0 else ""
+    pm = re.search(r"\bport\s*=\s*(\d+)", window)
+    um = re.search(r"\bunit_id\s*=\s*(\d+)", window)
+    port = int(pm.group(1)) if pm else None
+    unit = int(um.group(1)) if um else None
+    ports = []
+    lm = re.search(r"\bports\s*=\s*\{([\d,\s]+)\}", window) \
+        or re.search(r"\bports\s*=\s*\{([\d,\s]+)\}", src)
+    if lm:
+        ports = [int(p) for p in re.findall(r"\d+", lm.group(1))]
+    if name in _KNOWN_PORTS:
+        ports = list(_KNOWN_PORTS[name])
+    elif not ports and port:
+        ports = [port]
+    elif port and port not in ports:
+        ports.insert(0, port)
+    if not ports:
+        default = _DEFAULT_PORT.get((proto or "").lower())
+        ports = [default] if default else []
     caps = _list_field(src, "capabilities")
     return {
         "driver": name,
@@ -102,8 +160,9 @@ def parse_driver(name: str, src: str) -> dict:
         "manufacturer": _field(src, "manufacturer") or "",
         "protocol": (proto or "").lower(),
         "capabilities": caps,
-        "port": port or _DEFAULT_PORT.get((proto or "").lower()),
-        "unit_id": unit or _KNOWN_UNIT.get(name, 1),
+        "port": ports[0] if ports else None,
+        "ports": ports,
+        "unit_id": _KNOWN_UNIT.get(name, unit or 1),
         "setup_hint": _field(src, "setup_hint") or "",
         "verification": _field(src, "verification_status") or "experimental",
         "description": _field(src, "description") or "",
@@ -296,11 +355,41 @@ def order_drivers(metas: list[dict], hints: list[str]) -> list[dict]:
     return sorted(metas, key=lambda m: (_hint_rank(m, hints),
                                         0 if m["verification"] in
                                         ("production", "tested") else 1,
-                                        m["driver"]))
+                                        _VARIANT_RANK.get(m["driver"], 0),
+                                        m["driver"],
+                                        m.get("_port_rank", 0)))
 
 
-def test_driver(meta: dict, host: str, timeout: float = 2.0) -> dict:
-    """Provkör en drivrutin read-only mot värden. Skriver aldrig."""
+def candidates_for(open_ports: list[int], metas: list[dict]) -> list[dict]:
+    """En kandidat per (drivrutin, deklarerad port som är öppen).
+
+    Portfilter (FTW #2516): på 6607 blir bara Huawei kandidat, på 1502
+    bara de som deklarerar 1502 — aldrig hela Modbus-katalogen mot en
+    port den inte hör hemma på. Kandidatens port är den öppna porten,
+    så förslaget och configen pekar på porten som faktiskt svarade.
+    """
+    out = []
+    for meta in metas:
+        if meta["not_testable"]:
+            continue
+        declared = meta.get("ports") or [meta["port"]]
+        for rank, port in enumerate(declared):
+            if port is not None and int(port) in open_ports:
+                out.append({**meta, "port": int(port),
+                            "_port_rank": rank})
+    return out
+
+
+def test_driver(meta: dict, host: str, timeout: float = 2.0,
+                wait_s: float = _QUICK_WAIT_S) -> dict:
+    """Provkör en drivrutin read-only mot värden. Skriver aldrig.
+
+    En enda drivrutin-instans = en enda anslutning mot enheten, pollad
+    om och om igen tills den rapporterar värden eller wait_s gått.
+    Långsamma wifi-loggers kan behöva mer än åtta sekunder innan
+    första värdena kommer; de accepteras så länge de kommer inom
+    väntan, i stället för att enheten döms ut efter två snabba poll.
+    """
     from drivers import lua_host
     path = os.path.join(FTW_DIR, meta["driver"] + ".lua")
     drv = lua_host.LuaDriver(path, host=host, port=int(meta["port"]),
@@ -308,11 +397,19 @@ def test_driver(meta: dict, host: str, timeout: float = 2.0) -> dict:
                              allow_write=False, timeout=timeout,
                              log=lambda *a: None)
     try:
-        emits, _nxt = drv.poll()
-        # En andra poll: flera drivrutiner rapporterar först när svaret
-        # från första läsningen landat.
-        if not emits:
+        deadline = time.monotonic() + max(wait_s, 0.0)
+        # Snabba varvet: två poll som förut, ingen extra hamring av fel
+        # enhet. Tålmodiga varvet: polla tills värden eller väntan slut.
+        max_polls = 2 if wait_s <= _QUICK_WAIT_S else 40
+        emits = {}
+        for _ in range(max_polls):
             emits, _nxt = drv.poll()
+            if emits or time.monotonic() >= deadline:
+                break
+            # Flera drivrutiner rapporterar först när svaret från
+            # första läsningen landat; långsamma loggers behöver
+            # flera varv på samma anslutning.
+            time.sleep(0.4)
         return {"emits": emits or {}, "info": dict(drv.info or {})}
     finally:
         try:
@@ -400,7 +497,9 @@ def _sunspec_order(candidates: list[dict], host: str, deadline: float,
         if remaining < 0.5:
             break
         try:
-            maker = reader(host, port, unit, min(2.0, remaining))
+            # Långsam logger: identitetsläsningen får fyra sekunder,
+            # inte två, annars döms den ut innan den hunnit svara.
+            maker = reader(host, port, unit, min(4.0, remaining))
         except Exception:
             maker = None
         if maker:
@@ -428,29 +527,61 @@ def probe_host(host: str, open_ports: list[int], metas: list[dict],
     reader = sunspec_reader or (read_sunspec_common if tester is None
                                 else lambda *a: None)
     tester = tester or test_driver
-    candidates = [m for m in metas if not m["not_testable"]
-                  and int(m["port"]) in open_ports]
-    ordered = order_drivers(candidates, hints)
+    ordered = order_drivers(candidates_for(open_ports, metas), hints)
     ordered, makers = _sunspec_order(ordered, host, deadline, reader)
-    tried, best = 0, None
-    for meta in ordered:
-        if time.monotonic() >= deadline:
+
+    def identified(meta) -> bool:
+        """Märket är känt (ledtråd eller SunSpec-block): värd att vänta på."""
+        if _hint_rank(meta, hints) == 0:
+            return True
+        maker = makers.get((int(meta["port"]), int(meta["unit_id"])))
+        return bool(maker and _maker_matches(maker, meta))
+
+    def run(meta, wait_s):
+        # Injicerad tester i tester tar (meta, host); riktig test_driver
+        # tar också wait_s. Båda ska fungera utan nätverk i enhetstester.
+        if "wait_s" in tester.__code__.co_varnames:
+            return tester(meta, host, wait_s=wait_s)
+        return tester(meta, host)
+
+    tried, best, patient_tried = 0, None, set()
+    # Varv 1: identifierade kandidater provkörs tålmodigt direkt (en
+    # anslutning, första värden efter >8 s accepteras), övriga snabbt.
+    # Varv 2, bara utan stark träff: övriga får samma tålmodiga chans
+    # i samma ordning tills budgeten tar slut — en långsam logger utan
+    # ledtråd ska inte dömas ut på snabba varvet. Stark träff stoppar
+    # alltid provningen av värden.
+    for patient_pass in (False, True):
+        if best and best["strong"]:
             break
-        tried += 1
-        try:
-            result = tester(meta, host)
-        except Exception:
-            continue
-        scored = score_emits(result.get("emits"), meta, result.get("info"))
-        if scored["score"] <= 0 or not scored["found"]:
-            continue
-        hit = {**meta, "host": host, **scored}
-        if best is None or scored["score"] > best["score"]:
-            best = hit
-        if scored["strong"]:
-            break
+        for meta in ordered:
+            if time.monotonic() >= deadline:
+                break
+            key = (meta["driver"], int(meta["port"]))
+            patient = identified(meta) or patient_pass
+            if patient_pass and (key in patient_tried or identified(meta)):
+                continue
+            if patient:
+                patient_tried.add(key)
+            wait_s = min(_PATIENT_WAIT_S if patient else _QUICK_WAIT_S,
+                         max(deadline - time.monotonic(), 0.0))
+            tried += 1
+            try:
+                result = run(meta, wait_s)
+            except Exception:
+                continue
+            scored = score_emits(result.get("emits"), meta,
+                                 result.get("info"))
+            if scored["score"] <= 0 or not scored["found"]:
+                continue
+            hit = {**meta, "host": host, **scored}
+            if best is None or scored["score"] > best["score"]:
+                best = hit
+            if scored["strong"]:
+                break
     return {"host": host, "open_ports": open_ports, "tried": tried,
             "candidates": len(ordered), "best": best,
+            "patient_tried": len(patient_tried),
             "sunspec_makers": {f"{p}/{u}": maker
                                for (p, u), maker in makers.items()}}
 
@@ -522,7 +653,11 @@ def discover(base_ip: str | None, hints: list[str] | None = None,
                        "Fyll i Home Assistant- eller pumpadressen först, "
                        "så söker vi på samma nät."}
     testable = [m for m in metas if not m["not_testable"]]
-    ports = sorted({int(m["port"]) for m in testable})
+    # Bara portar någon testbar drivrutin deklarerar (FTW #2516):
+    # 502/1502/6607 för Modbus, aldrig onödiga portar som 503.
+    ports = sorted({int(p) for m in testable
+                    for p in (m.get("ports") or [m["port"]])
+                    if p is not None})
     started = time.monotonic()
     open_map = (scanner or scan_ports)(subnet, ports)
     deadline = started + budget_s
@@ -537,8 +672,9 @@ def discover(base_ip: str | None, hints: list[str] | None = None,
     proposals = [proposal(r["best"]) for r in results if r["best"]]
     proposals.sort(key=lambda p: -p["score"])
     tested = sum(r["tried"] for r in results)
-    exhausted = any(r["tried"] < r["candidates"] and not
-                    (r["best"] and r["best"]["strong"]) for r in results)
+    exhausted = any(r.get("patient_tried", r["tried"]) < r["candidates"]
+                    and not (r["best"] and r["best"]["strong"])
+                    for r in results)
     why = (f"Sökte {subnet} på portarna "
            f"{', '.join(str(p) for p in ports)}, {len(hosts)} värdar "
            f"svarade, {tested} drivrutiner provkördes läsande. "
