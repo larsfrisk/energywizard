@@ -429,7 +429,7 @@ def onboarding_report_interval(now: float | None = None,
     stuck = "sharp" not in steps or "equipment_saved" not in steps
     if cfg is not None and not has_controllable(cfg):
         stuck = True
-    if isinstance(start, (int, float)) and now - start < 7 * 86400 and stuck:
+    if isinstance(start, (int, float)) and 0 <= now - start < 7 * 86400 and stuck:
         return 3600.0
     return 86400.0
 
