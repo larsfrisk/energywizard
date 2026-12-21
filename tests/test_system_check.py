@@ -117,3 +117,66 @@ def test_driver_status_offline_ar_fel_inte_ok():
     group = sc.driver_rows("Laddbox", {"status": "charging"},
                            [("status", "Status")])
     assert group["worst"] == sc.OK
+
+
+# #1129 (Tiilin): batteriets styrsteg anger tjänster (service: huawei_solar.…).
+# En tjänst har samma form som ett entity-id men finns inte bland tillstånden,
+# så systemtestet rapporterade tre falska "Service – Finns inte i Home Assistant".
+BATTERY_SERVICES_CFG = {
+    "battery": {"enabled": True, "driver": "generic", "control": "styr",
+                "entities": {"soc": "sensor.bat_soc"},
+                "modes": {"auto": {"service": "huawei_solar.stop_forcible_charge", "data": {"device_id": "abc"}},
+                          "charge": {"service": "huawei_solar.forcible_charge_soc", "data": {"device_id": "abc"}},
+                          "discharge": {"service": "huawei_solar.forcible_discharge", "data": {"device_id": "abc"}}}}}
+HA_SERVICES = {"huawei_solar.stop_forcible_charge", "huawei_solar.forcible_charge_soc",
+               "huawei_solar.forcible_discharge", "chargeamps.set_max_current", "switch.turn_on"}
+
+
+def test_batteriets_tjanster_ar_inte_saknade_entiteter_1129():
+    gs = sc.check_entities(BATTERY_SERVICES_CFG, {"sensor.bat_soc": S("55", "%")}, NOW, services=HA_SERVICES)
+    items = _g(gs, "Batteri")["items"]
+    assert _g(gs, "Batteri")["worst"] == sc.OK, items
+    svc = [i for i in items if i["label"] == "Tjänst"]
+    assert {i["entity"] for i in svc} == HA_SERVICES - {"chargeamps.set_max_current", "switch.turn_on"}
+    assert all(i["status"] == sc.OK for i in svc)
+
+
+def test_felstavad_tjanst_ar_ett_arligt_fel_med_namnet_1129():
+    cfg = {"battery": {"enabled": True, "driver": "generic", "control": "styr",
+                       "entities": {"soc": "sensor.bat_soc"},
+                       "modes": {"charge": {"service": "huawei_solar.forcible_charg_soc", "data": {"device_id": "abc"}}}}}
+    gs = sc.check_entities(cfg, {"sensor.bat_soc": S("55", "%")}, NOW, services=HA_SERVICES)
+    svc = [i for i in _g(gs, "Batteri")["items"] if i["label"] == "Tjänst"]
+    assert len(svc) == 1 and svc[0]["status"] == sc.FAIL
+    assert "huawei_solar.forcible_charg_soc" in svc[0]["note"] and "finns inte" in svc[0]["note"]
+    assert _g(gs, "Batteri")["worst"] == sc.FAIL
+
+
+def test_ohamtbar_tjanstelista_varnar_men_felar_inte_1129():
+    # Okänt är inte fel: utan tjänstelista får tjänster varken rapporteras som
+    # saknade entiteter (Tiilins falska fel) eller tyst visas som OK.
+    for services in (None,):
+        gs = sc.check_entities(BATTERY_SERVICES_CFG, {"sensor.bat_soc": S("55", "%")}, NOW, services=services)
+        items = _g(gs, "Batteri")["items"]
+        assert not any(i["status"] == sc.FAIL for i in items), items
+        svc = [i for i in items if i["label"] == "Tjänst"]
+        assert len(svc) == 3 and all(i["status"] == sc.WARN for i in svc)
+        assert all("Kunde inte kontrollera" in i["note"] for i in svc)
+    # Utan services-argument alls (äldre anropare) gäller samma sak.
+    gs = sc.check_entities(BATTERY_SERVICES_CFG, {"sensor.bat_soc": S("55", "%")}, NOW)
+    assert not any(i["status"] == sc.FAIL for i in _g(gs, "Batteri")["items"])
+
+
+def test_laddboxens_current_limit_service_kontrolleras_som_tjanst_1129():
+    cfg = {"evs": [{"id": "bil", "name": "Bil", "entities": {"soc": "sensor.soc"},
+                    "charger": {"entities": {"power_kw": "sensor.effekt"},
+                                "current_limit_service": {"service": "chargeamps.set_max_current",
+                                                          "field": "max_current"}}}]}
+    st = {"sensor.soc": S("60", "%"), "sensor.effekt": S("0", "kW")}
+    gs = sc.check_entities(cfg, st, NOW, services=HA_SERVICES)
+    svc = [i for i in _g(gs, "Laddbox, Bil")["items"] if i["label"] == "Tjänst"]
+    assert len(svc) == 1 and svc[0]["status"] == sc.OK and svc[0]["entity"] == "chargeamps.set_max_current"
+    # Saknas tjänsten i HA (integrationen borttagen) är det ett fel, inte tyst.
+    gs = sc.check_entities(cfg, st, NOW, services={"switch.turn_on"})
+    svc = [i for i in _g(gs, "Laddbox, Bil")["items"] if i["label"] == "Tjänst"]
+    assert svc[0]["status"] == sc.FAIL and "chargeamps.set_max_current" in svc[0]["note"]

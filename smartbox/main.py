@@ -424,6 +424,7 @@ def _system_test_ctx():
                                                    "skriver inte på den, inte ens i systemtestet.")
                                        if _gr_charger_blocked(ch["id"]) else None}
     return {"house_cfg": house_cfg, "states": lambda: homeassistant._states_cache,
+            "services": homeassistant.fetch_services,
             "battery": None if isinstance(battery_driver, house_config.NullBatteryDriver) else
                        {"driver": battery_driver, "cfg": battery_cfg, "apply": _system_test_apply},
             "heatpump": None if isinstance(heat_pump_driver, house_config.NullHeatPumpDriver) else heat_pump_driver,

@@ -4978,5 +4978,8 @@
   "Priset följer marknaden och läses från en sensor i Home Assistant.": "価格は市場に連動し、Home Assistant のセンサーから読み取ります。",
   "Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.": "お住まいの国には Nord Pool のスポット価格がなく、Home Assistant に価格センサーが見つかりませんでした。",
   "Är priset på räkningen komplett, med allt inräknat, skriver du det här och låter avgifterna ovan vara #. Då läggs inget ovanpå priset.": "請求書の価格がすべて込みの完全な価格なら、ここに入力し、上の料金は # のままにしてください。価格に何も上乗せされません。",
-  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "電気料金はどのように支払っていますか？北欧と Nord Pool エリアのその他の地域では、スポット価格が自動で取得されます。エリア外、例えばパースでは固定価格が最も一般的です。設定の「電気価格と料金」で設定すれば、価格センサーなしで直接使われます。価格が市場に連動する場合は、下で価格センサーを選んでください。"
+  "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "電気料金はどのように支払っていますか？北欧と Nord Pool エリアのその他の地域では、スポット価格が自動で取得されます。エリア外、例えばパースでは固定価格が最も一般的です。設定の「電気価格と料金」で設定すれば、価格センサーなしで直接使われます。価格が市場に連動する場合は、下で価格センサーを選んでください。",
+  "Tjänst": "サービス",
+  "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "サービスがHome Assistantに存在しません（タイプミスか、連携がインストールされていない可能性があります）。",
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "サービスを確認できませんでした：Home Assistantのサービス一覧を取得できませんでした。"
 }

@@ -381,3 +381,25 @@ def test_laddbox_offline_sager_offline_inte_ingen_bil():
                                   lambda s: False,
                                   lambda v: None, lambda: None, c.sleep, c)
         assert row["ok"] is None and why in row["note"] and sent == [], (stt, row)
+
+
+def test_lasningar_kontrollerar_tjanster_mot_tjanstelistan_1129():
+    # #1129: ctx["services"] är HA:s tjänstelista; utan den (eller vid fel i
+    # hämtningen) varnas tjänster som okontrollerade, de felar aldrig som
+    # saknade entiteter och testet kraschar inte.
+    cfg = {"battery": {"enabled": True, "driver": "generic", "control": "styr",
+                       "entities": {"soc": "sensor.bat_soc"},
+                       "modes": {"charge": {"service": "huawei_solar.forcible_charge_soc"}}}}
+    states = lambda: {"sensor.bat_soc": {"state": "55", "attributes": {}}}
+    g = st.collect_reads({"house_cfg": cfg, "states": states,
+                          "services": lambda: {"huawei_solar.forcible_charge_soc"}})
+    bat = next(x for x in g if x["device"] == "Batteri")
+    assert bat["worst"] == "ok", bat
+    for services in (None, lambda: None, lambda: 1 / 0):
+        ctx = {"house_cfg": cfg, "states": states}
+        if services is not None:
+            ctx["services"] = services
+        g = st.collect_reads(ctx)
+        bat = next(x for x in g if x["device"] == "Batteri")
+        assert bat["worst"] == "warn", bat
+        assert not any(i["status"] == "fail" for i in bat["items"])

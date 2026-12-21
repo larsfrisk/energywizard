@@ -34,16 +34,31 @@ def _is_entity(v) -> bool:
     return isinstance(v, str) and bool(_ENTITY.match(v)) and "." in v
 
 
+def _is_service_key(path) -> bool:
+    """Nyckeln anger en HA-tjänst (domän.tjänst), inte en entitet: batteriets
+    styrsteg ({"service": "huawei_solar.forcible_charge_soc"}) och laddboxens
+    current_limit_service ({"service": "chargeamps.set_max_current"}). En
+    tjänst har samma form som ett entity-id men finns inte bland tillstånden,
+    så den får aldrig läsas som entitet (#1129, Tiilin)."""
+    key = (path[-1] if path else "").lower()
+    return key == "service" or key.endswith("_service")
+
+
 def _walk(obj, path=()):
-    """(nyckelväg, entitets-id) för alla entitetssträngar i en dict/lista."""
+    """(nyckelväg, värde, är_tjänst) för alla entitets- och tjänstesträngar i en dict/lista.
+    En tjänstesträng tas med även om den är felformad (saknar domän), så att en
+    felstavad tjänst syns som fel i stället för att tyst hoppas över."""
     if isinstance(obj, dict):
         for k, v in obj.items():
             yield from _walk(v, path + (str(k),))
     elif isinstance(obj, (list, tuple)):
         for i, v in enumerate(obj):
             yield from _walk(v, path)
+    elif _is_service_key(path):
+        if isinstance(obj, str) and obj.strip():
+            yield path, obj.strip(), True
     elif _is_entity(obj):
-        yield path, obj
+        yield path, obj, False
 
 
 def label_for(path) -> str:
@@ -137,6 +152,22 @@ def evaluate(path, entity, states, now):
     return row
 
 
+def evaluate_service(path, service, services):
+    """Ett resultat för en HA-tjänst ur konfigurationen, kontrollerad mot HA:s
+    tjänstelista (/api/services). services: mängd av "domän.tjänst", eller None
+    när listan inte gick att hämta. Okänt är inte fel (#1129): utan lista blir
+    det en varning, aldrig "finns inte" och aldrig tyst OK. Med lista blir en
+    verkligt saknad/felstavad tjänst ett ärligt fel med tjänstens namn."""
+    row = {"label": "Tjänst", "entity": service, "status": OK, "note": service}
+    if services is None:
+        row.update(status=WARN,
+                   note=f"{service} · Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.")
+    elif service not in services:
+        row.update(status=FAIL,
+                   note=f"{service} · Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).")
+    return row
+
+
 def _group_label(section_key, item, idx):
     if section_key == "evs":
         return item.get("name") or str(item.get("id") or f"Bil {idx + 1}")
@@ -172,8 +203,10 @@ def context_notes(cfg) -> list:
     return out
 
 
-def check_entities(cfg: dict, states: dict, now: datetime | None = None) -> list:
-    """Grupper [{device, items, worst}] för alla valda entiteter i installationen."""
+def check_entities(cfg: dict, states: dict, now: datetime | None = None, services=None) -> list:
+    """Grupper [{device, items, worst}] för alla valda entiteter och tjänster i installationen.
+    services: HA:s tjänstelista som mängd av "domän.tjänst", eller None när den
+    inte gick att hämta (tjänster varnas då som okontrollerade, #1129)."""
     now = now or datetime.now(timezone.utc)
     groups = []
 
@@ -183,27 +216,25 @@ def check_entities(cfg: dict, states: dict, now: datetime | None = None) -> list
         rank = {OK: 0, WARN: 1, FAIL: 2}
         groups.append({"device": label, "items": items, "worst": max((i["status"] for i in items), key=lambda s: rank[s])})
 
+    def rows(obj, seen):
+        out = []
+        for path, value, is_service in _walk(obj):
+            key = ("service" if is_service else "entity", value)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(evaluate_service(path, value, services) if is_service else evaluate(path, value, states, now))
+        return out
+
     for key, label in _SECTIONS:
         sec = cfg.get(key)
         if isinstance(sec, dict) and (sec.get("enabled") is not False):
-            seen, items = set(), []
-            for path, ent in _walk(sec):
-                if ent in seen:
-                    continue
-                seen.add(ent)
-                items.append(evaluate(path, ent, states, now))
-            add(label, items)
+            add(label, rows(sec, set()))
     for i, ev in enumerate(cfg.get("evs") or []):
         name = _group_label("evs", ev, i)
-        seen, items, citems = set(), [], []
-        for path, ent in _walk({k: v for k, v in ev.items() if k != "charger"}):
-            if ent not in seen:
-                seen.add(ent)
-                items.append(evaluate(path, ent, states, now))
-        for path, ent in _walk(ev.get("charger") or {}):
-            if ent not in seen:
-                seen.add(ent)
-                citems.append(evaluate(path, ent, states, now))
+        seen = set()
+        items = rows({k: v for k, v in ev.items() if k != "charger"}, seen)
+        citems = rows(ev.get("charger") or {}, seen)
         add(name, items)
         add(f"Laddbox, {name}", citems)
     nested_ids = set()
@@ -215,13 +246,7 @@ def check_entities(cfg: dict, states: dict, now: datetime | None = None) -> list
     for i, ch in enumerate(cfg.get("chargers") or []):
         if not isinstance(ch, dict) or ch.get("id") in nested_ids or str(ch.get("id")) in nested_ids:
             continue
-        seen, items = set(), []
-        for path, ent in _walk(ch):
-            if ent in seen:
-                continue
-            seen.add(ent)
-            items.append(evaluate(path, ent, states, now))
-        add(f"Laddbox, {ch.get('id') or i + 1}", items)
+        add(f"Laddbox, {ch.get('id') or i + 1}", rows(ch, set()))
     for i, ap in enumerate(cfg.get("appliances") or []):
         ent = ap.get("entity") if isinstance(ap, dict) else None
         if _is_entity(ent):

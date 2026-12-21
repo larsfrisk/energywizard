@@ -558,6 +558,28 @@ def post_service(service_path: str, payload: dict, timeout: float = 5):
     return r
 
 
+def fetch_services():
+    """HA:s tjänstelista (GET /api/services) som mängd av "domän.tjänst", för
+    systemtestets kontroll av konfigurationens tjänster (#1129). Ren läsning,
+    skickar inget kommando och går därför även i skuggläge. None när listan
+    inte går att hämta (ingen adress, HA nere, oväntat svar eller tom lista -
+    ett riktigt HA har alltid tjänster): okänt är inte fel, anroparen får
+    aldrig rapportera tjänster som saknade på ett misslyckat hämtförsök."""
+    if not _BASE:
+        return None
+    try:
+        r = requests.get(f"{_BASE}/services", headers=_HEADERS, timeout=5, verify=_VERIFY)
+        r.raise_for_status()
+        out = set()
+        for entry in r.json() or []:
+            if isinstance(entry, dict) and entry.get("domain"):
+                for name in (entry.get("services") or {}):
+                    out.add(f"{entry['domain']}.{name}")
+        return out or None
+    except Exception:
+        return None
+
+
 def _get_raw_state(entity_id):
     """Hämtar rå-strängen från en sensor utan att konvertera den till siffror."""
     # Tom cache: hämta - men inte om HA nyss inte svarade. Annars försöker varje enskild avläsning igen och väntar ut sin

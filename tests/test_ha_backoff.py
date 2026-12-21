@@ -141,3 +141,26 @@ def test_non_supervisor_400_is_drift_with_body_not_error(monkeypatch, capsys):
     assert "⚠️ HA svarar inte än (HTTPError 400:" in out and "Bad Request" in out
     assert "kontrollera att HA-adressen" in out
     assert out.count("⚠️") <= 10          # ingen spam: 1/10/20, sedan var 60:e
+
+
+def test_fetch_services_ger_domän_tjänst_eller_none_1129(monkeypatch):
+    # #1129: systemtestet kontrollerar konfigurationens tjänster mot HA:s
+    # tjänstelista. Misslyckad hämtning ger None (okänt), aldrig en tom mängd
+    # som skulle få varje tjänst att se saknad ut.
+    class R:
+        def __init__(self, data): self._data = data
+        def raise_for_status(self): pass
+        def json(self): return self._data
+    monkeypatch.setattr(ha, "_BASE", "http://ha/api")
+    ok = [{"domain": "huawei_solar", "services": {"forcible_charge_soc": {}, "stop_forcible_charge": {}}},
+          {"domain": "switch", "services": {"turn_on": {}}}]
+    with patch.object(ha.requests, "get", return_value=R(ok)) as get:
+        assert ha.fetch_services() == {"huawei_solar.forcible_charge_soc",
+                                       "huawei_solar.stop_forcible_charge", "switch.turn_on"}
+        assert get.call_args[0][0] == "http://ha/api/services"
+    with patch.object(ha.requests, "get", return_value=R([])):
+        assert ha.fetch_services() is None
+    with patch.object(ha.requests, "get", side_effect=requests.exceptions.ConnectionError("nere")):
+        assert ha.fetch_services() is None
+    monkeypatch.setattr(ha, "_BASE", "")
+    assert ha.fetch_services() is None
