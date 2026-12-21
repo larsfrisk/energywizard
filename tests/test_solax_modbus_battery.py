@@ -144,5 +144,5 @@ def test_vagd_laddniva_och_summerad_effekt(monkeypatch):
                                        "bank_kwh": [15, 10.65]})
     st = d.read_state()
     assert st["soc_pct"] == round((80 * 15 + 40 * 10.65) / 25.65, 1) and st["power_w"] == 700.0
-    vals["sensor.s2"] = None                                    # en bank svarar inte: den andra räknas ensam
-    assert d.read_state()["soc_pct"] == 80.0
+    vals["sensor.s2"] = None                                    # en bank svarar inte: laddnivån är okänd (FTW 2026-12-21)
+    assert d.read_state()["soc_pct"] is None
