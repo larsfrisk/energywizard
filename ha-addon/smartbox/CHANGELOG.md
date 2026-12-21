@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.388 (2026-12-21)
+- **Charge Amps utan number-entitet får strömgräns automatiskt.** Äldre hass-chargeamps sätter maxström med tjänsten `chargeamps.set_max_current` i stället för en number-entitet (pearldrums fork). Skanningen föreslår nu tjänsten själv — chargepoint läses ur enhetens identifierare och connector ur vald switch — och förslaget följer med hela vägen till house_config.yaml, i stället för att kräva handskriven config. Finns number-entiteten används den som förut. Inte provad på riktig hårdvara: börja i skuggläge.
+
 ## 1.2.387 (2026-12-21)
 - **Exportstyrningen gråas ut och fälls ihop när växelriktaren inte kan styras.** Korten på Solceller-sidan såg aktiva ut fast exportgränsen inte gick att sätta (en animation skrev över gråtonen). Nu är de utgråade och ihopfällda som standard med avstängd toggle; förklaringen syns när man fäller ut. Samma ärliga gråton i appens exportblad.
 
