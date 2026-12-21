@@ -3617,7 +3617,7 @@ async function mountPriceSettings() {
           <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 200px;min-width:0"><span class="note">${tr("Nätbolag")}</span>
             <select id="gooperator"><option value="">${tr("Välj nätbolag")}</option>${(g.operators || []).map((o) => `<option value="${esc(o.id)}"${prop && o.id === prop.operator_id ? " selected" : ""}>${esc(o.name)} (${esc(o.area)})</option>`).join("")}</select></label>
           <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 140px;min-width:0"><span class="note">${tr("Huvudsäkring")}</span>
-            <select id="gofuse">${[16, 20, 25, 35, 50, 63].map((a) => `<option value="${a}"${a === (state.fuse || 20) ? " selected" : ""}>${a} A</option>`).join("")}</select></label>
+            <select id="gofuse">${[16, 20, 25, 35, 50, 63].map((a) => `<option value="${esc(a)}"${a === (state.fuse || 20) ? " selected" : ""}>${a} A</option>`).join("")}</select></label>
         </div>
         <div class="note" style="margin-top:6px">${tr("Förslaget bygger på bolagets publicerade prislista. Kontrollera att nätbolaget stämmer med din elnätsfaktura innan du bekräftar.")}</div>
         ${propHtml}` : `<button type="button" class="icobtn" id="gochange" style="margin-top:8px">${tr("Ändra nätbolag")}</button>`}
