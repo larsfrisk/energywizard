@@ -6920,7 +6920,7 @@ async function runDiscovery(ev, cached) {
 
   html += `<div class="card" data-guide-step="bil_laddare" style="margin-bottom:16px"><h2>🔌 Laddare (${d.chargers.length})${helpBtn("chargers")}</h2>`;
   d.chargers.forEach((c, i) => {
-    html += `<label style="display:block;margin:6px 0"><input type="checkbox" class="charger-pick" data-i="${i}" checked> <span data-noi18n>${esc(c.device_name)}</span></label> ${driverTag(c, `charger:${i}`)}`;
+    html += `<label style="display:block;margin:6px 0"><input type="checkbox" class="charger-pick" data-i="${i}" checked> <span data-noi18n>${esc(c.device_name)}</span></label> ${driverTag(c, `charger:${i}`)}${c.note ? `<div class="note" style="margin:2px 0 8px">${esc(c.note)}</div>` : ""}`;
   });
   if (!d.chargers.length) html += `<div class="note">Inga laddare hittades.</div>`;
   html += `</div>`;
@@ -7037,9 +7037,14 @@ async function runDiscovery(ev, cached) {
       if (!item || !item.generic_suggestion) return;
       if (cb.checked) {
         item._original_driver_state = { driver: item.driver, entities: item.entities,
-                                        preset: item.preset, unverified: item.unverified };
+                                        preset: item.preset, unverified: item.unverified,
+                                        current_limit_service: item.current_limit_service };
         item.driver = item.generic_suggestion.driver;
         item.entities = item.generic_suggestion.entities;
+        // Strömgräns via integrationens tjänst (Charge Amps utan number-entitet)
+        // följer med förslaget till house_config, annars tappas den tyst.
+        if (item.generic_suggestion.current_limit_service)
+          item.current_limit_service = item.generic_suggestion.current_limit_service;
         // Namngiven overifierad preset (CTC/Daikin/Mitsubishi): preset +
         // unverified måste följa med till house_config, annars försvinner
         // skugglägesgrinden när förslaget väljs.
@@ -7050,6 +7055,7 @@ async function runDiscovery(ev, cached) {
         item.entities = item._original_driver_state.entities;
         item.preset = item._original_driver_state.preset;
         item.unverified = item._original_driver_state.unverified;
+        item.current_limit_service = item._original_driver_state.current_limit_service;
       }
     };
   });

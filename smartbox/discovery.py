@@ -203,7 +203,8 @@ _TEMPLATE = """{% set ns = namespace(out=[]) %}
       "st": s.state,
       "options": s.attributes.options | default(none) if s.entity_id.startswith('select.') else none,
       "members": s.attributes.entity_id | default(none) if s.entity_id.startswith('light.') else none,
-      "ci": s.attributes.id | default(none) if s.entity_id.startswith('sensor.') and (s.attributes.id | default(none)) is string else none
+      "ci": s.attributes.id | default(none) if s.entity_id.startswith('sensor.') and (s.attributes.id | default(none)) is string else none,
+      "ids": (device_attr(d, 'identifiers') | list) if d else none
   }] %}
 {% endfor %}
 {{ ns.out | tojson }}"""
@@ -1462,8 +1463,11 @@ def _pick_suffix(ents, domain, suffixes, units=None):
     return None
 
 
-def _preset(name, entities, note, complete=True):
-    return {"name": name, "entities": entities, "note": note, "complete": complete}
+def _preset(name, entities, note, complete=True, current_limit_service=None):
+    out = {"name": name, "entities": entities, "note": note, "complete": complete}
+    if current_limit_service:
+        out["current_limit_service"] = current_limit_service
+    return out
 
 
 def _wallbox_charger_preset(ents):
@@ -1533,10 +1537,13 @@ def _chargeamps_charger_preset(ents):
 
     Integrationens README: sensorer Status/Power (W)/Total Energy, switchar
     som slår på/av uttagen, number för max strömgräns (A). Äldre versioner
-    saknar number-entiteten; då finns tjänsten chargeamps.set_max_current,
-    men den kräver chargepoint+connector i configen och kan inte skrivas
-    av skanningen - det sägs rakt ut i notisen i stället för att gissas.
-    Twin-uttagsvalet (Aura/Halo schuko) är overifierat.
+    saknar number-entiteten; då sätter tjänsten chargeamps.set_max_current
+    gränsen (pearldrums fork, inarbetad i drivrutinen). Skanningen föreslår
+    tjänsten automatiskt: chargepoint läses ur enhetens identifierare
+    (integrationen sätter identifiers={(chargeamps, charge_point_id)}) och
+    connector ur vald switch. Saknas identifieraren utelämnas chargepoint -
+    tjänsten använder då första laddpunkten som standard, vilket notisen
+    säger rakt ut. Twin-uttagsvalet (Aura/Halo schuko) är overifierat.
     """
     status = _pick_suffix(ents, "sensor", ["status"])
     switches = [e for e in ents if e["e"].startswith("switch.")]
@@ -1555,15 +1562,32 @@ def _chargeamps_charger_preset(ents):
     if power:
         out["power"] = power["e"]
     note = "Charge Amps via HA-integrationen (moln): switchen slår på/av uttaget. "
+    service = None
     if not limit:
-        note += ("Ingen number-entitet för strömgräns hittades: äldre integration sätter gränsen med "
-                 "tjänsten chargeamps.set_max_current, som måste läggas in för hand i configen "
-                 "(current_limit_service med chargepoint och connector). Utan den kan EnergyWizard "
-                 "bara slå på/av. ")
+        # Ingen number-gräns: föreslå integrationens egen tjänst i stället
+        # för att kräva handskriven config. Connector ur vald switch
+        # (connector_2 / "... 2"), annars 1. Chargepoint ur identifieraren.
+        m = re.search(r"connector[ _-]?(\d+)|[ _](\d+)$",
+                      f"{switch['e']} {switch.get('n') or ''}", re.I)
+        connector = int(m.group(1) or m.group(2)) if m else 1
+        data = {"connector": connector}
+        chargepoint = next((str(pair[1]) for e in ents for pair in (e.get("ids") or [])
+                            if isinstance(pair, (list, tuple)) and len(pair) == 2
+                            and pair[0] == "chargeamps" and pair[1]), None)
+        if chargepoint:
+            data = {"chargepoint": chargepoint, **data}
+        service = {"service": "chargeamps.set_max_current", "field": "max_current",
+                   "data": data}
+        note += ("Ingen number-entitet för strömgräns hittades, så strömgränsen sätts med "
+                 "tjänsten chargeamps.set_max_current"
+                 + (f" för uttag {connector} på laddpunkten i förslaget. " if chargepoint else
+                    f" för uttag {connector} på första laddpunkten (integrationen gav inget "
+                    "laddpunkts-id - har du flera Charge Amps-boxar, kontrollera att det är "
+                    "rätt box). "))
     if len(switches) > 1:
         note += "Flera uttag hittades - kontrollera att vald switch är rätt uttag. "
     note += "Inte provad på riktig hårdvara - börja i skuggläge."
-    return _preset("chargeamps", out, note)
+    return _preset("chargeamps", out, note, current_limit_service=service)
 
 
 def _garo_charger_preset(ents):
@@ -2288,6 +2312,9 @@ def discover_house(entities: list[dict] | None = None) -> dict:
             if brand_preset["complete"]:
                 charger["generic_suggestion"] = {"driver": "generic", "preset": brand_preset["name"],
                                                  "entities": brand_preset["entities"]}
+                if brand_preset.get("current_limit_service"):
+                    charger["generic_suggestion"]["current_limit_service"] = \
+                        brand_preset["current_limit_service"]
             elif brand_preset["entities"]:
                 charger["entities"] = brand_preset["entities"]
             chargers.append(charger)

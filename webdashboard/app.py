@@ -5397,6 +5397,45 @@ def _yaml_str(v) -> str:
     return "null" if v is None else f'"{v}"'
 
 
+def _current_limit_service_lines(charger: dict, indent: str) -> list:
+    """current_limit_service ur skanningens förslag -> YAML-rader.
+
+    Strömgräns via integrationens egen tjänst när number-entitet saknas
+    (Charge Amps: chargeamps.set_max_current, pearldrums fork). Frontendens
+    kopia är obetrodd: bara domän.tjänst/fält/fasta fält som matchar strikta
+    mönster skrivs, allt annat tappas i stället för att hamna i configen.
+    """
+    svc = charger.get("current_limit_service") if isinstance(charger, dict) else None
+    if not isinstance(svc, dict):
+        return []
+    name = str(svc.get("service") or "").strip()
+    field = str(svc.get("field") or "max_current").strip()
+    # Längdtak före regex: obetrodd indata får aldrig nå mönstermatchningen
+    # obegränsad (CodeQL: polynomisk regex på okontrollerad data).
+    if len(name) > 64 or not re.fullmatch(r"[a-z_][a-z0-9_]{0,31}\.[a-z_][a-z0-9_]{0,31}", name):
+        return []
+    if len(field) > 32 or not re.fullmatch(r"[a-z_][a-z0-9_]{0,31}", field):
+        return []
+    lines = [f"{indent}current_limit_service:  # strömgräns via integrationens tjänst (ingen number-entitet)",
+             f"{indent}  service: {name}",
+             f"{indent}  field: {field}"]
+    data = svc.get("data") if isinstance(svc.get("data"), dict) else {}
+    safe = {}
+    for key, val in data.items():
+        if not (isinstance(key, str) and len(key) <= 32
+                and re.fullmatch(r"[a-z_][a-z0-9_]{0,31}", key)):
+            continue
+        if isinstance(val, bool):
+            continue
+        if isinstance(val, int) and 0 <= val <= 999:
+            safe[key] = str(val)
+        elif isinstance(val, str) and len(val) <= 64 and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", val):
+            safe[key] = f'"{val}"'
+    if safe:
+        lines.append(f"{indent}  data: {{{', '.join(f'{k}: {v}' for k, v in safe.items())}}}")
+    return lines
+
+
 def _build_house_config_yaml(sel: dict) -> str:
     """Bygger en riktig house_config.yaml-text från de BEKRÄFTADE valen frontend
     skickar in (samma form som discovery.discover_house() ger, men bara det
@@ -5447,6 +5486,7 @@ def _build_house_config_yaml(sel: dict) -> str:
                 lines.append("      # FYLL I id: laddboxens serienummer (t.ex. EH123456), står i Easee-appen och i ström-sensorns attribut 'id'")
             if charger_driver == "easee" and charger.get("enable_switch"):
                 lines.append(f"      enable_switch: {charger['enable_switch']}")
+            lines += _current_limit_service_lines(charger, "      ")
             lines.append("      entities:")
             charger_entities = {**(charger.get("easee_entities") or {}), **(charger.get("entities") or {})} \
                 if charger_driver == "easee" else (charger.get("entities") or {}).copy()
@@ -5469,6 +5509,7 @@ def _build_house_config_yaml(sel: dict) -> str:
                 lines.append("    # FYLL I id: laddboxens serienummer (t.ex. EH123456), står i Easee-appen och i ström-sensorns attribut 'id'")
             if charger_driver == "easee" and charger.get("enable_switch"):
                 lines.append(f"    enable_switch: {charger['enable_switch']}")
+            lines += _current_limit_service_lines(charger, "    ")
             lines.append("    entities:")
             charger_entities = {**(charger.get("easee_entities") or {}), **(charger.get("entities") or {})} \
                 if charger_driver == "easee" else (charger.get("entities") or {}).copy()

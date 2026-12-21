@@ -214,10 +214,13 @@ PROFILES = (
     {"id": "chargeamps", "kind": "charger", "maker": "Charge Amps",
      "match": r"charge ?amps", "driver": "generic", "verified_houses": 0,
      "mapping": {"status": "sensor.<prefix>_status", "switch": "uttagets switch",
-                 "current_limit": "number max strömgräns (A) om den finns",
+                 "current_limit": "number max strömgräns (A) om den finns, annars "
+                                  "tjänsten chargeamps.set_max_current (föreslås automatiskt)",
                  "power": "sensor.<prefix>_power (W)"},
      "pitfalls": "Molnväg via hass-chargeamps (API-nyckel). Äldre integration saknar "
-                 "number-gräns; då krävs chargeamps.set_max_current för hand i configen. "
+                 "number-gräns; då föreslår skanningen tjänsten chargeamps.set_max_current "
+                 "automatiskt (chargepoint ur enhetens identifierare, connector ur vald "
+                 "switch). Flera boxar/uttag: kontrollera att förslaget pekar på rätt uttag. "
                  "Overifierad profil: skuggläge först."},
     {"id": "garo_wallbox", "kind": "charger", "maker": "GARO",
      "match": r"\bgaro\b", "driver": "generic", "verified_houses": 0,
