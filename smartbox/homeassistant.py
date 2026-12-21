@@ -206,17 +206,28 @@ def _as_list(v):
 
 
 def normalize_ha_url(url: str) -> str:
-    """'192.168.1.10' -> 'http://192.168.1.10:8123'. En adress med http:// eller https://
-    lämnas som den är (den kan ligga bakom en proxy på port 443)."""
+    """'192.168.1.10' -> 'http://192.168.1.10:8123'.
+
+    En domän med http:// eller https:// lämnas som den är (den kan ligga bakom
+    en proxy på port 443). Men en IP-adress, en .local-adress eller ett enkelt
+    värdnamn utan port är Home Assistant direkt på det lokala nätet, och HA
+    lyssnar på 8123 - inte på 80/443. Utan porten här fick varje kommando
+    "connection refused" mot port 443 (telemetri 2026-12-21: SolarEdge-,
+    spa-plugg- och Gecko-kommandon i ett hus med HA_URL=https://<ip>)."""
     url = (url or "").strip().rstrip("/")
     if url.endswith("/api"):
         url = url[:-4].rstrip("/")
-    if "://" in url:
-        return url
-    host = url.split("/", 1)[0]
-    if ":" not in host.rsplit("]", 1)[-1]:
-        url = host + ":8123" + url[len(host):]
-    return "http://" + url
+    scheme, sep, rest = url.partition("://")
+    if not sep:
+        scheme, rest = "http", url
+    host = rest.split("/", 1)[0]
+    hostname = host.rsplit("]", 1)[0].strip("[") if host.startswith("[") else host.split(":", 1)[0]
+    has_port = ":" in host.rsplit("]", 1)[-1]
+    is_ip = all(part.isdigit() for part in hostname.split(".")) and hostname.count(".") == 3
+    is_local = is_ip or hostname.endswith(".local") or "." not in hostname
+    if not has_port and is_local:
+        rest = host + ":8123" + rest[len(host):]
+    return f"{scheme}://{rest}"
 
 
 def reconfigure():
