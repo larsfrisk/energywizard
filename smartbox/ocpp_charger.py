@@ -16,6 +16,23 @@ skickar kommandon tillbaka samma väg:
   - Högst en skrivning per 10 s per laddbox, samma takt som generiska
     drivrutinen; samma gräns skrivs inte om.
 
+Faser (FTW-lärdom): en order på 6 A enfas får aldrig bli 6 A på tre faser
+(4,1 kW mot huvudsäkringen i stället för 1,4 kW). Kan boxen växla läses ur
+GetConfiguration-nyckeln ConnectorSwitch3to1PhaseSupported (ocpp_server.py);
+saknas den lär sig drivrutinen av profilavslag med numberPhases och av
+mätvärden som visar tre faser trots enfasorder. En box som bevisligen inte
+kan växla får ordern omräknad till de faser den är kopplad på (installerad
+fasuppgift, annars flesta faser mätvärden visat, annars 3 som värsta fall):
+samma totala effekt eller mindre, och under 6 A per fas pausas det i
+stället för att överskrida. Okänd förmåga gissas aldrig till "kan växla"
+i loggen - den står som okänd tills boxen svarat eller bevisat det.
+
+Boot (FTW #1940): efter omstart kan boxen stå på 0 A trots pågående
+laddning, eller ha tappat vår profil helt. BootNotification höjer
+generationen (ocpp_server.py) så motorns nästa order skickas om på riktigt
+i stället för att dedupe svarar fake-True - åt båda hållen, även en
+0 A-paus som annars hade tappats.
+
 Skuggläge: drivrutinen byggs genom house_config._shadow_guard_charger som
 alla andra laddboxar, så i skuggläge skickas ingenting. En laddbox som bara
 kopplat upp sig men inte lagts till i installationen får inga kommandon
@@ -61,12 +78,19 @@ class OcppChargerDriver(ChargerDriver):
     own_load_balancing = False
     grid_limit_a = None
 
-    def __init__(self, id: str = "", phases=None, registry=None):
+    def __init__(self, id: str = "", phases=None, registry=None, phase_switch=None):
         self.id = str(id or "")
         try:
             self._phases = int(phases) if str(phases) in ("1", "3") else None
         except (TypeError, ValueError):
             self._phases = None
+        # Installationens fasuppgift = kopplingen. _phases nedan är motorns
+        # senaste fasval; de två får inte blandas ihop vid omräkning.
+        self._wired_phases = self._phases
+        # phase_switch i installationen (true/false) vinner över avläsning;
+        # None = läs av boxen / lär av beteendet.
+        self._phase_switch_cfg = phase_switch if isinstance(phase_switch, bool) else None
+        self._intended = None      # (amps, phases) motorn senast bad om
         self._registry = registry or ocpp_server.REGISTRY
         self._registry.mark_configured(self.id)
         self._last_write = {"amps": None, "t": 0.0, "generation": None}
@@ -82,13 +106,15 @@ class OcppChargerDriver(ChargerDriver):
         st = self._station()
         if st is None or not st.connected:
             return {"status": "offline", "current_a": None, "phases": self._phases,
-                    "power_kw": None, "connected": False}
+                    "power_kw": None, "connected": False,
+                    "phase_switch_supported": self.phase_switch_supported()}
         return {
             "status": normalize_status(st.status),
             "current_a": st.limit_a if st.limit_a is not None else st.current_a,
             "limit_a": st.limit_a,
             "phases": st.phases_seen or self._phases,
             "power_kw": (st.power_w / 1000.0) if st.power_w is not None else None,
+            "phase_switch_supported": self.phase_switch_supported(),
             "connected": True,
             "soc": st.soc,
             "energy_wh": st.energy_wh,
@@ -101,33 +127,110 @@ class OcppChargerDriver(ChargerDriver):
             return None
         return st._conn.call(action, payload)
 
+    def phase_switch_supported(self):
+        """True/False när det är känt, annars None (okänt - aldrig gissat)."""
+        if self._phase_switch_cfg is not None:
+            return self._phase_switch_cfg
+        st = self._station()
+        return st.phase_switch_supported if st is not None else None
+
+    def _wired(self) -> int:
+        """Faser boxen är kopplad på: installationen, annars flesta faser
+        mätvärden visat, annars 3 (värsta fallet mot huvudsäkringen)."""
+        if self._wired_phases in (1, 3):
+            return self._wired_phases
+        st = self._station()
+        if st is not None and st.phases_seen_max in (1, 3):
+            return st.phases_seen_max
+        return 3
+
+    def _learn_from_meter(self) -> None:
+        """Enfasorder men mätvärden visar tre faser under laddning = boxen
+        växlade inte, vad den än svarade på profilen. Markera det så nästa
+        order räknas om i stället för att dra tredubbelt igen."""
+        st = self._station()
+        if st is None or self._intended is None:
+            return
+        amps, phases = self._intended
+        if (phases == 1 and amps > 0 and st.phases_seen == 3
+                and (st.power_w or 0) > amps * 230.0 * 1.5
+                and self.phase_switch_supported() is not False):
+            st.phase_switch_supported = False
+            self._registry.publish_status(ocpp_server.port_from_env())
+            print(f"⚠️ OCPP-laddbox {self.id}: enfasorder {amps} A men mätvärden "
+                  f"visar 3 faser/{(st.power_w or 0) / 1000.0:.1f} kW - boxen kan "
+                  "inte växla faser, order räknas om till kopplade faser")
+
+    def _order_for_box(self, amps: int, phases) -> tuple[int, int | None]:
+        """(amps, numberPhases) som faktiskt skickas. Kan boxen bevisligen
+        inte växla och motorn bad om färre faser än kopplingen räknas
+        strömmen om till samma totala effekt på kopplade faser; räcker det
+        inte till 6 A per fas blir det paus (0), aldrig överskridande."""
+        if amps <= 0 or phases not in (1, 3):
+            return amps, phases
+        if self.phase_switch_supported() is not False:
+            return amps, phases
+        wired = self._wired()
+        if phases >= wired:
+            return amps, wired
+        per_phase = (amps * phases) // wired
+        if per_phase < MIN_CHARGE_A:
+            print(f"🔌 OCPP-laddbox {self.id}: {amps} A på {phases} fas går inte på "
+                  f"{wired}-faskopplad box utan fasväxling (under {MIN_CHARGE_A} A/fas) "
+                  "- pausar i stället för att dra mer än avsett")
+            return 0, wired
+        print(f"🔌 OCPP-laddbox {self.id}: {amps} A på {phases} fas räknas om till "
+              f"{per_phase} A på {wired} faser (boxen kan inte växla)")
+        return per_phase, wired
+
     def set_limit_a(self, amps: int, reason: str | None = None) -> bool:
         amps = int(amps)
         if 0 < amps < MIN_CHARGE_A:
             amps = MIN_CHARGE_A
+        self._learn_from_meter()
+        self._intended = (amps, self._phases)
+        send_amps, send_phases = self._order_for_box(amps, self._phases)
         now = time.monotonic()
         st = self._station()
         generation = st.generation if st is not None else None
-        # Samma gräns skrivs inte om — men bara på samma anslutning. Efter
-        # återanslutning kan boxen ha tappat profilen; att svara True utan
-        # att skicka vore fake-success (Pavan 2026-12-19).
-        if (self._last_write["amps"] == amps
+        # Samma gräns skrivs inte om — men bara på samma anslutning/boot.
+        # Efter återanslutning/boot kan boxen ha tappat profilen eller stå
+        # på 0 A trots laddning (FTW #1940); att svara True utan att skicka
+        # vore fake-success (Pavan 2026-12-19).
+        if (self._last_write["amps"] == send_amps
+                and self._last_write.get("phases") == send_phases
                 and self._last_write.get("generation") == generation
                 and st is not None and st.connected):
             return True
         if now - self._last_write["t"] < MIN_WRITE_INTERVAL_S and self._last_write["amps"] is not None:
             return False
-        reply = self._call("SetChargingProfile", _profile_payload(st, amps, self._phases))
+        reply = self._call("SetChargingProfile", _profile_payload(st, send_amps, send_phases))
         ok = bool(reply) and str(reply.get("status") or "").lower() == "accepted"
-        if ok:
-            self._last_write = {"amps": amps, "t": now, "generation": generation}
-            if st is not None:
-                st.limit_a = float(amps)
+        if not ok and send_phases in (1, 3) and reply is not None:
+            # Avslag på profil med numberPhases: boxen stöder inte fasval i
+            # profilen. Lär det, och skicka omräknad order utan fasval i
+            # stället för att lämna boxen på gammal (kanske 0 A) gräns.
+            st2 = self._station()
+            if st2 is not None and self._phase_switch_cfg is None:
+                st2.phase_switch_supported = False
                 self._registry.publish_status(ocpp_server.port_from_env())
-            print(f"🔌 OCPP-laddbox {self.id}: strömgräns {amps} A"
+            retry_amps, _ = self._order_for_box(amps, self._phases)
+            print(f"⚠️ OCPP-laddbox {self.id}: profilen med numberPhases={send_phases} "
+                  f"avvisades ({reply}) - boxen kan inte växla, skickar "
+                  f"{retry_amps} A utan fasval")
+            reply = self._call("SetChargingProfile", _profile_payload(st, retry_amps, None))
+            ok = bool(reply) and str(reply.get("status") or "").lower() == "accepted"
+            send_amps, send_phases = retry_amps, None
+        if ok:
+            self._last_write = {"amps": send_amps, "phases": send_phases,
+                                "t": now, "generation": generation}
+            if st is not None:
+                st.limit_a = float(send_amps)
+                self._registry.publish_status(ocpp_server.port_from_env())
+            print(f"🔌 OCPP-laddbox {self.id}: strömgräns {send_amps} A"
                   + (f" ({reason})" if reason else ""))
         else:
-            print(f"⚠️ OCPP-laddbox {self.id}: laddboxen tog inte emot gränsen {amps} A ({reply})")
+            print(f"⚠️ OCPP-laddbox {self.id}: laddboxen tog inte emot gränsen {send_amps} A ({reply})")
         return ok
 
     def clear_limit(self) -> bool:

@@ -209,6 +209,7 @@ def _add_precip_column():
             cur.execute("ALTER TABLE weather_forecast ADD COLUMN IF NOT EXISTS precipitation_category NUMERIC")
             cur.execute("ALTER TABLE weather_forecast ADD COLUMN IF NOT EXISTS rain_probability NUMERIC")
             cur.execute("ALTER TABLE weather_forecast ADD COLUMN IF NOT EXISTS thunder_probability NUMERIC")
+            cur.execute("ALTER TABLE weather_forecast ADD COLUMN IF NOT EXISTS snowfall_cm NUMERIC")
     except Exception: pass
 
 # FIX (audit critical #1): SMHI:s gamla pmp3g-endpoint är nedlagd (404) sedan 2026-03-31,
@@ -223,12 +224,15 @@ OPEN_METEO_URL = (
     "https://api.open-meteo.com/v1/forecast"
     "?latitude={lat}&longitude={lon}"
     "&hourly=temperature_2m,cloudcover,windspeed_10m,winddirection_10m,"
-    "precipitation,precipitation_probability,weathercode"
-    "&forecast_days=3&timezone=UTC&windspeed_unit=ms"
+    "precipitation,precipitation_probability,weathercode,snowfall"
+    # past_days: snö som redan fallit behövs som bevis för snötäckta
+    # paneler (solar_snow.py); prognosraderna skrivs över som förut.
+    "&forecast_days=3&past_days=2&timezone=UTC&windspeed_unit=ms"
 )
 
 # WMO weathercode: regn/dugg/skurar (-> nederbördskategori 3) och åska.
 _RAIN_WMO    = {51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99}
+_SNOW_WMO    = {71, 73, 75, 77, 85, 86}   # snö är inte regn (is_raining_soon)
 _THUNDER_WMO = {95, 96, 99}
 
 def update_forecast():
@@ -253,6 +257,7 @@ def update_forecast():
         winds = h.get("windspeed_10m", [])
         wind_dirs = h.get("winddirection_10m", [])
         precips = h.get("precipitation", [])
+        snowfalls = h.get("snowfall", [])    # cm snö under timmen
         rain_probs = h.get("precipitation_probability", [])
         wcodes = h.get("weathercode", [])
 
@@ -274,13 +279,18 @@ def update_forecast():
             rain_prob = _at(rain_probs, i)        # procent (kan saknas)
             wcode     = _at(wcodes, i)
 
-            is_rain = (wcode in _RAIN_WMO) or (precip is not None and precip > 0)
+            snowfall_cm = _at(snowfalls, i)
+            is_rain = (wcode in _RAIN_WMO) or (
+                precip is not None and precip > 0 and wcode not in _SNOW_WMO
+                and not (snowfall_cm is not None and snowfall_cm > 0
+                         and temp is not None and temp <= 1.0))
             precip_cat = 3 if is_rain else 0      # behåller gamla SMHI-semantiken: 3 = regn
             if rain_prob is None:
                 rain_prob = 100.0 if is_rain else 0.0
             thunder = 100.0 if wcode in _THUNDER_WMO else 0.0
 
-            records.append((dt, temp, cloud_pct, wind, wind_dir, precip_cat, rain_prob, thunder))
+            records.append((dt, temp, cloud_pct, wind, wind_dir, precip_cat, rain_prob, thunder,
+                            snowfall_cm))
 
         if not records:
             print("⚠️ Open-Meteo: tom prognos - försöker igen senare")       # tillfälligt; larm efter två missar i rad
@@ -289,8 +299,8 @@ def update_forecast():
         with get_db() as conn:
             with conn.cursor() as cur:
                 cur.executemany("""
-                    INSERT INTO weather_forecast (timestamp, temp, cloud_cover, wind_speed, wind_dir, precipitation_category, rain_probability, thunder_probability)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    INSERT INTO weather_forecast (timestamp, temp, cloud_cover, wind_speed, wind_dir, precipitation_category, rain_probability, thunder_probability, snowfall_cm)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (timestamp) DO UPDATE
                     SET temp        = EXCLUDED.temp,
                         cloud_cover = EXCLUDED.cloud_cover,
@@ -298,7 +308,8 @@ def update_forecast():
                         wind_dir    = EXCLUDED.wind_dir,
                         precipitation_category = EXCLUDED.precipitation_category,
                         rain_probability       = EXCLUDED.rain_probability,
-                        thunder_probability    = EXCLUDED.thunder_probability
+                        thunder_probability    = EXCLUDED.thunder_probability,
+                        snowfall_cm            = EXCLUDED.snowfall_cm
                 """, records)
             conn.commit()
         print(f"📥 Väderprognos hämtad från Open-Meteo ({len(records)} timmar).")
@@ -380,10 +391,17 @@ def estimate_solar_w(cloud_cover_pct, dt):
 
     return round(clear_sky_prod * cloud_factor, 1)
 
-def get_smart_solar_w(cloud_cover_pct, dt, solar_profile=None, *, use_external=True):
+def get_smart_solar_w(cloud_cover_pct, dt, solar_profile=None, *, use_external=True,
+                      snow_guard=True):
     """Prefer configured HA intervals, then the learned profile/internal model.
     Okänt molntäcke utan extern prognos ger None (#800) - förut räknades det som
-    klar himmel och planeringen väntade sig full solproduktion vid väderbortfall."""
+    klar himmel och planeringen väntade sig full solproduktion vid väderbortfall.
+    Snötäckta paneler (solar_snow.py) ger 0 oavsett källa; snow_guard=False
+    bara för solsken som värmer huset, inte panelernas prognos."""
+    if snow_guard:
+        import solar_snow
+        if solar_snow.covered():
+            return 0.0
     if use_external:
         import ha_solar_forecast
         external = ha_solar_forecast.power_at(dt)
@@ -399,13 +417,18 @@ def get_smart_solar_w(cloud_cover_pct, dt, solar_profile=None, *, use_external=T
             return max(0.0, roof_max * (1.0 - (cloud_cover_pct / 100.0) * 0.85))
     return estimate_solar_w(cloud_cover_pct, dt)
 
-def get_hourly_solar_w(cloud_cover_pct, dt, solar_profile=None):
+def get_hourly_solar_w(cloud_cover_pct, dt, solar_profile=None, *, snow_guard=True):
     """Hourly consumers use a time-weighted mean of native Solcast intervals."""
+    if snow_guard:
+        import solar_snow
+        if solar_snow.covered():
+            return 0.0
     import ha_solar_forecast
     external = ha_solar_forecast.hourly_w(dt)
     if external is not None:
         return external
-    return get_smart_solar_w(cloud_cover_pct, dt, solar_profile, use_external=False)
+    return get_smart_solar_w(cloud_cover_pct, dt, solar_profile, use_external=False,
+                             snow_guard=False)
 
 
 SUNNY_RATIO = 0.55          # prognosen minst så här stor andel av klarväder = soligt
@@ -429,12 +452,12 @@ def sun_outlook(start, hours):
     for i in range(int(hours)):
         h = h0 + timedelta(hours=i)
         cloud, _, _, _ = get_weather_at(h)
-        w = get_hourly_solar_w(cloud, h, profile)
+        w = get_hourly_solar_w(cloud, h, profile, snow_guard=False)  # solsken värmer huset även med snö på panelerna
         if w is None:      # okänd timme räknas varken som sol eller mulet (#800)
             continue
         known += 1
         kwh += w / 1000.0
-        clear += get_smart_solar_w(0.0, h, profile, use_external=False) / 1000.0
+        clear += get_smart_solar_w(0.0, h, profile, use_external=False, snow_guard=False) / 1000.0
     if not known:
         return {"kwh": None, "clear_kwh": None, "sunny": False}
     return {"kwh": round(kwh, 1), "clear_kwh": round(clear, 1), "sunny": sunny_verdict(kwh, clear)}

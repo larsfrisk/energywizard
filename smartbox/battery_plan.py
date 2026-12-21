@@ -743,9 +743,18 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
 
     src_count = {"solar_ha": 0, "solar_open_meteo": 0, "solar_model": 0, "price_filled": 0, "load_profile": 0, "load_model": 0}   # #389
 
+    # Snötäckta paneler: ingen sol i planen oavsett prognoskälla, så
+    # batteriet inte väntar på sol som aldrig kommer (solar_snow.py).
+    # En kontroll per plan; inlärningen rörs inte (nollor lärs inte in).
+    try:
+        import solar_snow
+        _snow_covered = solar_snow.covered()
+    except Exception:
+        _snow_covered = False
+
     def solar_at(ts):
-        if settings.get("has_solar") is False:
-            return 0.0          # inga solceller: planen får ingen påhittad solel (#734)
+        if settings.get("has_solar") is False or _snow_covered:
+            return 0.0          # inga solceller (#734) eller snö på panelerna
         import ha_solar_forecast
         if pv_forecast is not None:
             external = ha_solar_forecast.average_w(pv_forecast.get("periods", []), ts, ts+timedelta(minutes=15))

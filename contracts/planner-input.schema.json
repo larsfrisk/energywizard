@@ -849,6 +849,13 @@
    ],
    "description": "Faslägen: text (1, 3, auto) eller heltal för tvingat fasbyte (_force_phases)."
   },
+  "^[a-z0-9_]+_phase_switch$": {
+   "type": [
+    "boolean",
+    "null"
+   ],
+   "description": "Kan laddboxen växla 1/3 faser? false = bevisligen inte (OCPP-avläsning/bevis), null = okänt."
+  },
   "^[a-z0-9_]+_prio$": {
    "type": "integer"
   },
