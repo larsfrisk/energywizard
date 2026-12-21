@@ -55,6 +55,10 @@ from drivers.homey import (HomeyBatteryDriver, HomeyCarDriver, HomeyChargerDrive
                            HomeyHeatPumpDriver, HomeySolarDriver, HomeySpaDriver)
 # Manuell bil (utan HA-integration) bor i core, inte i vendored drivers/.
 from manual_car import ManualCarDriver
+# Generiskt spabad (climate/water_heater) bor i core, inte i vendored drivers/.
+from spa_generic import GenericSpaDriver
+# SG Ready (fyra lägen) bor i core, inte i vendored drivers/.
+from sg_ready import SgReadyHeatPumpDriver
 # OCPP-laddbox direkt mot EnergyWizards inbyggda server bor i core (ocpp_charger.py).
 from ocpp_charger import OcppChargerDriver
 
@@ -85,13 +89,14 @@ HEAT_PUMP_DRIVER_REGISTRY = {
     # Värmepump som redan finns i HA via en integration (t.ex. NIBE via HA:s myUplink), läst via entiteterna (#158).
     "ha_entities": HaEntitiesHeatPumpDriver,
     "rego6xx": Rego6xxHeatPumpDriver,
+    "sg_ready": SgReadyHeatPumpDriver,
     "homey": HomeyHeatPumpDriver,
 }
 SOLAR_DRIVER_REGISTRY = {"solaredge": SolarEdgeSolarDriver, "generic_number": GenericNumberSolarDriver,
                          "huawei_solar": HuaweiSolarServiceDriver, "modbus_register": ModbusRegisterSolarDriver,
                          "ferroamp_modbus": FerroampSolarDriver, "homey": HomeySolarDriver}
 SPA_DRIVER_REGISTRY = {"gecko": GeckoSpaDriver, "balboa": BalboaSpaDriver, "switch": SwitchSpaDriver, "shelly": SwitchSpaDriver,
-                       "homey": HomeySpaDriver}
+                       "generic": GenericSpaDriver, "homey": HomeySpaDriver}
 BATTERY_DRIVER_REGISTRY = {"generic": GenericBatteryDriver, "ferroamp_modbus": FerroampBatteryDriver,
                            "huawei": HuaweiBatteryDriver, "homey": HomeyBatteryDriver}
 
@@ -620,6 +625,9 @@ def build_heat_pump_driver(cfg: dict) -> HeatPumpDriver:
         return ThermiaHusdataHeatPumpDriver()
     if driver_cls is HaEntitiesHeatPumpDriver:
         return HaEntitiesHeatPumpDriver(entities=(hp.get("entities") or {}), cfg=hp)
+    if driver_cls is SgReadyHeatPumpDriver:
+        return SgReadyHeatPumpDriver(entities=(hp.get("entities") or {}),
+                                     modes=hp.get("modes"), cfg=hp)
     if driver_cls is ThermIQHeatPumpDriver:
         return ThermIQHeatPumpDriver(prefix=hp.get("prefix"))
     if driver_cls is Rego6xxHeatPumpDriver:
