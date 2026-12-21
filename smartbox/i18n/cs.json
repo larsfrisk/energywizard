@@ -5297,5 +5297,10 @@
   "Premiumplaneringen planerar hela huset efter elpris, sol, väder och komfort och får alltid de senaste förbättringarna. Den fria lokala grunden fortsätter styra huset även utan premium, och säkerhetsspärrarna är alltid lokala. Skriv din e-post och klicka en gång – inga inställningar eller omstarter behövs.": "Prémiové plánování plánuje celý dům podle ceny elektřiny, slunce, počasí a pohodlí a vždy dostává nejnovější vylepšení. Bezplatný místní základ dál řídí dům i bez premium a bezpečnostní limity jsou vždy místní. Zadejte e-mail a jednou klikněte – žádná nastavení ani restarty nejsou potřeba.",
   "Senaste plan räknades kl #:#. Den planerar hela huset efter elpris, sol, väder och komfort. Säkerhetsspärrarna körs alltid lokalt hemma hos dig.": "Poslední plán byl vypočítán v #:#. Plánuje celý dům podle ceny elektřiny, slunce, počasí a pohodlí. Bezpečnostní limity vždy běží lokálně u vás doma.",
   "Senaste jämförelse kl #:#. Den styr inte huset än — den lokala grunden styr, och jämförelsen visar vad premium hade gjort.": "Poslední porovnání v #:#. Dům zatím neřídí — řídí ho místní základ a porovnání ukazuje, co by premium udělalo.",
-  "Senaste plan räknades kl #:#. Den lokala grunden styr huset just nu, och säkerhetsspärrarna är alltid lokala.": "Poslední plán byl vypočítán v #:#. Místní základ právě řídí dům a bezpečnostní limity jsou vždy místní."
+  "Senaste plan räknades kl #:#. Den lokala grunden styr huset just nu, och säkerhetsspärrarna är alltid lokala.": "Poslední plán byl vypočítán v #:#. Místní základ právě řídí dům a bezpečnostní limity jsou vždy místní.",
+  "Home Assistant → Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard → Uppdatera": "Home Assistant → Nastavení → Doplňky → ⋮ → Zkontrolovat aktualizace, pak otevřete EnergyWizard → Aktualizovat",
+  "EnergyWizard uppdateras som tillägg i Home Assistant: Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard och tryck Uppdatera.": "EnergyWizard se aktualizuje jako doplněk Home Assistantu: Nastavení → Doplňky → ⋮ → Zkontrolovat aktualizace, pak otevřete EnergyWizard a stiskněte Aktualizovat.",
+  "Inställningar → Tillägg → ⋮ → Sök efter uppdateringar": "Nastavení → Doplňky → ⋮ → Zkontrolovat aktualizace",
+  "öppna sedan": "pak otevřete",
+  "Uppdatera": "Aktualizovat"
 }
