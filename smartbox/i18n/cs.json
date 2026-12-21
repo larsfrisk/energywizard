@@ -1,4 +1,5 @@
 {
+  "Batterikalibreringen väntar på mer bevis innan uppmätta värden används.": "Kalibrace baterie čeká na další důkazy, než se použijí naměřené hodnoty.",
   "Husbild:": "Zobrazení domu:",
   "E Energibalans": "E Energetická bilance",
   "F Raka ledningar": "F Rovné vedení",
@@ -7,6 +8,7 @@
   "Kommer in": "Přichází",
   "Går till": "Odchází do",
   "använder hemmet": "dům spotřebovává",
+  "laddar långsammare nära fullt (# kW vid # %)": "nabíjí pomaleji blízko plného nabití (# kW při # %)",
   "Övrigt hus": "Zbytek domu",
   "det som inte mäts separat": "neměří se zvlášť",
   "Stapeln är andelen av hemmets effekt. Strecken rör sig in mot hemmet eller ut från det.": "Sloupec je podíl na výkonu domu. Čárky se pohybují dovnitř do domu nebo ven z něj.",

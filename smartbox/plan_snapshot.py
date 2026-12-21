@@ -35,6 +35,7 @@ PARAMS = {
     'balance_target_kwh', 'balance_hold_slots', 'balance_deadline_slots', 'balance_standby',
     'charge_efficiency', 'discharge_efficiency', 'standby_kw', 'grid_limit_kw',
     'wear_ore_per_kwh', 'peak_penalty_sek_per_kwh', 'early_bias', 'terminal_next_charge_buy',
+    'charge_taper_kw',
 }
 SLOT_NUMBERS = ('buy', 'sell', 'load_kw', 'solar_kw', 'ev_kw')
 _queue = Queue(maxsize=1)
@@ -121,6 +122,13 @@ def normalize_inputs(slots, params):
             if v not in ('block', 'offload', 'free'):
                 raise ValueError('Unsupported EV policy')
             clean[k] = v
+        elif k == 'charge_taper_kw':
+            if v is None:
+                clean[k] = None
+            elif isinstance(v, dict) and v:
+                clean[k] = {str(int(band)): number(kw) for band, kw in v.items()}
+            else:
+                raise ValueError('charge_taper_kw must be a non-empty mapping or None')
         elif k in ('allow_export','balance_standby'):
             if not isinstance(v, bool):
                 raise ValueError(f'{k} must be boolean')
@@ -146,6 +154,8 @@ def normalize_inputs(slots, params):
         bound.arguments.pop('terminal_next_charge_buy', None)   # ingen prishistorik: slutvärde som före alternativet fanns
     if not bound.arguments.get('early_bias'):
         bound.arguments.pop('early_bias', None)       # utan tidig-start-bias: som före alternativet fanns, äldre fångster behåller sin identitet
+    if not bound.arguments.get('charge_taper_kw'):
+        bound.arguments.pop('charge_taper_kw', None)  # ingen uppmätt laddkurva: som före alternativet fanns
     from battery_efficiency import resolve
     resolve(bound.arguments['eff'], bound.arguments['charge_efficiency'], bound.arguments['discharge_efficiency'])
     clean = {k: (sorted(v) if k == 'allowed' else v) for k, v in bound.arguments.items() if k != 'slots'}

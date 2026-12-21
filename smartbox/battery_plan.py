@@ -213,16 +213,33 @@ def apply_import_discount(slots, now, rate):
     return out
 
 
+def _taper_cap_kw(taper, soc_kwh, capacity_kwh):
+    """Uppmätt laddkurva nära fullt (battery_learning.charge_taper): tak i kW vid den
+    laddnivå kvarten börjar på, eller None. Bandnycklar kan vara int eller str (JSON)."""
+    if not taper or not capacity_kwh:
+        return None
+    band = int((soc_kwh / capacity_kwh * 100.0) // 5) * 5
+    value = taper.get(band, taper.get(str(band))) if isinstance(taper, dict) else None
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) and value > 0 else None
+
+
 def simulate(slots, soc0, actions, capacity, reserve, max_kwh, pc, pd, eff, cycle_cost=0.0,
              charge_wear_cost_sek_per_kwh=0.0, discharge_wear_cost_sek_per_kwh=0.0, *,
              charge_efficiency=None, discharge_efficiency=None, wear_ore_per_kwh=0.0,
-             peak_penalty_sek_per_kwh=DEFAULT_PEAK_PENALTY_SEK_PER_KWH):
+             peak_penalty_sek_per_kwh=DEFAULT_PEAK_PENALTY_SEK_PER_KWH, charge_taper_kw=None):
     """Kör en given avsiktsserie och returnerar (kostnad, rader). Används för baslinjen."""
     eff_c, eff_d = resolve_efficiencies(eff, charge_efficiency, discharge_efficiency)
     soc, cost, rows = soc0, 0.0, []
     for s, a in zip(slots, actions):
         net = s["load_kw"] + s.get("ev_kw", 0.0) - s.get("solar_kw", 0.0)
         b = _battery_power(a, net, pc, pd)
+        cap_kw = _taper_cap_kw(charge_taper_kw, soc, capacity)
+        if cap_kw is not None and b > cap_kw:
+            b = cap_kw
         if s.get("ev_kw", 0.0) > 0.1 and b < 0:
             b = 0.0
         previous_soc = soc
@@ -254,7 +271,7 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
              charge_efficiency=None, discharge_efficiency=None, standby_kw=0.01, balance_standby=False,
              grid_limit_kw=None, wear_ore_per_kwh=0.0,
              peak_penalty_sek_per_kwh=DEFAULT_PEAK_PENALTY_SEK_PER_KWH, early_bias=0.0,
-             terminal_next_charge_buy=None):
+             terminal_next_charge_buy=None, charge_taper_kw=None):
     """early_bias: kr per kWh och timme som laddning från nätet kostar extra för varje timme bort från nu.
     Bryter oavgjort mellan nästan lika billiga timmar till förmån för de tidigare, så planen börjar ladda
     så snart priset gått ner. Räknas bara i valet, aldrig i den redovisade kostnaden eller besparingen.
@@ -404,6 +421,9 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
             row = []
             for a in acts:
                 b = _battery_power(a, net, charge_kw, discharge_kw, standby_kw)
+                cap_kw = _taper_cap_kw(charge_taper_kw, soc, capacity_kwh)
+                if cap_kw is not None and b > cap_kw:
+                    b = cap_kw
                 if not allow_export and b < 0:
                     b = max(b, -max(0.0, net))        # bara husets egen förbrukning, ingen försäljning
                 if grid_limit_kw is not None and b > 0 and net + b > grid_limit_kw:
@@ -563,7 +583,8 @@ def optimize(slots, soc0_kwh, capacity_kwh, reserve_kwh, max_kwh, charge_kw, dis
     base_cost, base_rows = simulate(slots, soc0_kwh, ["auto"] * len(slots), capacity_kwh, lo, hi, charge_kw, discharge_kw, eff, cycle_cost,
                                     charge_wear_cost_sek_per_kwh, discharge_wear_cost_sek_per_kwh,
                                     charge_efficiency=charge_efficiency, discharge_efficiency=discharge_efficiency,
-                                    peak_penalty_sek_per_kwh=peak_penalty_sek_per_kwh)
+                                    peak_penalty_sek_per_kwh=peak_penalty_sek_per_kwh,
+                                    charge_taper_kw=charge_taper_kw)
     # Rättvis jämförelse: värdera energin kvar vid slutet lika i båda.
     end_plan = rows[-1]["soc_kwh"] if rows else soc0_kwh
     end_base = base_rows[-1]["soc_kwh"] if base_rows else soc0_kwh
@@ -879,7 +900,8 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
                   charge_wear_cost_sek_per_kwh=settings.get("charge_wear_cost_sek_per_kwh", 0.0),
                   discharge_wear_cost_sek_per_kwh=settings.get("discharge_wear_cost_sek_per_kwh", 0.0),
                   reversal_cost_sek=settings.get("reversal_cost_sek", 0.0),
-                  grid_limit_kw=settings.get("grid_limit_kw"), early_bias=early_bias)
+                  grid_limit_kw=settings.get("grid_limit_kw"), early_bias=early_bias,
+                  charge_taper_kw=settings.get("charge_taper_kw") or None)
     balance = settings.get("balance_request") or {}
     support_credit = 0.0
     if use_lab_support and allow_export and complete_prices and not balance.get("request"):
