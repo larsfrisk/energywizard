@@ -133,6 +133,7 @@ def _load_house_parts():
     solar = {"pv": chain(se.get("pv_power_w"), H.SOLAREDGE_DEFAULT_PV), "today": chain(se.get("today_kwh"), H.SOLAREDGE_DEFAULT_TODAY),
              "status": chain(se.get("status"), H.SOLAREDGE_DEFAULT_STATUS),
              "limit": (sol.get("curtailment") or {}).get("entity") or se.get("limit") or (H.SOLAREDGE_DEFAULT_LIMIT if is_se else None),
+             "can_limit": HC.solar_can_limit_export(cfg) if on else False,
              "driver": drv}
     spa = cfg.get("spa") or {}
     spa_e = (spa.get("entities") or {}) if spa.get("enabled") else {}
@@ -2412,7 +2413,7 @@ def energy():
     return {"ok": True, "now": now_items,
             "solar": {"w": fb(first_num(st, SOLAR["pv"]), "w"), "today_kwh": fb(first_num(st, SOLAR["today"]), "today"), "forecast_w": num(st, "sensor.smartbox_solprognos"), "status": (lambda v: SE_STATUS.get(v, v))(next((val(st, e) for e in SOLAR["status"] if val(st, e) is not None), None)),
                       "limit_pct": fb(None if raw_lim is None else num(st, SOLAR["limit"]), "limit"), "ai_limit": str(ov.get("ai_solar_limit_active", "false")).lower() == "true",
-                      "export_price_floor": float(ov.get("solar_export_price_limit", -1.0) or -1.0), "notify": str(ov.get("notify_solar_limit", "true")).lower() == "true"},
+                      "can_limit": SOLAR.get("can_limit", False), "export_price_floor": float(ov.get("solar_export_price_limit", -1.0) or -1.0), "notify": str(ov.get("notify_solar_limit", "true")).lower() == "true"},
             "grid": {"net_w": net_now(), "price": pr.get("now"), "level": pr.get("level"),
                      "spot_price": spot_price, "total_purchase_price": total_purchase_price},
             "peaks": month_peaks(), "today_kwh": num(st, "sensor.smartbox_forbrukning_idag"), "saving_today": num(st, "sensor.smartbox_besparing_idag"), "decision": val(st, "sensor.smartbox_beslut"),
