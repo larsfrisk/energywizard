@@ -330,7 +330,13 @@ def collect_reads(ctx, now=None):
     import system_check as sc
     groups = []
     try:
-        groups = sc.check_entities(ctx.get("house_cfg") or {}, ctx["states"](), now)
+        services = None
+        try:
+            fetch = ctx.get("services")
+            services = fetch() if callable(fetch) else None   # None = listan gick inte att hämta, tjänster varnas som okontrollerade (#1129)
+        except Exception:
+            services = None
+        groups = sc.check_entities(ctx.get("house_cfg") or {}, ctx["states"](), now, services=services)
     except Exception as e:
         groups = [{"device": "Kontroll av entiteter", "items": [{"label": "Fel", "entity": "", "status": sc.FAIL,
                    "note": f"Kunde inte läsa installationen ({type(e).__name__})."}], "worst": sc.FAIL}]
