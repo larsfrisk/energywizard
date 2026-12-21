@@ -47,9 +47,15 @@ jobs:
       - name: Kör den här maskinens del av testerna
         run: |
           set -o pipefail
+          # Databasen först: tester som läser den innan den finns väntar annars ut en timeout på 10-20 s var.
+          python -c "import psycopg; psycopg.connect('host=localhost user=postgres password=test dbname=postgres', autocommit=True).execute('CREATE DATABASE smartbox_test')"
           python lokal/dela_tester.py 4 ${{ matrix.del }} > filer.txt
           echo "$(wc -l < filer.txt) testfiler"
-          xargs python -m pytest -q --durations=15 < filer.txt
+          # Simuleringen räknar på husets historik och påverkas av rader som andra tester lämnat i databasen.
+          # Den körs därför först, i en egen process mot en tom databas.
+          SIM=tests/test_simulering.py
+          if grep -qx "$SIM" filer.txt; then python -m pytest -q "$SIM"; fi
+          grep -vx "$SIM" filer.txt | xargs python -m pytest -q --durations=15
         env:
           POSTGRES_HOST: localhost
 
