@@ -4938,5 +4938,19 @@
   "Kopierat": "Đã sao chép",
   "Kunde inte kopiera loggen": "Không sao chép được nhật ký",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "Tin nhắn và liên hệ tùy chọn, nhật ký (2 ngày, đã làm sạch) chỉ khi bạn đánh dấu. Bạn nhận mã EW làm biên nhận. Xóa sau 7 ngày.",
-  "Kunde inte skicka felrapporten": "Không gửi được báo cáo lỗi"
+  "Kunde inte skicka felrapporten": "Không gửi được báo cáo lỗi",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "Còn thiếu những thứ này trước khi EnergyWizard có thể điều khiển thật. Thẻ sẽ tự biến mất khi mọi thứ đã sẵn sàng.",
+  "Elmätare saknas": "Thiếu công tơ điện",
+  "Huvudsäkringen är inte vald": "Chưa chọn kích thước cầu chì chính",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "Chưa có thiết bị để điều khiển — chạm để xem còn thiếu gì",
+  "Ingen utrustning än": "Chưa có thiết bị",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Chưa lưu bơm nhiệt, sưởi điện, bộ sạc, xe, pin, spa hay thiết bị điều khiển được nào khác, nên không có gì để điều khiển thật.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Chưa lưu bơm nhiệt, bộ sạc, xe, pin hay thiết bị điều khiển được nào khác, nên không có gì để điều khiển thật.",
+  "Innetemperaturgivare saknas": "Thiếu cảm biến nhiệt độ trong nhà",
+  "Installationen är inte klar än": "Quá trình cài đặt chưa hoàn tất",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "Thêm thiết bị bằng Tìm trong nhà tôi trong Cài đặt, rồi chúng tôi chạy xác minh lại.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "Kích thước là giá trị mặc định mà chưa ai chọn cho nhà bạn. Hãy chọn kích thước trong tủ điện — sai kích thước sẽ bảo vệ sai.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Không có thiết bị để điều khiển thì điều khiển thật không thể bắt đầu. Hãy thêm thiết bị bằng Tìm trong nhà tôi trong Cài đặt trước.",
+  "Utrustning att styra saknas": "Chưa có thiết bị để điều khiển",
+  "Utrustning att styra: saknas": "Thiết bị để điều khiển: thiếu"
 }

@@ -4938,5 +4938,19 @@
   "Kopierat": "已複製",
   "Kunde inte kopiera loggen": "無法複製日誌",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "選填訊息和聯絡方式，日誌（2天，已清理）僅在勾選時附上。您會收到EW代碼作為收據。7天後刪除。",
-  "Kunde inte skicka felrapporten": "無法傳送錯誤報告"
+  "Kunde inte skicka felrapporten": "無法傳送錯誤報告",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "在 EnergyWizard 能真正控制之前，還缺少這些。全部就緒後，此卡片會自動消失。",
+  "Elmätare saknas": "缺少電表",
+  "Huvudsäkringen är inte vald": "尚未選擇主保險絲大小",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "尚無可控制的設備——點按查看缺少什麼",
+  "Ingen utrustning än": "尚無設備",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "尚未儲存熱泵、電熱、充電樁、汽車、電池、水療池或其他可控制設備，因此沒有可真正控制的東西。",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "尚未儲存熱泵、充電樁、汽車、電池或其他可控制設備，因此沒有可真正控制的東西。",
+  "Innetemperaturgivare saknas": "缺少室內溫度感測器",
+  "Installationen är inte klar än": "安裝尚未完成",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "請在設定中使用「搜尋我的家」新增設備，然後我們再執行一次驗證。",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "此大小是預設值，沒有人為您的房子選過。請選擇配電箱中的大小——大小錯誤會導致保護錯誤。",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "沒有可控制的設備，真正的控制無法開始。請先在設定中使用「搜尋我的家」新增設備。",
+  "Utrustning att styra saknas": "沒有可控制的設備",
+  "Utrustning att styra: saknas": "可控制的設備：缺少"
 }

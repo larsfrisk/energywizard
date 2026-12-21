@@ -4938,5 +4938,19 @@
   "Kopierat": "Copiat",
   "Kunde inte kopiera loggen": "Jurnalul nu a putut fi copiat",
   "Frivilligt meddelande och kontakt, loggen (2 dygn, sanerad) bara om du kryssar i den. Du får en EW-kod som kvitto. Raderas efter 7 dagar.": "Mesaj și contact opționale, jurnalul (2 zile, curățat) doar dacă îl bifezi. Primești un cod EW ca chitanță. Se șterge după 7 zile.",
-  "Kunde inte skicka felrapporten": "Raportul de eroare nu a putut fi trimis"
+  "Kunde inte skicka felrapporten": "Raportul de eroare nu a putut fi trimis",
+  "Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.": "Acestea lipsesc înainte ca EnergyWizard să poată controla cu adevărat. Cardul dispare singur când totul este la locul lui.",
+  "Elmätare saknas": "Lipsește contorul electric",
+  "Huvudsäkringen är inte vald": "Dimensiunea siguranței principale nu este aleasă",
+  "Ingen utrustning att styra än — tryck för att se vad som saknas": "Încă niciun echipament de controlat — atingeți pentru a vedea ce lipsește",
+  "Ingen utrustning än": "Încă niciun echipament",
+  "Ingen värmepump, elvärme, laddbox, bil, batteri, spabad eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Nu este salvată nicio pompă de căldură, încălzire electrică, stație de încărcare, mașină, baterie, spa sau alt echipament controlabil, deci nu există nimic de controlat cu adevărat.",
+  "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.": "Nu este salvată nicio pompă de căldură, stație de încărcare, mașină, baterie sau alt echipament controlabil, deci nu există nimic de controlat cu adevărat.",
+  "Innetemperaturgivare saknas": "Lipsește senzorul de temperatură interioară",
+  "Installationen är inte klar än": "Instalarea nu este încă finalizată",
+  "Lägg till utrustningen med Sök i mitt hem under Inställningar, så kör vi verifieringen igen.": "Adăugați echipamentul cu Caută în casa mea, în Setări, apoi rulăm verificarea din nou.",
+  "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.": "Dimensiunea este o valoare implicită pe care nimeni nu a ales-o pentru casa dvs. Alegeți dimensiunea din tabloul electric — o dimensiune greșită oferă o protecție greșită.",
+  "Utan utrustning att styra kan skarp styrning inte startas. Lägg till utrustningen med Sök i mitt hem under Inställningar först.": "Fără echipament de controlat, controlul real nu poate începe. Adăugați mai întâi echipamentul cu Caută în casa mea, în Setări.",
+  "Utrustning att styra saknas": "Lipsește echipamentul de controlat",
+  "Utrustning att styra: saknas": "Echipament de controlat: lipsește"
 }
