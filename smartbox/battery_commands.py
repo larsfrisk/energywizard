@@ -24,6 +24,37 @@ _DRIVER_KINDS = {
     ('drivers.battery', 'NullBatteryDriver'): 'none',
 }
 
+# Stage A observation policy per documented driver subset (#256). These are
+# observation defaults, NOT hardware-calibrated recovery settings: they only
+# decide when measured evidence is called consistent/failed/unconfirmed.
+# evidence: which proof levels the transport can actually produce.
+#   ack       = protocol completion acknowledgement from the device
+#   readback  = reference/setpoint read back after the write
+#   measured  = fresh measured power can confirm physical response
+# Drivers outside this subset stay 'unknown' with the conservative defaults
+# and never gain invented freshness evidence.
+DRIVER_POLICIES = {
+    # Generic HA service call: transport acceptance only; no device ack and
+    # no setpoint readback. Freshness = oldest contributing source timestamp.
+    'generic_ha':      {'settle_s': 120, 'fresh_s': 90, 'tolerance_w': 150, 'fraction': .2,
+                        'evidence': ('measured',)},
+    # Ferroamp EnergyHub local Modbus: reference readback after write;
+    # power timestamped on successful read.
+    'ferroamp_modbus': {'settle_s': 60, 'fresh_s': 60, 'tolerance_w': 150, 'fraction': .2,
+                        'evidence': ('readback', 'measured')},
+    # Ferroamp via MQTT: device completion ack; power freshness = host
+    # receipt time of oldest contributing ESO payload (not device clock).
+    'ferroamp_mqtt':   {'settle_s': 90, 'fresh_s': 90, 'tolerance_w': 150, 'fraction': .2,
+                        'evidence': ('ack', 'measured')},
+    # FTW: MQTT receipt-time freshness like ferroamp_mqtt, no ack/readback
+    # claimed; control allowlist unchanged by tracking.
+    'ftw':             {'settle_s': 90, 'fresh_s': 90, 'tolerance_w': 150, 'fraction': .2,
+                        'evidence': ('measured',)},
+    # Huawei: transport acceptance only until readback is hardware-proven.
+    'huawei':          {'settle_s': 120, 'fresh_s': 90, 'tolerance_w': 150, 'fraction': .2,
+                        'evidence': ('measured',)},
+}
+
 
 def finite(value):
     try:
@@ -69,8 +100,15 @@ class Tracker:
         self.sink=sink;self.settle_s=settle_s;self.fresh_s=fresh_s
         self.tolerance_w=tolerance_w;self.fraction=fraction
         self.current=None;self.last=None;self.last_event=None
+        self._defaults={'settle_s':settle_s,'fresh_s':fresh_s,
+                        'tolerance_w':tolerance_w,'fraction':fraction}
         # Each process starts without command authority. Persisted history is never resumed.
         self.session_id=str(uuid.uuid4())
+
+    def policy(self):
+        kind=(self.current or {}).get('driver_kind')
+        return {**self._defaults, **{k:v for k,v in DRIVER_POLICIES.get(kind,{}).items()
+                                     if k in self._defaults}}
 
     def _emit(self,state,reason,now,**evidence):
         if self.current is None or (state,reason)==self.last:return
@@ -103,15 +141,21 @@ class Tracker:
     def observe(self,command_id,state,now,reserve_soc=None,max_soc=None):
         if not self.current or command_id!=self.current['command_id'] or not self.current.get('accepted'):return
         sent=self.current['sent_at'];stamp=state.get('power_sample_at');actual=state.get('power_w')
-        if not finite(stamp) or not finite(actual) or not sent < float(stamp) <= now+5 or now-float(stamp)>self.fresh_s:
-            self._emit('unconfirmed','fresh_post_send_measurement_unavailable',now);return
+        policy=self.policy()
+        if not finite(stamp) or not finite(actual) or not sent < float(stamp) <= now+5 or now-float(stamp)>policy['fresh_s']:
+            # Stale/missing telemetry is unconfirmed, never applied or failed.
+            # Record whatever finite evidence exists so the gap is visible.
+            evidence={}
+            if finite(actual):evidence['actual_w']=float(actual)
+            if finite(stamp):evidence['sample_at']=float(stamp)
+            self._emit('unconfirmed','fresh_post_send_measurement_unavailable',now,**evidence);return
         intent=self.current['intent'];wanted=self.current['requested_w']
         soc=state.get('soc_pct')
         limited=(finite(soc) and ((intent=='charge' and finite(max_soc) and float(soc)>=float(max_soc)-1)
                                  or (intent=='discharge' and finite(reserve_soc) and float(soc)<=float(reserve_soc)+1)))
         if limited or intent=='auto':
             self._emit('unconfirmed','autonomous_or_soc_limited',now);return
-        tolerance=max(self.tolerance_w,abs(wanted or 0)*self.fraction)
+        tolerance=max(policy['tolerance_w'],abs(wanted or 0)*policy['fraction'])
         if intent in ('charge','discharge'):
             if wanted is None or wanted<=0:
                 self._emit('unconfirmed','target_power_unavailable',now);return
@@ -120,15 +164,78 @@ class Tracker:
         elif intent=='standby':
             if wanted is None or wanted<=0:
                 self._emit('unconfirmed','target_power_unavailable',now);return
-            follows=abs(float(actual)+wanted)<=self.tolerance_w
-        elif intent=='idle':follows=abs(float(actual))<=self.tolerance_w
-        elif intent=='hold':follows=float(actual)>=-self.tolerance_w
+            follows=abs(float(actual)+wanted)<=policy['tolerance_w']
+        elif intent=='idle':follows=abs(float(actual))<=policy['tolerance_w']
+        elif intent=='hold':follows=float(actual)>=-policy['tolerance_w']
         else:
             self._emit('unconfirmed','unsupported_intent',now);return
         evidence={'actual_w':float(actual),'sample_at':float(stamp),'latency_s':max(0,float(stamp)-sent)}
         if follows:self._emit('physically_applied','measured_response_consistent',now,**evidence)
-        elif now-sent>=self.settle_s:self._emit('failed','measured_response_outside_tolerance',now,**evidence)
+        elif now-sent>=policy['settle_s']:
+            self._emit('failed',self._failure_reason(intent,wanted,float(actual),tolerance),now,**evidence)
         else:self._emit('unconfirmed','settling',now,**evidence)
+
+
+    @staticmethod
+    def _failure_reason(intent,wanted,actual,tolerance):
+        """Why fresh measured power contradicts the command after settling.
+
+        Wrong direction and insufficient response are different evidence:
+        the first suggests another controller/mode, the second a limit or
+        partial application. Neither proves nothing reached the device.
+        """
+        if intent in ('charge','discharge') and wanted:
+            target=wanted if intent=='charge' else -wanted
+            if actual*target<0 and abs(actual)>tolerance:
+                return 'measured_wrong_direction'
+            if abs(actual)<abs(target)-tolerance:
+                return 'measured_insufficient_response'
+            return 'measured_excessive_response'
+        return 'measured_response_outside_tolerance'
+
+
+def outcome_summary(event):
+    """Machine-readable latest outcome for the existing status channel.
+
+    Deliberately text-free (state/reason codes + evidence numbers) so no
+    untranslated user text is invented; wording belongs to the surface
+    that renders it. Returns None without an event.
+    """
+    if not event:return None
+    keys=('command_id','session_id','driver_kind','intent','requested_w',
+          'state','reason','created_at','sent_at','at','actual_w','sample_at','latency_s')
+    return {k:event[k] for k in keys if k in event}
+
+
+_STATE_SV={'queued':'köat','sent':'skickat (transporten accepterade)',
+           'protocol_acknowledged':'bekräftat av enheten (protokoll)',
+           'reference_verified':'referensen återläst',
+           'physically_applied':'uppmätt effekt följer ordern',
+           'failed':'följde inte ordern','unconfirmed':'obekräftat',
+           'superseded':'ersatt av nyare beslut'}
+_REASON_SV={'shadow_mode_no_physical_command':'skuggläge, inget fysiskt kommando skickades',
+            'fresh_post_send_measurement_unavailable':'ingen färsk mätning efter skickandet',
+            'measured_wrong_direction':'uppmätt effekt åt fel håll',
+            'measured_insufficient_response':'uppmätt effekt för liten',
+            'measured_excessive_response':'uppmätt effekt för stor',
+            'measured_response_outside_tolerance':'uppmätt effekt utanför tolerans',
+            'transport_not_confirmed':'transporten bekräftade inte skrivningen',
+            'settling':'väntar på att batteriet hinner reagera',
+            'autonomous_or_soc_limited':'batteriet begränsas av SOC eller styr själv',
+            'target_power_unavailable':'begärd effekt saknas',
+            'unsupported_intent':'okänd åtgärd'}
+
+
+def describe_outcome(event):
+    """One honest Swedish log line for an outcome transition (log surface)."""
+    if not event:return ''
+    parts=[f"Batterikommando {_STATE_SV.get(event.get('state'),event.get('state'))}"]
+    if event.get('intent'):parts.append(f"åtgärd {event['intent']}")
+    if finite(event.get('requested_w')):parts.append(f"begärt {float(event['requested_w']):.0f} W")
+    if finite(event.get('actual_w')):parts.append(f"uppmätt {float(event['actual_w']):.0f} W")
+    reason=_REASON_SV.get(event.get('reason'))
+    if reason:parts.append(reason)
+    return ', '.join(parts)+'.'
 
 
 def apply(tracker,driver,intent,power_w,now=None):

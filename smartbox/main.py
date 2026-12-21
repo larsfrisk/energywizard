@@ -408,6 +408,30 @@ def _battery_to_auto(reason):
             print(f"⚠️ Batteri: kunde inte återställa läget ({reason}): {_be}")
 
 
+def _battery_command_surface():
+    """Stage A (#256): latest command outcome to log + status channel.
+
+    Observational only: never sends, retries or changes control. The
+    override payload is machine-readable codes/evidence (no user text);
+    the log line says honestly what is proven and what is not, including
+    shadow mode where no physical command was sent.
+    """
+    try:
+        event = _battery_commands.last_event
+        if not event or _battery.get("command_event_seen") is event:
+            return
+        _battery["command_event_seen"] = event
+        if event.get("state") in ("physically_applied", "failed", "unconfirmed"):
+            print(f"🔋 {battery_commands.describe_outcome(event)}")
+        summary = battery_commands.outcome_summary(event)
+        stored = json.dumps(summary, ensure_ascii=False)
+        if stored != _battery.get("command_stored"):
+            logger.set_override("battery_command", stored)
+            _battery["command_stored"] = stored
+    except Exception:
+        pass  # Tracking must never disturb control or safeguards.
+
+
 def _system_test_apply(intent, power_w):
     return battery_commands.apply(_battery_commands, battery_driver, intent, power_w)
 
@@ -3937,6 +3961,7 @@ while True:
                                                       battery_cfg.get("reserve_soc"), (_bplan or {}).get("balance_target_soc") or battery_cfg.get("max_soc"))
                         except Exception:
                             pass  # Observability must not change existing follow/control behavior.
+                    _battery_command_surface()
                     if (not _battery_released and not system_test.active() and not shadow.active()
                             and battery_cfg["control"] == "styr"
                             and _bdec.get("rule") not in battery_control.SAFETY_RULES):

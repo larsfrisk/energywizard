@@ -49,3 +49,41 @@ when a newer decision supersedes the command or on process restart, and never
 assumes a universal HOLD operation.
 
 New events include a code-owned driver_kind: generic_ha, ferroamp_modbus, ftw, none or unknown. This identifies the transport implementation, not a qualified hardware model. Generic HA and FTW labels do not infer an inverter brand. Configured hosts, entity IDs and credentials are excluded. Older events may lack the field; manual callers and unrecognized driver implementations remain unknown. Driver provenance never enables retries or recovery.
+
+## Supported driver subset and failure evidence (Stage A completion)
+
+`DRIVER_POLICIES` in `smartbox/battery_commands.py` is the documented first
+subset. Each entry states settle/fresh/tolerance observation defaults and
+which proof levels that transport can actually produce:
+
+| driver_kind | ack | readback | measured | settle | fresh |
+|---|---|---|---|---|---|
+| generic_ha | – | – | yes | 120 s | 90 s |
+| ferroamp_modbus | – | yes | yes | 60 s | 60 s |
+| ferroamp_mqtt | yes | – | yes | 90 s | 90 s |
+| ftw | – | – | yes | 90 s | 90 s |
+| huawei | – | – | yes | 120 s | 90 s |
+
+Drivers outside the subset remain `unknown` with conservative defaults and
+no invented ack/readback/freshness. Tolerances are max(150 W, 20%) for all
+entries; these are observation defaults, not hardware-calibrated values.
+
+After settling, fresh measured power that contradicts the command is
+`failed` with a specific reason: `measured_wrong_direction`,
+`measured_insufficient_response` (right direction, too little) or
+`measured_excessive_response`. Stale/missing telemetry stays `unconfirmed`
+and records whatever finite actual/sample evidence exists; it can never
+mark a command physically applied or failed. A superseded command can no
+longer be confirmed by later telemetry, and a restarted process starts
+with no command authority (persisted events are history, never resumed).
+Shadow mode records `unconfirmed/shadow_mode_no_physical_command`.
+
+The latest outcome is surfaced honestly in the engine log (one Swedish
+line per applied/failed/unconfirmed transition) and as machine-readable
+codes/evidence in the existing `battery_command` override status channel
+(`outcome_summary`). No new user-facing text is rendered yet, so no
+translation surface is invented; wording belongs to a future UI that
+renders the codes in all 15 languages. Tracking/surface failures are
+swallowed and cannot change control, reserve, fuse, power or capability
+safeguards. Stage A adds no retries or fallback changes; Stage B recovery
+remains opt-in and disabled by default.
