@@ -346,7 +346,32 @@ def _has_equipment(cfg: dict) -> bool:
         sec = cfg.get(key) or {}
         if isinstance(sec, dict) and sec.get("enabled"):
             return True
-    return bool(cfg.get("evs") or cfg.get("chargers") or (cfg.get("lamps") or {}).get("groups"))
+    return bool(cfg.get("evs") or cfg.get("chargers") or (cfg.get("lamps") or {}).get("groups")
+                or cfg.get("smart_plugs"))
+
+
+def has_equipment(cfg: dict | None) -> bool:
+    """Sparad utrustning alls? Samma definition överallt (telemetri,
+    verifiering, onboarding-kort) så ingen yta kan säga "skarpt" om ett
+    hus en annan yta ser som tomt."""
+    return _has_equipment(cfg or {})
+
+
+def has_controllable(cfg: dict | None) -> bool:
+    """Utrustning EnergyWizard faktiskt kan styra. Solceller mäts bara:
+    ett hus med enbart sol + mätare har inget att styra skarpt."""
+    cfg = cfg or {}
+    for key in ("heat_pump", "spa", "battery", "electric_heat"):
+        sec = cfg.get(key) or {}
+        if isinstance(sec, dict) and sec.get("enabled"):
+            if key == "battery" and not (sec.get("driver") or sec.get("capacity_kwh")
+                                         or sec.get("entities")):
+                continue          # tomt batteriskal är inget batteri
+            if key == "electric_heat" and not sec.get("zones"):
+                continue
+            return True
+    return bool(cfg.get("evs") or cfg.get("chargers")
+                or (cfg.get("lamps") or {}).get("groups") or cfg.get("smart_plugs"))
 
 
 def derive_steps(cfg: dict | None, settings: dict | None, now: float | None = None) -> None:
@@ -364,7 +389,7 @@ def derive_steps(cfg: dict | None, settings: dict | None, now: float | None = No
         if _has_equipment(cfg):
             record_step("equipment_saved", now)
         pm = cfg.get("power_meter") or {}
-        if isinstance(pm, dict) and pm.get("entities"):
+        if isinstance(pm, dict) and (pm.get("entities") or pm.get("driver")):
             record_step("meter_selected", now)
         if cfg.get("indoor"):
             record_step("indoor_selected", now)
@@ -372,7 +397,9 @@ def derive_steps(cfg: dict | None, settings: dict | None, now: float | None = No
             record_step("verification_approved", now)
         shadow = bool(settings.get("shadow_mode")) or \
             os.environ.get("SHADOW_MODE", "").strip().lower() in ("1", "true", "ja", "yes")
-        if shadow:
+        if shadow or not has_controllable(cfg):
+            # Utan styrbar utrustning styrs ingenting, även med ett gammalt
+            # verifieringskvitto kvar (utrustningen kan ha tagits bort).
             record_step("shadow", now)
         elif settings.get("sharp_verification"):
             record_step("sharp", now)
@@ -387,7 +414,8 @@ def derive_steps(cfg: dict | None, settings: dict | None, now: float | None = No
         pass
 
 
-def onboarding_report_interval(now: float | None = None) -> float:
+def onboarding_report_interval(now: float | None = None,
+                               cfg: dict | None = None) -> float:
     """Sekunder mellan telemetrirapporter: varje timme första veckan tills
     huset styr skarpt, så samlarens nyinstallationsmejl (efter 1 timme, sedan
     uppföljning 1/7 dygn) ser färska funnelsteg och kan hjälpa fastnade
@@ -395,8 +423,13 @@ def onboarding_report_interval(now: float | None = None) -> float:
     now = time.time() if now is None else now
     st = _load()
     start = st.get("installed_at")
-    if isinstance(start, (int, float)) and now - start < 7 * 86400 \
-            and "sharp" not in (st.get("steps") or {}):
+    steps = st.get("steps") or {}
+    # Ett gammalt sharp-steg utan utrustning (före #1143) får inte stoppa
+    # timrapporteringen: huset är fortfarande fast i installationen.
+    stuck = "sharp" not in steps or "equipment_saved" not in steps
+    if cfg is not None and not has_controllable(cfg):
+        stuck = True
+    if isinstance(start, (int, float)) and now - start < 7 * 86400 and stuck:
         return 3600.0
     return 86400.0
 
@@ -413,7 +446,8 @@ def mode(settings: dict | None = None, cfg: dict | None = None) -> str:
             settings = ew_settings.load()
     except Exception:
         settings = settings or {}
-    if cfg is not None and not _has_equipment(cfg):
+    if cfg is None or not has_controllable(cfg):
+        # Okänd config bevisar ingen styrning: aldrig "sharp" på gissning.
         return "shadow"
     if bool((settings or {}).get("shadow_mode")) or \
             os.environ.get("SHADOW_MODE", "").strip().lower() in ("1", "true", "ja", "yes"):

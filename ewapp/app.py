@@ -1644,6 +1644,7 @@ def shadow_get(request: Request):
         scopes = None          # okänt påstås aldrig vara "inget styrs"
         shadowed = None
     return {"ok": True, "active": shadow.active(), "verified": valid,
+            "no_equipment": any(i["id"] == "utrustning" for i in _items),
             "scoped_controls": scopes,
             "shadowed_controls": shadowed,
             "forced_by_env": os.environ.get("SHADOW_MODE", "").lower()

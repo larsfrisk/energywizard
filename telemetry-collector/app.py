@@ -652,6 +652,24 @@ def _age_text(delta: timedelta) -> str:
     return f"{mins // 1440} dygn {(mins % 1440) // 60} h"
 
 
+# Styrbar utrustning i drivrutinstaggarna. Solceller (solar:) mäts bara och
+# räknas inte: ett hus med enbart sol har inget att styra skarpt.
+CONTROLLABLE_TAG_PREFIXES = ("heatpump:", "battery:", "charger:", "car:",
+                             "spa:", "electric_heat:", "lamps:", "smartplug:")
+
+
+def _effective_mode(tags, mode, cmd_ok=0):
+    """Läget som får visas/räknas: sharp kräver styrbar utrustning i
+    taggarna (eller bekräftade kommandon som bevis). Äldre klienter före
+    #1143 rapporterade mode:sharp helt utan utrustning (Hoevelaken
+    4115abf3 m.fl.) — samlaren normaliserar i stället för att upprepa
+    lögnen i mejl, flottvy och statistik."""
+    if mode == "sharp" and not cmd_ok and not any(
+            t.startswith(CONTROLLABLE_TAG_PREFIXES) for t in tags):
+        return "shadow"
+    return mode
+
+
 def _house_facts(c, house: str, first_seen) -> dict:
     """Allt mejlet behöver, ur det samlaren redan har. Inga nya data samlas in."""
     snap = c.execute(
@@ -676,6 +694,14 @@ def _house_facts(c, house: str, first_seen) -> dict:
     tags = [t.strip() for t in str(snap[2]).split(",") if t.strip()] if snap else []
     if not mode:
         mode = "shadow" if "mode:shadow" in tags else ("sharp" if "mode:sharp" in tags else "")
+    # Äldre klienter (före #1143) rapporterade mode:sharp utan någon
+    # utrustning alls (Hoevelaken 4115abf3 m.fl.). Samlaren normaliserar:
+    # utan styrbar utrustning i taggarna styrs ingenting, läget är shadow
+    # oavsett vad klienten påstår. Bekräftade kommandon är bevis på
+    # utrustning även om taggarna saknas.
+    _cmd_ok = sum(int(r.get("confirmed", 0)) for r in commands.values()
+                  if isinstance(r, dict))
+    mode = _effective_mode(tags, mode, _cmd_ok)
     errors = c.execute(
         "SELECT module, error_type, COUNT(*) FROM errors WHERE house = ? AND received_at >= ? "
         "GROUP BY module, error_type ORDER BY COUNT(*) DESC LIMIT 8",
@@ -739,6 +765,26 @@ def _homey_roles_text(roles: dict) -> str:
                      for r in HOMEY_ROLE_LABELS if r in roles)
 
 
+def _missing_exact(tags: list, steps: dict) -> list:
+    """Exakt vad som saknas, ur taggarna huset redan skickar (samma lista
+    som onboarding-kortet i appen: utrustning/mätare/säkring/innetemp).
+    Mätare räknas via tagg ELLER funnelsteget — äldre klienter med Pulse
+    via drivrutin skickade ingen mätartagg fast mätaren fanns."""
+    missing = []
+    controllable = any(t.startswith(CONTROLLABLE_TAG_PREFIXES) for t in tags)
+    if not controllable:
+        missing.append("utrustning att styra")
+    if not any(t.startswith("meter:") for t in tags) \
+            and "meter_selected" not in steps:
+        missing.append("elmätare")
+    if "entityhealth:sakring:default_unconfirmed" in tags:
+        missing.append("vald huvudsäkring")
+    has_heat = any(t.startswith(("heatpump:", "electric_heat:")) for t in tags)
+    indoor = [t for t in tags if t.startswith("indoor:")]
+    if (has_heat or not controllable) and (not indoor or indoor == ["indoor:none"]):
+        missing.append("innetemperaturgivare")
+    return missing
+
 def _assess_new_install(f: dict, now: datetime) -> dict:
     """Var stoppar det, och vad hjälper? Ren funktion, testbar utan databas."""
     steps, tags = f["steps"], f["tags"]
@@ -753,8 +799,11 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
     # godkänd verifiering med skuggläget av, eller ett bekräftat kommando
     # (äldre hus från före verifieringen). Annars ljuger mejlet "sharp"
     # om ett hus som inte ens sparat utrustning (hus 193c63d1, 2026-12-19).
-    sharp = ("sharp" in steps or cmd_ok > 0
-             or ("verification_approved" in steps and f["mode"] == "sharp"))
+    has_equipment_tags = any(t.startswith(CONTROLLABLE_TAG_PREFIXES)
+                             for t in tags)
+    sharp = (cmd_ok > 0 or (has_equipment_tags and (
+        "sharp" in steps
+        or ("verification_approved" in steps and f["mode"] == "sharp"))))
     silent_h = ((now - f["last_seen"]).total_seconds() / 3600) if f["last_seen"] else None
     # Inklistringstexten till användaren skrivs i du-form, separat från den
     # interna hjälpen till Emil (help_sv/help_en) — den interna texten är
@@ -884,7 +933,7 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
                         "have — heat pump, battery, charger, solar? Tap "
                         "’Copy log’ at the bottom of the settings view "
                         "and send me the text, and I will help you onward.")
-    elif "equipment_saved" not in steps:
+    elif "equipment_saved" not in steps or not has_equipment_tags:
         stuck, help_sv, help_en = (
             "utrustning ej sparad",
             "Troligen fast i guiden/Sök i mitt hem. Fråga vad hen har för "
@@ -981,6 +1030,7 @@ def _assess_new_install(f: dict, now: datetime) -> dict:
             "health": health, "cmd_ok": cmd_ok, "cmd_bad": cmd_bad,
             "silent_h": silent_h, "trouble": trouble, "status": status,
             "homey": homey,
+            "missing": [] if homey is not None else _missing_exact(tags, steps),
             # Homey-appen svarar inte på automatisk loggbegäran.
             "log_requestable": homey is None}
 
@@ -1036,6 +1086,8 @@ def _new_install_mail(f: dict, a: dict, stage: str, now: datetime,
         ]
     if sizes:
         lines.append("Storlekar: " + ", ".join(sizes))
+    if a.get("missing"):
+        lines.append("Saknas exakt: " + ", ".join(a["missing"]))
     if homey is None:
         lines.append(_scan_text(f.get("scan")))
     if a["health"]:
@@ -1848,8 +1900,10 @@ async def funnel_api(request: Request):
             silent.append({
                 "house": house[:8], "silent_days": round(age_d),
                 "last_step": FUNNEL_STEP_LABELS[reached[-1]] if reached else None,
-                "mode": (r or {}).get("mode") or ("shadow" if "mode:shadow" in tags else
-                                                  "sharp" if "mode:sharp" in tags else None),
+                "mode": _effective_mode(
+                    tags, (r or {}).get("mode") or (
+                        "shadow" if "mode:shadow" in tags else
+                        "sharp" if "mode:sharp" in tags else None)),
                 "version": ver or None,
             })
     silent.sort(key=lambda x: -x["silent_days"])
@@ -1988,6 +2042,8 @@ async def stats(request: Request, me: str = ""):
                        # Okänt läge är okänt, inte skarpt: bara en uttrycklig
                        # mode-tagg bevisar läget.
                        "shadow": True if "mode:shadow" in latest[h][1]
+                                 or _effective_mode(latest[h][1], "sharp") == "shadow"
+                                 and "mode:sharp" in latest[h][1]
                                  else False if "mode:sharp" in latest[h][1] else None,
                        "ping_only": latest[h][2],     # bara anonymt livstecken (telemetrin av): ID + version
                        # Bara fel från husets nuvarande version: ett fel som rättats i en senare version försvinner

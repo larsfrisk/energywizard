@@ -801,6 +801,61 @@ function mountAutoFound() {
   }).catch(() => {});
 }
 
+
+// Onboarding-kortet (fastnade installationer): en rad per saknad sak,
+// exakt namngiven, med åtgärdsknappen i samma kort. Servern räknar
+// listan live (onboarding_status.py), så kortet rensar sig självt.
+function onboardingCardHtml(missing) {
+  const rows = {
+    utrustning: { icon: "🏠", title: "Utrustning att styra saknas",
+      desc: "Ingen värmepump, laddbox, bil, batteri eller annan styrbar utrustning är sparad, så det finns ingenting att styra skarpt.",
+      btn: "Sök i mitt hem", target: "homesearchcard" },
+    lastmatare: { icon: "🔌", title: "Elmätare saknas",
+      desc: "Utan elmätare kan EnergyWizard inte visa din verkliga besparing i kr, skydda huvudsäkringen eller kapa effekttoppar. Vanligast är Tibber Pulse och HomeWizard P1.",
+      btn: "Koppla elmätare", target: "metercard" },
+    sakring: { icon: "⚡", title: "Huvudsäkringen är inte vald",
+      desc: "Storleken är ett standardvärde som ingen valt för ert hus. Välj storleken som sitter i elcentralen — fel storlek ger fel skydd.",
+      btn: "Välj storlek", target: "verification" },
+    innetemp: { icon: "🌡️", title: "Innetemperaturgivare saknas",
+      desc: "Med en innegivare (t.ex. IKEA, Aqara, Shelly eller värmepumpens rumsgivare) kan EnergyWizard förvärma huset före dyra timmar utan att det blir för varmt eller kallt.",
+      btn: "Välj givare", target: "sensorcard" },
+  };
+  const items = missing.filter((m) => rows[m.id]).map((m) => {
+    const r = rows[m.id];
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line,#ddd)">
+      <div style="flex:1 1 260px">
+        <b>${r.icon} <span>${esc(r.title)}</span></b>
+        <span class="note"> · ${m.blocking ? "Blockerar skarp styrning" : "Rekommenderas"}</span>
+        <div class="note" style="margin-top:4px">${esc(r.desc)}</div>
+      </div>
+      <button class="icobtn onboarding-action" data-target="${r.target}" style="font-weight:700">${esc(r.btn)}</button>
+    </div>`;
+  }).join("");
+  if (!items) return "";
+  return `<div class="card" id="onboardingcard" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
+    <div style="font-size:1.1rem;font-weight:700">🧭 <span>Installationen är inte klar än</span></div>
+    <div class="note" style="margin-top:4px">Det här saknas innan EnergyWizard kan styra skarpt. Kortet försvinner av sig självt när allt är på plats.</div>
+    ${items}
+  </div>`;
+}
+
+function mountOnboardingCard() {
+  document.querySelectorAll(".onboarding-action").forEach((btn) => {
+    btn.onclick = () => {
+      const target = btn.dataset.target;
+      if (target === "verification") {
+        if (window.openVerification) window.openVerification();
+        return;
+      }
+      openPage("installningar");
+      setTimeout(() => {
+        const el = document.getElementById(target);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 600);
+    };
+  });
+}
+
 async function renderOversikt() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
@@ -815,8 +870,9 @@ async function renderOversikt() {
         Assistant. Kryssa i det du har och tryck <b>Spara och starta</b> (eller ladda ner filen som din
         <code>house_config.yaml</code> och starta om smartbox, om du skrivit din config själv).</div>
       <button class="icobtn" id="gotosettings" style="margin-top:10px">Gå till Inställningar</button>
-    </div>`;
+    </div>${Array.isArray(d.onboarding_missing) && d.onboarding_missing.length ? onboardingCardHtml(d.onboarding_missing) : ""}`;
     document.getElementById("gotosettings").onclick = () => openPage("installningar");
+    mountOnboardingCard();
     return;
   }
   const emoji = d.mode === "CHEAP" ? "🟢" : d.mode === "EXPENSIVE" ? "🔴" : "⏸️";
@@ -833,10 +889,9 @@ async function renderOversikt() {
     <div id="tokenslot"></div>
     <div id="updslot"></div>
     <div id="androidpromoslot"></div>
-    <div id="meterslot"></div>
+    <div id="onboardingslot"></div>
     <div id="historyslot"></div>
-    <div id="indoorslot"></div>
-    <div id="plannerslot"></div>
+        <div id="plannerslot"></div>
     ${(d.ftw_problems || []).map((s) => `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
       <b>⚠️ Växelriktaren svarar inte (FTW-drivrutinen ${esc(s.driver)}, ${esc(s.host || "")}:${esc(String(s.port || ""))})</b>
       <div class="note" style="margin-top:6px;line-height:1.5">Därför saknas sol och batteri på Översikt, Solceller och Historik. Fel: ${esc(s.error || "inget svar")}.<br>
@@ -942,46 +997,13 @@ async function renderOversikt() {
       };
     }
   }
-  if (d.has_meter === false && localStorage.getItem("ew_meter_nudge_dismissed") !== "1") {
-    if (fillBanner("meterslot", `<div class="card" id="meterbanner" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div>
-          <b>🔌 Koppla in en elmätare för full besparing och säkringsskydd</b>
-          <div class="note" style="margin-top:4px">Utan elmätare kan EnergyWizard inte visa din verkliga besparing i kr, skydda huvudsäkringen eller kapa effekttoppar. Vanligast är Tibber Pulse och HomeWizard P1.</div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="icobtn" id="meteropen" style="font-weight:700">Koppla elmätare</button>
-          <button class="icobtn" id="meterdismiss">Visa inte igen</button>
-        </div>
-      </div>
-    </div>`)) {
-      document.getElementById("meteropen").onclick = () => openPage("installningar");
-      document.getElementById("meterdismiss").onclick = () => {
-        localStorage.setItem("ew_meter_nudge_dismissed", "1");
-        const slot = document.getElementById("meterslot");
-        if (slot) slot.innerHTML = "";
-      };
-    }
-  }
-  if (d.has_heat_pump === true && d.has_indoor_sensor === false && localStorage.getItem("ew_indoor_nudge_dismissed") !== "1") {
-    if (fillBanner("indoorslot", `<div class="card" id="indoorbanner" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div>
-          <b>🌡️ Lägg till en innetemperaturgivare för smartare värmepumpsstyrning</b>
-          <div class="note" style="margin-top:4px">Med en innegivare (t.ex. IKEA, Aqara, Shelly eller värmepumpens rumsgivare) kan EnergyWizard förvärma huset före dyra timmar utan att det blir för varmt eller kallt.</div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="icobtn" id="indooropen" style="font-weight:700">Välj givare</button>
-          <button class="icobtn" id="indoordismiss">Visa inte igen</button>
-        </div>
-      </div>
-    </div>`)) {
-      document.getElementById("indooropen").onclick = () => openPage("installningar");
-      document.getElementById("indoordismiss").onclick = () => {
-        localStorage.setItem("ew_indoor_nudge_dismissed", "1");
-        const slot = document.getElementById("indoorslot");
-        if (slot) slot.innerHTML = "";
-      };
+  // Fastnade installationer: exakt vad som saknas (utrustning/mätare/
+  // säkring/innetemp) med åtgärden i samma kort. Räknas live på servern
+  // (onboarding_status.py) och försvinner av sig självt när det är löst —
+  // inget bortklickande som gömmer ett blockerande fel för alltid.
+  if (Array.isArray(d.onboarding_missing) && d.onboarding_missing.length) {
+    if (fillBanner("onboardingslot", onboardingCardHtml(d.onboarding_missing))) {
+      mountOnboardingCard();
     }
   }
   if (localStorage.getItem("ew_history_import_dismissed") !== "1") importedHistoryCard(fillBanner);

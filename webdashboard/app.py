@@ -1078,6 +1078,8 @@ async def shadow_get():
         scopes = None
         shadowed = None
     return {"ok": True, "active": shadow.active(), "forced_by_env": os.environ.get("SHADOW_MODE", "").lower() in ("1", "true", "ja", "yes"),
+            "no_equipment": any(m["id"] == "utrustning"
+                                for m in (_onboarding_missing() or [])),
             "scoped_controls": scopes,
             "shadowed_controls": shadowed,
             "actions": [{"ts": str(r[0])[:16], "what": r[1], "detail": r[2]} for r in rows]}
@@ -1234,6 +1236,8 @@ async def verification_get():
     fuse_a = (choice.get("a") if isinstance(choice, dict) else None) or \
         (cfg.get("fuse") or {}).get("main_fuse_a")
     return {"ok": True, "items": items, "active": shadow.active(),
+            "no_equipment": any(i["id"] == "utrustning" for i in items),
+            "onboarding_missing": _onboarding_missing(),
             "draft_answers": sorted(set(draft) | set(unchanged)),
             "comfort": _comfort_payload(cfg),
             # Entitetshälsa A: säkringsväljaren i kortet förifylls med det som
@@ -1245,7 +1249,9 @@ async def verification_get():
             # Skarp styrning kör men kvittot gäller inte längre (konfigen
             # ändrad efter verifieringen): säg det rakt ut i stället för
             # verified:false + active:false utan förklaring (odlan 2026-12-16).
-            "needs_reverification": bool(not valid and not shadow.active()),
+            "needs_reverification": bool(not valid and not shadow.active()
+                                         and not any(i["id"] == "utrustning"
+                                                     for i in items)),
             "fuse_guard_always_on": True}
 
 
@@ -2703,7 +2709,8 @@ async def overview(request: Request):
             "SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= now() - interval '24 hours' ORDER BY time_start"
         )).fetchall()
         if row is None:
-            return {"ok": False, "error": "Ingen data i sensor_log än"}
+            return {"ok": False, "error": "Ingen data i sensor_log än",
+                    "onboarding_missing": _onboarding_missing()}
         mode = str(row.get("active_mode") or "").upper()
         target_room = shown_indoor_target(_n(row.get("target_room_temp")), _temp_target(c, mode))
         ov = _overrides(c, ("heat", "hotwater", "pump_smart_mode"))
@@ -2748,6 +2755,8 @@ async def overview(request: Request):
         "has_meter": _has_power_meter(),
         "has_heat_pump": _has_heat_pump(),
         "has_indoor_sensor": row.get("indoor_temp") is not None,
+        "onboarding_missing": _onboarding_missing(
+            has_indoor=row.get("indoor_temp") is not None),
         "planner_cloud": _planner_cloud_status(),
         "sthlm_time": str(row["sthlm_time"]),
         "price_24h": [{"t": r[0].isoformat(), "p": float(r[1])} for r in price_hist],
@@ -2755,6 +2764,19 @@ async def overview(request: Request):
         "hot_water": _hot_water(row),
         "pump": _pump_block(row, duty_today),
     }
+
+
+def _onboarding_missing(has_indoor=None):
+    """Exakt vad som saknas för klar installation (onboarding_status.py),
+    räknat live ur configen: kortet på Översikt försvinner av sig självt
+    när saken är på plats. Fel ger None (okänt visas aldrig som klart)."""
+    try:
+        import onboarding_status
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+        return onboarding_status.missing(cfg, ew_settings.load(),
+                                         has_indoor=has_indoor)
+    except Exception:
+        return None
 
 
 def _has_power_meter():
@@ -2970,7 +2992,8 @@ async def api_car():
     with ENGINE.connect() as c:
         row = _latest_row(c)
         if row is None:
-            return {"ok": False, "error": "Ingen data i sensor_log än"}
+            return {"ok": False, "error": "Ingen data i sensor_log än",
+                    "onboarding_missing": _onboarding_missing()}
         # Hela veckan per bil (#142: förut bara dagens veckodag - planen på kvällen räknar på morgondagens rad)
         try:
             sched = c.execute(text("SELECT car_id, day_of_week, target_time, target_soc, enabled FROM ev_charging_schedule")).mappings().all()
@@ -3052,7 +3075,8 @@ async def api_solar():
     with ENGINE.connect() as c:
         row = _latest_row(c)
         if row is None:
-            return {"ok": False, "error": "Ingen data i sensor_log än"}
+            return {"ok": False, "error": "Ingen data i sensor_log än",
+                    "onboarding_missing": _onboarding_missing()}
         price_24h = _price_24h(c)
         ov = _overrides(c, ("solar_auto_export", "notify_solar_limit"))
         # Dagens produktion: växelriktarens egen räknare om den finns, annars uppmätt effekt minut för minut.
@@ -3093,7 +3117,8 @@ async def api_economy():
     with ENGINE.connect() as c:
         row = _latest_row(c)
         if row is None:
-            return {"ok": False, "error": "Ingen data i sensor_log än"}
+            return {"ok": False, "error": "Ingen data i sensor_log än",
+                    "onboarding_missing": _onboarding_missing()}
         today_prices = c.execute(text(local_sql(
             "SELECT time_start, sek_per_kwh FROM elpriser "
             "WHERE time_start >= date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__ "
@@ -3658,7 +3683,8 @@ async def api_consumption():
     with ENGINE.connect() as c:
         row = _latest_row(c)
         if row is None:
-            return {"ok": False, "error": "Ingen data i sensor_log än"}
+            return {"ok": False, "error": "Ingen data i sensor_log än",
+                    "onboarding_missing": _onboarding_missing()}
         try:
             lb = c.execute(text(
                 "SELECT timestamp, total_w, ev_w, pump_w, spa_w, unexplained_w, extra_w FROM load_breakdown ORDER BY timestamp DESC LIMIT 1"
@@ -3811,7 +3837,8 @@ async def api_spa():
     with ENGINE.connect() as c:
         row = _latest_row(c)
         if row is None:
-            return {"ok": False, "error": "Ingen data i sensor_log än"}
+            return {"ok": False, "error": "Ingen data i sensor_log än",
+                    "onboarding_missing": _onboarding_missing()}
         cfg = _settings_row(c, ("spa_force_heat", "spa_normal_temp", "spa_max_temp", "spa_low_temp",
                                 "spa_schedule_enabled", "spa_target_datetime", "spa_target_temp"))
         ov = _overrides(c, ("spa_force_eco", "spa_force_eco_until"))
