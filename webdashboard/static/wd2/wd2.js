@@ -453,6 +453,8 @@
     else if (hus && String(hus.detail || "").indexOf("sol okänd") >= 0) balanceBits.push("sol okänd");
     if (bat && bat.w != null && Math.abs(bat.w) > 30 && bat.detail) balanceBits.push(bat.detail);
     const balance = `<div class="w2-balance"><b>Hemmet ${hus && hus.w != null ? fw(hus.w) : "–"}</b>${balanceBits.length ? `<span>${E(balanceBits.join(" · "))}</span>` : ""}</div>`;
+    if (window.EWHusA && EWHusA.on()) return EWHusA.render({ d, cars, sol, nat, hus, pump, hw, spa, bat, animate, fw, short, pg, E, N, balance,
+      paused: housePaused, variants: HOUSE_VARIANTS, mobile: document.documentElement.classList.contains("w2m") });   // husbild_a.js
     // E/F/G (Emil 2026-12-18): samma flödesnoder, uppdelade i in/ut/vilar.
     // Batteri som laddar ur och sol/nätköp är in; billaddning, pump, varmvatten,
     // spa, batteriladdning och försäljning är ut. "Övrigt hus" är resten av
@@ -622,6 +624,7 @@
     root.querySelectorAll("button[data-house-variant]").forEach((b) => (b.onclick = () => { houseVariant = b.dataset.houseVariant; saveHousePref(); rerender(); }));
     root.querySelectorAll("[data-house-pause]").forEach((b) => (b.onclick = () => { housePaused = !housePaused; saveHousePref(); rerender(); }));
     // Dator <-> mobil: G-listan på mobil, vald E/F på dator, direkt vid växling.
+    if (window.EWHusA) EWHusA.bind(root, rerender);   // husbild_a.js
     if (!bindHouse._resizeBound) {
       bindHouse._resizeBound = true;
       let wasMobile = document.documentElement.classList.contains("w2m");

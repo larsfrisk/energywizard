@@ -228,3 +228,36 @@ def test_flytten_skriver_aldrig_over_och_kontrollen_andrar_inget(appar):
 def test_flytten_kan_koras_om_efter_avbrott(appar):
     (appar["nc"] / ".flytt" / "pgdata").mkdir(parents=True)
     assert flytta("kopiera", appar).returncode == 0
+
+
+# ---- husbild A (webdashboard/static/wd2/husbild_a.js) ----
+def test_husbild_a_ar_inkopplad():
+    wd2 = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
+    html = (ROOT / "webdashboard/static/index.html").read_text(encoding="utf-8")
+    assert "EWHusA.render({" in wd2 and "EWHusA.bind(root, rerender)" in wd2
+    assert html.index("wd2/husbild_a.js") < html.index("wd2/wd2.js")
+
+
+def test_husbild_a_ritar_bilar_spabad_och_tal_saknade_varden():
+    kod = r"""
+const fs = require('fs'); global.window = {}; global.localStorage = { getItem: () => null, setItem() {} };
+eval(fs.readFileSync('webdashboard/static/wd2/husbild_a.js', 'utf8'));
+const A = window.EWHusA, assert = require('assert'); assert(A.on());
+const E = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'), N = (v, n) => Number(v).toFixed(n);
+const n = (key, label, w, detail) => ({ key, label, w, detail, active: !!w, page: '' });
+const rita = (o) => A.render({ d: { indoor_temp: 21 }, cars: [], animate: true, fw: (w) => w == null ? '–' : w + ' W', short: (t, k) => String(t || '').slice(0, k),
+  pg: () => '', E, N, balance: '', paused: false, variants: [['e', 'E Energibalans'], ['f', 'F Raka']], mobile: false, ...o });
+const h = (s) => +/viewBox="0 0 640 (\d+)"/.exec(s)[1];
+const bil = [n('ev_t', 'Tesla', 7000, '50 %'), n('ev_n', 'Nissan', 0, 'ej ansluten')];
+const full = rita({ cars: bil, spa: n('spabad', 'Spabad', 2000, '38 °C'), nat: n('nat', 'Elnät', 900, 'köper'), sol: n('sol', 'Sol', 0, ''), hus: n('hus', 'Hemmet', 9000, ''),
+  bat: n('batteri', 'Batteri', -500, '62 %'), pump: n('varmepump', 'Värmepump', 900, 'värmer'), hw: n('varmvatten', 'Varmvatten', 0, '49 °C') });
+for (const t of ['Tesla', 'Nissan', 'Spabad', 'Elnät', '62 %', '49 °C']) assert(full.includes(t), t);
+assert(!/undefined|NaN|\[object/.test(full), 'trasiga värden');
+assert.equal((full.match(/M541\.5 324\.6/g) || []).length, 1);            // bara Teslan är en Model 3
+assert(h(full) > h(rita({ cars: bil.slice(0, 1) })));                      // bilden växer med raderna
+assert(!/undefined|NaN/.test(rita({ d: {} })));                            // tomt hus
+assert(!rita({ cars: [n('ev_x', '<img src=x>', 0, '<b>')] }).includes('<img'));
+assert(rita({ mobile: true }).includes('data-husa-off'));
+"""
+    r = subprocess.run(["node", "-e", kod], cwd=ROOT, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr

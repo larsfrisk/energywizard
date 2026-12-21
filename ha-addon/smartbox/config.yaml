@@ -1,5 +1,5 @@
 name: "EnergyWizard Lokal"
-version: "2026.12.1"          # egen numrering (år.månad.löpnummer), byggd på originalets 1.2.403
+version: "2026.12.2"          # egen numrering (år.månad.löpnummer), byggd på originalets 1.2.403
 image: "ghcr.io/larsfrisk/energywizard-lokal"
 slug: "energywizard_lokal"
 description: "Minut-för-minut styrning av elbil, värmepump, solcellsexport, spabad och huvudsäkring efter spotpriset - helt via Home Assistants egna entiteter."

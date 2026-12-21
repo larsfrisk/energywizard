@@ -2,6 +2,11 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.2 (2026-12-21)
+- Husbild A är tillbaka och är standard på dator och mobil: elstolpe, solpaneler, rutor i huset, bilar vid laddstolpe och spabad. Teslan ritas som en Model 3.
+- Ledningarna och laddkabeln rör sig snabbare ju mer effekt som går i dem. Tomten åker förbi på julafton.
+- Originalets E och F finns kvar som val, och på mobilen kan du växla till listan.
+
 ## 2026.12.1 (2026-12-21)
 - Byggd på originalets 1.2.403.
 - Planeringen körs alltid i huset. Molnplaneraren och registreringen är borttagna, och en sparad molnnyckel används inte.

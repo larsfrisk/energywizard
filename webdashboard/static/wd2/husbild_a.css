@@ -1,0 +1,7 @@
+/* Husbild A (husbild_a.js) */
+.w2-house .w2sleigh { animation:w2glide 7s ease-in-out infinite; }
+@keyframes w2glide { 0%,100% { transform:translate(0,6px); } 50% { transform:translate(-26px,-6px); } }
+@media (prefers-reduced-motion: reduce) { .w2-house .w2sleigh { animation:none; } }
+.w2-housechoice.husa { gap:4px; margin-top:6px; justify-content:flex-end; }
+.w2-housechoice.husa button { min-height:32px; padding:0 11px; font-size:.78rem; border-radius:8px; }
+.husa-back { min-height:32px; padding:0 11px; font:inherit; font-size:.78rem; font-weight:600; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--txt); cursor:pointer; }
