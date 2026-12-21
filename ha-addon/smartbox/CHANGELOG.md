@@ -2,6 +2,10 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.3 (2026-12-21)
+- Elmätaren räknas inte längre som frusen när du säljer 0 W hela natten. Batteriet släpptes då till växelriktaren i stället för att följa planen. Står hela mätaren still gäller säkerhetsspärren som förut.
+- Det batteriet lärt sig återställs vid omstart i stället för att räknas om.
+
 ## 2026.12.2 (2026-12-21)
 - Husbild A är tillbaka och är standard på dator och mobil: elstolpe, solpaneler, rutor i huset, bilar vid laddstolpe och spabad. Teslan ritas som en Model 3.
 - Ledningarna och laddkabeln rör sig snabbare ju mer effekt som går i dem. Tomten åker förbi på julafton.

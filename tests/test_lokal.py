@@ -261,3 +261,34 @@ assert(rita({ mobile: true }).includes('data-husa-off'));
 """
     r = subprocess.run(["node", "-e", kod], cwd=ROOT, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
+
+
+# ---- elmätaren: ett oförändrat värde är inte en frusen mätare (2026-12-21) ----
+@pytest.mark.parametrize("alder,okand", [
+    ({"power": 5, "power_production": 5}, False),
+    ({"power": 5, "power_production": 20000}, False),       # säljer 0 W hela natten
+    ({"power": 20000, "power_production": 5}, False),       # köper 0 W hela dagen
+    ({"power": 300, "power_production": 20000}, True),      # hela mätaren står still
+])
+def test_oforandrad_saljeffekt_ar_inte_en_frusen_matare(monkeypatch, alder, okand):
+    from datetime import datetime, timedelta, timezone
+    import homeassistant as ha
+    pre = "sensor.tibber_pulse_irsta_prastgard_9_"
+    nu = datetime.now(timezone.utc)
+    monkeypatch.setattr(ha, "_states_cache", {pre + k: {"state": "0", "last_reported": (nu - timedelta(seconds=a)).isoformat()} for k, a in alder.items()})
+    assert (ha._meter_stale_entity({"import_w": pre + "power", "export_w": pre + "power_production"}) is not None) is okand
+
+
+def test_en_annan_matare_ursaktar_inte_en_frusen(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import homeassistant as ha
+    nu = datetime.now(timezone.utc)
+    monkeypatch.setattr(ha, "_states_cache", {
+        "sensor.tibber_pulse_hemma_power": {"state": "1", "last_reported": (nu - timedelta(seconds=900)).isoformat()},
+        "sensor.solis_s6_current_l1": {"state": "1", "last_reported": nu.isoformat()}})
+    assert ha._meter_stale_entity({"power_w": "sensor.tibber_pulse_hemma_power", "current_l1": "sensor.solis_s6_current_l1"})[0] == "sensor.tibber_pulse_hemma_power"
+
+
+def test_batteriinlarningen_aterstalls_vid_start():
+    s = (ROOT / "smartbox/main.py").read_text(encoding="utf-8")
+    assert s.index("import ew_settings as _ew_settings") < s.index("_ew_settings.get(battery_learning.SETTING_MODEL)")

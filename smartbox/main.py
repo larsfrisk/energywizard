@@ -372,6 +372,7 @@ try:
     # nycklas på mätningens betydelse, inte på drivrutinsfilen). Första omlärningen nedan
     # ersätter den per nyckel; saknar den nya historiken underlag behålls de gamla värdena
     # med loggad orsak i stället för att tyst nollställas (battery_learning.merge_previous).
+    import ew_settings as _ew_settings   # samma modul som längre ner, men behövs redan här
     _battery["model"] = battery_learning.model_from_dict(_ew_settings.get(battery_learning.SETTING_MODEL))
     if _battery["model"]:
         print(f"🔋 Batteriinlärning återställd från förra körningen ({battery_learning.MEASUREMENT_REVISION}): "

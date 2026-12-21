@@ -763,29 +763,49 @@ _METER_ENTITY_KEYS = ("import_w", "export_w", "power_w",
                       "export_l1_w", "export_l2_w", "export_l3_w")
 
 
+def _same_meter(a, b):
+    """Två entiteter ur samma mätare: samma namnprefix (sensor.tibber_pulse_hemma_power/_power_production)."""
+    a, b = str(a).split(".")[-1], str(b).split(".")[-1]
+    n = len(os.path.commonprefix([a, b]))
+    return n >= 6 and n >= 0.4 * min(len(a), len(b))
+
+
 def _meter_stale_entity(e):
-    """Första använda mätarentiteten vars senaste rapport är äldre än _METER_MAX_AGE_S, annars None.
+    """En mätarentitet som bevisligen slutat rapportera (äldre än _METER_MAX_AGE_S), annars None.
 
     En frusen elmätare (HA svarar, värdet står still) såg förut färsk ut för
     säkringsskyddet. Saknas tidsstämpel (syntetiska tester, äldre HA) blockeras
-    ingenting - bara en bevisat gammal rapport gör mätaren okänd."""
+    ingenting - bara en bevisat gammal rapport gör mätaren okänd.
+
+    Ett värde som står still är inte fryst om mätaren i övrigt lever: Home Assistants /api/states
+    cachar svaret per tillstånd, så last_reported följer i praktiken bara med när värdet ÄNDRAS.
+    Säljeffekten är 0 W hela natten och såg därför fryst ut efter två minuter, och batteriet
+    släpptes till växelriktaren (2026-12-21). En gammal entitet ursäktas bara när en annan
+    entitet ur SAMMA mätare är färsk; står hela mätaren still är den okänd som förut."""
     now = time.time()
+    ages = {}
     for k in _METER_ENTITY_KEYS:
         eid = e.get(k)
-        if not eid:
-            continue
-        s = _states_cache.get(eid) or {}
-        stamp = s.get("last_reported") or s.get("last_updated")
-        if not stamp:
-            continue
-        try:
-            from datetime import datetime
-            ts = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
-        except (ValueError, OverflowError, OSError):
-            continue
-        if now - ts > _METER_MAX_AGE_S:
-            return eid, now - ts
+        age = _report_age_s(eid, now) if eid else None
+        if age is not None:
+            ages[eid] = age
+    fresh = [eid for eid, age in ages.items() if age <= _METER_MAX_AGE_S]
+    for eid, age in ages.items():
+        if age > _METER_MAX_AGE_S and not any(_same_meter(eid, f) for f in fresh):
+            return eid, age
     return None
+
+
+def _report_age_s(eid, now):
+    s = _states_cache.get(eid) or {}
+    stamp = s.get("last_reported") or s.get("last_updated")
+    if not stamp:
+        return None
+    try:
+        from datetime import datetime
+        return now - datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+    except (ValueError, OverflowError, OSError):
+        return None
 
 
 def entity_age_s(entity_id):
