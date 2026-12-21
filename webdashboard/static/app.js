@@ -3572,6 +3572,77 @@ async function mountPriceSettings() {
       <span class="note">${label}</span><input id="${id}" inputmode="${mode}" value="${esc(val ?? "")}" style="width:100%">${hint ? `<span class="note" style="font-size:.78rem">${hint}</span>` : ""}</label>`;
   const ore = () => d.currency === "SEK";
   const oreVal = (v) => v == null || v === "" ? "" : String(Math.round(Number(v) * 100000) / 1000).replace(".", ",");
+    // #1022: nätbolag bekräftas, inte öre/kWh. Förslag ur postnummer/ort med
+    // avgifter ur bolagets publicerade prislista (källa + datum visas).
+    // Inget skrivs förrän användaren trycker Bekräfta; saknas bolaget i
+    // databasen sägs det rakt ut och den manuella vägen nedan finns kvar.
+    const mountGridOperator = async (state = {}) => {
+      const slot = document.getElementById("gridop");
+      if (!slot) return;
+      const q = new URLSearchParams();
+      if (state.postal) q.set("postal", state.postal);
+      if (state.ort) q.set("ort", state.ort);
+      if (state.operator) q.set("operator", state.operator);
+      q.set("fuse", state.fuse || 20);
+      let g;
+      try { g = await api("api/grid-operators?" + q.toString()); } catch (e) { return; }
+      if (!g.ok) return;
+      const tr = (s) => esc(I18N.tr(s));
+      const ore = (v) => `<span data-noi18n>${esc(String(v).replace(".", ","))}</span>`;
+      const prop = g.update || g.proposal;
+      const confirmed = g.confirmed;
+      const showForm = state.open || !confirmed || g.update;
+      const propHtml = prop ? `<div style="margin-top:8px;line-height:1.6">
+          <div><b data-noi18n>${esc(prop.name)}</b> · ${tr("Elområde")} <span data-noi18n>${esc(prop.area)}</span> · ${ore(prop.fuse_a)} A</div>
+          <div>${tr("Överföringsavgift")} ${ore(prop.transfer_ore)} ${tr("öre/kWh")} + ${tr("Energiskatt")} ${ore(prop.tax_ore)} ${tr("öre/kWh")}</div>
+          <div>${tr("Avgifter vid köp blir")} <b>${ore(prop.buy_extra_ore)} ${tr("öre/kWh")}</b> <span class="note">(${tr("Nuvarande avgifter vid köp")} ${ore(g.current_buy_extra_ore)} ${tr("öre/kWh")})</span></div>
+          <div>${tr("Fast avgift")} ${ore(prop.fixed_kr_year)} ${tr("kr/år")} · ${prop.effect_kr_kw_month ? `${tr("Effektavgift")} ${ore(prop.effect_kr_kw_month)} ${tr("kr/kW och månad")}` : tr("Ingen effektavgift för villa i prislistan")}</div>
+          <div class="note">${tr("Prislista gäller från")} <span data-noi18n>${esc(prop.valid_from)}</span> · <a href="${esc(prop.source_url)}" target="_blank" rel="noopener noreferrer">${tr("Källa: bolagets prislista")}</a></div>
+          ${prop.next_change ? `<div class="note">${tr("Nästa ändring")} <span data-noi18n>${esc(prop.next_change.from)}</span>: ${ore(prop.next_change.buy_extra_ore)} ${tr("öre/kWh")}</div>` : ""}
+          <div class="note">${tr("Elhandlarens påslag ingår inte. Det står på elavtalet och kan läggas till i fältet Avgifter vid köp nedan.")}</div>
+          <button type="button" class="icobtn" id="goconfirm" style="margin-top:8px;font-weight:700">${g.update ? tr("Bekräfta nya avgifter") : tr("Bekräfta nätbolag och avgifter")}</button>
+        </div>` : "";
+      slot.innerHTML = `<div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card2)">
+        <b>${tr("Nätbolag och nätavgift")}</b>
+        ${g.update ? `<div class="hs-warn" style="margin-top:8px"><b>${tr("Avgiften har ändrats sedan du bekräftade")}</b></div>` : ""}
+        ${confirmed && !g.update ? `<div class="note" style="margin-top:6px">${tr("Bekräftat nätbolag")}: <span data-noi18n>${esc(confirmed.name)}</span>, ${ore(confirmed.fuse_a)} A, ${ore(confirmed.buy_extra_ore)} ${tr("öre/kWh")} (${tr("Prislista gäller från")} <span data-noi18n>${esc(confirmed.valid_from)}</span>)</div>` : ""}
+        ${showForm ? `<div class="note" style="margin-top:6px">${tr("Bekräfta ditt nätbolag, så fylls elområde och nätavgift i åt dig. Du behöver inte veta öre per kWh.")}</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+          <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 140px;min-width:0"><span class="note">${tr("Postnummer")}</span><input id="gopostal" inputmode="numeric" value="${esc(state.postal || "")}" style="width:100%"></label>
+          <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 140px;min-width:0"><span class="note">${tr("Ort")}</span><input id="goort" value="${esc(state.ort || "")}" style="width:100%"></label>
+          <button type="button" class="icobtn" id="gosuggest" style="align-self:flex-end">${tr("Föreslå nätbolag")}</button>
+        </div>
+        ${state.searched && !g.suggested && !state.operator ? `<div class="note" style="margin-top:8px">${tr("Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.")}</div>` : ""}
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+          <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 200px;min-width:0"><span class="note">${tr("Nätbolag")}</span>
+            <select id="gooperator"><option value="">${tr("Välj nätbolag")}</option>${(g.operators || []).map((o) => `<option value="${esc(o.id)}"${prop && o.id === prop.operator_id ? " selected" : ""}>${esc(o.name)} (${esc(o.area)})</option>`).join("")}</select></label>
+          <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 140px;min-width:0"><span class="note">${tr("Huvudsäkring")}</span>
+            <select id="gofuse">${[16, 20, 25, 35, 50, 63].map((a) => `<option value="${a}"${a === (state.fuse || 20) ? " selected" : ""}>${a} A</option>`).join("")}</select></label>
+        </div>
+        <div class="note" style="margin-top:6px">${tr("Förslaget bygger på bolagets publicerade prislista. Kontrollera att nätbolaget stämmer med din elnätsfaktura innan du bekräftar.")}</div>
+        ${propHtml}` : `<button type="button" class="icobtn" id="gochange" style="margin-top:8px">${tr("Ändra nätbolag")}</button>`}
+      </div>`;
+      const cur = () => ({ postal: (document.getElementById("gopostal") || {}).value || "",
+        ort: (document.getElementById("goort") || {}).value || "",
+        operator: (document.getElementById("gooperator") || {}).value || "",
+        fuse: Number((document.getElementById("gofuse") || {}).value || 20), open: true });
+      const sug = document.getElementById("gosuggest");
+      if (sug) sug.onclick = () => mountGridOperator({ ...cur(), operator: "", searched: true });
+      const sel = document.getElementById("gooperator");
+      if (sel) sel.onchange = () => mountGridOperator(cur());
+      const fus = document.getElementById("gofuse");
+      if (fus) fus.onchange = () => mountGridOperator(cur());
+      const chg = document.getElementById("gochange");
+      if (chg) chg.onclick = () => mountGridOperator({ open: true, operator: confirmed ? confirmed.operator_id : "", fuse: confirmed ? confirmed.fuse_a : 20 });
+      const conf = document.getElementById("goconfirm");
+      if (conf) conf.onclick = async () => {
+        try {
+          await postJSON("api/grid-operators/confirm", { operator: prop.operator_id, fuse: prop.fuse_a });
+          toast(I18N.tr("Sparat - nätbolag och avgifter bekräftade"));
+          mountPriceSettings();
+        } catch (e) { toast(userErr(e)); }
+      };
+    };
   const draw = () => {
     const countries = d.countries || {};
     const c = countries[d.country] || countries.SE || { areas: [] }, sym = d.symbol;
@@ -3598,7 +3669,7 @@ async function mountPriceSettings() {
       <div class="note"><code data-noi18n>${esc(d.sensor_problem.entity)}</code> ${esc(I18N.tr("har slutat svara i Home Assistant, så planen går inte på riktiga priser just nu. Betalar du ett fast pris kan du byta till det."))}</div>${choices}</div>`
       : d.suggest_fixed ? `<div class="hs-warn" style="margin-bottom:10px"><b>${esc(I18N.tr("Hur betalar du för elen?"))}</b>
       <div class="note">Ditt land har inget spotpris från Nord Pool och ingen prissensor hittades i Home Assistant.</div>${choices}</div>` : "";
-    body.innerHTML = `${sensorWarn}${usedNow}${estNote}
+    body.innerHTML = `${sensorWarn}${usedNow}${estNote}${d.country === "SE" ? `<div id="gridop" style="margin-bottom:12px"></div>` : ""}
       <div id="pimplausible"></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         <label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px"><span class="note">Land</span>
@@ -3764,6 +3835,7 @@ async function mountPriceSettings() {
       mountPriceSource("pricesrc", d.country);
     };
     natnyttaScheduleWire(body, "psell");
+    if (d.country === "SE") mountGridOperator();
     document.getElementById("phchoice").onchange = (e) => { document.getElementById("phown").style.display = e.target.value === "egen" ? "block" : "none"; };
     const fixNow = document.getElementById("pfixednow");
     if (fixNow) fixNow.onclick = () => {
