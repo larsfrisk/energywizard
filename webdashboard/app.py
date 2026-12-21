@@ -1625,6 +1625,42 @@ async def price_settings_get():
                         "sell": round(nordpool.full_sell_income(1.0 * (1 + c["vat_pct"] / 100) if nordpool.prices_include_vat() else 1.0), 4)}}
 
 
+@app.get("/api/grid-operators")
+async def grid_operators_get(postal: str = "", ort: str = "", operator: str = "", fuse: int = 20):
+    """#1022: nätbolag föreslås ur postnummer/ort med avgifter ur bolagets
+    publicerade prislista (källa + datum). Bara förslag - inget skrivs förrän
+    användaren bekräftar. Saknas bolaget i databasen sägs det rakt ut och den
+    manuella vägen finns kvar."""
+    import grid_operators
+    import nordpool
+    suggested = grid_operators.suggest(postal, ort)
+    chosen = operator or suggested
+    confirmed = ew_settings.get("grid_operator")
+    return {"ok": True, "operators": grid_operators.catalogue(), "suggested": suggested,
+            "proposal": grid_operators.proposal(chosen, fuse) if chosen else None,
+            "confirmed": confirmed if isinstance(confirmed, dict) else None,
+            "update": grid_operators.update_available(confirmed),
+            "current_buy_extra_ore": round(nordpool.cost_settings()["buy_extra"] * 100, 2),
+            "current_area": nordpool.cost_settings()["area"]}
+
+
+@app.post("/api/grid-operators/confirm")
+async def grid_operators_confirm(request: Request):
+    """#1022: användaren bekräftar nätbolag (inte öre/kWh). Värdena hämtas ur
+    databasen på servern, aldrig ur klientens tal, och manuella värden byts
+    bara genom denna uttryckliga bekräftelse."""
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"error": "Bara ägaren kan ändra elpris och avgifter"}, status_code=403)
+    import grid_operators
+    body = await request.json()
+    upd = grid_operators.confirm_settings(body.get("operator"), body.get("fuse") or 20)
+    if upd is None:
+        return JSONResponse({"error": "Okänt nätbolag eller säkring"}, status_code=400)
+    ew_settings.update(**upd)
+    return {"ok": True, "confirmed": upd["grid_operator"]}
+
+
 @app.get("/api/distribution-schedules")
 async def distribution_schedules():
     try:
