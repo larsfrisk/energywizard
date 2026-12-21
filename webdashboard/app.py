@@ -1475,48 +1475,19 @@ _CLOUD_PLANNER_URL = os.environ.get("EW_PLANNER_URL", "").strip().rstrip("/") or
 
 
 def _planner_cloud_status() -> dict:
-    """Molnoptimerarens läge, härlett med samma regler som bryggan
-    (smartbox/planner_bridge.py) så active och status aldrig motsäger
-    varandra (förut: active:false men status:"active" ur en lagrad status
-    som aldrig nollställdes, och active:true fast läget var local/shadow
-    eller prenumerationen inaktiv).
-
-    active = molnet styr faktiskt nu. status säger varför inte annars:
-    inactive (inte aktiverad/lokalt läge), shadow (jämför bara),
-    payment_required (registrerad men prenumerationen inaktiv)."""
+    """Molnoptimerarens läge (smartbox/planner_status.py, delad med
+    mobilappen): active = molnet styr faktiskt nu, status säger varför inte
+    annars, och state (#1119) säger ärligt om premiumplaneringen arbetar,
+    väntar på första planen eller misslyckades senast - ur bryggans sparade
+    bevis, aldrig påhittat."""
     try:
-        env_mode = os.environ.get("EW_PLANNER_MODE", "").strip().lower()
-        saved_tok = bool(str(ew_settings.get("planner_token") or "").strip())
-        if env_mode:
-            # Uttryckligt env-läge vinner över sparad registrering, precis
-            # som i bryggan. Moln kräver dessutom en moln-URL i env; remote
-            # utan URL är planerarens lokala process, inte molnet.
-            mode = env_mode if env_mode in ("local", "shadow", "remote") else "local"
-            cloud = mode == "remote" and bool(os.environ.get("EW_PLANNER_URL", "").strip())
-        elif saved_tok:
-            mode = str(ew_settings.get("planner_mode") or "remote").strip().lower()
-            if mode not in ("local", "shadow", "remote"):
-                mode = "remote"
-            cloud = mode == "remote"
-        else:
-            mode, cloud = "local", False
-        stored = str(ew_settings.get("planner_status") or "").strip().lower()
-        if cloud and stored == "payment_required":
-            active, status = False, "payment_required"
-        elif cloud:
-            active, status = True, "active"
-        elif mode == "shadow" and (saved_tok or env_mode):
-            active, status = False, "shadow"
-        else:
-            active, status = False, "inactive"
-        return {
-            "active": active,
-            "status": status,
-            "mode": mode,
-            "email": ew_settings.get("planner_email") or None,
-        }
+        import planner_status
+        import shadow
+        return planner_status.cloud_status(ew_settings.get, shadow_house=shadow.active())
     except Exception:
-        return {"active": False, "status": "inactive", "mode": "local", "email": None}
+        return {"active": False, "status": "inactive", "mode": "local", "email": None,
+                "registered": False, "state": "inactive", "last_ok_at": None,
+                "last_fallback_at": None, "last_fallback_why": None, "shadow_house": False}
 
 
 @app.get("/api/planner/status")
@@ -2751,7 +2722,8 @@ async def overview(request: Request):
                         "onboarding_missing": _onboarding_missing(),
                         "ftw_problems": [], "planner_cloud": _planner_cloud_status()}
             return {"ok": False, "error": "Ingen data i sensor_log än",
-                    "onboarding_missing": _onboarding_missing()}
+                    "onboarding_missing": _onboarding_missing(),
+                    "planner_cloud": _planner_cloud_status()}
         mode = str(row.get("active_mode") or "").upper()
         target_room = shown_indoor_target(_n(row.get("target_room_temp")), _temp_target(c, mode))
         ov = _overrides(c, ("heat", "hotwater", "pump_smart_mode"))
