@@ -55,7 +55,7 @@ def test_generic_weighted_banks_use_oldest_date_and_weaker_basis(monkeypatch):
     assert state["soc_sample_at"] == datetime(2026, 11, 14, tzinfo=timezone.utc).timestamp()
     states["s.b"]["state"] = "unavailable"
     state = _read(monkeypatch, states, {"soc": ["s.a", "s.b"]})
-    assert state["soc_pct"] == 20  # Preserve the pre-existing partial-SOC behavior.
+    assert state["soc_pct"] is None  # FTW 2026-12-21: en tyst bank gör laddnivån okänd, inte delvärdet 20.
     assert state["soc_sample_at"] is None
 
 

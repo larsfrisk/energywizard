@@ -38,17 +38,23 @@ class GenericNumberSolarDriver(SolarDriver):
     def _sum(self, ents, reader=None):
         """En entitet eller en lista (eller kommaseparerat). Lista = reserv i tur och ordning (som SolarEdge-drivrutinen:
         snabb Modbus först, molnet som reserv). Med sum_inverters: true summeras listan i stället - flera
-        växelriktare (roadmap 2026-11-07); en som inte svarar räknas inte, svarar ingen blir det None, inte 0."""
+        växelriktare (roadmap 2026-11-07); svarar en inte är totalen okänd (None) - aldrig en delsumma, aldrig 0."""
         if not ents:
             return None
         if isinstance(ents, str):
             ents = [e.strip() for e in ents.split(",")]
         read = reader or homeassistant._get_numeric_state
         vals = [read(e) for e in ents if isinstance(e, str) and "." in e]
-        vals = [v for v in vals if isinstance(v, (int, float)) and v == v]
-        if not vals:
-            return None
-        return sum(vals) if self._e.get("sum_inverters") else vals[0]
+        vals = [v if isinstance(v, (int, float)) and v == v else None for v in vals]
+        if self._e.get("sum_inverters"):
+            # FTW-lärdomen: okänt är inte senaste värdet och en delsumma är
+            # ingen total. Svarar en av flera växelriktare inte (unavailable)
+            # är totalen okänd (None), aldrig summan av resten.
+            if not vals or any(v is None for v in vals):
+                return None
+            return sum(vals)
+        vals = [v for v in vals if v is not None]
+        return vals[0] if vals else None
 
     def read_production(self) -> dict:
         status_e = self._e.get("status")

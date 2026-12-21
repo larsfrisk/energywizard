@@ -241,12 +241,19 @@ def summary(rows) -> str:
     return "Batteriprov: " + ", ".join(parts) + "."
 
 
-def start(ctx, ew_settings, set_override, shadow_mod, sleep=None, clock=None):
+def start(ctx, ew_settings, set_override, shadow_mod, sleep=None, clock=None, scheduled=False):
     """Startar provet i en egen tråd. ctx: {driver, cfg, apply, cap(intent, power_w), read_chargers(), pause_ev(), resume_ev()}.
-    Returnerar (startade, förklaring)."""
+    Returnerar (startade, förklaring).
+
+    scheduled=True är det nattliga schemat: det skriver aldrig i skuggläge
+    (FTW-lärdomen: observe-only får inte röra enheten, inte ens för att
+    återställa den till egenförbrukning). Bara ägarens eget tryck på
+    "Starta batteriprov nu" går igenom skuggläget, som systemtestet."""
     import time
     sleep = sleep or time.sleep
     clock = clock or time.monotonic
+    if scheduled and shadow_mod.active():
+        return False, "Skuggläge: det schemalagda batteriprovet skriver ingenting till batteriet."
     cfg = ctx.get("cfg") or {}
     drv = ctx["driver"]
     ok, why = system_test.eligibility(cfg, set(drv.supported_intents()))
@@ -318,7 +325,11 @@ def start(ctx, ew_settings, set_override, shadow_mod, sleep=None, clock=None):
         except Exception as e:
             publish_body("failed", summary=f"Batteriprovet avbröts ({type(e).__name__}).", finished=datetime.now().isoformat(timespec="seconds"))
             try:
-                ctx["apply"]("auto", None)
+                # Provet har redan skrivit (bypass): återställningen måste gå
+                # samma väg, annars spärrar skuggläget den och batteriet blir
+                # kvar i ladda/ladda ur.
+                with shadow_mod.bypass():
+                    ctx["apply"]("auto", None)
             except Exception:
                 pass
         finally:
