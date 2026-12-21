@@ -22,7 +22,7 @@ def test_avvisat_token_syns(monkeypatch):
     monkeypatch.setattr(app.homeassistant, "HA_URL", "http://ha.local:8123/")
     monkeypatch.setattr(app, "_precheck_ha_token_clock", lambda: {"ha_token": False})
     out = asyncio.run(app.api_ha_auth())
-    assert out == {"ok": True, "rejected": True, "managed": "ui", "ha_ui": "http://ha.local:8123"}
+    assert out == {"ok": True, "rejected": True, "unreachable": False, "managed": "ui", "ha_ui": "http://ha.local:8123"}
 
 
 def test_godkant_token_och_otillganglig_ha_ger_inget_kort(monkeypatch):
