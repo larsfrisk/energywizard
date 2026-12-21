@@ -2135,7 +2135,7 @@ function yearUseHtml(d) {
       ${statTile("Köpt", fmt(d.bought_kwh, 0, " kWh"))}
       ${statTile("Prognos för hela året", forecast, d.forecast ? "uppskattning" : "")}
     </div>
-    <div class="note" style="margin-top:8px">En månad utan uppgift är tom, inte noll. Uppmätt kommer från EnergyWizard. Inskriven kommer från fakturorna och går före mätningen i de fält som är ifyllda. Båda betyder att månaden har både mätning och inskrivna tal. Prognosen är en uppskattning: den jämför årets färdiga månader med samma månader tidigare år och visar lägsta och högsta. Köpt el och kostnad per del följer priset de minuterna EnergyWizard mätte. Saknas priset är kostnaden tom. Varmvatten med egen mätare tas ur övrigt.${written}</div>
+    <div class="note" style="margin-top:8px">En månad utan uppgift är tom, inte noll. Uppmätt kommer från EnergyWizard. Inskriven kommer från fakturorna och går före mätningen i de fält som är ifyllda. Båda betyder att månaden har både mätning och inskrivna tal. Prognosen är en uppskattning: den jämför årets färdiga månader med samma månader tidigare år och visar lägsta och högsta. Köpt el och kostnad per del följer priset de minuterna EnergyWizard mätte. Saknas priset är kostnaden tom. Varmvatten med egen mätare tas ur övrigt.<span>${written}</span></div>
     <div style="margin-top:10px">
       ${barRow("🚗 Elbil", (parts.ev_kwh || 0) / partSum * 100, partLabel(parts.ev_kwh, costs.ev))}
       ${barRow("♨️ Värmepump", (parts.pump_kwh || 0) / partSum * 100, partLabel(parts.pump_kwh, costs.pump))}
@@ -2512,7 +2512,7 @@ async function mrCardHtml() {
     : `Ingen mailtjänst kopplad: rapportmail köas ärligt och skickas när en tjänst finns.${mail.pending ? ` ${mail.pending} mail ligger i kö.` : ""} PDF kan alltid laddas ner.`;
   return `<div class="card" style="margin-bottom:16px" id="mrcard">
     <h2 style="margin-top:0">🧾 Månadsrapporter</h2>
-    <div class="note" style="margin-bottom:8px">En fryst rapport per månad – total nytta uppdelad på styrning, solel, Grid Rewards och elstöd. Du kan alltid komma tillbaka till en månad här. ${esc(delivery.text || "")}</div>
+    <div class="note" style="margin-bottom:8px">En fryst rapport per månad – total nytta uppdelad på styrning, solel, Grid Rewards och elstöd. Du kan alltid komma tillbaka till en månad här. <span>${esc(delivery.text || "")}</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${list}</div>
     <div id="mrbody"></div>
     <details style="margin-top:14px"><summary>Mailtjänst för rapporten (SMTP)</summary>
@@ -4461,7 +4461,7 @@ async function loadWatchtowerUpdates(force) {
   if (!main) return;
   let d;
   try { d = await api(`api/updates${force ? "?force=1" : ""}`); }
-  catch (e) { main.innerHTML = `<div class="card">Systemuppdateringar kunde inte läsas just nu. ${esc(userErr(e))}</div>`; return; }
+  catch (e) { main.innerHTML = `<div class="card">Systemuppdateringar kunde inte läsas just nu. <span>${esc(userErr(e))}</span></div>`; return; }
   if (!d.ok) { main.innerHTML = `<div class="placeholder">${esc(d.error)}</div>`; return; }
   if (d.configured === false) {
     main.innerHTML = `<div class="card">${d.addon

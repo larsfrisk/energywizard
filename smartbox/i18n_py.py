@@ -18,7 +18,7 @@ import unicodedata
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "i18n")
 NUM = re.compile(r"\d+(?:[.,]\d+)?")
 TRAIL = re.compile(r"[\s:.…!?,;)\]]+$")
-SPLITS = [re.compile(r"(?<=[.!?]) (?=[A-ZÅÄÖ])"), re.compile(r" · "), re.compile(r" – "), re.compile(r" - ")]
+SPLITS = [re.compile(r"(?<=[.!?]) (?=[A-ZÅÄÖ0-9])"), re.compile(r" · "), re.compile(r" – "), re.compile(r" - ")]
 LOOKS_SV = re.compile(r"[åäöÅÄÖ]|\b(och|inte|för|att|är|på|till|med|eller|när|kvar|idag|imorgon)\b", re.I)
 
 _state = {"lang": None, "at": 0.0, "dict": {}, "dict_lang": None}
@@ -122,15 +122,21 @@ def _resolve() -> str:
     return lang
 
 
+_dicts: dict = {}
+
+
 def _dict(lang):
-    if _state["dict_lang"] != lang:
+    # Cache per språk: testet (och språkbyten) växlar mellan alla 15 språk och
+    # laddade annars om hela ordlistan från disk vid varje växling.
+    if lang not in _dicts:
         try:
             with open(os.path.join(DIR, f"{lang}.json"), encoding="utf-8") as f:
                 d = json.load(f)
         except Exception:
             d = {}
-        _state.update(dict={k: v for k, v in d.items() if not k.startswith("_") and v}, dict_lang=lang)
-    return _state["dict"]
+        _dicts[lang] = {k: v for k, v in d.items() if not k.startswith("_") and v}
+    _state.update(dict=_dicts[lang], dict_lang=lang)
+    return _dicts[lang]
 
 
 def _fill(text, nums):
@@ -139,10 +145,11 @@ def _fill(text, nums):
 
 
 NAMED = re.compile(r"\{([a-z][a-z0-9_]*)\}", re.I)
-_named_cache = {"dict": None, "templates": []}
+_named_caches: dict = {}
 
 
 def _named_lookup(core, d):
+    _named_cache = _named_caches.setdefault(id(d), {"dict": None, "templates": []})
     if _named_cache["dict"] is not d:
         templates = []
         for key, value in d.items():
@@ -202,6 +209,11 @@ def tr(s: str, lang: str | None = None) -> str:
     complete = _lookup(s.strip(), d, catalog_only=True)
     if complete is not None:
         return s[:len(s) - len(s.lstrip())] + complete + s[len(s.rstrip()):]
+    # Namngiven mall på hela texten: nycklar som börjar med emoji matchar annars
+    # aldrig, eftersom ledande emoji skalas av före uppslaget nedan (som i18n.js).
+    named_whole = _named_lookup(s.strip(), d)
+    if named_whole is not None:
+        return s[:len(s) - len(s.lstrip())] + named_whole + s[len(s.rstrip()):]
     if '\n' in s or '\r' in s:
         return ''.join(part if '\n' in part or '\r' in part else tr(part, lang)
                        for part in re.split(r'(\r?\n)', s))
