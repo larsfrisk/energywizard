@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.380 (2026-12-21)
+- **HA_IP=none låser inte längre installationen.** En ogiltig HA-adress i .env (till exempel `HA_IP=none`) räknas nu som inte ifylld: startguiden tar över och kan laga det i webben, felspammet var 5:e sekund är borta och hus utan utrustning rapporterar skuggläge i stället för skarp styrning.
+
 ## 1.2.379 (2026-12-20)
 - **SolaX- och Solis-profiler i Sök i mitt hem.** Batterier via solax_modbus/solis_modbus känns nu igen med rätt laddnivå, effekt och installerad kapacitet, och preseten säger rakt ut att styrningen är overifierad: skuggläge först.
 
