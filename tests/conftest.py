@@ -44,6 +44,23 @@ def _restore_ha_globals():
      ha._unconfigured_warned) = orig
 
 
+@pytest.fixture(autouse=True)
+def _reset_db_breaker():
+    """Databasbrytaren (env_errors) är processglobal med flit i drift. Ett test som simulerar
+    databasbortfall via riktiga get_db öppnar den, och utan återställning faller efterföljande
+    tester med DatabaseBackoff mot en frisk testdatabas (PR #1151: fem sådana fel)."""
+    try:
+        import env_errors
+    except Exception:
+        yield
+        return
+    env_errors._breaker.update(failures=[], opened_until=0.0,
+                               backoff=env_errors.BREAKER_BASE_S, probe=False, probe_at=0.0)
+    yield
+    env_errors._breaker.update(failures=[], opened_until=0.0,
+                               backoff=env_errors.BREAKER_BASE_S, probe=False, probe_at=0.0)
+
+
 DB_HOST = os.environ.get("TEST_DB_HOST", "localhost")
 
 SCHEMA = """

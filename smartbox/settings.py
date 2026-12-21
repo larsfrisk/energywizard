@@ -47,10 +47,21 @@ def get_db_pool():
 
 @contextmanager
 def get_db(timeout=None):
+    # Databasbrytaren (env_errors): svarade databasen inte nyss faller försöket direkt i stället för
+    # att varje modul i huvudloopen väntar pool-timeouten var för sig (hus 684a1da6/556484fe).
+    import env_errors
+    if not env_errors.db_gate():
+        raise env_errors.DatabaseBackoff(
+            f"databasen svarade inte nyss, nytt försök om {env_errors.db_backoff_remaining():.0f} s")
     p = get_db_pool()
     eff_timeout = _SETTINGS_POOL_TIMEOUT_S if timeout is None else timeout
-    with p.connection(timeout=eff_timeout) as conn:
-        yield conn
+    try:
+        with p.connection(timeout=eff_timeout) as conn:
+            yield conn
+    except BaseException as e:
+        env_errors.db_failure(e)
+        raise
+    env_errors.db_success()
 
 
 # Senast lyckade läsningen. En avbruten anslutning ska inte byta till fabriksvärden mitt i ett varv (#457).
@@ -326,8 +337,11 @@ def get_settings(_retry=True):
         if not _retry and _last_settings is not None:
             print(f"⚠️ Fel vid läsning av inställningar, behåller senast lästa: {e}")
             return dict(_last_settings)
-        if _last_settings is not None and isinstance(e, PoolTimeout):
-            print(f"❌ Pool-timeout vid läsning av inställningar, behåller senast lästa: {e}")
+        if _last_settings is not None and type(e).__name__ in ("PoolTimeout", "DatabaseBackoff"):
+            # Databasen svarar inte (poolen tom eller brytaren pausar): senast lästa värden gäller,
+            # aldrig fabriksvärdena mitt i drift (25 A säkring). ❌ som förut: telemetrikroken
+            # grupperar den som DatabaseUnavailable och aviserar användaren (env_errors).
+            print(f"❌ Databasen svarar inte vid läsning av inställningar, behåller senast lästa: {e}")
             return dict(_last_settings)
         print(f"❌ Fel vid läsning av inställningar: {e}")
 

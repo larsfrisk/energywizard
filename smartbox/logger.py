@@ -55,9 +55,20 @@ def get_db_pool():
 
 @contextmanager
 def get_db(timeout=None):
+    # Samma delade databasbrytare som settings.get_db (env_errors): en databas som inte svarar ska
+    # ge direkt fallback, inte 10 s poolväntan per modul i huvudloopen (hus 684a1da6/556484fe).
+    import env_errors
+    if not env_errors.db_gate():
+        raise env_errors.DatabaseBackoff(
+            f"databasen svarade inte nyss, nytt försök om {env_errors.db_backoff_remaining():.0f} s")
     p = get_db_pool()
-    with p.connection(timeout=timeout) as conn:
-        yield conn
+    try:
+        with p.connection(timeout=timeout) as conn:
+            yield conn
+    except BaseException as e:
+        env_errors.db_failure(e)
+        raise
+    env_errors.db_success()
 
 
 def _is_lock_contention(e) -> bool:

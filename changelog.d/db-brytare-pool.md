@@ -1,0 +1,1 @@
+- **Databasen svarar inte fryser inte längre hela huset.** Står databasen still (full disk, överbelastad dator) väntade varje del av styrningen på databasen var för sig, så allt stod still i minuter och historiken fick hål. Nu pausas databasförsöken en kort stund med växande mellanrum och styrningen fortsätter direkt med senast kända värden tills databasen svarar igen.
