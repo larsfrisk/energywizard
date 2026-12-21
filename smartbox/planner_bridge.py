@@ -266,6 +266,7 @@ class Bridge:
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ew-planner") if mode == "shadow" else None
         self._lock = threading.Lock()
         self._last_print, self._last_report = {}, clock()
+        self._evidence_kind, self._evidence_at = None, -1e9   # bevis till UI:t (#1119), högst var 5:e minut
         self._last_settings_check = -1e9
         self.stats = {"mode": mode, "submitted": 0, "identical": 0, "diffs": 0, "warmup_diffs": 0, "errors": 0, "skipped": 0, "restarts": 0,
                       "last_diff": None, "last_error": None, "remote": 0, "fallback": 0, "invalid": 0}
@@ -346,6 +347,21 @@ class Bridge:
         except Exception:
             pass
 
+    def _evidence(self, kind, why=None):
+        """Sparar bevis för UI:t (#1119): när premiumplaneringen senast
+        räknade en plan, och när ett varv i stället föll tillbaka till den
+        lokala grunden. Utan bevis får UI:t aldrig påstå att den arbetar.
+        Skrivs vid lägesbyte och annars högst var femte minut."""
+        now = self._clock()
+        if kind == self._evidence_kind and now - self._evidence_at < 300.0:
+            return
+        self._evidence_kind, self._evidence_at = kind, now
+        try:
+            import planner_status
+            planner_status.record_evidence(kind, self.mode, why=why)
+        except Exception:
+            pass
+
     def _remote(self, body, local_actions, state=None):
         """Beslutet från planeringens process, eller den gamla vägens om tjänsten inte svarar eller svaret inte går att lita på."""
         import urllib.error
@@ -384,6 +400,7 @@ class Bridge:
             self._fallback("ogiltigt svar")
             return local_actions
         self._set_planner_status("active")
+        self._evidence("ok")
         # Ärlighetsrättningen först: diffen ska gälla beslutet som faktiskt
         # används, inte remote-text vi själva rättar (spa/EV vid 0 kW).
         # Kvarvarande diff hos Anton är premiumplanerarens MPC-värme och
@@ -405,6 +422,7 @@ class Bridge:
         return remote
 
     def _fallback(self, why):
+        self._evidence("fallback", why)
         with self._lock:
             self.stats["fallback"] += 1
         self._rate_limited("fallback", f"⚠️ Planerare: den gamla vägen styr det här varvet ({why}).")
@@ -433,6 +451,7 @@ class Bridge:
             self._error(_http_error_text(e) if isinstance(e, urllib.error.HTTPError)
                         else f"{type(e).__name__}: {e}")
             return
+        self._evidence("ok")
         diffs = parity.diff(local, remote)
         with self._lock:
             warm = self._warm > 0
@@ -472,6 +491,7 @@ class Bridge:
             self._echo("⚠️ Planerare: processen hade stannat, startar om den.")
 
     def _error(self, text):
+        self._evidence("fallback", text)
         with self._lock:
             self.stats["errors"] += 1
             self.stats["last_error"] = text[:200]

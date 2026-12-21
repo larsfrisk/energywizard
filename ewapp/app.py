@@ -1958,7 +1958,16 @@ def plan_api():
     def local(now=None):
         with ENGINE.connect() as c:
             return plan_service.compute(c, now)
-    return {"ok": True, **core_read.serve("plan", "plan", local, plain=contracts.plain)}
+    out = {"ok": True, **core_read.serve("plan", "plan", local, plain=contracts.plain)}
+    try:                       # #1119: premiumplaneringens ärliga läge, samma som webben
+        import planner_status
+        import shadow
+        out["planner_cloud"] = planner_status.cloud_status(
+            ew_settings.get if ew_settings else (lambda k, d=None: d),
+            shadow_house=shadow.active())
+    except Exception:
+        out["planner_cloud"] = None
+    return out
 
 
 @app.get("/api/journal")
