@@ -339,9 +339,9 @@ def run_charger_test(tid, name, read_state, set_limit, connected, record_restore
                     raise RuntimeError("återställningen avvisades")
                 clear_restore()
                 if shadow:
-                    row["note"] += (" Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen."
+                    row["note"] += " " + ("Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen."
                                     if restore == "clear" else
-                                    f" Laddgränsen sattes tillbaka till {restore} A efter testet.")
+                                    f"Laddgränsen sattes tillbaka till {restore} A efter testet.")
             except Exception:
                 row["note"] += " Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen."
         else:
