@@ -411,11 +411,12 @@
   // Alla visar samtidigt det huset har: sol, elnät, värmepump, varmvatten, bil(ar), spabad, batteri.
   // Prickarna går åt elens håll; farten följer effekten (kW). Pausknapp + prefers-reduced-motion stoppar dem.
   // Valet sparas per användare i config (api/ui-prefs, ew_settings) med localStorage som reserv.
-  // Gamla sparade A-D-val landar på E, så ingen fastnar i en borttagen variant.
+  // Standard i webbläsaren är F Raka ledningar (Emil 2026-12-21); sparat eget val vinner alltid.
+  // Gamla sparade A-D-val landar på F, så ingen fastnar i en borttagen variant.
   let w2HouseTimer = null;
-  let houseVariant = "e", housePaused = false, housePrefLoaded = false;
-  try { houseVariant = localStorage.getItem("ew_house_variant") || "e"; housePaused = localStorage.getItem("ew_house_paused") === "1"; } catch (e) { /* privat läge */ }
-  if (!["e", "f"].includes(houseVariant)) houseVariant = "e";
+  let houseVariant = "f", housePaused = false, housePrefLoaded = false;
+  try { houseVariant = localStorage.getItem("ew_house_variant") || "f"; housePaused = localStorage.getItem("ew_house_paused") === "1"; } catch (e) { /* privat läge */ }
+  if (!["e", "f"].includes(houseVariant)) houseVariant = "f";
   const HOUSE_VARIANTS = [["e", "E Energibalans"], ["f", "F Raka ledningar"]];
   function saveHousePref() {
     try { localStorage.setItem("ew_house_variant", houseVariant); localStorage.setItem("ew_house_paused", housePaused ? "1" : "0"); } catch (e) { /* */ }
@@ -428,7 +429,7 @@
       const p = await withTimeout(ok(api("api/ui-prefs")), 8000);
       if (!p) { housePrefLoaded = false; return; }   // timeout: försök igen nästa gång, localStorage gäller så länge
       if (p && ["e", "f"].includes(p.house_variant)) houseVariant = p.house_variant;
-      else if (p && p.house_variant) houseVariant = "e";
+      else if (p && p.house_variant) houseVariant = "f";
       if (p && typeof p.house_paused === "boolean") housePaused = p.house_paused;
     } catch (e) { /* localStorage-värdet gäller */ }
   }

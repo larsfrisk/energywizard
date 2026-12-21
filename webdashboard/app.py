@@ -2573,7 +2573,8 @@ async def me(request: Request):
 
 # Husbildens variant (bara E/F på dator; G är mobilens automatiska lista) + paus sparas per användare
 # i config (ew_settings), så valet följer användaren mellan webbläsare. Gamla A-D-val och okända
-# värden landar på E Energibalans.
+# värden landar på F Raka ledningar, som är standard i webbläsaren (Emil 2026-12-21).
+# Sparat eget val (E eller F) vinner alltid över standarden.
 HOUSE_VARIANTS = ("e", "f")
 
 
@@ -2586,7 +2587,7 @@ def _ui_pref_key(request: Request) -> str:
 async def api_ui_prefs(request: Request):
     prefs = ew_settings.get("ui_prefs") or {}
     mine = prefs.get(_ui_pref_key(request)) or {}
-    variant = mine.get("house_variant") if mine.get("house_variant") in HOUSE_VARIANTS else "e"
+    variant = mine.get("house_variant") if mine.get("house_variant") in HOUSE_VARIANTS else "f"
     return {"ok": True, "house_variant": variant, "house_paused": bool(mine.get("house_paused"))}
 
 
