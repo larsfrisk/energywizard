@@ -70,8 +70,8 @@ def test_956_bara_ef_husvarianter_val_under_bilden_paus_persistens():
     for old in ("A Tvärsnitt", "B Flödesschema", "C Snett uppifrån", "D Planritning"):
         assert old not in wd2, old
     assert 'const HOUSE_VARIANTS = [["e", "E Energibalans"], ["f", "F Raka ledningar"]];' in wd2
-    assert 'houseVariant = "e"' in wd2  # E förvald; gamla A-D-val landar också på E
-    assert 'if (!["e", "f"].includes(houseVariant)) houseVariant = "e";' in wd2
+    assert 'houseVariant = "f"' in wd2  # F förvald i webbläsaren (Emil 2026-12-21); gamla A-D-val landar också på F
+    assert 'if (!["e", "f"].includes(houseVariant)) houseVariant = "f";' in wd2
     assert "data-house-variant" in wd2 and "w2-housechoice" in wd2
     # Valet ligger direkt under husbilden (svg först, sedan choice; G-mobilreturen
     # tidigare i filen har också ${choice}, därför sista förekomsten)
@@ -150,10 +150,15 @@ def test_husanimering_ef_dator_g_mobil_2026_12_18():
     # Inga hårdkodade exempelvärden/namn från förslagsfilen
     for fake in ("Kia EV6", "2,4 kW", "eco 10"):
         assert fake not in wd2, fake
-    # Backend accepterar bara e/f (g är inte ett sparat val); gamla A-D läses som E
+    # Backend accepterar bara e/f (g är inte ett sparat val); gamla A-D läses som F
     app_py = _read("webdashboard/app.py")
     assert 'HOUSE_VARIANTS = ("e", "f")' in app_py
-    assert 'in HOUSE_VARIANTS else "e"' in app_py
+    assert 'in HOUSE_VARIANTS else "f"' in app_py
+    # Standard i webbläsaren är F Raka ledningar (Emil 2026-12-21);
+    # sparat eget val (localStorage/server) vinner alltid över standarden
+    assert 'let houseVariant = "f"' in wd2
+    assert 'localStorage.getItem("ew_house_variant") || "f"' in wd2
+    assert 'if (!["e", "f"].includes(houseVariant)) houseVariant = "f";' in wd2
     assert '"house_variant ska vara e eller f"' in app_py
     css = _read("webdashboard/static/wd2/wd2.css")
     assert ".w2-housewrap.w2-ef{max-width:760px" in css  # E/F inte jättestora på bred skärm
