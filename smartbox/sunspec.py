@@ -39,6 +39,21 @@ def parse_model_chain(registers, base=40000):
     return out
 
 
+def parse_common_block(registers):
+    """Tillverkare ur SunSpec common block, eller None.
+
+    Register från basen (oftast 40000): SunS-markör, modell 1, längd,
+    sedan tillverkaren som 16 ASCII-register (40004-40019). Saknas
+    markören är enheten inte SunSpec på den basen — None, aldrig gissat.
+    """
+    regs = list(registers or [])
+    if len(regs) < 20 or tuple(regs[:2]) != SUNSPEC_MARKER:
+        return None
+    raw = b"".join(int(r & 0xFFFF).to_bytes(2, "big") for r in regs[4:20])
+    maker = raw.split(b"\x00")[0].decode("ascii", "replace").strip()
+    return maker or None
+
+
 def storage_control_plan(intent, power_w=None, max_power_w=None):
     """Skrivplan för Storage-modell 124 som data.
 

@@ -178,3 +178,74 @@ def test_ftw_vagen_ar_aldrig_en_andra_skrivare():
     device = result["devices"][0]
     assert {p["source"] for p in device["paths"]} == {"ha", "ftw"}
     assert all(not p["can_control"] for p in device["paths"])
+
+
+# ------------------------------------------------ SunSpec common-block-cache
+# FTW #2515: varje SunSpec-drivrutin läste samma common block på 40000.
+# Nu läses det en gång per värd/port/unit; känd tillverkare styr vilka
+# SunSpec-drivrutiner som provas alls.
+
+def _sunspec_metas():
+    return [_meta("fronius", manufacturer="Fronius"),
+            _meta("pixii", manufacturer="Pixii"),
+            _meta("solaredge", manufacturer="SolarEdge"),
+            _meta("solaredge_pv", manufacturer="SolarEdge"),
+            _meta("sungrow", manufacturer="Sungrow")]
+
+
+def test_sunspec_blocket_lases_en_gang_och_fel_marke_provas_inte():
+    reads, tried = [], []
+
+    def reader(host, port, unit, timeout):
+        reads.append((host, port, unit))
+        return "SolarEdge Technologies"
+
+    def tester(meta, host):
+        tried.append(meta["driver"])
+        return {"emits": {"pv": {"w": -2000}}, "info": {}}
+
+    result = fd.probe_host("192.168.1.50", [502], _sunspec_metas(), [],
+                           time.monotonic() + 30, tester=tester,
+                           sunspec_reader=reader)
+    assert reads == [("192.168.1.50", 502, 1)]      # en läsning, inte fyra
+    assert tried[0] == "solaredge"                   # matchande märke först
+    assert "fronius" not in tried and "pixii" not in tried
+    assert result["sunspec_makers"] == {"502/1": "SolarEdge Technologies"}
+
+
+def test_sunspec_okand_tillverkare_faller_tillbaka_pa_vanlig_ordning():
+    tried = []
+
+    def tester(meta, host):
+        tried.append(meta["driver"])
+        return {"emits": {}, "info": {}}
+
+    result = fd.probe_host("192.168.1.50", [502], _sunspec_metas(), [],
+                           time.monotonic() + 30, tester=tester,
+                           sunspec_reader=lambda *a: None)
+    # Inget hoppas över på okänt svar: alla kandidater provas som förut.
+    assert set(tried) == {"fronius", "pixii", "solaredge",
+                          "solaredge_pv", "sungrow"}
+    assert result["sunspec_makers"] == {}
+
+
+def test_sunspec_ensam_kandidat_laser_inte_blocket():
+    reads = []
+    metas = [_meta("fronius", manufacturer="Fronius"),
+             _meta("sungrow", manufacturer="Sungrow")]
+    fd.probe_host("192.168.1.50", [502], metas, [],
+                  time.monotonic() + 30,
+                  tester=lambda meta, host: {"emits": {}, "info": {}},
+                  sunspec_reader=lambda *a: reads.append(a) or "Fronius")
+    assert reads == []   # ingen vinst att läsa blocket för en kandidat
+
+
+def test_parse_common_block_kraver_suns_markoren():
+    import sunspec
+    maker = "Pixii AS".encode().ljust(32, b"\x00")
+    regs = [0x5375, 0x6E53, 1, 65] + [
+        int.from_bytes(maker[i:i + 2], "big") for i in range(0, 32, 2)]
+    assert sunspec.parse_common_block(regs) == "Pixii AS"
+    assert sunspec.parse_common_block([0, 0] + regs[2:]) is None
+    assert sunspec.parse_common_block(regs[:10]) is None
+    assert sunspec.parse_common_block(None) is None
