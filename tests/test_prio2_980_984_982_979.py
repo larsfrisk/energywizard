@@ -115,6 +115,22 @@ def test_exportgrans_dold_i_ui_nar_ostyrbar():
     assert 'id="solarnotify" ${canLimit ? "" : "disabled"}' in js
 
 
+def test_exportstyrning_utgraad_nar_ostyrbar():
+    # .card har fadeUp-animation med fill both (slutar opacity 1) som skrev over
+    # .row-disabled - exportkorten sag aktiva ut fast vaxelriktaren bara kan lasas.
+    css = open(os.path.join(ROOT, "webdashboard/static/style.css")).read()
+    assert ".card.row-disabled" in css and "animation:none" in css
+    assert "grayscale" in css
+    js = open(os.path.join(ROOT, "webdashboard/static/app.js")).read()
+    assert 'aria-disabled="true"' in js
+    # ewapp-bladet samma sak: graat, knappar avstangda, arlig text.
+    ejs = open(os.path.join(ROOT, "ewapp/static/app.js")).read()
+    assert "sheet-disabled" in ejs and "can_limit" in ejs
+    assert "Inte tillgänglig för din växelriktare" in ejs
+    ecss = open(os.path.join(ROOT, "ewapp/static/style.css")).read()
+    assert ".sheet-disabled" in ecss
+
+
 # ---- #984: utrustning som inte finns ----
 
 def test_equipment_present_tomma_skal_rakas_inte():
