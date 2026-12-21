@@ -1613,23 +1613,36 @@ async def price_settings_get():
     # slutat svara visas med ett byte till fast pris i stället för tyst gårdagsprofil.
     from starlette.concurrency import run_in_threadpool
 
-    def _suggest_fixed():
-        if c["country"] == "SE" or nordpool.nordpool_api_supported() or c.get("buy_mode") != "spot":
-            return False
-        if nordpool.explicit_price_entity():
-            return nordpool.sensor_problem() is not None
-        try:
-            return nordpool.auto_price_entity()[0] is None
-        except Exception:
-            return False
+    def _price_question():
+        # Frågan "Hur betalar du för elen?" med förval efter land (#1085). En vald
+        # sensor som svarar eller en hittad sensor betyder spot - ingen fråga.
+        dead = nordpool.sensor_problem() is not None
+        has_sensor = bool(nordpool.explicit_price_entity())
+        if not has_sensor and not dead:
+            if nordpool.price_question(c["country"], buy_mode=c.get("buy_mode")) is None:
+                return None
+            try:
+                has_sensor = nordpool.auto_price_entity()[0] is not None
+            except Exception:
+                has_sensor = False
+        return nordpool.price_question(c["country"], buy_mode=c.get("buy_mode"),
+                                       has_sensor=has_sensor, sensor_dead=dead)
 
-    suggest_fixed = await run_in_threadpool(_suggest_fixed)
+    question_default = await run_in_threadpool(_price_question)
+    countries = {k: {"name": v["name"], "vat_pct": v["vat_pct"], "currency": v["currency"], "symbol": nordpool.CURRENCY_SYMBOL.get(v["currency"], v["currency"]),
+                      "timezone": v.get("timezone", "Europe/Stockholm"), "areas": v["areas"]}
+                 for k, v in nordpool.COUNTRIES.items()}
+    if c["country"] not in countries:
+        # Land ärvt från HA utan färdig profil (t.ex. NZ): visas som det är med
+        # husets valuta/tidszon, så sparande aldrig tyst byter land till Sverige.
+        countries[c["country"]] = {"name": c["country"], "vat_pct": c["vat_pct"], "currency": c["currency"],
+                                   "symbol": c["symbol"], "timezone": c["timezone"],
+                                   "areas": [c["area"]] if c["area"] else []}
     return {"ok": True, **c, "estimated": estimated, "power_high": power_high, "source": nordpool.price_source(),
-            "sensor_problem": nordpool.sensor_problem(), "suggest_fixed": suggest_fixed,
+            "sensor_problem": nordpool.sensor_problem(), "suggest_fixed": question_default is not None,
+            "price_question_default": question_default,
             "ha_entity": ew_settings.get("price_ha_entity") or "sensor.nordpool",
-            "countries": {k: {"name": v["name"], "vat_pct": v["vat_pct"], "currency": v["currency"], "symbol": nordpool.CURRENCY_SYMBOL.get(v["currency"], v["currency"]),
-                               "timezone": v.get("timezone", "Europe/Stockholm"), "areas": v["areas"]}
-                          for k, v in nordpool.COUNTRIES.items()},
+            "countries": countries,
             # Räkneexempel för spotpris 1,00 exkl. moms: samma formel som nordpool.full_buy_cost/full_sell_income
             "example": {"spot": 1.0, "buy": round(nordpool.full_buy_cost(1.0 * (1 + c["vat_pct"] / 100) if nordpool.prices_include_vat() else 1.0), 4),
                         "sell": round(nordpool.full_sell_income(1.0 * (1 + c["vat_pct"] / 100) if nordpool.prices_include_vat() else 1.0), 4)}}
@@ -2416,18 +2429,26 @@ async def price_settings_set(request: Request):
     except ValueError as exc:
         return JSONResponse({"error": validation_message(exc)}, status_code=400)
     country = str(body.get("country") or "SE").upper()
-    if country not in nordpool.COUNTRIES:
+    _current = nordpool.cost_settings()
+    # #1085: husets eget land ärvt från HA (t.ex. NZ) får sparas som det är även
+    # utan färdig profil; andra okända länder avvisas som förut.
+    if country not in nordpool.COUNTRIES and country != _current.get("country"):
         return JSONResponse({"error": "Okänt land"}, status_code=400)
     upd["price_country"] = country
+    if country != _current.get("country") and country in nordpool.COUNTRIES:
+        # Valutan följer landet: en valuta ärvd från HA (A$ i Perth) ska inte
+        # ligga kvar och märka priserna efter ett landbyte i Inställningar.
+        upd["price_currency"] = nordpool.COUNTRIES[country]["currency"]
     if "timezone" in body:
-        tz = str(body.get("timezone") or nordpool.COUNTRIES[country].get("timezone", "Europe/Stockholm"))
+        tz = str(body.get("timezone") or nordpool.COUNTRIES.get(country, {}).get("timezone", "Europe/Stockholm"))
         try:
             zoneinfo.ZoneInfo(tz)
         except (ValueError, zoneinfo.ZoneInfoNotFoundError):
             return JSONResponse({"error": "Invalid timezone"}, status_code=400)
         upd["price_timezone"] = tz
     area = str(body.get("area") or "").upper()
-    upd["price_area"] = area if area in nordpool.COUNTRIES[country]["areas"] else nordpool.COUNTRIES[country]["areas"][0]
+    _areas = nordpool.COUNTRIES.get(country, {}).get("areas") or ([area] if area else [""])
+    upd["price_area"] = area if area in _areas else _areas[0]
     for key, field, lo, hi in (("price_vat_pct", "vat_pct", 0, 50), ("price_buy_extra", "buy_extra", -50, 50), ("price_sell_extra", "sell_extra", -50, 50)):
         v = body.get(field)
         if v in (None, ""):
@@ -2508,7 +2529,7 @@ async def price_settings_set(request: Request):
     if _confirmed is not None:
         _cur = nordpool.cost_settings()
         currency = str(body.get("currency") or (_cur.get("currency") if country == _cur.get("country")
-                                                else nordpool.COUNTRIES[country].get("currency")) or "")
+                                                else nordpool.COUNTRIES.get(country, {}).get("currency")) or "")
         for field in ("buy_fixed", "sell_fixed", "buy_extra", "sell_extra", "tou_extra",
                       "distribution_nt", "distribution_vt", "buy_nt", "buy_vt"):
             if field in _confirmed:

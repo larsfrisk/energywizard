@@ -315,6 +315,31 @@ def nordpool_api_supported(c=None) -> bool:
             and c.get("currency") in NORDPOOL_API_CURRENCIES)
 
 
+# #1085: länder utanför Nord Pool-området där fast pris är det vanligaste avtalet och
+# därför förvalt i frågan "Hur betalar du för elen?" (Perth/Synergy A1). I Tjeckien är
+# spot via OTE-sensor vanligast, så där förväljs sensorn i stället.
+FIXED_PRICE_DEFAULT_COUNTRIES = ("AU",)
+
+
+def price_question(country, buy_mode="spot", has_sensor=False, sensor_dead=False):
+    """#1085: ska frågan "Hur betalar du för elen?" visas, och vilket val är förvalt?
+
+    Returnerar förvalet ("fixed" eller "spot") när frågan ska visas, annars None:
+    - Nord Pool-området (inkl. Sverige): spot som i dag, ingen ny fråga.
+    - Fast pris redan valt: ingen fråga.
+    - Utanför området med fungerande prissensor: spot via sensor, ingen fråga.
+    - Död prissensor eller ingen sensor alls utanför området: fråga, med fast pris
+      förvalt där det är vanligast (AU och okända länder), annars spot via sensor.
+    """
+    if buy_mode != "spot" or country in NORDPOOL_API_COUNTRIES:
+        return None
+    if has_sensor and not sensor_dead:
+        return None
+    if sensor_dead or country in FIXED_PRICE_DEFAULT_COUNTRIES or country not in COUNTRIES:
+        return "fixed"
+    return "spot"
+
+
 def fixed_only(c=None) -> bool:
     """#1085: fast köppris och fast försäljningspris - spotpriset används inte alls."""
     c = c or cost_settings()
@@ -1263,8 +1288,12 @@ def adopt_ha_country(now=None):
             return False
         cfg = r.json() or {}
         country = str(cfg.get("country") or "").upper()
-        if country not in COUNTRIES:
+        if len(country) != 2 or not country.isalpha():
             return False
+        # #1085: även ett land EnergyWizard inte har en färdig profil för (t.ex. NZ)
+        # ärvs som det är, med tidszon och valuta från HA. Annars blev huset tyst
+        # Sverige/SE3 med Nord Pool som förval, fast det ligger utanför området.
+        # Utan profil gäller avgifter 0 och frågan om fast pris i Inställningar.
         upd = {"price_country": country}
         tz = str(cfg.get("time_zone") or "")
         try:
