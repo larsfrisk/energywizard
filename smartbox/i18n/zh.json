@@ -5297,5 +5297,10 @@
   "Premiumplaneringen planerar hela huset efter elpris, sol, väder och komfort och får alltid de senaste förbättringarna. Den fria lokala grunden fortsätter styra huset även utan premium, och säkerhetsspärrarna är alltid lokala. Skriv din e-post och klicka en gång – inga inställningar eller omstarter behövs.": "高級規劃根據電價、陽光、天氣和舒適度規劃整個房子，並始終獲得最新改進。免費的本地基礎即使沒有高級版也能繼續控制房子，安全限制始終是本地的。輸入你的電子郵件並點擊一次 – 無需設定或重新啟動。",
   "Senaste plan räknades kl #:#. Den planerar hela huset efter elpris, sol, väder och komfort. Säkerhetsspärrarna körs alltid lokalt hemma hos dig.": "最新計劃於 #:# 計算。它根據電價、陽光、天氣和舒適度規劃整個房子。安全限制始終在你家中本地運行。",
   "Senaste jämförelse kl #:#. Den styr inte huset än — den lokala grunden styr, och jämförelsen visar vad premium hade gjort.": "最新比較於 #:#。它尚未控制房子 — 本地基礎在控制，比較顯示高級版會做什麼。",
-  "Senaste plan räknades kl #:#. Den lokala grunden styr huset just nu, och säkerhetsspärrarna är alltid lokala.": "最新計劃於 #:# 計算。本地基礎目前在控制房子，安全限制始終是本地的。"
+  "Senaste plan räknades kl #:#. Den lokala grunden styr huset just nu, och säkerhetsspärrarna är alltid lokala.": "最新計劃於 #:# 計算。本地基礎目前在控制房子，安全限制始終是本地的。",
+  "Home Assistant → Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard → Uppdatera": "Home Assistant → 設定 → 附加元件 → ⋮ → 檢查更新，然後開啟 EnergyWizard → 更新",
+  "EnergyWizard uppdateras som tillägg i Home Assistant: Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard och tryck Uppdatera.": "EnergyWizard 以 Home Assistant 附加元件方式更新：設定 → 附加元件 → ⋮ → 檢查更新，然後開啟 EnergyWizard 並按「更新」。",
+  "Inställningar → Tillägg → ⋮ → Sök efter uppdateringar": "設定 → 附加元件 → ⋮ → 檢查更新",
+  "öppna sedan": "然後開啟",
+  "Uppdatera": "更新"
 }

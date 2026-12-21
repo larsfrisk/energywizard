@@ -5297,5 +5297,10 @@
   "Premiumplaneringen planerar hela huset efter elpris, sol, väder och komfort och får alltid de senaste förbättringarna. Den fria lokala grunden fortsätter styra huset även utan premium, och säkerhetsspärrarna är alltid lokala. Skriv din e-post och klicka en gång – inga inställningar eller omstarter behövs.": "تخطيط بريميوم يخطط للمنزل كله حسب سعر الكهرباء والشمس والطقس والراحة ويحصل دائمًا على أحدث التحسينات. الأساس المحلي المجاني يواصل التحكم في المنزل حتى بدون بريميوم، وحدود السلامة محلية دائمًا. أدخل بريدك الإلكتروني وانقر مرة واحدة – لا حاجة لإعدادات أو إعادة تشغيل.",
   "Senaste plan räknades kl #:#. Den planerar hela huset efter elpris, sol, väder och komfort. Säkerhetsspärrarna körs alltid lokalt hemma hos dig.": "حُسبت أحدث خطة في الساعة #:#. يخطط للمنزل كله حسب سعر الكهرباء والشمس والطقس والراحة. حدود السلامة تعمل دائمًا محليًا في منزلك.",
   "Senaste jämförelse kl #:#. Den styr inte huset än — den lokala grunden styr, och jämförelsen visar vad premium hade gjort.": "أحدث مقارنة في الساعة #:#. لا يتحكم في المنزل بعد — الأساس المحلي يتحكم فيه، والمقارنة تُظهر ما كان بريميوم سيفعله.",
-  "Senaste plan räknades kl #:#. Den lokala grunden styr huset just nu, och säkerhetsspärrarna är alltid lokala.": "حُسبت أحدث خطة في الساعة #:#. الأساس المحلي يتحكم في المنزل الآن، وحدود السلامة محلية دائمًا."
+  "Senaste plan räknades kl #:#. Den lokala grunden styr huset just nu, och säkerhetsspärrarna är alltid lokala.": "حُسبت أحدث خطة في الساعة #:#. الأساس المحلي يتحكم في المنزل الآن، وحدود السلامة محلية دائمًا.",
+  "Home Assistant → Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard → Uppdatera": "Home Assistant ← الإعدادات ← الإضافات ← ⋮ ← التحقق من التحديثات، ثم افتح EnergyWizard ← تحديث",
+  "EnergyWizard uppdateras som tillägg i Home Assistant: Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard och tryck Uppdatera.": "يُحدَّث EnergyWizard كإضافة في Home Assistant: الإعدادات ← الإضافات ← ⋮ ← التحقق من التحديثات، ثم افتح EnergyWizard واضغط تحديث.",
+  "Inställningar → Tillägg → ⋮ → Sök efter uppdateringar": "الإعدادات ← الإضافات ← ⋮ ← التحقق من التحديثات",
+  "öppna sedan": "ثم افتح",
+  "Uppdatera": "تحديث"
 }

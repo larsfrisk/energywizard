@@ -5297,5 +5297,10 @@
   "Premiumplaneringen planerar hela huset efter elpris, sol, väder och komfort och får alltid de senaste förbättringarna. Den fria lokala grunden fortsätter styra huset även utan premium, och säkerhetsspärrarna är alltid lokala. Skriv din e-post och klicka en gång – inga inställningar eller omstarter behövs.": "プレミアム計画は電気料金、太陽、天気、快適さに合わせて家全体を計画し、常に最新の改善を受け取ります。無料のローカル基盤はプレミアムなしでも家を制御し続け、安全制限は常にローカルです。メールアドレスを入力して一度クリックしてください – 設定や再起動は不要です。",
   "Senaste plan räknades kl #:#. Den planerar hela huset efter elpris, sol, väder och komfort. Säkerhetsspärrarna körs alltid lokalt hemma hos dig.": "最新の計画は #:# に計算されました。電気料金、太陽、天気、快適さに合わせて家全体を計画します。安全制限は常に自宅でローカルに動作します。",
   "Senaste jämförelse kl #:#. Den styr inte huset än — den lokala grunden styr, och jämförelsen visar vad premium hade gjort.": "最新の比較は #:# です。まだ家を制御していません — ローカル基盤が制御し、比較でプレミアムが何をしたかを示します。",
-  "Senaste plan räknades kl #:#. Den lokala grunden styr huset just nu, och säkerhetsspärrarna är alltid lokala.": "最新の計画は #:# に計算されました。現在ローカル基盤が家を制御しており、安全制限は常にローカルです。"
+  "Senaste plan räknades kl #:#. Den lokala grunden styr huset just nu, och säkerhetsspärrarna är alltid lokala.": "最新の計画は #:# に計算されました。現在ローカル基盤が家を制御しており、安全制限は常にローカルです。",
+  "Home Assistant → Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard → Uppdatera": "Home Assistant → 設定 → アドオン → ⋮ → アップデートを確認、その後 EnergyWizard を開く → 更新",
+  "EnergyWizard uppdateras som tillägg i Home Assistant: Inställningar → Tillägg → ⋮ → Sök efter uppdateringar, öppna sedan EnergyWizard och tryck Uppdatera.": "EnergyWizard は Home Assistant のアドオンとして更新します：設定 → アドオン → ⋮ → アップデートを確認、その後 EnergyWizard を開いて「更新」を押してください。",
+  "Inställningar → Tillägg → ⋮ → Sök efter uppdateringar": "設定 → アドオン → ⋮ → アップデートを確認",
+  "öppna sedan": "その後開く",
+  "Uppdatera": "更新"
 }
