@@ -135,3 +135,11 @@ def test_elstod_syns_pa_aterbetalningen_nar_manaden_ar_aktuell(mod, monkeypatch)
     assert out["summary"]["total_kr"] == pytest.approx(838 - 67.5)
     assert out["summary"]["years"][0]["support_kr"] == -67.5
     assert out["support_pending"] is False
+
+
+def test_inkopsuppgifterna_ar_ihopfallda_aven_utan_data():
+    """Emil 2026-12-21 (Anton): inköpskostnaden ska inte vara utfälld. Formuläret öppnades
+    automatiskt när ingen kostnad/månad fanns, så det tog upp hela Solceller-sidan."""
+    js = (ROOT / "webdashboard" / "static" / "app.js").read_text(encoding="utf-8")
+    assert '<details style="margin-top:14px"><summary>Uppgifter om anläggningen</summary>' in js
+    assert '${hasData ? "" : "open"}><summary>Uppgifter om anläggningen' not in js

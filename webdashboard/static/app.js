@@ -1513,7 +1513,7 @@ async function renderSolarPayback() {
   if (!box.isConnected) return;
   const sm = d.summary || {}, hasData = (d.months || []).length > 0 && d.investment_kr;
   const inp = (id, label, val, attrs) => `<label for="${id}" style="display:block;margin-top:8px">${label}</label><input id="${id}" value="${esc(val == null ? "" : val)}" ${attrs || ""} style="max-width:260px">`;
-  const form = !d.owner ? "" : `<details style="margin-top:14px" ${hasData ? "" : "open"}><summary>Uppgifter om anläggningen</summary>
+  const form = !d.owner ? "" : `<details style="margin-top:14px"><summary>Uppgifter om anläggningen</summary>
       <div class="note" style="margin-top:8px">Kostnaden är det du betalade, efter eventuellt stöd. Startdatum är dagen anläggningen togs i drift. Nätnyttan hittar du på nätbolagets faktura som ersättning för såld el. Skattereduktionen för såld överskottsel gällde till och med 2025-12-31, och EnergyWizard räknar den inte efter slutdatumet.</div>
       ${inp("spbinv", "Anläggningens kostnad (kr)", d.investment_kr, 'inputmode="decimal"')}
       ${inp("spbstart", "Startdatum (ÅÅÅÅ-MM-DD)", d.start_date, 'placeholder="2023-02-14"')}
