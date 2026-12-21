@@ -805,6 +805,26 @@ async function renderOversikt() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
   const d = await api("api/overview");
+  if (d.ok && d.no_log_yet) {
+    // #1020: mätare + pris räcker. Översikten visas direkt, saknade delar
+    // märks ärligt och kompletteras senare - guiden körs aldrig om.
+    main.innerHTML = `
+      <div id="progressiveslot"></div>
+      <div id="connectionslot"></div>
+      <div id="historyslot"></div>
+      <div class="card" style="margin-bottom:16px">
+        <div style="font-size:1.1rem;font-weight:700">👋 <span>Översikten är igång med det du har</span></div>
+        <div class="note" style="margin-top:6px;line-height:1.5"><span>EnergyWizard har inte loggat något än, men det här räcker för att börja. Resten kan du lägga till senare under Inställningar, utan att köra guiden igen.</span></div>
+        ${d.price != null ? `<div class="note" style="margin-top:8px">💸 <span><b>Spotpris</b> ${fmt(d.price, 2, " " + moneyUnit() + "/kWh")}</span></div>` : ""}
+        <button class="icobtn" id="gotosettings" style="margin-top:10px"><span>Komplettera under Inställningar</span></button>
+      </div>`;
+    document.getElementById("gotosettings").onclick = () => openPage("installningar");
+    const fill = (id, html) => { const slot = document.getElementById(id); if (!slot || slot.dataset.filled || !html) return false; slot.dataset.filled = "1"; slot.innerHTML = html; return true; };
+    progressiveCard(fill, d.progressive);
+    connectionCard(fill);
+    if (localStorage.getItem("ew_history_import_dismissed") !== "1") importedHistoryCard(fill);
+    return;
+  }
   if (!d.ok) {
     // "Ingen data i sensor_log än" = smartbox har inget house_config ännu, oftast en
     // helt ny installation - en bar felrad ger ingen ledtråd om vad man ska göra.
@@ -831,6 +851,8 @@ async function renderOversikt() {
     <div id="alertslot"></div>
     <div id="diskslot"></div>
     <div id="tokenslot"></div>
+    <div id="progressiveslot"></div>
+    <div id="connectionslot"></div>
     <div id="updslot"></div>
     <div id="androidpromoslot"></div>
     <div id="meterslot"></div>
@@ -987,6 +1009,8 @@ async function renderOversikt() {
   if (localStorage.getItem("ew_history_import_dismissed") !== "1") importedHistoryCard(fillBanner);
   storageWarningCard(fillBanner);
   haTokenCard(fillBanner);
+  progressiveCard(fillBanner, d.progressive);
+  connectionCard(fillBanner);
   if (d.planner_cloud && d.planner_cloud.active === false && (!d.planner_cloud.status || d.planner_cloud.status === "inactive") && localStorage.getItem("ew_planner_nudge_dismissed") !== "1") { // inte "aktivera" till den som redan är registrerad (payment_required/shadow)
     if (fillBanner("plannerslot", `<div class="card" id="plannercloudbanner" style="margin-bottom:16px;border-color:var(--acc,#10b981)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -4427,11 +4451,100 @@ function carSocSelect(c, i, cls) {
 }
 function say(text) { return window.I18N ? I18N.tr(text) : text; }
 
+
+// #1020: delvis hus märks ärligt. Saknad innegivare/pump/bil/batteri
+// blockerar aldrig huset och kompletteras under Inställningar, aldrig
+// genom att köra guiden igen. Kortet kan stängas; ändras det som saknas
+// visas det igen.
+const PROGRESSIVE_LABELS = { meter: "Huvudmätare", price: "Elpris", indoor: "Innegivare",
+  heat_pump: "Värmepump", car: "Bil och laddare", battery: "Batteri", solar: "Solceller" };
+function progressiveCard(fillBanner, prog) {
+  if (!prog || !prog.known || prog.level !== "partial" || !(prog.missing || []).length) return;
+  const sig = prog.missing.join(",");
+  if (localStorage.getItem("ew_progressive_dismissed") === sig) return;
+  const names = prog.missing.map((m) => esc(I18N.tr(PROGRESSIVE_LABELS[m] || m))).join(", ");
+  if (!fillBanner("progressiveslot", `<div class="card" id="progressivebanner" style="margin-bottom:16px;border-color:var(--primary,#1D6FB8)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="flex:1 1 260px;min-width:0">
+          <b>🧩 ${esc(I18N.tr("Delvis hus: det här saknas ännu"))}</b>
+          <div class="note" style="margin-top:4px;line-height:1.5"><span data-noi18n>${names}</span>. ${esc(I18N.tr("Huset kör vidare med det som finns. Lägg till resten när det passar, under Inställningar. Guiden behöver inte köras igen."))}</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="icobtn" id="progressiveopen" style="font-weight:700">${esc(I18N.tr("Komplettera under Inställningar"))}</button>
+          <button class="icobtn" id="progressivedismiss">${esc(I18N.tr("Visa inte igen"))}</button>
+        </div>
+      </div>
+    </div>`)) return;
+  document.getElementById("progressiveopen").onclick = () => openPage("installningar");
+  document.getElementById("progressivedismiss").onclick = () => {
+    localStorage.setItem("ew_progressive_dismissed", sig);
+    const slot = document.getElementById("progressiveslot");
+    if (slot) slot.innerHTML = "";
+  };
+}
+
+// #1021: kvitto per koppling. Samma vakt som larmar i motorn, synlig här:
+// svarar elmätare/bil/laddbox/sol just nu? Okänt läge när hela Home
+// Assistant är borta - då skylls det inte på enheten.
+async function connectionCard(fillBanner) {
+  let h;
+  try { h = await api("api/connection-health"); } catch (e) { return; }
+  const rows = (h && h.connections) || [];
+  if (!h || !h.ok || !rows.length) return;
+  const bad = rows.some((r) => r.state !== "ok");
+  const line = (r) => {
+    const mark = r.state === "ok" ? "✅" : r.state === "silent" ? "📡" : "❔";
+    const word = r.state === "ok" ? "svarar" : r.state === "silent" ? "svarar inte" : "okänt läge";
+    return `<div class="note" style="margin-top:4px">${mark} <span data-noi18n>${esc(r.name)}</span> ${esc(I18N.tr(word))} <span data-noi18n>(${esc(r.alive)}/${esc(r.total)})</span></div>`;
+  };
+  const body = rows.map(line).join("");
+  const html = bad
+    ? `<div class="card" id="connectionbanner" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)"><b>📡 ${esc(I18N.tr("Kopplingar"))}</b>${body}</div>`
+    : `<div class="card" id="connectionbanner" style="margin-bottom:16px"><details><summary><b>✅ ${esc(I18N.tr("Kopplingar"))}</b></summary>${body}</details></div>`;
+  fillBanner("connectionslot", html);
+}
+
 // #1021: Home Assistant tar inte emot token. Förut syntes det bara som ❌ i loggen och huset tystnade.
 async function haTokenCard(fillBanner) {
   let h;
   try { h = await api("api/ha-auth"); } catch (e) { return; }
-  if (!h || !h.ok || !h.rejected) return;
+  if (!h || !h.ok) return;
+  if (!h.rejected && h.unreachable && h.managed === "ui") {
+    // #1021: adressen svarar inte alls - HA kan ha bytt IP. Leta på nätet
+    // och byt med ett tryck; servern provar token mot nya adressen först
+    // och sparar inget om den inte tas emot där.
+    if (!fillBanner("tokenslot", `<div class="card" id="tokenbanner" style="margin-bottom:16px;border-color:var(--bad,#dc2626)">
+        <b>📡 ${esc(I18N.tr("Home Assistant svarar inte på den sparade adressen"))}</b>
+        <div class="note" style="margin-top:4px;line-height:1.5">${esc(I18N.tr("Home Assistant kan ha bytt IP-adress. Leta efter den på nätet och byt adress med ett tryck. Din token provas mot den nya adressen innan något sparas."))}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button type="button" class="icobtn" id="hafind" style="font-weight:700">${esc(I18N.tr("Leta efter Home Assistant"))}</button>
+        </div>
+        <div class="note" id="hafindmsg" style="margin-top:6px"></div>
+      </div>`)) return;
+    document.getElementById("hafind").onclick = async () => {
+      const msg = document.getElementById("hafindmsg");
+      msg.textContent = I18N.tr("Letar på nätet…");
+      try {
+        const r = await api("api/setup/ha-suggest");
+        const found = r && r.found && r.found.url;
+        if (!found) { msg.textContent = I18N.tr("Hittade ingen Home Assistant på nätet. Kontrollera att den är igång och på samma nätverk."); return; }
+        msg.innerHTML = `${esc(I18N.tr("Hittade Home Assistant på"))} <b data-noi18n>${esc(found)}</b> `;
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "icobtn"; btn.style.fontWeight = "700";
+        btn.textContent = I18N.tr("Använd den här adressen");
+        btn.onclick = async () => {
+          try {
+            await postJSON("api/setup/ha", { url: found, keep_token: true });
+            msg.textContent = I18N.tr("Adressen är bytt. EnergyWizard pratar med Home Assistant igen.");
+            setTimeout(() => { const slot = document.getElementById("tokenslot"); if (slot) slot.innerHTML = ""; }, 2500);
+          } catch (e) { msg.textContent = userErr(e); }
+        };
+        msg.appendChild(btn);
+      } catch (e) { msg.textContent = userErr(e); }
+    };
+    return;
+  }
+  if (!h.rejected) return;
   const link = h.ha_ui ? `<a href="${esc(h.ha_ui)}/profile/security" target="_blank" rel="noopener noreferrer">${esc(I18N.tr("Skapa en ny token i Home Assistant"))}</a>` : "";
   const form = h.managed === "ui" ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <input type="password" id="tokennew" autocomplete="off" placeholder="${esc(I18N.tr("Klistra in den nya token"))}" style="flex:1 1 220px;min-width:0">
@@ -6711,6 +6824,17 @@ function mountInstallGuide(d) {
   // Förslaget med varför överst i mätarsteget (steg 3 av 6).
   const meterSlot = shell.querySelector('[data-guide-panel="huvudmatare"] .guide-slot');
   if (meterSlot) meterSlot.insertAdjacentHTML("afterbegin", guideMeterProposal(d));
+  // #1020: sista steget pekar vidare till QR-parning och aviseringar.
+  // Det går lika bra senare - guiden behöver aldrig köras igen för det.
+  const lastSlot = shell.querySelector('[data-guide-panel="elpris_klart"] .guide-slot');
+  if (lastSlot && !lastSlot.querySelector(".guide-next-steps")) {
+    lastSlot.insertAdjacentHTML("beforeend", `<div class="card guide-next-steps" style="margin-bottom:16px">
+      <div class="note" style="line-height:1.5"><span>När allt är sparat: para telefonen med QR-kod under fliken App och välj aviseringar under Aviseringar. Det går lika bra senare.</span></div>
+      <button type="button" class="icobtn" id="guideappopen" style="margin-top:10px"><span>Öppna fliken App</span></button>
+    </div>`);
+    const appBtn = lastSlot.querySelector("#guideappopen");
+    if (appBtn) appBtn.onclick = () => openPage("app");
+  }
   // Förvalt: rekommenderad mätare vald om ingen nätmätare redan föreslagits.
   const rec = guide.recommended_meter;
   const pmMain = document.getElementById("pm_main");
