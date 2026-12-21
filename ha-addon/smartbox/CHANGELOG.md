@@ -2,6 +2,10 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.395 (2026-12-21)
+- **Batteriet laddar ur på dyr kväll även innan morgondagens priser publicerats.** Energin kvar vid midnatt värderas nu till nästa laddnings kostnad (senaste veckans billiga timmar) i stället för kvällens dyra timmar, så planen inte hamstrar i onödan.
+- **Inlärningen nollställs inte av uppdateringar.** Batteriets inlärda verkningsgrad, kapacitet och sol-/lastprofiler behålls över omstarter och drivrutinsuppdateringar så länge mätningen betyder samma sak; ändras betydelsen loggas orsaken och det lärs om.
+
 ## 1.2.394 (2026-12-21)
 - **Sök i mitt hem hittar fler enheter och väntar på långsamma.** Huawei via SDongle (port 6607), SolarEdge och Kostal (port 1502) och Victron GX (unit 100) hittas nu på sina verkliga portar, bara matchande drivrutiner provas på varje port, och en långsam enhet får upp till tolv sekunder på sig att svara innan den döms ut. Allt läsande i skuggläge som förut.
 

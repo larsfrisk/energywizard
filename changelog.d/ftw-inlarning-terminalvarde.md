@@ -1,2 +1,0 @@
-- **Batteriet laddar ur på dyr kväll även innan morgondagens priser publicerats.** Energin kvar vid midnatt värderas nu till nästa laddnings kostnad (senaste veckans billiga timmar) i stället för kvällens dyra timmar, så planen inte hamstrar i onödan.
-- **Inlärningen nollställs inte av uppdateringar.** Batteriets inlärda verkningsgrad, kapacitet och sol-/lastprofiler behålls över omstarter och drivrutinsuppdateringar så länge mätningen betyder samma sak; ändras betydelsen loggas orsaken och det lärs om.
