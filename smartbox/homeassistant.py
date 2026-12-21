@@ -61,6 +61,16 @@ def _env_value(name: str) -> str:
 
 INVALID_ENV: dict = {}   # {"HA_IP": "none"} - satt men ogiltigt, för UI/diagnos
 
+# PUMP_IP=none är samma fel. Termia-drivrutinen är vendorad (ändras i
+# energywizard-drivers) och läser miljön rakt av, så rensa miljön här -
+# drivrutinen importerar homeassistant innan den läser PUMP_IP.
+for _name in ("PUMP_IP", "PUMP_IP_FALLBACK"):
+    _cleaned = _env_value(_name)
+    if _cleaned:
+        os.environ[_name] = _cleaned
+    else:
+        os.environ.pop(_name, None)
+
 HA_IP    = _env_value("HA_IP") or None
 HA_PORT  = 8123
 HA_TOKEN = _env_value("HA_TOKEN")

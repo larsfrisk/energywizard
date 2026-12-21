@@ -615,7 +615,8 @@ def build_heat_pump_driver(cfg: dict) -> HeatPumpDriver:
                                        indoor_from_z1=hp.get("indoor_from_z1", False))
     if driver_cls is ThermiaHusdataHeatPumpDriver:
         import pump
-        pump.configure((hp.get("connection") or {}).get("modbus_host"))
+        pump.configure(homeassistant.clean_env_value(
+            (hp.get("connection") or {}).get("modbus_host")) or None)
         return ThermiaHusdataHeatPumpDriver()
     if driver_cls is HaEntitiesHeatPumpDriver:
         return HaEntitiesHeatPumpDriver(entities=(hp.get("entities") or {}), cfg=hp)
