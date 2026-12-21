@@ -5411,9 +5411,9 @@ def _current_limit_service_lines(charger: dict, indent: str) -> list:
     field = str(svc.get("field") or "max_current").strip()
     # Längdtak före regex: obetrodd indata får aldrig nå mönstermatchningen
     # obegränsad (CodeQL: polynomisk regex på okontrollerad data).
-    if len(name) > 64 or not re.fullmatch(r"[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*", name):
+    if len(name) > 64 or not re.fullmatch(r"[a-z_][a-z0-9_]{0,31}\.[a-z_][a-z0-9_]{0,31}", name):
         return []
-    if len(field) > 32 or not re.fullmatch(r"[a-z_][a-z0-9_]*", field):
+    if len(field) > 32 or not re.fullmatch(r"[a-z_][a-z0-9_]{0,31}", field):
         return []
     lines = [f"{indent}current_limit_service:  # strömgräns via integrationens tjänst (ingen number-entitet)",
              f"{indent}  service: {name}",
@@ -5422,7 +5422,7 @@ def _current_limit_service_lines(charger: dict, indent: str) -> list:
     safe = {}
     for key, val in data.items():
         if not (isinstance(key, str) and len(key) <= 32
-                and re.fullmatch(r"[a-z_][a-z0-9_]*", key)):
+                and re.fullmatch(r"[a-z_][a-z0-9_]{0,31}", key)):
             continue
         if isinstance(val, bool):
             continue
