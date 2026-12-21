@@ -112,7 +112,28 @@ def test_exportgrans_dold_i_ui_nar_ostyrbar():
     js = open(os.path.join(ROOT, "webdashboard/static/app.js")).read()
     assert "Inte tillgänglig för din växelriktare" in js
     assert '${canLimit ? statTile("🚫 Exportgräns"' in js
-    assert 'id="solarnotify" ${canLimit ? "" : "disabled"}' in js
+    assert 'id="solarnotify" disabled' in js
+
+
+def test_exportstyrning_utgraad_nar_ostyrbar():
+    # .card har fadeUp-animation med fill both (slutar opacity 1) som skrev over
+    # .row-disabled - exportkorten sag aktiva ut fast vaxelriktaren bara kan lasas.
+    css = open(os.path.join(ROOT, "webdashboard/static/style.css")).read()
+    assert ".card.row-disabled" in css and "animation:none" in css
+    assert "grayscale" in css
+    js = open(os.path.join(ROOT, "webdashboard/static/app.js")).read()
+    assert 'aria-disabled="true"' in js
+    # Ihopfalld som standard nar ostyrbar: details utan open, forklaring inuti,
+    # toggle avstangd i rubriken.
+    assert '<details class="card row-disabled export-fold"' in js
+    assert 'export-fold" open' not in js
+    assert 'id="solarauto" disabled' in js
+    # ewapp-bladet samma sak: graat, knappar avstangda, arlig text.
+    ejs = open(os.path.join(ROOT, "ewapp/static/app.js")).read()
+    assert "sheet-disabled" in ejs and "can_limit" in ejs
+    assert "Inte tillgänglig för din växelriktare" in ejs
+    ecss = open(os.path.join(ROOT, "ewapp/static/style.css")).read()
+    assert ".sheet-disabled" in ecss
 
 
 # ---- #984: utrustning som inte finns ----

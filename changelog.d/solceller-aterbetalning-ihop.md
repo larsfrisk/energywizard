@@ -1,1 +1,0 @@
-- **Återbetalningen ihopfälld.** Uppgifter om anläggningen (inköpskostnad med mera) är nu ihopfällda på Solceller-sidan även innan kostnaden fyllts i, så formuläret inte tar upp hela sidan.

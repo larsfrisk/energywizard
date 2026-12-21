@@ -2,6 +2,21 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.388 (2026-12-21)
+- **Charge Amps utan number-entitet får strömgräns automatiskt.** Äldre hass-chargeamps sätter maxström med tjänsten `chargeamps.set_max_current` i stället för en number-entitet (pearldrums fork). Skanningen föreslår nu tjänsten själv — chargepoint läses ur enhetens identifierare och connector ur vald switch — och förslaget följer med hela vägen till house_config.yaml, i stället för att kräva handskriven config. Finns number-entiteten används den som förut. Inte provad på riktig hårdvara: börja i skuggläge.
+
+## 1.2.387 (2026-12-21)
+- **Exportstyrningen gråas ut och fälls ihop när växelriktaren inte kan styras.** Korten på Solceller-sidan såg aktiva ut fast exportgränsen inte gick att sätta (en animation skrev över gråtonen). Nu är de utgråade och ihopfällda som standard med avstängd toggle; förklaringen syns när man fäller ut. Samma ärliga gråton i appens exportblad.
+
+## 1.2.386 (2026-12-21)
+- **Husbilden F Raka ledningar är nu standard i webbläsaren.** Den som själv valt E Energibalans behåller sitt val, och mobilen visar fortfarande G In och ut.
+
+## 1.2.385 (2026-12-21)
+- **Home Assistant som startar om ger inte längre felrapporter.** Svarar Home Assistant 400 på läsningen (till exempel under en omstart eller uppdatering) väntar EnergyWizard lugnt med en varning i loggen i stället för att rapportera det som ett programfel, och lägesväljare vars alternativ bara skiljer i stor/liten bokstav (Low mot low) skickas nu med Home Assistants egen stavning.
+
+## 1.2.384 (2026-12-21)
+- **Återbetalningen ihopfälld.** Uppgifter om anläggningen (inköpskostnad med mera) är nu ihopfällda på Solceller-sidan även innan kostnaden fyllts i, så formuläret inte tar upp hela sidan.
+
 ## 1.2.383 (2026-12-21)
 - **Databasen svarar inte fryser inte längre hela huset.** Står databasen still (full disk, överbelastad dator) väntade varje del av styrningen på databasen var för sig, så allt stod still i minuter och historiken fick hål. Nu pausas databasförsöken en kort stund med växande mellanrum och styrningen fortsätter direkt med senast kända värden tills databasen svarar igen.
 
