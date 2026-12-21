@@ -109,3 +109,28 @@ class ContactWatch:
                 self.since.pop(key, None)
                 self.alerted.discard(key)
         return out
+
+
+def status(cfg, states) -> list:
+    """Kvitto per koppling för UI (#1021): svarar den just nu eller inte?
+
+    Samma enheter och samma tystnadsregel som larmen ovan, men som ett
+    ögonblicksläge webben kan visa. Saknas HA-states helt är läget
+    ``unknown`` för alla — aldrig ``silent``, för då vet vi inte om det är
+    enheten eller hela Home Assistant som är borta. Inga entitets-id i
+    svaret, bara sort, namn och hur många av de valda entiteterna som lever.
+    """
+    states = _d(states)
+    rows = []
+    for key, kind, name, ents in devices(cfg):
+        if not states:
+            rows.append({"key": key, "kind": kind, "name": name,
+                         "state": "unknown", "alive": 0, "total": len(ents)})
+            continue
+        alive = sum(1 for e in ents
+                    if str(_d(states.get(e)).get("state", "")).strip().lower() not in DEAD
+                    and states.get(e))
+        rows.append({"key": key, "kind": kind, "name": name,
+                     "state": "ok" if alive else "silent",
+                     "alive": alive, "total": len(ents)})
+    return rows

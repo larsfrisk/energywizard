@@ -607,6 +607,8 @@ async def api_setup_ha(request: Request):
     url, token = str(body.get("url", "")).strip(), str(body.get("token", "")).strip()
     if not url and body.get("keep_url"):          # #1021: bara ny token, samma adress som förut
         url = str(ew_settings.get("ha_url") or "").strip()
+    if not token and body.get("keep_token"):      # #1021: HA bytte IP - ny adress, samma token.
+        token = str(ew_settings.get("ha_token") or "").strip()   # test_connection nedan avgör; inget sparas om token inte tas emot där.
     if not url or not token:
         return JSONResponse({"detail": "Fyll i både adress och token."}, status_code=400)
     ok, msg = homeassistant.test_connection(url, token)
@@ -634,6 +636,9 @@ async def api_ha_auth():
         return hit[1]
     checks = await run_in_threadpool(_precheck_ha_token_clock)
     out = {"ok": True, "rejected": checks.get("ha_token") is False,
+           # #1021: konfigurerad adress som inte svarar alls (t.ex. HA bytte IP)
+           # är inte samma sak som avvisad token - UI erbjuder att leta på nätet.
+           "unreachable": bool(homeassistant.configured() and "ha_token" not in checks),
            "managed": "env" if (homeassistant.env_address_managed() or homeassistant._ENV_TOKEN) else "ui",
            "ha_ui": (homeassistant.HA_URL or "").rstrip("/") or None}
     _HA_AUTH_CACHE["v"] = (time.time(), out)
@@ -2704,6 +2709,19 @@ async def overview(request: Request):
             "SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= now() - interval '24 hours' ORDER BY time_start"
         )).fetchall()
         if row is None:
+            # #1020: mätare + pris räcker för en meningsfull översikt direkt,
+            # även innan motorn loggat första minuten. Saknade delar märks
+            # ärligt och kompletteras senare - de blockerar aldrig huset.
+            import progressive
+            prog = progressive.assess(_ev_house_cfg(), price_known=bool(price_hist))
+            if prog["present"]:
+                return {"ok": True, "no_log_yet": True, "progressive": prog,
+                        "has_meter": "meter" in prog["present"],
+                        "has_heat_pump": "heat_pump" in prog["present"],
+                        "has_indoor_sensor": False,
+                        "price": float(price_hist[-1][1]) if price_hist else None,
+                        "price_24h": [{"t": r[0].isoformat(), "p": float(r[1])} for r in price_hist],
+                        "ftw_problems": [], "planner_cloud": _planner_cloud_status()}
             return {"ok": False, "error": "Ingen data i sensor_log än"}
         mode = str(row.get("active_mode") or "").upper()
         target_room = shown_indoor_target(_n(row.get("target_room_temp")), _temp_target(c, mode))
@@ -2713,6 +2731,7 @@ async def overview(request: Request):
         duty_today = _pump_duty_today(c)
     is_high_load = _is_high_load_time(row["sthlm_time"])
     import nordpool
+    import progressive
     high_load_source = nordpool.high_load_window()["source"]
     spot_price = _n(row.get("price"))
 
@@ -2748,6 +2767,9 @@ async def overview(request: Request):
         "ftw_problems": [s for s in (ew_settings.get("ftw_status") or []) if isinstance(s, dict) and not s.get("ok")],
         "has_meter": _has_power_meter(),
         "has_heat_pump": _has_heat_pump(),
+        "progressive": progressive.assess(
+            _ev_house_cfg(), price_known=spot_price is not None,
+            indoor_known=row.get("indoor_temp") is not None),
         "has_indoor_sensor": row.get("indoor_temp") is not None,
         "planner_cloud": _planner_cloud_status(),
         "sthlm_time": str(row["sthlm_time"]),
@@ -5151,6 +5173,42 @@ async def api_storage_health():
 
     out = await run_in_threadpool(_load)
     _STORAGE_CACHE["v"] = (time.time(), out)
+    return out
+
+
+_CONNECTION_CACHE: dict = {}
+
+
+@app.get("/api/connection-health")
+async def api_connection_health():
+    """#1021: kvitto per koppling i UI - svarar elmätare/bil/laddbox/sol just nu?
+
+    Samma enheter och tystnadsregel som contact_watch-larmen i motorn.
+    Svarar Home Assistant inte alls blir läget unknown, aldrig silent:
+    då vet vi inte om det är enheten eller hela HA som är borta. Bara
+    läsning, cachas en minut så Översikt inte hämtar alla HA-states ofta.
+    """
+    import time
+
+    import contact_watch
+    from starlette.concurrency import run_in_threadpool
+
+    hit = _CONNECTION_CACHE.get("v")
+    if hit and time.time() - hit[0] < 60:
+        return hit[1]
+
+    def _load():
+        states = {}
+        try:
+            if homeassistant.configured() and homeassistant.update_states():
+                states = homeassistant.states_snapshot(fetch=False)
+        except Exception:
+            states = {}
+        rows = contact_watch.status(_ev_house_cfg(), states)
+        return {"ok": True, "ha_reachable": bool(states), "connections": rows}
+
+    out = await run_in_threadpool(_load)
+    _CONNECTION_CACHE["v"] = (time.time(), out)
     return out
 
 
