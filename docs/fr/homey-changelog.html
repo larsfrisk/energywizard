@@ -45,6 +45,13 @@ ul{padding-inline-start:22px}li{margin:6px 0}
 <h1>EnergyWizard pour Homey — journal des modifications</h1>
 <p class="lead">Toutes les modifications importantes d'EnergyWizard pour Homey sont documentées ici, en langage clair, avec les dates. Le même texte est affiché sur le site EnergyWizard. À partir de 0.7.0, ce fichier est maintenu par release-please à partir de commits conventionnels ; une GitHub Release est créée par version lorsque la pull request de release est fusionnée. Le numéro de version dans l'app correspond toujours à la version publiée.</p>
 <p><a href="homey.html">Ce qui est pris en charge, honnêtement</a> · <a href="homey-guide.html">Installer étape par étape</a></p>
+<h2>0.7.1 <span class="date">(2026-12-21)</span></h2>
+<h3>Nouveautés</h3><ul>
+<li>Le planificateur se connecte en un toucher dans la vue, zone de prix préremplie avec une explication — prix et économies s'affichent sans complication.</li>
+<li>L'approbation revient quand la batterie domestique ou le compteur n'est pas encore approuvé, avec des propositions plus sûres : un onduleur de batterie est proposé comme batterie domestique, un compteur incertain n'est jamais présélectionné, et une pompe de piscine n'est pas un spa.</li>
+<li>Avis de nouvelle version : une bannière discrète dans la vue quand une version plus récente existe, une fois par version, fermable — jamais insistante. Le contrôle a lieu au plus une fois par jour et n'envoie aucune donnée du domicile.</li>
+<li>L'image de la maison dans le navigateur utilise par défaut les lignes droites (F), comme EnergyWizard ; le mobile garde sa vue et votre choix prime. Les prises approuvées peuvent être désélectionnées toutes à la fois, et les spas montrent le mot qui les a classés.</li>
+</ul>
 <h2>0.7.0 <span class="date">(2026-12-21)</span></h2>
 <h3>Nouveautés</h3><ul>
 <li>L'approbation est le premier écran, avec la maison et les flux animés en haut et des cartes d'équipement bleu foncé en dessous : étape 1, équipement présélectionné compté comme l'utilisateur le voit (la batterie domestique une fois, le chauffage par pièce), prises repliées et non présélectionnées, et un grand bouton d'approbation fixe.</li>
