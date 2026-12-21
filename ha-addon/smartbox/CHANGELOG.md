@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.393 (2026-12-21)
+- Systemtestet lämnar inte längre laddboxen på 0 A i skuggläge: tidigare gräns återställs, OCPP-profilen tas bort så boxens egen gräns gäller igen, och texten säger ärligt vad som gjordes.
+
 ## 1.2.392 (2026-12-21)
 - **Snabbare och snällare enhetssökning.** SunSpec-enheter (Fronius, Pixii, SolarEdge, Kostal, SMA) identifieras nu med en enda läsning av enhetens identitetsblock i stället för att varje drivrutin läser samma block mot samma långsamma enhet. Sökningen går fortare och belastar enheten mindre.
 
