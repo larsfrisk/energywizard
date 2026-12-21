@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.401 (2026-12-21)
+- **Hittad utrustning blir igenkänt märke (#1018).** Sök i mitt hem känner nu igen alla märken i märkeslistan, inte bara handprofilerna: kortet visar märke, ärlig nivå (provad/skuggläge/läses/saknas), föreslagen koppling med de verkliga entiteterna och kända fallgropar. Märken som bara läses får aldrig en styrägare, okänd enhet namnges med tre värden att peka ut, och auto-hitta-kortet på Översikt visar samma profil och nivå.
+
 ## 1.2.400 (2026-12-21)
 - **Premiumplaneringen syns nu på Översikt och i mobilappen (#1119).** Överst i plankortet står det ärligt om premiumplaneringen arbetar, när den senast räknade en plan och vad som planerats härnäst — eller om den väntar på första planen, är pausad eller inte svarar, då den fria lokala grunden styr huset som vanligt. Utan premium visas lugnt vad premium tillför, utan att grunden känns låst; säkerhetsspärrarna är alltid lokala och husets skuggläge märks som simulering.
 
