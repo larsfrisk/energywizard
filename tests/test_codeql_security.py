@@ -139,7 +139,7 @@ def test_support_send_hides_internal_errors(apps, monkeypatch):
 
     ew, web = apps
     request = Request()
-    message = 'Kunde inte skicka felsökningsinfon'
+    message = 'Kunde inte skicka felrapporten'
     engine = SimpleNamespace(connect=lambda: nullcontext())
     monkeypatch.setattr(ew, 'ENGINE', engine)
     monkeypatch.setattr(web, 'ENGINE', engine)
@@ -148,14 +148,14 @@ def test_support_send_hides_internal_errors(apps, monkeypatch):
     monkeypatch.setattr(web.house_config, 'load_house_config', lambda path: {})
     monkeypatch.setattr(ew_journal, 'export_text', lambda conn, days: 'sanitized log')
 
-    def fail(*args):
+    def fail(*args, **kwargs):
         raise RuntimeError('private support transport details')
 
     monkeypatch.setattr(telemetry, 'send_support_bundle', fail)
     response = asyncio.run(web.api_support_send(request))
     assert response.status_code == 502 and json.loads(response.body) == {'error': message}
     with pytest.raises(HTTPException) as error:
-        ew.support_send(request)
+        asyncio.run(ew.support_send(request))
     assert error.value.status_code == 502 and error.value.detail == message
 
 
