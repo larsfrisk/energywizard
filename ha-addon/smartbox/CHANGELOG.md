@@ -2,6 +2,11 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.397 (2026-12-21)
+- **OCPP-laddboxar och faser.** EnergyWizard läser nu om boxen kan växla mellan 1 och 3 faser. Kan den inte det räknas en enfasorder om till de faser boxen är kopplad på, så 6 A enfas aldrig blir 6 A på tre faser mot huvudsäkringen.
+- **OCPP efter omstart.** När laddboxen startat om skickas strömgränsen om på riktigt i stället för att boxen kan bli stående på 0 A trots pågående laddning.
+- **Snö på panelerna.** Solprognosen sätts till 0 när panelerna bevisligen är snötäckta (minst 1 cm snö sedan de senast producerade, eller ingen produktion trots prognos), så batteriet inte planerar för sol som aldrig kommer. Inlärningen påverkas inte.
+
 ## 1.2.396 (2026-12-21)
 - **Översättningar i hela appen.** Kurvlabb, import av månader från fakturorna och många andra texter stod kvar på svenska i andra språk. Nu finns de på alla 15 språk, och testet som vaktar översättningarna letar även i underkataloger så att ingen sida missas igen.
 
