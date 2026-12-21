@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.392 (2026-12-21)
+- **Snabbare och snällare enhetssökning.** SunSpec-enheter (Fronius, Pixii, SolarEdge, Kostal, SMA) identifieras nu med en enda läsning av enhetens identitetsblock i stället för att varje drivrutin läser samma block mot samma långsamma enhet. Sökningen går fortare och belastar enheten mindre.
+
 ## 1.2.391 (2026-12-21)
 - **"Testa ditt system" ljuger inte längre om batteriets tjänster (#1129, tack Tiilin).** Batteriets styrsteg anger tjänster i Home Assistant (t.ex. `huawei_solar.forcible_charge_soc`), men systemtestet läste dem som entiteter och rapporterade "Service – Finns inte i Home Assistant" fast konfigurationen var rätt. Nu kontrolleras tjänster — batteriets och laddboxens strömgränstjänst — mot Home Assistants egen tjänstelista: befintlig tjänst visas som OK, en felstavad tjänst blir ett ärligt fel med tjänstens namn, och går tjänstelistan inte att hämta varnas det som okontrollerat i stället för att felrapporteras.
 

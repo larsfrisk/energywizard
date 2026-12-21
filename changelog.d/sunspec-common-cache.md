@@ -1,1 +1,0 @@
-- **Snabbare och snällare enhetssökning.** SunSpec-enheter (Fronius, Pixii, SolarEdge, Kostal, SMA) identifieras nu med en enda läsning av enhetens identitetsblock i stället för att varje drivrutin läser samma block mot samma långsamma enhet. Sökningen går fortare och belastar enheten mindre.
