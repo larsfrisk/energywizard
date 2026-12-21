@@ -2,6 +2,9 @@
 
 ❤️ EnergyWizard är gratis och öppet. Om det sparar pengar hemma hos dig kan du hålla det så med en sponsring (runt 10 USD i månaden räcker långt): https://github.com/sponsors/murre87
 
+## 1.2.389 (2026-12-21)
+- **Delvis hus räcker direkt (#1020) och kopplingarna får kvitto (#1021).** Ett hus med bara huvudmätare och elpris når översikten direkt, även innan första loggminuten; det som saknas (innegivare, pump, bil, batteri, sol) märks ärligt på ett kort och kompletteras senare under Inställningar utan att guiden körs igen. Översikten visar också per koppling om elmätare, bil, laddbox och sol svarar just nu, och om Home Assistant bytt IP-adress kan den hittas på nätet och adressen bytas med ett tryck — token provas mot den nya adressen innan något sparas.
+
 ## 1.2.388 (2026-12-21)
 - **Charge Amps utan number-entitet får strömgräns automatiskt.** Äldre hass-chargeamps sätter maxström med tjänsten `chargeamps.set_max_current` i stället för en number-entitet (pearldrums fork). Skanningen föreslår nu tjänsten själv — chargepoint läses ur enhetens identifierare och connector ur vald switch — och förslaget följer med hela vägen till house_config.yaml, i stället för att kräva handskriven config. Finns number-entiteten används den som förut. Inte provad på riktig hårdvara: börja i skuggläge.
 
