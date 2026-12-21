@@ -22,13 +22,17 @@ _POLICIES = {
     "ferroamp_modbus": RecoveryPolicy(
         max_retries=2,
         cooldown_s=60.0,
-        retry_on=("transport_not_confirmed", "measured_response_outside_tolerance"),
+        retry_on=("transport_not_confirmed", "measured_response_outside_tolerance",
+                  "measured_wrong_direction", "measured_insufficient_response",
+                  "measured_excessive_response"),
         fallback_intent="auto",
     ),
     "ferroamp_mqtt": RecoveryPolicy(
         max_retries=2,
         cooldown_s=60.0,
-        retry_on=("transport_not_confirmed", "measured_response_outside_tolerance"),
+        retry_on=("transport_not_confirmed", "measured_response_outside_tolerance",
+                  "measured_wrong_direction", "measured_insufficient_response",
+                  "measured_excessive_response"),
         fallback_intent="auto",
     ),
     "generic_ha": RecoveryPolicy(

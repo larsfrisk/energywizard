@@ -119,3 +119,67 @@ def test_generic_driver_uses_source_timestamp_not_read_time(monkeypatch):
     assert d.read_state()['power_sample_at']==1794358800
     homeassistant._states_cache['sensor.battery']['last_updated']='unknown'
     assert d.read_state()['power_sample_at'] is None
+
+
+def test_insufficient_and_wrong_direction_are_distinct_failures():
+    # Right direction but far too little after settling != wrong direction.
+    t,cid,events=tracker()
+    t.observe(cid,{'power_w':100,'power_sample_at':230},230)
+    assert events[-1]['state']=='failed'
+    assert events[-1]['reason']=='measured_insufficient_response'
+    assert events[-1]['requested_w']==1000 and events[-1]['actual_w']==100
+    t,cid,events=tracker()
+    t.observe(cid,{'power_w':-1000,'power_sample_at':230},230)
+    assert events[-1]['reason']=='measured_wrong_direction'
+    t,cid,events=tracker()
+    t.observe(cid,{'power_w':2000,'power_sample_at':230},230)
+    assert events[-1]['reason']=='measured_excessive_response'
+
+
+def test_stale_telemetry_records_evidence_but_never_applied_or_failed():
+    t,cid,events=tracker()
+    # Perfect-looking power, but sampled before the command was sent.
+    t.observe(cid,{'power_w':1000,'power_sample_at':50},400)
+    assert events[-1]['state']=='unconfirmed'
+    assert events[-1]['actual_w']==1000 and events[-1]['sample_at']==50
+    # Fresh sample long after settling still cannot confirm retroactively
+    # when it is stale at observation time.
+    t.observe(cid,{'power_w':1000,'power_sample_at':150},400)
+    assert events[-1]['state']=='unconfirmed'
+
+
+def test_driver_policies_are_documented_subset_with_evidence_levels():
+    assert set(B.DRIVER_POLICIES)=={'generic_ha','ferroamp_modbus','ferroamp_mqtt','ftw','huawei'}
+    assert B.DRIVER_POLICIES['ferroamp_modbus']['evidence']==('readback','measured')
+    assert B.DRIVER_POLICIES['ferroamp_mqtt']['evidence']==('ack','measured')
+    assert 'readback' not in B.DRIVER_POLICIES['generic_ha']['evidence']
+    # Ferroamp Modbus settles faster than the conservative default: the
+    # same wrong-direction sample is 'settling' generically, 'failed' there.
+    for kind,expected in (('unknown','settling'),('ferroamp_modbus','failed')):
+        events=[];t=B.Tracker(events.append)
+        cid=t.begin('charge',1000,100,driver_kind=kind);t.sent(cid,True,101)
+        t.observe(cid,{'power_w':-1000,'power_sample_at':170},170)
+        assert events[-1]['reason']==expected or events[-1]['state']==expected
+
+
+def test_outcome_summary_and_log_line_are_honest_in_shadow(monkeypatch):
+    import shadow
+    monkeypatch.setattr(shadow,'active',lambda:True)
+    events=[];t=B.Tracker(events.append);d=Mock();d.apply_intent.return_value=True
+    B.apply(t,d,'charge',1000)
+    summary=B.outcome_summary(events[-1])
+    assert summary['state']=='unconfirmed'
+    assert summary['reason']=='shadow_mode_no_physical_command'
+    line=B.describe_outcome(events[-1])
+    assert 'skuggläge' in line and 'följer ordern' not in line
+    assert B.outcome_summary(None) is None and B.describe_outcome(None)==''
+
+
+def test_superseded_command_cannot_be_confirmed_by_later_telemetry():
+    t,cid,events=tracker()
+    newer=t.begin('discharge',500,150)
+    assert events[-2]['state']=='superseded' and events[-2]['command_id']==cid
+    t.sent(newer,True,151)
+    before=len(events)
+    t.observe(cid,{'power_w':1000,'power_sample_at':160},160)
+    assert len(events)==before  # old command has no authority anymore
