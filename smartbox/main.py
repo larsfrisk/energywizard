@@ -2024,10 +2024,13 @@ while True:
                 _bp_req = all_overrides.get(battery_power_test.OVERRIDE_REQ)
                 if _bp_req and _bp_req != "false":
                     logger.set_override(battery_power_test.OVERRIDE_REQ, "false")
-                if (_bp_req and _bp_req != "false") or battery_power_test.due(_ew_settings, now.replace(tzinfo=None), battery_power_test.max_w_by(battery_cfg)):
+                _bp_manual = bool(_bp_req and _bp_req != "false")
+                if _bp_manual or battery_power_test.due(_ew_settings, now.replace(tzinfo=None), battery_power_test.max_w_by(battery_cfg)):
                     _bp_ctx = _bpt_ctx()
                     if _bp_ctx is not None and battery_cfg["control"] == "styr":
-                        _bp_ok, _bp_why = battery_power_test.start(_bp_ctx, _ew_settings, logger.set_override, shadow)
+                        # Schemat (inte ägarens tryck) skriver aldrig i skuggläge.
+                        _bp_ok, _bp_why = battery_power_test.start(_bp_ctx, _ew_settings, logger.set_override, shadow,
+                                                                   scheduled=not _bp_manual)
                         print("🔋 Batteriprov startat." if _bp_ok else f"🔋 Batteriprov startades inte: {_bp_why}")
             except Exception as _bpe:
                 print(f"⚠️ Batteriprov: {_bpe}")
@@ -2580,7 +2583,11 @@ while True:
                             else _pv_e if isinstance(_pv_e, (list, tuple)) else [])
                 _ages = [homeassistant.entity_age_s(e) for e in _pv_list if isinstance(e, str)]
                 _ages = [a for a in _ages if a is not None]
-                if _ages and min(_ages) > 900:
+                # Reservlista: färskaste källan räcker. Summa av flera
+                # växelriktare: den äldsta avgör - en fryst del gör
+                # totalen okänd, den är inte senaste värdet.
+                _age = (max(_ages) if _pv_ents.get("sum_inverters") else min(_ages)) if _ages else None
+                if _age is not None and _age > 900:
                     _raw_pv = None
             if solar_data is not None:
                 solar_data['pv_power_w'] = _raw_pv

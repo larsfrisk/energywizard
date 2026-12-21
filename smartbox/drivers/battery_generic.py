@@ -153,9 +153,12 @@ class GenericBatteryDriver(BatteryDriver):
         vals = []
         for i, e in enumerate(ents):
             v = homeassistant._get_numeric_state(e)
-            if v is not None:
-                w = float(kwh[i]) if i < len(kwh) and kwh[i] else 1.0
-                vals.append((v, w))
+            if v is None:
+                # En bank som inte svarar gör den gemensamma laddnivån
+                # okänd - ett medelvärde över resten ljuger om energin.
+                return None
+            w = float(kwh[i]) if i < len(kwh) and kwh[i] else 1.0
+            vals.append((v, w))
         if not vals:
             return None
         return round(sum(v * w for v, w in vals) / sum(w for _, w in vals), 1)
@@ -165,15 +168,17 @@ class GenericBatteryDriver(BatteryDriver):
         exponerar den (t.ex. reserv-/min-SoC-inställningen). Flera banker: den högsta
         gränsen binder först. Saknas entiteten är gränsen okänd (None), aldrig gissad."""
         vals = [homeassistant._get_numeric_state(e) for e in self._as_list(self._e.get("min_soc"))]
-        vals = [v for v in vals if v is not None and math.isfinite(v) and 0 <= v < 100]
+        if any(v is None or not math.isfinite(v) or not 0 <= v < 100 for v in vals):
+            return None          # en banks okända golv är inte de andras golv
         return max(vals) if vals else None
 
     def _sum(self, key):
         ents = self._as_list(self._e.get(key))
         read = homeassistant.get_power_w if key.startswith("power") else homeassistant._get_numeric_state
         vals = [read(e) for e in ents]
-        vals = [v for v in vals if v is not None]
-        return sum(vals) if vals else None
+        if not vals or any(v is None for v in vals):
+            return None          # delsumma av flera banker är ingen total
+        return sum(vals)
 
     def _soc_evidence(self, soc):
         """Date the same configured SOC aggregate, conservatively requiring every bank."""
@@ -227,7 +232,8 @@ class GenericBatteryDriver(BatteryDriver):
             keys = ("power_charge", "power_discharge")
             pc = self._sum("power_charge") if self._e.get("power_charge") else 0.0
             pd = self._sum("power_discharge") if self._e.get("power_discharge") else 0.0
-            power = None if pc is None and pd is None else (pc or 0.0) - (pd or 0.0)
+            # Konfigurerad men tyst sida = okänd effekt, inte 0 W.
+            power = None if pc is None or pd is None else pc - pd
         # Source timestamps, not cache-read time: constant/stale HA values must not
         # become fresh command evidence merely because this method was called.
         stamps = []

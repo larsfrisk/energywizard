@@ -168,8 +168,8 @@ def test_build_solar_driver_huawei_och_modbus():
 
 
 def test_flera_vaxelriktare_summeras(monkeypatch):
-    """Roadmap 2026-11-07: solproduktion från flera växelriktare. Lista eller kommaseparerat; en som inte svarar
-    räknas inte, och svarar ingen blir det okänt (None), inte 0."""
+    """Roadmap 2026-11-07: solproduktion från flera växelriktare. Lista eller kommaseparerat; svarar en inte
+    är totalen okänd (None) - aldrig en delsumma och aldrig 0 (FTW-lärdomen 2026-12-21)."""
     import homeassistant
     from drivers.solar_generic import GenericNumberSolarDriver
     vals = {"sensor.vr1_power": 3000.0, "sensor.vr2_power": 1500.0, "sensor.vr3_power": None,
@@ -178,8 +178,11 @@ def test_flera_vaxelriktare_summeras(monkeypatch):
     d = GenericNumberSolarDriver({"pv_power_w": ["sensor.vr1_power", "sensor.vr2_power", "sensor.vr3_power"],
                                   "today_kwh": "sensor.vr1_today, sensor.vr2_today", "sum_inverters": True})
     r = d.read_production()
-    assert r["pv_power_w"] == 4500.0 and r["today_kwh"] == 14.5
+    assert r["pv_power_w"] is None and r["today_kwh"] == 14.5   # vr3 tyst: totalen okänd, inte 4500
     assert GenericNumberSolarDriver({"pv_power_w": ["sensor.vr3_power"], "sum_inverters": True}).read_production()["pv_power_w"] is None
+    vals["sensor.vr3_power"] = 500.0
+    assert d.read_production()["pv_power_w"] == 5000.0
+    vals["sensor.vr3_power"] = None
     # utan sum_inverters är en lista reserv (samma växelriktare via Modbus och moln): aldrig dubbelräknat
     d2 = GenericNumberSolarDriver({"pv_power_w": ["sensor.vr3_power", "sensor.vr1_power", "sensor.vr2_power"]})
     assert d2.read_production()["pv_power_w"] == 3000.0
