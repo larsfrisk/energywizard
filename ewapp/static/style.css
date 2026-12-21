@@ -75,6 +75,7 @@ body.guest .srow input { opacity:.6; }
   #toast { bottom:28px; } .panel { border-radius:24px; margin:auto; max-height:calc(80 * var(--u)); } #sheet { align-items:center; }
 }
 .setrow.dim { opacity:.4; } .setrow.dim button { pointer-events:none; }
+.sheet-disabled { opacity:.5; filter:grayscale(.75); pointer-events:none; }
 .step button[disabled] { opacity:.5; }
 
 /* Anpassning efter skärmens höjd/teckenstorlek: fit() i app.js lägger på t1..t4 tills allt får plats (mindre ring, färre chips, dolda extrarader) */

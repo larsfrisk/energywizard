@@ -1,0 +1,1 @@
+- **Exportstyrningen gråas ut och fälls ihop när växelriktaren inte kan styras.** Korten på Solceller-sidan såg aktiva ut fast exportgränsen inte gick att sätta (en animation skrev över gråtonen). Nu är de utgråade och ihopfällda som standard med avstängd toggle; förklaringen syns när man fäller ut. Samma ärliga gråton i appens exportblad.
