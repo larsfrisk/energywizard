@@ -23,6 +23,10 @@ import homeassistant  # noqa: E402
     ("http://10.0.0.2:8123/api", "http://10.0.0.2:8123"),
     ("https://ha.example.se", "https://ha.example.se"),        # bakom proxy på 443: rörs inte
     ("https://ha.example.se:8123/", "https://ha.example.se:8123"),
+    ("https://192.168.1.10", "https://192.168.1.10:8123"),    # HA direkt på LAN: 8123, inte 443
+    ("http://192.168.1.10", "http://192.168.1.10:8123"),
+    ("https://homeassistant.local", "https://homeassistant.local:8123"),
+    ("https://192.168.1.10:443", "https://192.168.1.10:443"),  # uttrycklig port rörs inte
 ])
 def test_normalize_ha_url(given, expected):
     assert homeassistant.normalize_ha_url(given) == expected
