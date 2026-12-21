@@ -31,6 +31,12 @@ def test_riktiga_varden_behalls(value, expected):
 @pytest.fixture()
 def unconfigured(tmp_path, monkeypatch):
     import ew_settings
+    # reconfigure() skriver globaler som monkeypatch inte känner till; spara
+    # och återställ dem, annars ser efterföljande tester ett okopplat hus
+    # (_BASE="") och HA-skrivtesterna faller i full svit.
+    orig = (ha._BASE, ha._HEADERS, ha._VERIFY, ha.HA_URL, ha.HA_TOKEN,
+            ha._unconfigured_warned)
+    orig_cache = dict(ew_settings._cache)
     monkeypatch.setattr(ew_settings, "PATH", str(tmp_path / "energywizard.json"))
     ew_settings._cache.update(mtime=None, data={})
     monkeypatch.setattr(ha, "SUPERVISOR_TOKEN", None)
@@ -41,7 +47,9 @@ def unconfigured(tmp_path, monkeypatch):
     monkeypatch.setattr(ha, "_unconfigured_warned", False)
     ha.reconfigure()
     yield ew_settings
-    ha.reconfigure()
+    (ha._BASE, ha._HEADERS, ha._VERIFY, ha.HA_URL, ha.HA_TOKEN,
+     ha._unconfigured_warned) = orig
+    ew_settings._cache.update(orig_cache)
 
 
 def test_ogiltig_env_laser_inte_ui_och_guidens_anslutning_tar_over(unconfigured):
