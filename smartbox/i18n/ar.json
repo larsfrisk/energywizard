@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "كيف تدفع ثمن الكهرباء؟ في بلدان الشمال وبقية منطقة Nord Pool يُجلب السعر الفوري تلقائيًا. خارج المنطقة، مثلًا في بيرث، السعر الثابت هو الأكثر شيوعًا: اضبطه في الإعدادات، سعر الكهرباء والرسوم، وسيُستخدم مباشرة دون مستشعر أسعار. إذا كان سعرك يتبع السوق، فاختر بدلًا من ذلك مستشعر أسعار أدناه.",
   "Tjänst": "الخدمة",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "الخدمة غير موجودة في Home Assistant (خطأ إملائي، أو أن التكامل غير مثبّت؟).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "تعذّر التحقق من الخدمة: تعذّر جلب قائمة خدمات Home Assistant."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "تعذّر التحقق من الخدمة: تعذّر جلب قائمة خدمات Home Assistant.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "أُعيد حد الشحن إلى # A بعد الاختبار.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "أُزيل ملف الشحن الخاص بالاختبار بعد الاختبار، لذا يسري حد الشاحن نفسه من جديد.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "ملاحظة: تعذر استعادة حد الشحن بعد الاختبار. تحقق من الشاحن."
 }

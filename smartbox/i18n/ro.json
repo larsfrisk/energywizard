@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Cum plătești electricitatea? În țările nordice și restul zonei Nord Pool, prețul spot este preluat automat. În afara zonei, de ex. în Perth, prețul fix este cel mai obișnuit: setează-l la Setări, Prețul electricității și taxe, și este folosit direct fără senzor de preț. Dacă prețul tău urmează piața, alege în schimb un senzor de preț mai jos.",
   "Tjänst": "Serviciu",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "Serviciul nu există în Home Assistant (greșeală de scriere sau integrarea nu este instalată?).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Serviciul nu a putut fi verificat: lista de servicii Home Assistant nu a putut fi preluată."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Serviciul nu a putut fi verificat: lista de servicii Home Assistant nu a putut fi preluată.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "Limita de încărcare a fost readusă la # A după test.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "Profilul de încărcare al testului a fost eliminat după test, deci se aplică din nou limita proprie a încărcătorului.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "Notă: limita de încărcare nu a putut fi restabilită după test. Verificați încărcătorul."
 }

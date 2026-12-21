@@ -403,3 +403,41 @@ def test_lasningar_kontrollerar_tjanster_mot_tjanstelistan_1129():
         bat = next(x for x in g if x["device"] == "Batteri")
         assert bat["worst"] == "warn", bat
         assert not any(i["status"] == "fail" for i in bat["items"])
+
+
+def test_laddbox_i_skugglage_lamnas_inte_pa_noll_a():
+    # Pavan 2026-12-21: testet satte 0 A efteråt och i skuggläge höjer motorn
+    # aldrig gränsen igen - bilen blev pausad trots "allt återställt".
+    c = Clock(); cur = {"a": 0.0}; sent = []; rec = {}
+    def set_limit(a): sent.append(a); cur["a"] = 8.0 if a == 8 else cur["a"]; return True
+    # OCPP: okänd tidigare gräns -> profilen tas bort i stället för 0 A
+    cleared = []
+    row = st.run_charger_test("c", "Laddbox", lambda: {"status": "connected_requesting", "current_a": cur["a"]}, set_limit,
+                              lambda s: True, lambda v: rec.__setitem__("v", v), lambda: rec.pop("v", None), c.sleep, c,
+                              shadow=True, clear_limit=lambda: cleared.append(1) or True, restore_a=16)
+    assert row["ok"] is True and sent == [8] and cleared == [1] and "v" not in rec
+    assert "egen gräns" in row["note"]
+    # Känd tidigare gräns återställs exakt
+    c = Clock(); sent = []; cur["a"] = 0.0
+    row = st.run_charger_test("c", "Laddbox", lambda: {"status": "connected_requesting", "current_a": cur["a"], "limit_a": 13.0},
+                              set_limit, lambda s: True, lambda v: None, lambda: None, c.sleep, c,
+                              shadow=True, restore_a=16)
+    assert sent == [8, 13] and "13 A" in row["note"]
+    # Okänd gräns utan profilborttagning: installationens maxström, aldrig 0
+    c = Clock(); sent = []; cur["a"] = 0.0
+    st.run_charger_test("c", "Laddbox", lambda: {"status": "connected_requesting", "current_a": cur["a"]},
+                        set_limit, lambda s: True, lambda v: None, lambda: None, c.sleep, c,
+                        shadow=True, restore_a=16)
+    assert sent == [8, 16]
+    # Misslyckad återställning: ärlig varning och återställningsposten ligger kvar
+    c = Clock(); rec = {}; cur["a"] = 0.0
+    row = st.run_charger_test("c", "Laddbox", lambda: {"status": "connected_requesting", "current_a": cur["a"]},
+                              lambda a: a == 8, lambda s: True, lambda v: rec.__setitem__("v", v),
+                              lambda: rec.pop("v", None), c.sleep, c, shadow=True, restore_a=16)
+    assert "kunde inte återställa" in row["note"] and rec.get("v") == 16
+    # Skickades aldrig 8 A rör testet inte boxen alls (generisk 0 A = switch av)
+    c = Clock(); sent = []
+    st.run_charger_test("c", "Laddbox", lambda: {"status": "connected_requesting", "current_a": None},
+                        lambda a: sent.append(a) or False, lambda s: True, lambda v: None, lambda: None,
+                        c.sleep, c, shadow=True, restore_a=16, has_limit=False)
+    assert sent == [8]

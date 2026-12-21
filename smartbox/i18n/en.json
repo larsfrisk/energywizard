@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "How do you pay for electricity? In the Nordics and the rest of the Nord Pool area the spot price is fetched automatically. Outside the area, e.g. in Perth, a fixed price is most common: set it under Settings, Electricity price and fees, and it is used directly without a price sensor. If your price follows the market, choose a price sensor below instead.",
   "Tjänst": "Service",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "The service does not exist in Home Assistant (misspelled, or the integration is not installed?).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Could not check the service: Home Assistant's service list could not be fetched."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Could not check the service: Home Assistant's service list could not be fetched.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "The charge limit was put back to # A after the test.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "The test's charging profile was removed after the test, so the charger's own limit applies again.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "Note: could not restore the charge limit after the test. Check the charger."
 }

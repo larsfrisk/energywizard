@@ -86,6 +86,7 @@ class OcppChargerDriver(ChargerDriver):
         return {
             "status": normalize_status(st.status),
             "current_a": st.limit_a if st.limit_a is not None else st.current_a,
+            "limit_a": st.limit_a,
             "phases": st.phases_seen or self._phases,
             "power_kw": (st.power_w / 1000.0) if st.power_w is not None else None,
             "connected": True,
@@ -127,6 +128,22 @@ class OcppChargerDriver(ChargerDriver):
                   + (f" ({reason})" if reason else ""))
         else:
             print(f"⚠️ OCPP-laddbox {self.id}: laddboxen tog inte emot gränsen {amps} A ({reply})")
+        return ok
+
+    def clear_limit(self) -> bool:
+        """Ta bort EnergyWizards laddprofiler (ClearChargingProfile) så boxens egen gräns gäller igen.
+        Systemtestet i skuggläge använder detta i stället för 0 A, som annars lämnar bilen pausad."""
+        reply = self._call("ClearChargingProfile", {})
+        ok = bool(reply) and str(reply.get("status") or "").lower() == "accepted"
+        if ok:
+            self._last_write = {"amps": None, "t": 0.0, "generation": None}
+            st = self._station()
+            if st is not None:
+                st.limit_a = None
+                self._registry.publish_status(ocpp_server.port_from_env())
+            print(f"🔌 OCPP-laddbox {self.id}: laddprofilen borttagen, boxens egen gräns gäller")
+        else:
+            print(f"⚠️ OCPP-laddbox {self.id}: kunde inte ta bort laddprofilen ({reply})")
         return ok
 
     def set_phases(self, phases: int) -> None:

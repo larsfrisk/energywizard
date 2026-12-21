@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Wie bezahlen Sie für Strom? In den nordischen Ländern und dem übrigen Nord-Pool-Gebiet wird der Spotpreis automatisch abgerufen. Außerhalb des Gebiets, z. B. in Perth, ist ein Festpreis am üblichsten: Stellen Sie ihn unter Einstellungen, Strompreis und Gebühren ein, dann wird er direkt ohne Preissensor verwendet. Folgt Ihr Preis dem Markt, wählen Sie stattdessen unten einen Preissensor.",
   "Tjänst": "Dienst",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "Der Dienst existiert nicht in Home Assistant (Tippfehler, oder die Integration ist nicht installiert?).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Der Dienst konnte nicht geprüft werden: Die Dienstliste von Home Assistant konnte nicht abgerufen werden."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Der Dienst konnte nicht geprüft werden: Die Dienstliste von Home Assistant konnte nicht abgerufen werden.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "Die Ladegrenze wurde nach dem Test auf # A zurückgesetzt.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "Das Ladeprofil des Tests wurde nach dem Test entfernt, sodass wieder die eigene Grenze der Ladestation gilt.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "Hinweis: Die Ladegrenze konnte nach dem Test nicht wiederhergestellt werden. Prüfen Sie die Ladestation."
 }

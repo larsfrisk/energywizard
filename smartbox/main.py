@@ -365,6 +365,17 @@ battery_cfg = house_config.battery_settings(house_cfg)
 battery_cfg["control"] = control_owners.battery_mode() or battery_cfg["control"]  # wd-valet vinner över yaml
 battery_cfg["control"] = grid_rewards.battery_control_override(battery_cfg["control"], _gr_config(), time.time())  # #930: Tibber-ägt batteri läses bara, ingen-styr = av
 _battery = {"last": None, "at": None, "plan": None, "plan_at": None, "model": None, "model_at": None}
+try:
+    # Sista goda batteriinlärningen överlever omstart/imageuppdatering (FTW-lärdom: inlärning
+    # nycklas på mätningens betydelse, inte på drivrutinsfilen). Första omlärningen nedan
+    # ersätter den per nyckel; saknar den nya historiken underlag behålls de gamla värdena
+    # med loggad orsak i stället för att tyst nollställas (battery_learning.merge_previous).
+    _battery["model"] = battery_learning.model_from_dict(_ew_settings.get(battery_learning.SETTING_MODEL))
+    if _battery["model"]:
+        print(f"🔋 Batteriinlärning återställd från förra körningen ({battery_learning.MEASUREMENT_REVISION}): "
+              f"{battery_learning.describe(_battery['model'])}")
+except Exception as _ble:
+    print(f"⚠️ Batteriinlärningen kunde inte återställas, lär om från historiken: {_ble}")
 _battery_follow = battery_follow.FollowWatch()
 _battery_balance = battery_balance.Monitor()
 _battery_commands = battery_commands.Tracker()
@@ -408,7 +419,7 @@ def _system_test_ctx():
         ch = ev.get("charger") or {}
         drv = physical_charger_drivers.get(ch.get("id")) or physical_charger_drivers.get(str(ch.get("id")))
         if drv is not None and ch.get("id") is not None:
-            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ev.get('name') or ev.get('id')})",
+            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ev.get('name') or ev.get('id')})", "max_a": ch.get("max_a") or 16,
                                        "connected": lambda st: charger_connected(st),
                                        "blocked": ("Laddboxen styrs av Tibber (Grid Rewards) - EnergyWizard "
                                                    "skriver inte på den, inte ens i systemtestet.")
@@ -418,7 +429,7 @@ def _system_test_ctx():
             continue
         drv = physical_charger_drivers.get(ch.get("id")) or physical_charger_drivers.get(str(ch.get("id")))
         if drv is not None:
-            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ch['id']})",
+            chargers[str(ch["id"])] = {"driver": drv, "label": f"Laddbox ({ch['id']})", "max_a": ch.get("max_a") or 16,
                                        "connected": lambda st: charger_connected(st),
                                        "blocked": ("Laddboxen styrs av Tibber (Grid Rewards) - EnergyWizard "
                                                    "skriver inte på den, inte ens i systemtestet.")
@@ -3805,7 +3816,13 @@ while True:
                         if _battery["model_at"] is None or (now - _battery["model_at"]) > timedelta(hours=6):
                             try:
                                 from database_engine import engine as _leng
-                                _battery["model"] = battery_learning.learn_from_db(_leng, battery_cfg)
+                                _learned = battery_learning.learn_from_db(_leng, battery_cfg)
+                                _battery["model"], _keep_reason = battery_learning.merge_previous(_battery["model"], _learned)
+                                if _keep_reason:
+                                    print(f"🔋 Batteriinlärning: {_keep_reason}")
+                                _saved_model = battery_learning.model_to_dict(_battery["model"])
+                                if _saved_model:
+                                    _ew_settings.update(**{battery_learning.SETTING_MODEL: _saved_model})
                                 print(f"🔋 Batteri: {battery_learning.describe(_battery['model'])}")
                             except Exception as _le:
                                 print(f"⚠️ Batteriinlärningen hoppade över: {_le}")

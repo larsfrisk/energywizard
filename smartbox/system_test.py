@@ -260,8 +260,12 @@ def run_setpoint_test(tid, name, read, send, step, lo, hi, wait_s, record_restor
 _NEEDS_START = ("awaiting_start", "paused", "off")       # samma statusord som motorn slår på laddboxen vid (main.py)
 
 
-def run_charger_test(tid, name, read_state, set_limit, connected, record_restore, clear_restore, sleep, clock, poll_s=POLL_S, turn_on=None, has_limit=None):
-    """Laddbox: bara om bilen är inkopplad och inte laddar. CHARGE_TEST_A i högst WAIT_CHARGER_S, sedan 0 A (som motorn gör när inget ska laddas)."""
+def run_charger_test(tid, name, read_state, set_limit, connected, record_restore, clear_restore, sleep, clock, poll_s=POLL_S, turn_on=None, has_limit=None,
+                     shadow=False, clear_limit=None, restore_a=None):
+    """Laddbox: bara om bilen är inkopplad och inte laddar. CHARGE_TEST_A i högst WAIT_CHARGER_S, sedan återställs
+    det som gällde före testet. I skarp drift sätter motorn nästa gräns själv, så då räcker 0 A; i skuggläge
+    skriver motorn ingenting, och 0 A skulle lämna bilen pausad (Pavan 2026-12-21) - då återställs tidigare
+    kända gräns, annars tas testets profil bort (OCPP), annars installationens maxström."""
     row = _row(tid, name)
     st = read_state() or {}
     cur_a = st.get("current_a")
@@ -287,8 +291,20 @@ def run_charger_test(tid, name, read_state, set_limit, connected, record_restore
     if cur_a is not None and cur_a >= 1.5:
         row["note"] = "Hoppades över: bilen laddar redan, och det vill vi inte störa."
         return row
-    record_restore(0)
+    prev_a = st.get("limit_a")
+    if not isinstance(prev_a, (int, float)) or prev_a != prev_a:
+        prev_a = cur_a if st.get("current_is_limit") and isinstance(cur_a, (int, float)) else None
+    if prev_a is not None:
+        restore = int(round(prev_a))
+    elif shadow and clear_limit is not None:
+        restore = "clear"
+    elif shadow and restore_a:
+        restore = int(restore_a)
+    else:
+        restore = 0
+    record_restore(restore)
     t0 = clock()
+    sent = False
     try:
         sent = set_limit(CHARGE_TEST_A)
         if sent is not False and turn_on is not None and str(st.get("status") or "").lower() in _NEEDS_START:
@@ -316,11 +332,20 @@ def run_charger_test(tid, name, read_state, set_limit, connected, record_restore
     except Exception as e:
         row.update(ok=False, note=f"Kommandot gav fel ({type(e).__name__}).")
     finally:
-        try:
-            set_limit(0)
+        if sent is not False:      # skickades aldrig 8 A ändrade testet ingenting - rör då inte boxen alls
+            try:
+                ok = clear_limit() if restore == "clear" else set_limit(restore)
+                if ok is False:
+                    raise RuntimeError("återställningen avvisades")
+                clear_restore()
+                if shadow:
+                    row["note"] += " " + ("Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen."
+                                    if restore == "clear" else
+                                    f"Laddgränsen sattes tillbaka till {restore} A efter testet.")
+            except Exception:
+                row["note"] += " Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen."
+        else:
             clear_restore()
-        except Exception:
-            row["note"] += " Obs: kunde inte sätta tillbaka laddgränsen till 0 A. Kontrollera laddboxen."
         row["secs"] = round(clock() - t0)
     return row
 
@@ -447,6 +472,7 @@ def start(ctx, selected, set_override, ew_settings, shadow_mod, sleep=time.sleep
                     return fn()
                 return r
 
+            was_shadow = bool(shadow_mod.active()) if hasattr(shadow_mod, "active") else False
             with shadow_mod.bypass():
                 bat = ctx.get("battery")
                 if bat and chosen("battery"):
@@ -525,7 +551,9 @@ def start(ctx, selected, set_override, ew_settings, shadow_mod, sleep=time.sleep
                     r = run_charger_test(tid, c["label"] + f": {CHARGE_TEST_A} A", read_fresh(c["driver"].read_state),
                                          lambda a, d=c["driver"]: d.set_limit_a(a, reason="systemtest"), c["connected"],
                                          lambda v, t=tid: add_restore(t, v), lambda t=tid: drop_restore(t), sleep, clock,
-                                         turn_on=c["driver"].turn_on, has_limit=getattr(c["driver"], "has_current_limit", None))
+                                         turn_on=c["driver"].turn_on, has_limit=getattr(c["driver"], "has_current_limit", None),
+                                         shadow=was_shadow, clear_limit=getattr(c["driver"], "clear_limit", None),
+                                         restore_a=c.get("max_a"))
                     body["steps"].append(r); publish()
             print("🧪 Systemtest klart: " + "; ".join(f"{r['id']}={'ok' if r['ok'] else 'fel' if r['ok'] is False else 'hoppad'}"
                                                      for r in body["steps"]) + "; " + __import__("system_check").summarize(body["reads"]))
@@ -561,7 +589,10 @@ def recover(ctx, ew_settings, shadow_mod) -> bool:
                     elif str(oid).startswith("charger:"):
                         c = (ctx.get("chargers") or {}).get(str(oid).split(":", 1)[1])
                         if c is not None and not c.get("blocked"):
-                            ok = c["driver"].set_limit_a(int(val), reason="systemtest") is not False
+                            if val == "clear" and getattr(c["driver"], "clear_limit", None) is not None:
+                                ok = c["driver"].clear_limit() is not False
+                            else:
+                                ok = c["driver"].set_limit_a(int(val), reason="systemtest") is not False
                 except Exception:
                     ok = False
                 if ok:

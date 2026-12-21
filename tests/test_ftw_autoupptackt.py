@@ -178,3 +178,228 @@ def test_ftw_vagen_ar_aldrig_en_andra_skrivare():
     device = result["devices"][0]
     assert {p["source"] for p in device["paths"]} == {"ha", "ftw"}
     assert all(not p["can_control"] for p in device["paths"])
+
+
+# ------------------------------------------------ SunSpec common-block-cache
+# FTW #2515: varje SunSpec-drivrutin läste samma common block på 40000.
+# Nu läses det en gång per värd/port/unit; känd tillverkare styr vilka
+# SunSpec-drivrutiner som provas alls.
+
+def _sunspec_metas():
+    return [_meta("fronius", manufacturer="Fronius"),
+            _meta("pixii", manufacturer="Pixii"),
+            _meta("solaredge", manufacturer="SolarEdge"),
+            _meta("solaredge_pv", manufacturer="SolarEdge"),
+            _meta("sungrow", manufacturer="Sungrow")]
+
+
+def test_sunspec_blocket_lases_en_gang_och_fel_marke_provas_inte():
+    reads, tried = [], []
+
+    def reader(host, port, unit, timeout):
+        reads.append((host, port, unit))
+        return "SolarEdge Technologies"
+
+    def tester(meta, host):
+        tried.append(meta["driver"])
+        return {"emits": {"pv": {"w": -2000}}, "info": {}}
+
+    result = fd.probe_host("192.168.1.50", [502], _sunspec_metas(), [],
+                           time.monotonic() + 30, tester=tester,
+                           sunspec_reader=reader)
+    assert reads == [("192.168.1.50", 502, 1)]      # en läsning, inte fyra
+    assert tried[0] == "solaredge"                   # matchande märke först
+    assert "fronius" not in tried and "pixii" not in tried
+    assert result["sunspec_makers"] == {"502/1": "SolarEdge Technologies"}
+
+
+def test_sunspec_okand_tillverkare_faller_tillbaka_pa_vanlig_ordning():
+    tried = []
+
+    def tester(meta, host):
+        tried.append(meta["driver"])
+        return {"emits": {}, "info": {}}
+
+    result = fd.probe_host("192.168.1.50", [502], _sunspec_metas(), [],
+                           time.monotonic() + 30, tester=tester,
+                           sunspec_reader=lambda *a: None)
+    # Inget hoppas över på okänt svar: alla kandidater provas som förut.
+    assert set(tried) == {"fronius", "pixii", "solaredge",
+                          "solaredge_pv", "sungrow"}
+    assert result["sunspec_makers"] == {}
+
+
+def test_sunspec_ensam_kandidat_laser_inte_blocket():
+    reads = []
+    metas = [_meta("fronius", manufacturer="Fronius"),
+             _meta("sungrow", manufacturer="Sungrow")]
+    fd.probe_host("192.168.1.50", [502], metas, [],
+                  time.monotonic() + 30,
+                  tester=lambda meta, host: {"emits": {}, "info": {}},
+                  sunspec_reader=lambda *a: reads.append(a) or "Fronius")
+    assert reads == []   # ingen vinst att läsa blocket för en kandidat
+
+
+def test_parse_common_block_kraver_suns_markoren():
+    import sunspec
+    maker = "Pixii AS".encode().ljust(32, b"\x00")
+    regs = [0x5375, 0x6E53, 1, 65] + [
+        int.from_bytes(maker[i:i + 2], "big") for i in range(0, 32, 2)]
+    assert sunspec.parse_common_block(regs) == "Pixii AS"
+    assert sunspec.parse_common_block([0, 0] + regs[2:]) is None
+    assert sunspec.parse_common_block(regs[:10]) is None
+    assert sunspec.parse_common_block(None) is None
+
+
+# ------------------------------------------------------- portfilter
+# FTW #2516: drivrutinen deklarerar sina portar; skanningen probar bara
+# deklarerade portar och provar bara matchande kandidater per port.
+
+def test_katalogen_deklarerar_verkliga_portar_och_unit():
+    by = {m["driver"]: m for m in fd.catalog()}
+    assert by["huawei"]["ports"] == [502, 6607]       # SDongle-porten
+    assert by["solaredge"]["ports"] == [502, 1502]
+    assert by["solaredge_pv"]["ports"] == [502, 1502]
+    assert by["kostal"]["ports"] == [1502, 502]       # Kostals egen port
+    assert by["victron"]["unit_id"] == 100            # GX systemaggregat
+    assert by["foxess_h3_smart"]["unit_id"] == 247
+    assert by["sma_pv"]["unit_id"] == 3
+    declared = {p for m in by.values() if not m["not_testable"]
+                for p in m["ports"]}
+    assert {502, 1502, 6607} <= declared
+    assert 503 not in declared                        # onödig port skannas inte
+
+
+def test_parse_driver_laser_deklarerad_portlista():
+    src = ('DRIVER = { name = "X", manufacturer = "X", '
+           'protocols = { "modbus" }, capabilities = { "pv" }, '
+           'connection_defaults = { ports = {502, 1502}, unit_id = 7 } }\n'
+           'PROTOCOL = "modbus"')
+    meta = fd.parse_driver("x", src)
+    assert meta["ports"] == [502, 1502] and meta["port"] == 502
+    assert meta["unit_id"] == 7
+
+
+def test_bara_matchande_kandidater_pa_huawei_och_solaredge_port():
+    cat = fd.catalog()
+    on_6607 = {m["driver"] for m in fd.candidates_for([6607], cat)}
+    assert on_6607 == {"huawei"}          # inte hela Modbus-katalogen
+    on_1502 = {m["driver"] for m in fd.candidates_for([1502], cat)}
+    assert on_1502 == {"solaredge", "solaredge_pv", "solaredge_legacy",
+                       "kostal", "konja-261-svk"}
+    assert fd.candidates_for([503], cat) == []
+
+
+def test_discover_skannar_bara_deklarerade_portar():
+    scanned = {}
+
+    def scanner(subnet, ports):
+        scanned["ports"] = ports
+        return {}
+
+    result = fd.discover("192.168.1.10", scanner=scanner)
+    assert result["ok"]
+    assert 6607 in scanned["ports"] and 1502 in scanned["ports"]
+    assert 503 not in scanned["ports"]
+
+
+def test_huawei_pa_6607_foreslas_med_ratt_port():
+    metas = [_meta("huawei", manufacturer="Huawei", ports=[502, 6607]),
+             _meta("sungrow", manufacturer="Sungrow", ports=[502])]
+    tried = []
+
+    def tester(meta, host):
+        tried.append((meta["driver"], meta["port"]))
+        return {"emits": {"pv": {"w": -3000},
+                          "battery": {"soc": 55, "w": 0}}, "info": {}}
+
+    result = fd.probe_host("192.168.1.50", [6607], metas, [],
+                           time.monotonic() + 30, tester=tester)
+    assert tried == [("huawei", 6607)]
+    assert fd.proposal(result["best"])["config"]["ftw"]["port"] == 6607
+
+
+# --------------------------------------------------- långsamma loggers
+
+def test_identifierad_langsam_logger_far_vanta_over_8s():
+    """Första värden efter >8 s accepteras: identifierad kandidat
+    provkörs tålmodigt direkt, inte med snabba varvets korta väntan."""
+    metas = [_meta("huawei", manufacturer="Huawei", ports=[502, 6607])]
+    waits = []
+
+    def tester(meta, host, wait_s=0):
+        waits.append(wait_s)
+        if wait_s <= 8:
+            return {"emits": {}, "info": {}}
+        return {"emits": {"pv": {"w": -2000},
+                          "battery": {"soc": 40, "w": 100}}, "info": {}}
+
+    result = fd.probe_host("192.168.1.50", [6607], metas,
+                           ["Huawei SUN2000"], time.monotonic() + 30,
+                           tester=tester)
+    assert waits and waits[0] > 8
+    assert result["best"]["driver"] == "huawei"
+    assert result["best"]["strong"]
+
+
+def test_langsam_logger_utan_ledtrad_far_talmodig_andra_chans():
+    metas = [_meta("sungrow", manufacturer="Sungrow"),
+             _meta("deye", manufacturer="Deye")]
+    calls = []
+
+    def tester(meta, host, wait_s=0):
+        calls.append((meta["driver"], round(wait_s)))
+        if meta["driver"] == "deye" and wait_s > 8:
+            return {"emits": {"pv": {"w": -1500},
+                              "battery": {"soc": 60, "w": 0}}, "info": {}}
+        return {"emits": {}, "info": {}}
+
+    result = fd.probe_host("192.168.1.50", [502], metas, [],
+                           time.monotonic() + 60, tester=tester)
+    assert result["best"]["driver"] == "deye"
+    # Snabbt varv först, tålmodigt varv sedan — ingen döms ut på snabbtest.
+    assert calls[0][1] <= 3 and any(w > 8 for _d, w in calls)
+
+
+def test_solaredge_variant_valjs_utan_unit_id_kunskap():
+    """SunSpec-blocket säger SolarEdge på 1502: rätt variant (pv+mätare)
+    provas först, legacy sist, fel märke inte alls."""
+    metas = [_meta("solaredge_legacy", manufacturer="SolarEdge",
+                   ports=[502, 1502]),
+             _meta("solaredge_pv", manufacturer="SolarEdge",
+                   ports=[502, 1502]),
+             _meta("solaredge", manufacturer="SolarEdge",
+                   ports=[502, 1502]),
+             _meta("fronius", manufacturer="Fronius", ports=[502, 1502])]
+    tried = []
+
+    def tester(meta, host, wait_s=0):
+        tried.append(meta["driver"])
+        return {"emits": {"pv": {"w": -4000}, "meter": {"w": 300}},
+                "info": {"make": "SolarEdge"}}
+
+    result = fd.probe_host(
+        "192.168.1.50", [1502], metas, [], time.monotonic() + 30,
+        tester=tester,
+        sunspec_reader=lambda *a: "SolarEdge Technologies")
+    assert tried == ["solaredge"]
+    assert result["best"]["port"] == 1502
+
+
+def test_victron_gx_igenkanns_pa_unit_100():
+    by = {m["driver"]: m for m in fd.catalog()}
+    meta = by["victron"]
+    tried = []
+
+    def tester(m, host):
+        tried.append((m["driver"], m["port"], m["unit_id"]))
+        return {"emits": {"pv": {"w": -1000},
+                          "battery": {"soc": 80, "w": 200},
+                          "meter": {"w": 500}}, "info": {}}
+
+    result = fd.probe_host("192.168.1.50", [502], [meta],
+                           ["Victron Cerbo GX"], time.monotonic() + 30,
+                           tester=tester)
+    assert tried == [("victron", 502, 100)]
+    proposal = fd.proposal(result["best"])
+    assert proposal["config"]["ftw"]["unit_id"] == 100

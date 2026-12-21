@@ -4981,5 +4981,8 @@
   "Hur betalar du för elen? I Norden och övriga Nord Pool-området hämtas spotpriset automatiskt. Utanför området, t.ex. i Perth, är fast pris vanligast: ställ in det under Inställningar, Elpris och avgifter, så används det direkt utan prissensor. Följer priset marknaden väljer du i stället en prissensor här nedan.": "Bạn trả tiền điện như thế nào? Ở các nước Bắc Âu và phần còn lại của khu vực Nord Pool, giá giao ngay được lấy tự động. Ngoài khu vực, ví dụ ở Perth, giá cố định là phổ biến nhất: đặt tại Cài đặt, Giá điện và phí, rồi giá được dùng trực tiếp không cần cảm biến giá. Nếu giá của bạn theo thị trường, hãy chọn cảm biến giá ở dưới thay vào đó.",
   "Tjänst": "Dịch vụ",
   "Tjänsten finns inte i Home Assistant (felstavad, eller integrationen är inte installerad?).": "Dịch vụ không tồn tại trong Home Assistant (gõ sai, hoặc tích hợp chưa được cài đặt?).",
-  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Không thể kiểm tra dịch vụ: không lấy được danh sách dịch vụ của Home Assistant."
+  "Kunde inte kontrollera tjänsten: Home Assistants tjänstelista gick inte att hämta.": "Không thể kiểm tra dịch vụ: không lấy được danh sách dịch vụ của Home Assistant.",
+  "Laddgränsen sattes tillbaka till # A efter testet.": "Giới hạn sạc đã được đặt lại thành # A sau bài kiểm tra.",
+  "Testets laddprofil togs bort efter testet, så laddboxens egen gräns gäller igen.": "Hồ sơ sạc của bài kiểm tra đã bị xóa sau bài kiểm tra, vì vậy giới hạn riêng của bộ sạc lại được áp dụng.",
+  "Obs: kunde inte återställa laddgränsen efter testet. Kontrollera laddboxen.": "Lưu ý: không thể khôi phục giới hạn sạc sau bài kiểm tra. Kiểm tra bộ sạc."
 }
