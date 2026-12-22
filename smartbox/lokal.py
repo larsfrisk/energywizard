@@ -5,7 +5,8 @@ molnplaneraren, registreringen, telemetrin, felrapporterna, supportåtkomsten, b
 veckobrevet, versionsfrågan och uppslaget av ortnamn. Planering och styrning sker alltid i huset.
 
 Kvar på nätet: elpriser och väderprognos, och det användaren själv kopplat in (Home Assistant,
-notiser, myUplink, Easee).
+notiser, myUplink, Easee). Tesla-sidans karta hämtar kartbilder från OpenStreetMap i webbläsaren när
+sidan öppnas (Lars val 2026-12-22). OpenStreetMap ser då ungefär vilket område som visas.
 
 LOKAL är en konstant med flit: det finns ingen inställning, miljövariabel eller serversvar som
 kan slå på molnet igen. Testerna för originalets beteende släcker den i tests/conftest.py.

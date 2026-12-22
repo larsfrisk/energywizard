@@ -1519,6 +1519,7 @@ async function mountCarSettings() {
         ${heatCard(c)}
       </div>`;
       }).join("")}</div>`;
+  EWTesla.mountSettings(box);
   const rowOf = (car, day) => ({ time: document.querySelector(`.sch-t[data-car="${car}"][data-day="${day}"]`).value,
     soc: parseInt(document.querySelector(`.sch-s[data-car="${car}"][data-day="${day}"]`).value, 10),
     enabled: document.querySelector(`.sch-en[data-car="${car}"][data-day="${day}"]`).checked });
@@ -1584,6 +1585,9 @@ function evCostTiles(P) {
     <div class="note" style="margin-top:8px">Från nätet till full köpkostnad, från solen till vad den annars hade sålts för. Alla bilar tillsammans.</div>`;
 }
 
+// Tesla-sidan ligger i wd2/tesla.js.
+function renderTesla() { return EWTesla.render(); }
+
 async function renderElbil() {
   const d = await loadPage("api/car", (d) => `
     ${evAnswer(d)}
@@ -1617,7 +1621,7 @@ async function renderElbil() {
       ${[d.current_a, d.dynamic_limit_a, d.current_target_limit].some((v) => v != null) ? `<div class="note" style="margin-top:10px">Laddström: ${fmt(d.current_a, 0, " A")} · Dynamisk gräns: ${fmt(d.dynamic_limit_a, 0, " A")} · Målgräns just nu: ${fmt(d.current_target_limit, 0, " A")}</div>` : ""}</div>
     <div id="chargermeter"></div>
     <div id="easeehist"></div>
-    <div id="tesla-access"></div>`);
+    ${PAGES.some((p) => p.id === "tesla") ? "" : `<div id="tesla-access"></div>`}`);
   if (!d) return;
   renderChargerMeter();
   if (d.plan && d.plan.length) evPlanChart("evplanchart", d);
@@ -1654,7 +1658,7 @@ async function teslaAccess(what) {
   try {
     const d = await api("api/tesla/access", { method: "POST", body: JSON.stringify({ what }) });
     toast(d.msg || "Klart");
-    loadTeslaAccess();
+    if (currentPage === "tesla") EWTesla.refresh(); else loadTeslaAccess();
   } catch (e) {
     if (e.message !== "secure") { toast("⚠️ " + userErr(e)); return; }
     const pw = prompt("För din säkerhet krävs lösenordet igen för att låsa upp bilen eller öppna luckor:");
@@ -6835,6 +6839,7 @@ async function renderInstallningar() {
     <div class="card" style="margin-bottom:16px" id="lokalcard">
       <div style="font-size:1.1rem;font-weight:700">🔒 Lokal version</div>
       <div class="note" style="margin-top:4px;line-height:1.5">All planering och styrning sker här i huset. Molnplaneraren, telemetrin, felrapporterna och supportåtkomsten är borttagna. Det som hämtas från nätet är elpriser och väderprognos, och det du själv kopplat in.</div>
+      ${PAGES.some((p) => p.id === "tesla") ? `<div class="note" style="margin-top:4px">Kartan på Tesla-sidan hämtas från OpenStreetMap, som då ser ungefär vilket område som visas.</div>` : ""}
     </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
@@ -8044,6 +8049,8 @@ function openPage(id, opts) {
     renderInstallningar();
   } else if (id === "elbil") {
     renderElbil();
+  } else if (id === "tesla") {
+    renderTesla();
   } else if (id === "solceller") {
     renderSolceller();
   } else if (id === "ekonomi") {
