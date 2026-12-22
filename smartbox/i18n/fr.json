@@ -5436,5 +5436,22 @@
   "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Jusqu'ici, MPC aurait consommé # kWh d'électricité en moins, température intérieure prise en compte.",
   "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Jusqu'ici, MPC aurait consommé # kWh d'électricité en plus, température intérieure prise en compte.",
   "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "La température de départ calculée à partir de la puissance de la pompe s'écarte de # °C en moyenne.",
-  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "Le COP est calculé pour les deux avec la même courbe apprise. Il est donc comparable, mais pas mesuré."
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "Le COP est calculé pour les deux avec la même courbe apprise. Il est donc comparable, mais pas mesuré.",
+  "Hemkomst": "Retour à la maison",
+  "När kommer du hem?": "Quand rentrez-vous ?",
+  "Ställ in hemkomst": "Définir le retour",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "La maison sera chaude à votre retour. Le démarrage est calculé selon la vitesse à laquelle votre maison se réchauffe, et le mode absence s'arrête à l'heure indiquée.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Sans date, le mode absence reste actif jusqu'à ce que vous choisissiez Maison, et la maison n'est pas chauffée à l'avance.",
+  "Uppvärmningen börjar ungefär": "Le chauffage commence vers",
+  "Uppvärmningen har börjat.": "Le chauffage a commencé.",
+  "Hemkomsten är sparad": "Retour enregistré",
+  "Hemkomsten är borttagen": "Retour supprimé",
+  "Ogiltigt datum": "Date non valide",
+  "Hemkomsten måste ligga framåt i tiden": "Le retour doit être dans le futur",
+  "Hemkomsten får ligga högst ett år fram": "Le retour peut être au plus tard dans un an",
+  "Välj datum och tid": "Choisissez une date et une heure",
+  "Datum": "Date",
+  "Klockslag": "Heure",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Chauffage avant votre retour",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Le chauffage a commencé pour que la maison soit chaude le #-#-# #:#. Le mode absence s'arrête alors."
 }

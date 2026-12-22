@@ -5510,5 +5510,22 @@
   "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Zatím by MPC spotřebovalo o # kWh méně elektřiny, se započtením vnitřní teploty.",
   "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Zatím by MPC spotřebovalo o # kWh více elektřiny, se započtením vnitřní teploty.",
   "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "Teplota přívodu vypočtená z výkonu čerpadla se v průměru liší o # °C.",
-  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP se pro obojí počítá podle stejné naučené křivky. Je tedy srovnatelné, ale není změřené."
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP se pro obojí počítá podle stejné naučené křivky. Je tedy srovnatelné, ale není změřené.",
+  "Hemkomst": "Návrat domů",
+  "När kommer du hem?": "Kdy se vrátíte domů?",
+  "Ställ in hemkomst": "Nastavit návrat",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "Dům bude na váš návrat vytopený. Začátek se počítá podle toho, jak rychle se váš dům ohřívá, a režim Pryč se vypne v zadaný čas.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Bez data zůstane režim Pryč zapnutý, dokud nezvolíte Doma, a dům se předem nevytopí.",
+  "Uppvärmningen börjar ungefär": "Vytápění začne přibližně",
+  "Uppvärmningen har börjat.": "Vytápění začalo.",
+  "Hemkomsten är sparad": "Návrat uložen",
+  "Hemkomsten är borttagen": "Návrat odstraněn",
+  "Ogiltigt datum": "Neplatné datum",
+  "Hemkomsten måste ligga framåt i tiden": "Návrat musí být v budoucnosti",
+  "Hemkomsten får ligga högst ett år fram": "Návrat může být nejvýše rok dopředu",
+  "Välj datum och tid": "Vyberte datum a čas",
+  "Datum": "Datum",
+  "Klockslag": "Čas",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Vytápění před návratem",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Vytápění začalo, aby byl dům vytopený do #-#-# #:#. Režim Pryč se pak vypne."
 }

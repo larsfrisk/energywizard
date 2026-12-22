@@ -4572,6 +4572,33 @@ async function mountHeatSettings() {
   };
 }
 
+// Hemkomst från bortaläget: datum och tid, och när uppvärmningen börjar (smartbox/away_return.py).
+function awayReturnHtml(d) {
+  const at = d.away_return || "";
+  const status = d.away_recovering ? `<div class="note">Uppvärmningen har börjat.</div>`
+    : d.away_start ? `<div class="note"><span>Uppvärmningen börjar ungefär</span> <b data-noi18n>${esc(d.away_start.replace("T", " "))}</b></div>` : "";
+  return `<div id="awayreturn" style="padding:0 0 12px">
+    <div class="fl-val" style="border-top:0;min-height:0"><span>När kommer du hem?</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="awaydate" type="date" value="${esc(at.slice(0, 10))}" aria-label="Datum" style="width:auto">
+        <input id="awaytime" class="hhmm" type="text" inputmode="numeric" maxlength="5" placeholder="TT:MM" autocomplete="off" value="${esc(at.slice(11, 16) || "16:00")}" aria-label="Klockslag" style="width:5.6em">
+        <button type="button" class="icobtn" id="awaysave">Spara</button>${at ? `<button type="button" class="icobtn" id="awayclear">Ta bort</button>` : ""}
+      </div></div>
+    ${status}
+    <div class="note">${at ? "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger." : "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg."}</div>
+  </div>`;
+}
+function bindAwayReturn() {
+  const save = document.getElementById("awaysave"), clear = document.getElementById("awayclear");
+  const send = (value) => postAction("api/home-action/away_return", { value }).then(renderVarmepump).catch(() => {});
+  if (save) save.onclick = () => {
+    const day = document.getElementById("awaydate").value, time = normTid(document.getElementById("awaytime").value);
+    if (!day || !time) { toast("Välj datum och tid"); return; }
+    send(`${day}T${time}`);
+  };
+  if (clear) clear.onclick = () => send(null);
+}
+
 async function renderVarmepump() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
@@ -4591,6 +4618,7 @@ async function renderVarmepump() {
       ${pick("varme", "Rumsvärme", seg("heatseg", d.heat_mode, modes))}
       ${pick("vatten", "Varmvatten", seg("hotwaterseg", d.hotwater_mode, modes))}
       ${pick("ovr", "Hemma eller borta", seg("awayseg", d.away ? "away" : "home", [["home", "Hemma"], ["away", "Borta"]]))}
+      ${d.away ? awayReturnHtml(d) : ""}
       ${d.away_why === "manual" ? `<div class="note">Pumpen står i manuellt driftläge. Frostskyddet skickas inte till pumpen förrän det är av.</div>` : d.away_why === "shadow" ? `<div class="note">Skuggläge är på. Läget sparas, men börvärdena skickas inte.</div>` : ""}
       ${EWFlik.mer("Så fungerar lägena", `<div class="note">Auto = EnergyWizard styr efter elpriset (normalläget). Tvinga PÅ/AV gäller i högst 6 timmar, sedan går det tillbaka till Auto av sig självt.</div>
         <div class="note" style="margin-top:6px">Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Hemma följer planen igen.</div>`)}
@@ -4607,6 +4635,7 @@ async function renderVarmepump() {
     ${EWFlik.lankar(setLink("varme"))}`;
   document.querySelectorAll("#heatseg button").forEach(b => b.onclick = () => postAction("api/home-action/heat", { value: b.dataset.m }).then(renderVarmepump));
   document.querySelectorAll("#awayseg button").forEach(b => b.onclick = () => postAction("api/home-action/away", { value: b.dataset.m }).then(renderVarmepump));
+  bindAwayReturn();
   document.querySelectorAll("#hotwaterseg button").forEach(b => b.onclick = () => postAction("api/home-action/hotwater", { value: b.dataset.m }).then(renderVarmepump));
   loadPumpModes();
   mountTemperaturesOnPump();

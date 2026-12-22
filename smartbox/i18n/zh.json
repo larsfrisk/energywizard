@@ -5436,5 +5436,22 @@
   "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "到目前为止，计入室内温度后，MPC 会少用 # kWh 电。",
   "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "到目前为止，计入室内温度后，MPC 会多用 # kWh 电。",
   "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "根据热泵功率计算的供水温度平均误差为 # °C。",
-  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "两者的 COP 都用同一条学习得到的曲线计算，因此可以比较，但不是实测值。"
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "两者的 COP 都用同一条学习得到的曲线计算，因此可以比较，但不是实测值。",
+  "Hemkomst": "回家",
+  "När kommer du hem?": "您何時回家?",
+  "Ställ in hemkomst": "設定回家時間",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "您回家時房子會是暖的。開始時間依房子升溫的速度計算,外出模式會在您設定的時間關閉。",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "沒有設定日期時,外出模式會持續到您選擇在家為止,房子不會提前加熱。",
+  "Uppvärmningen börjar ungefär": "預計開始加熱",
+  "Uppvärmningen har börjat.": "已開始加熱。",
+  "Hemkomsten är sparad": "回家時間已儲存",
+  "Hemkomsten är borttagen": "回家時間已移除",
+  "Ogiltigt datum": "日期無效",
+  "Hemkomsten måste ligga framåt i tiden": "回家時間必須在未來",
+  "Hemkomsten får ligga högst ett år fram": "回家時間最多為一年後",
+  "Välj datum och tid": "請選擇日期和時間",
+  "Datum": "日期",
+  "Klockslag": "時間",
+  "🏠 Värmer upp inför hemkomsten": "🏠 正在為您回家加熱",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "已開始加熱,讓房子在 #-#-# #:# 前變暖。屆時外出模式會關閉。"
 }

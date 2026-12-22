@@ -5436,5 +5436,22 @@
   "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Até agora o MPC teria usado menos # kWh de eletricidade, tendo em conta a temperatura interior.",
   "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Até agora o MPC teria usado mais # kWh de eletricidade, tendo em conta a temperatura interior.",
   "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "A temperatura de ida calculada a partir da potência da bomba tem um desvio médio de # °C.",
-  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "O COP é calculado para ambos com a mesma curva aprendida. É, portanto, comparável, mas não medido."
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "O COP é calculado para ambos com a mesma curva aprendida. É, portanto, comparável, mas não medido.",
+  "Hemkomst": "Regresso a casa",
+  "När kommer du hem?": "Quando regressa a casa?",
+  "Ställ in hemkomst": "Definir regresso",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "A casa estará quente no seu regresso. O início é calculado pela rapidez com que a casa aquece, e o modo de ausência desliga-se à hora definida.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Sem data, o modo de ausência fica ligado até escolher Casa, e a casa não é aquecida com antecedência.",
+  "Uppvärmningen börjar ungefär": "O aquecimento começa por volta de",
+  "Uppvärmningen har börjat.": "O aquecimento começou.",
+  "Hemkomsten är sparad": "Regresso guardado",
+  "Hemkomsten är borttagen": "Regresso removido",
+  "Ogiltigt datum": "Data inválida",
+  "Hemkomsten måste ligga framåt i tiden": "O regresso tem de ser no futuro",
+  "Hemkomsten får ligga högst ett år fram": "O regresso pode ser no máximo daqui a um ano",
+  "Välj datum och tid": "Escolha a data e a hora",
+  "Datum": "Data",
+  "Klockslag": "Hora",
+  "🏠 Värmer upp inför hemkomsten": "🏠 A aquecer para o regresso",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "O aquecimento começou para a casa estar quente até #-#-# #:#. O modo de ausência desliga-se nessa altura."
 }

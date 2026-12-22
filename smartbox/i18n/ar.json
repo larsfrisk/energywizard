@@ -5436,5 +5436,22 @@
   "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "حتى الآن كان MPC سيستهلك كهرباء أقل بمقدار # kWh، مع احتساب درجة الحرارة الداخلية.",
   "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "حتى الآن كان MPC سيستهلك كهرباء أكثر بمقدار # kWh، مع احتساب درجة الحرارة الداخلية.",
   "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "درجة حرارة الإمداد المحسوبة من قدرة المضخة تنحرف في المتوسط بمقدار # °C.",
-  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "يُحسب COP للاثنين بالمنحنى المتعلَّم نفسه. لذلك فهو قابل للمقارنة، لكنه غير مقاس."
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "يُحسب COP للاثنين بالمنحنى المتعلَّم نفسه. لذلك فهو قابل للمقارنة، لكنه غير مقاس.",
+  "Hemkomst": "العودة إلى المنزل",
+  "När kommer du hem?": "متى ستعود إلى المنزل؟",
+  "Ställ in hemkomst": "تعيين موعد العودة",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "سيكون المنزل دافئًا عند عودتك. يُحسب وقت البدء بحسب سرعة تدفئة منزلك، ويتوقف وضع الغياب في الوقت الذي تحدده.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "بدون تاريخ يبقى وضع الغياب قيد التشغيل حتى تختار المنزل، ولا يُدفأ المنزل مسبقًا.",
+  "Uppvärmningen börjar ungefär": "تبدأ التدفئة تقريبًا",
+  "Uppvärmningen har börjat.": "بدأت التدفئة.",
+  "Hemkomsten är sparad": "تم حفظ موعد العودة",
+  "Hemkomsten är borttagen": "تمت إزالة موعد العودة",
+  "Ogiltigt datum": "تاريخ غير صالح",
+  "Hemkomsten måste ligga framåt i tiden": "يجب أن يكون موعد العودة في المستقبل",
+  "Hemkomsten får ligga högst ett år fram": "يمكن أن يكون موعد العودة بعد سنة على الأكثر",
+  "Välj datum och tid": "اختر التاريخ والوقت",
+  "Datum": "التاريخ",
+  "Klockslag": "الوقت",
+  "🏠 Värmer upp inför hemkomsten": "🏠 التدفئة قبل العودة",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "بدأت التدفئة ليكون المنزل دافئًا بحلول #-#-# #:#. يتوقف وضع الغياب عندها."
 }

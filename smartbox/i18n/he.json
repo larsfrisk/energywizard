@@ -5436,5 +5436,22 @@
   "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "עד כה MPC היה צורך # kWh פחות חשמל, בהתחשב בטמפרטורה בבית.",
   "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "עד כה MPC היה צורך # kWh יותר חשמל, בהתחשב בטמפרטורה בבית.",
   "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "טמפרטורת האספקה שמחושבת מהספק המשאבה סוטה בממוצע ב-# °C.",
-  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "ה-COP מחושב לשניהם לפי אותה עקומה נלמדת. לכן הוא בר השוואה, אך לא נמדד."
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "ה-COP מחושב לשניהם לפי אותה עקומה נלמדת. לכן הוא בר השוואה, אך לא נמדד.",
+  "Hemkomst": "חזרה הביתה",
+  "När kommer du hem?": "מתי תחזרו הביתה?",
+  "Ställ in hemkomst": "הגדרת מועד החזרה",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "הבית יהיה חם לקראת חזרתכם. מועד ההתחלה מחושב לפי הקצב שבו הבית מתחמם, ומצב ההיעדרות נכבה בשעה שהגדרתם.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "בלי תאריך, מצב ההיעדרות נשאר פעיל עד שבוחרים בבית, והבית לא מתחמם מראש.",
+  "Uppvärmningen börjar ungefär": "החימום יתחיל בערך ב-",
+  "Uppvärmningen har börjat.": "החימום התחיל.",
+  "Hemkomsten är sparad": "מועד החזרה נשמר",
+  "Hemkomsten är borttagen": "מועד החזרה הוסר",
+  "Ogiltigt datum": "תאריך לא תקין",
+  "Hemkomsten måste ligga framåt i tiden": "מועד החזרה חייב להיות בעתיד",
+  "Hemkomsten får ligga högst ett år fram": "מועד החזרה יכול להיות עד שנה קדימה",
+  "Välj datum och tid": "בחרו תאריך ושעה",
+  "Datum": "תאריך",
+  "Klockslag": "שעה",
+  "🏠 Värmer upp inför hemkomsten": "🏠 מחמם לקראת החזרה",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "החימום התחיל כדי שהבית יהיה חם עד #-#-# #:#. מצב ההיעדרות ייכבה אז."
 }

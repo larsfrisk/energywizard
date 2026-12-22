@@ -53,6 +53,7 @@ except ImportError:                   # äldre smartbox/ på värden: OCPP-korte
     ocpp_charger = ocpp_server = None
 from public_errors import validation_message
 from local_sql import local_sql, installation_timezone
+import away_return
 import pump_duty
 import car_log
 import pump
@@ -2804,8 +2805,8 @@ async def overview(request: Request):
                     "planner_cloud": _planner_cloud_status()}
         mode = str(row.get("active_mode") or "").upper()
         target_room = shown_indoor_target(_n(row.get("target_room_temp")), _temp_target(c, mode))
-        ov = _overrides(c, ("heat", "hotwater", "pump_smart_mode"))
-        cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "indoor_min", "indoor_max", "legionella_days", "legionella_temp", "away_mode_enabled"))
+        ov = _overrides(c, ("heat", "hotwater", "pump_smart_mode", away_return.STARTED, away_return.START_AT))
+        cfg = _settings_row(c, ("temp_cheap", "temp_expensive", "indoor_min", "indoor_max", "legionella_days", "legionella_temp", "away_mode_enabled", "away_return_date"))
         leg_last = _legionella_last(c, cfg.get("legionella_temp"))
         duty_today = _pump_duty_today(c)
     is_high_load = _is_high_load_time(row["sthlm_time"])
@@ -2818,7 +2819,7 @@ async def overview(request: Request):
         "ok": True,
         "mode": mode,
         "heat_mode": ov.get("heat", "auto"), "hotwater_mode": ov.get("hotwater", "auto"),
-        "away": bool(cfg.get("away_mode_enabled")), "away_why": _away_why(ov),
+        "away": bool(cfg.get("away_mode_enabled")), "away_why": _away_why(ov), **away_return.shown(cfg, ov, installation_timezone()),
         "temp_cheap": _effective_temp_pair(cfg)[0], "temp_expensive": _effective_temp_pair(cfg)[1],
         "indoor_min": _comfort_band(cfg)[0], "indoor_max": _comfort_band(cfg)[1],   # #884: bandet som gäller
         "legionella_days": _n(cfg.get("legionella_days")) or 14, "legionella_temp": _n(cfg.get("legionella_temp")) or 60.0,
@@ -4731,7 +4732,7 @@ async def proxy_home_action(what: str, request: Request):
     """Spabad-sidan: spa_heat/spa_auto/spa_eco, Värmepump-sidan: heat/hotwater/away - ewapp:s
     /api/home/{what}. Eget pathnamn (inte /api/home/{what}) så det inte krockar med en
     egen framtida webdashboard-endpoint under /api/home."""
-    if what not in ("heat", "hotwater", "spa_heat", "spa_auto", "spa_eco", "spa_ready", "away"):
+    if what not in ("heat", "hotwater", "spa_heat", "spa_auto", "spa_eco", "spa_ready", "away", "away_return"):
         return JSONResponse({"detail": "Okänd åtgärd"}, status_code=404)
     body = await request.json()
     return await _ewapp_proxy(f"/api/home/{what}", body)

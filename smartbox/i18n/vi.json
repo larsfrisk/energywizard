@@ -5436,5 +5436,22 @@
   "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Đến nay MPC sẽ dùng ít hơn # kWh điện, đã tính đến nhiệt độ trong nhà.",
   "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Đến nay MPC sẽ dùng nhiều hơn # kWh điện, đã tính đến nhiệt độ trong nhà.",
   "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "Nhiệt độ nước cấp tính từ công suất bơm sai lệch trung bình # °C.",
-  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP của cả hai được tính bằng cùng một đường cong đã học. Vì vậy có thể so sánh được, nhưng không phải là giá trị đo."
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP của cả hai được tính bằng cùng một đường cong đã học. Vì vậy có thể so sánh được, nhưng không phải là giá trị đo.",
+  "Hemkomst": "Về nhà",
+  "När kommer du hem?": "Khi nào bạn về nhà?",
+  "Ställ in hemkomst": "Đặt ngày về nhà",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "Nhà sẽ ấm khi bạn về. Thời điểm bắt đầu được tính theo tốc độ nhà bạn ấm lên, và chế độ vắng nhà sẽ tắt vào thời điểm bạn đặt.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Nếu không có ngày, chế độ vắng nhà vẫn bật cho đến khi bạn chọn Ở nhà, và nhà không được làm ấm trước.",
+  "Uppvärmningen börjar ungefär": "Bắt đầu làm ấm vào khoảng",
+  "Uppvärmningen har börjat.": "Đã bắt đầu làm ấm.",
+  "Hemkomsten är sparad": "Đã lưu ngày về nhà",
+  "Hemkomsten är borttagen": "Đã xóa ngày về nhà",
+  "Ogiltigt datum": "Ngày không hợp lệ",
+  "Hemkomsten måste ligga framåt i tiden": "Ngày về nhà phải ở tương lai",
+  "Hemkomsten får ligga högst ett år fram": "Ngày về nhà tối đa là một năm tới",
+  "Välj datum och tid": "Chọn ngày và giờ",
+  "Datum": "Ngày",
+  "Klockslag": "Giờ",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Đang làm ấm trước khi về",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Đã bắt đầu làm ấm để nhà ấm vào #-#-# #:#. Khi đó chế độ vắng nhà sẽ tắt."
 }

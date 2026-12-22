@@ -452,6 +452,14 @@
    "x-evidence": "main-code",
    "x-covered-by-scenarios": true
   },
+  "away_recovery_sp": {
+   "type": [
+    "number",
+    "null"
+   ],
+   "x-evidence": "main-code",
+   "description": "Börvärdet under uppvärmningen inför hemkomst (away_return.py). None utanför den."
+  },
   "away_recovering": {
    "type": "boolean",
    "x-evidence": "main-code",

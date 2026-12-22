@@ -5510,5 +5510,22 @@
   "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "So far MPC would have used # kWh less electricity, with the indoor temperature taken into account.",
   "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "So far MPC would have used # kWh more electricity, with the indoor temperature taken into account.",
   "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "The supply temperature calculated from the pump's power is off by # °C on average.",
-  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP is calculated for both with the same learned curve. It is therefore comparable, but not measured."
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP is calculated for both with the same learned curve. It is therefore comparable, but not measured.",
+  "Hemkomst": "Return home",
+  "När kommer du hem?": "When will you be home?",
+  "Ställ in hemkomst": "Set return date",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "The house will be warm for your return. The start is calculated from how quickly your house warms up, and away mode turns off at the time you set.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Without a date, away mode stays on until you choose Home, and the house is not warmed up in advance.",
+  "Uppvärmningen börjar ungefär": "Warm-up starts around",
+  "Uppvärmningen har börjat.": "Warm-up has started.",
+  "Hemkomsten är sparad": "Return date saved",
+  "Hemkomsten är borttagen": "Return date removed",
+  "Ogiltigt datum": "Invalid date",
+  "Hemkomsten måste ligga framåt i tiden": "The return must be in the future",
+  "Hemkomsten får ligga högst ett år fram": "The return can be at most one year ahead",
+  "Välj datum och tid": "Choose a date and time",
+  "Datum": "Date",
+  "Klockslag": "Time",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Warming up for your return",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Warm-up has started so that the house is warm by #-#-# #:#. Away mode turns off then."
 }
