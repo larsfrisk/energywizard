@@ -1532,7 +1532,7 @@ async function mountCarSettings() {
 
 async function renderElbil() {
   const d = await loadPage("api/car", (d) => `
-    <div class="grid cargrid" style="margin-bottom:16px">
+    <div class="grid cargrid" data-del="bilar" style="margin-bottom:16px">
       ${d.cars.map(c => {
         return `<div class="card">
         <div style="font-size:1.05rem;font-weight:700">🚗 ${esc(c.name)}</div>
@@ -1557,8 +1557,8 @@ async function renderElbil() {
       </div>`;
       }).join("")}
     </div>
-    <div class="card" style="margin-bottom:16px"><h2>🔌 Laddplanen</h2><div class="note">Planerad laddeffekt per kvart mot elpriset. Håll muspekaren över en stapel för batterinivån.</div>${d.plan && d.plan.length ? `<div id="evplanchart" style="height:260px;margin-top:10px"></div>` : `<div class="note" style="margin-top:8px">Ingen laddning planerad just nu.</div>`}</div>
-    <div class="note">Laddström: ${fmt(d.current_a, 0, " A")} · Dynamisk gräns: ${fmt(d.dynamic_limit_a, 0, " A")} · Målgräns just nu: ${fmt(d.current_target_limit, 0, " A")}</div>
+    <div class="card" data-del="laddplan" style="margin-bottom:16px"><h2>🔌 Laddplanen</h2><div class="note">Planerad laddeffekt per kvart mot elpriset. Håll muspekaren över en stapel för batterinivån.</div>${d.plan && d.plan.length ? `<div id="evplanchart" style="height:260px;margin-top:10px"></div>` : `<div class="note" style="margin-top:8px">Ingen laddning planerad just nu.</div>`}</div>
+    <div class="note" data-del="laddplan">Laddström: ${fmt(d.current_a, 0, " A")} · Dynamisk gräns: ${fmt(d.dynamic_limit_a, 0, " A")} · Målgräns just nu: ${fmt(d.current_target_limit, 0, " A")}</div>
     <div id="chargermeter" style="margin-top:16px"></div>
     <div id="easeehist" style="margin-top:16px"></div>
     <div id="tesla-access" style="margin-top:16px"></div>`);
@@ -1682,21 +1682,21 @@ async function renderSolceller() {
     const canLimit = d.can_limit_export !== false;
     const hasSolar = d.has_solar !== false;
     return `
-    <div class="grid" style="margin-bottom:16px">
+    <div class="grid" data-del="siffror" style="margin-bottom:16px">
       ${hasSolar ? statTile("☀️ PV-effekt", fmt(d.pv_power_w != null ? d.pv_power_w / 1000 : null, 2, " kW")) : ""}
       ${hasSolar ? statTile("🔆 Idag", fmt(d.solar_today_kwh, 1, " kWh")) : ""}
       ${hasSolar ? statTile("📈 Prognos nu", fmt(d.solar_forecast_w != null ? d.solar_forecast_w / 1000 : null, 2, " kW")) : ""}
       ${canLimit ? statTile("🚫 Exportgräns", d.solar_limit_pct != null ? d.solar_limit_pct.toFixed(0) + " %" : "Ingen", d.ai_limit ? "automatiken begränsar (minuspris)" : "") : ""}
     </div>
     ${hasSolar ? `<div class="card" id="solarpayback" style="margin-bottom:16px"><h2>💰 Återbetalning</h2><div class="note">Laddar…</div></div>` : ""}
-    ${d.battery_soc != null && d.has_battery !== false ? `<div class="card" style="margin-bottom:16px">
+    ${d.battery_soc != null && d.has_battery !== false ? `<div class="card" data-del="batteri" style="margin-bottom:16px">
       <h2>🔋 Husbatteri</h2>
       ${barRow("Laddning", d.battery_soc, d.battery_soc.toFixed(0) + "%")}
       <div class="note" style="margin-top:6px">${fmt(d.battery_power_w, 0, " W")} ${d.battery_power_w > 0 ? "(laddar)" : d.battery_power_w < 0 ? "(laddar ur)" : ""}</div>
       ${d.battery_soc_at ? `<div class="note" style="margin-top:6px">${d.battery_soc_age_min != null && d.battery_soc_age_min > 10 ? "⚠️ Värdet är gammalt – senast läst" : "Senast läst"} ${esc(d.battery_soc_at)}. Stämmer det inte med Home Assistant är det troligen en annan sensor som valts i installationen.</div>` : ""}
     </div>` : ""}
     ${setLink("sol")}
-    ${hasSolar ? `<div class="card" style="margin-top:16px"><h2>Elpris</h2><div class="note">${canLimit ? "Styr när exportbegränsningen slår till (minuspris)" : "Spotpriset just nu och kommande timmar"}</div><div id="solarpricechart" style="height:220px;margin-top:10px"></div></div>` : ""}`;
+    ${hasSolar ? `<div class="card" data-del="elpris" style="margin-top:16px"><h2>Elpris</h2><div class="note">${canLimit ? "Styr när exportbegränsningen slår till (minuspris)" : "Spotpriset just nu och kommande timmar"}</div><div id="solarpricechart" style="height:220px;margin-top:10px"></div></div>` : ""}`;
   });
   if (d && d.price_24h && d.has_solar !== false) lineChart("solarpricechart", d.price_24h, { step: "end", unit: moneyUnit() + "/kWh", decimals: 2 });
   if (d && d.has_solar !== false) {
@@ -1972,7 +1972,7 @@ function econComfortCard(c) {
   const head = cols.map(([, label]) => `<th>${label}</th>`).join("");
   const body = rows.map(([label, f]) => `<tr><td>${label}</td>${cols.map(([k]) => `<td data-noi18n>${c[k] ? f(c[k]) : "–"}</td>`).join("")}</tr>`).join("");
   const band = `<span data-noi18n>${fmt(c.indoor_min, 1, "")}–${fmt(c.indoor_max, 1, " °C")}</span>`;
-  return `<div class="card" style="margin-bottom:16px"><h2>⚖️ Pris och komfort</h2>
+  return `<div class="card" data-del="komfort" style="margin-bottom:16px"><h2>⚖️ Pris och komfort</h2>
     <div class="note"><span>Betalade vi mindre utan att huset blev kallare? Spotpris med tidstariff, inklusive moms.</span> <span>Komfortbandet</span> ${band}. <span>Innetemperaturen är medianen av rumsgivarna.</span> <span>Elpatron merkostnad är extra el jämfört med kompressorns COP och dras av i nettobesparingen.</span></div>
     <table class="datatable comforttable"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
@@ -2090,7 +2090,7 @@ async function renderEkonomi() {
     return `
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${chip("today", "Idag")}${chip("week", "7 dagar")}${chip("month", "Månad")}${chip("all", "Totalt")}${chip("months", "Månader")}${chip("years", "År")}</div>
     ${picker}
-    <div class="grid" style="margin-bottom:16px">
+    <div class="grid" data-del="summa" style="margin-bottom:16px">
       ${statTile("🧾 Köpt el", money(m.cost), `${fmt(m.bought_kwh, 1, " kWh")}${avgPaid}`)}
       ${statTile("☀️ Såld el", money(m.income), `${fmt(m.sold_kwh, 1, " kWh")}${avgSold}`)}
       ${statTile("💰 Netto", money(m.net), econPeriod === "all" ? `köpt minus sålt${avgNet} · ${m.days} dagar med data` : `köpt minus sålt${avgNet}`)}
@@ -2098,7 +2098,7 @@ async function renderEkonomi() {
     </div>
     <div id="savingsslot" style="margin-bottom:16px"></div>
     ${econComfortCard(d.comfort)}
-    ${d.electricity_support_area ? `<div class="card" style="margin-bottom:16px">
+    ${d.electricity_support_area ? `<div class="card" data-del="elstod" style="margin-bottom:16px">
       <h2><span>Uppskattat elstöd denna månad</span> · <span data-noi18n>${esc(d.electricity_support_area)}</span></h2>
       <div class="note"><span>En uppskattning enligt regeringens förslag. Eventuellt stöd betalas ut separat.</span>
         <span>Spotpriser från</span> <a href="https://www.elprisetjustnu.se/elpris-api" target="_blank" rel="noopener">Elpriset just nu</a>.</div>
@@ -2106,17 +2106,17 @@ async function renderEkonomi() {
       <button class="icobtn" id="electricity-support-calculate" style="margin-top:8px">Beräkna elstöd</button>
     </div>` : ""}
     ${setLink("elpris")} ${setLink("batteri")}
-    <div class="card" style="margin-bottom:16px"><h2>💸 ${costTitle}</h2>
+    <div class="card" data-del="kostnad" style="margin-bottom:16px"><h2>💸 ${costTitle}</h2>
       <div class="note">${costNote}</div>
       <div id="econcostbars" style="height:220px;margin-top:10px"></div></div>
-    <div class="card" style="margin-bottom:16px"><h2>📊 ${saveTitle}</h2><div class="note">Jämfört med ett vanligt hushåll utan styrning, inkl. moms. Grönt = billigare, rött = dyrare.</div><div id="econsavingsbars" style="height:220px;margin-top:10px"></div></div>
-    <div class="grid" style="margin-bottom:16px">
+    <div class="card" data-del="sparat" style="margin-bottom:16px"><h2>📊 ${saveTitle}</h2><div class="note">Jämfört med ett vanligt hushåll utan styrning, inkl. moms. Grönt = billigare, rött = dyrare.</div><div id="econsavingsbars" style="height:220px;margin-top:10px"></div></div>
+    <div class="grid" data-del="priser" style="margin-bottom:16px">
       ${paidTile("💸", "Elpris just nu", d.price_buy_now, d.price)}
       ${paidTile("📉", "Lägst idag", d.price_buy_min, d.price_min)}
       ${paidTile("📊", "Snitt idag", d.price_buy_avg, d.price_avg)}
       ${paidTile("📈", "Högst idag", d.price_buy_max, d.price_max)}
     </div>
-    <div class="card"><h2>Elpris senaste dygnet</h2><div id="econpricechart" style="height:240px;margin-top:10px"></div></div>
+    <div class="card" data-del="dygnspris"><h2>Elpris senaste dygnet</h2><div id="econpricechart" style="height:240px;margin-top:10px"></div></div>
     <div class="note" style="margin-top:10px">Beloppen räknas minut för minut med dina inställningar under Inställningar → Elpris och avgifter (${esc(label)}).${econPeriod === "all" && m.since ? ` <span data-noi18n>(${esc(m.since)})</span>` : ""}</div>`;
   });
   if (!d) return;
@@ -2174,7 +2174,7 @@ const LVL_COL = { fel: "var(--bad, #ef4444)", varning: "var(--warn, #f59e0b)", n
 async function renderLogg() {
   const main = document.getElementById("main");
   const sel = (id, opts, cur) => `<select id="${id}">${opts.map(([v, t]) => `<option value="${esc(v)}"${String(cur) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select>`;
-  main.innerHTML = `<div class="card" style="margin-bottom:16px">
+  main.innerHTML = `<div class="card" data-del="logg" style="margin-bottom:16px">
       <h2>📜 Logg</h2>
       <div class="note">Allt EnergyWizard läser in, bestämmer (med orsak), skickar till dina enheter, aviserar och får för fel - från motorn, appen och webben. Sparas i ditt hus i två veckor och skickas aldrig någonstans. </div>
       <div id="lgreq"></div>
@@ -2188,7 +2188,7 @@ async function renderLogg() {
         <button class="icobtn" data-sendlog>📋 Kopiera logg</button><div class="note" id="lgref" style="width:100%"></div>
       </div>
       <div class="note" id="lgts" style="margin-top:6px;font-size:.8rem"></div></div>
-    <div class="card"><div id="lgrows" class="note">Laddar…</div></div>`;
+    <div class="card" data-del="logg"><div id="lgrows" class="note">Laddar…</div></div>`;
   const load = async () => {
     loggF = { hours: +document.getElementById("lgh").value, lvl: document.getElementById("lgl").value, src: document.getElementById("lgs").value, q: document.getElementById("lgq").value };
     const qs = new URLSearchParams({ hours: loggF.hours, lvl: loggF.lvl, src: loggF.src, q: loggF.q, limit: 800 });
@@ -2413,18 +2413,18 @@ async function renderElforbrukning() {
     // avg_w_tot är värmepumpens el (uppmätt eller schablon). Förut stod pumpen under "Just nu" och
     // totalen under "Hus (bas)", så en vilande pump såg ut som ett hus som drog 0,00 kW.
     return `
-    <div class="grid" style="margin-bottom:16px">
+    <div class="grid" data-del="siffror" style="margin-bottom:16px">
       ${statTile("⚡ Hus totalt just nu", fmt(d.house_consumption_w != null ? d.house_consumption_w / 1000 : null, 2, " kW"), "nät + sol − batteri")}
       ${d.has_heat === false ? "" : statTile("♨️ Värmepump nu", fmt((d.pump_power_w ?? d.avg_w_tot) != null ? (d.pump_power_w ?? d.avg_w_tot) / 1000 : null, 2, " kW"))}
       ${statTile("📐 Prognos baslast", fmt(d.predicted_base_load_kw, 2, " kW"))}
       ${statTile("🛡️ Effektvakt", d.peak_shaving_active ? badge("warn", "griper in") : badge("on", "normal läge"))}
     </div>
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" data-del="faser" style="margin-bottom:16px">
       <h2>🔌 Faser <span class="muted" style="font-weight:400;font-size:.8em">(${fuse ? `huvudsäkring ${fmt(fuse, 0, " A")}, full stapel = 150 %` : "huvudsäkringens storlek är inte vald än"})</span></h2>
       ${["l1", "l2", "l3"].map((ph) => phaseBar(ph.toUpperCase(), d["phase_a_" + ph] ?? d["avg_w_" + ph], fuse || Math.max(d["phase_a_" + ph] ?? d["avg_w_" + ph] ?? 1, 1))).join("")}
     </div>
     <div id="yearuse"></div>
-    ${b ? `<div class="card">
+    ${b ? `<div class="card" data-del="uppdelning">
       <h2>📦 Vad drar strömmen</h2>
       ${b.ts ? `<div class="note" style="margin-bottom:6px">Uppmätt <span data-noi18n>${esc(String(b.ts).slice(0, 16).replace("T", " "))}</span> - äldre värden är inte "just nu".</div>` : ""}
       ${d.has_ev === false ? "" : barRow("🚗 Elbil", b.ev_w / maxW * 100, fmt(b.ev_w, 0, " W"))}
@@ -2443,19 +2443,19 @@ async function renderElforbrukning() {
 
 async function renderSpabad() {
   const d = await loadPage("api/spa", (d) => `
-    <div class="grid" style="margin-bottom:16px">
+    <div class="grid" data-del="siffror" style="margin-bottom:16px">
       ${statTile("🛁 Temperatur", fmt(d.temp, 1, "°C"))}
       ${statTile("🎯 Mål", fmt(d.target, 1, "°C"))}
       ${statTile("🔥 Värmare", d.heater_running == null ? badge("off", "okänt") : d.heater_running ? badge("on", "värmer") : badge("off", "av"))}
       ${statTile("⚡ Effekt", fmt(d.power_w, 0, " W"))}
     </div>
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" data-del="styrning" style="margin-bottom:16px">
       <h2>🎛️ Styrning</h2>
       <div class="togglerow"><span>Tvångsvärme (värm nu, oavsett pris)</span><label class="switch"><input type="checkbox" id="spaforce" ${d.force_heat ? "checked" : ""}><span class="slider"></span></label></div>
       <div class="togglerow"><span>Eco-läge (håll nere temperaturen)</span><label class="switch"><input type="checkbox" id="spaeco" ${d.eco ? "checked" : ""}><span class="slider"></span></label></div>
       <button class="icobtn" id="spaautobtn" style="margin-top:10px">Auto (följ schemat)</button>
     </div>
-    <div class="grid" style="margin-bottom:16px">
+    <div class="grid" data-del="temperatur" style="margin-bottom:16px">
       <div class="card">
         <h2>🌡️ Temperaturer</h2>
         <div class="note">Som värmepumpens: vad motorn håller badet på i de olika lägena.</div>
@@ -2478,7 +2478,7 @@ async function renderSpabad() {
         <div style="display:flex;gap:8px;margin-top:10px"><button class="icobtn" id="spareadysave">Spara</button>${d.ready_enabled ? `<button class="icobtn" id="spareadyoff">Stäng av</button>` : ""}</div>
       </div>
     </div>
-    <div class="card" style="margin-bottom:16px"><h2>🗓️ Badtider</h2>
+    <div class="card" data-del="badtider" style="margin-bottom:16px"><h2>🗓️ Badtider</h2>
       <div class="seg" id="bathmode" style="margin-bottom:8px"><button data-m="nobath" class="${d.bath_mode === "nobath" ? "on" : ""}">Tider vi inte badar</button><button data-m="bath" class="${d.bath_mode !== "nobath" ? "on" : ""}">Tider vi badar</button></div>
       <div class="note">Tider vi inte badar: då får badet svalna, och det värms på de billigaste timmarna så att det är varmt när tiden tar slut. Hur långt det sjunker räknas fram ur hur fort just ert bad svalnar och värms. Tiden får gå över midnatt, t.ex. 22:00–16:00.</div>
       <div class="note">Tider vi badar: utanför dem får badet svalna och värms upp i tid före nästa badtid. Inga påslagna dagar = badet hålls varmt som idag.</div>
@@ -2488,8 +2488,8 @@ async function renderSpabad() {
         <span class="note bathnext" data-i="${i}"${w.to <= w.from ? "" : " hidden"}>→ nästa dag</span></div>`).join("")}</div>
       <div class="note" style="margin-top:6px">Varje rad räknas från sin dag. Slutar tiden före starttiden gäller den till nästa dag: torsdag 22:00–15:00 = torsdag kväll till fredag 15:00.</div>
       <button class="icobtn" id="bathsave" style="margin-top:10px">Spara</button></div>
-    <div class="card" style="margin-bottom:16px"><h2>📈 Senaste dygnet</h2><div class="note">Temperatur mot mål. Skuggat = värmaren gick.</div><div id="spachart" style="height:240px;margin-top:10px"></div></div>
-    ${d.signal_pct != null || d.rf_channel != null ? `<div class="card"><h2>📡 Trådlös anslutning</h2><div class="note">Signal: ${fmt(d.signal_pct, 0, "%")} · Kanal: ${d.rf_channel != null ? d.rf_channel : "–"}</div></div>` : ""}`);
+    <div class="card" data-del="dygnet" style="margin-bottom:16px"><h2>📈 Senaste dygnet</h2><div class="note">Temperatur mot mål. Skuggat = värmaren gick.</div><div id="spachart" style="height:240px;margin-top:10px"></div></div>
+    ${d.signal_pct != null || d.rf_channel != null ? `<div class="card" data-del="tradlos"><h2>📡 Trådlös anslutning</h2><div class="note">Signal: ${fmt(d.signal_pct, 0, "%")} · Kanal: ${d.rf_channel != null ? d.rf_channel : "–"}</div></div>` : ""}`);
   if (d) {
     document.querySelectorAll(".bathfrom, .bathto").forEach((x) => x.onchange = () => { const i = x.dataset.i;
       const f = document.querySelector(`.bathfrom[data-i="${i}"]`).value, t = document.querySelector(`.bathto[data-i="${i}"]`).value;
@@ -2634,8 +2634,8 @@ function weatherChart(elId, rows) {
 
 async function renderPrognos() {
   const d = await loadPage("api/forecast", (d) => `
-    <div class="card" style="margin-bottom:16px"><h2>📅 Elpris kommande timmar</h2><div id="forecastpricechart" style="height:220px;margin-top:10px"></div></div>
-    <div class="card"><h2>🌤️ Väderprognos</h2><div id="forecastweatherchart" style="height:300px;margin-top:10px"></div>
+    <div class="card" data-del="elpris" style="margin-bottom:16px"><h2>📅 Elpris kommande timmar</h2><div id="forecastpricechart" style="height:220px;margin-top:10px"></div></div>
+    <div class="card" data-del="vader"><h2>🌤️ Väderprognos</h2><div id="forecastweatherchart" style="height:300px;margin-top:10px"></div>
       <div class="note" style="margin-top:8px">Pilen visar vart vinden blåser, siffran är m/s.</div></div>`);
   if (d) {
     if (d.prices.length) lineChart("forecastpricechart", d.prices, { step: "end", unit: moneyUnit() + "/kWh", decimals: 2 });
@@ -2671,12 +2671,12 @@ function historyHtml(d) {
     ["Hus", HIST_COL.house, fmtW(L.house_w), "använder"]]
     .map(([n, c, v, s]) => `<div style="border-left:3px solid ${c};padding-left:10px"><div class="note" style="text-transform:uppercase;letter-spacing:.04em;font-size:.72rem">${n}</div><div style="font-size:1.25rem;font-weight:800">${v}</div><div class="note" style="font-size:.72rem;text-transform:uppercase">${s}</div></div>`).join("");
   return `
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" data-del="energi" style="margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">⚡ Energi</h2>${seg("histperiod", histPeriod, [["today", "Idag"], ["7d", "7 dagar"], ["30d", "30 dagar"]])}</div>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:12px">${tiles}</div>
       ${t && t.summary ? `<div class="note" style="margin-top:10px">${esc(t.summary)}</div>` : ""}
     </div>
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" data-del="effekt" style="margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">📈 Effekt över tid</h2>${seg("histrange", histRange, [["24h", "24 h"], ["7d", "7 d"], ["30d", "30 d"], ["1y", "1 år"]])}</div>
       <div id="histchart" style="height:300px;margin-top:10px"></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-top:12px">${latest}</div>
@@ -4332,7 +4332,7 @@ function pumpCardHtml(p) {
   const today = p.today;
   const todayLine = today
     ? `<div class="note" style="margin-top:10px">Idag: ${fmt(today.heat_kwh, 1, "")} kWh värme, ${fmt(today.hot_water_kwh, 1, "")} kWh varmvatten, ${fmt(today.other_kwh, 1, "")} kWh övrigt.</div>` : "";
-  return `<div class="card" style="margin-bottom:16px"><h2>📈 Just nu</h2>
+  return `<div class="card" data-del="pump" style="margin-bottom:16px"><h2>📈 Just nu</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:8px">${tiles.join("")}</div>${hour}${todayLine}</div>`;
 }
 
@@ -4477,7 +4477,7 @@ async function renderVarmepump() {
   const d = await api("api/overview");
   if (!d.ok) { main.innerHTML = `<div class="placeholder">${esc(d.error || "Kunde inte läsa data")}</div>`; return; }
   main.innerHTML = `
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" data-del="temperatur" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">♨️ Värmepump</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-top:10px">
         <div><div class="note">Ute</div><div style="font-size:1.4rem;font-weight:700">${fmt(d.outdoor_temp, 1, "°C")}</div></div>
@@ -4487,14 +4487,14 @@ async function renderVarmepump() {
     </div>
     ${pumpCardHtml(d.pump)}
     <div class="card" style="margin-bottom:16px" id="pumpmodes"><h2>🔥 Driftläge, senaste 24 timmarna</h2><div class="note">Laddar…</div></div>
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" data-del="varmvatten" style="margin-bottom:16px">
       <h2>🔋 Varmvattenberedaren som värmebatteri</h2>
       <div class="note">${d.heat_battery ? `Laddas till ${d.heat_battery.ceiling.toFixed(0)}°C när elen är billig eller solen räcker - töms (kompressorn vilar) när elen är dyr.` : "Varmvattnets start- och stopptemperatur syns inte än, så laddnivån kan inte visas. Kontrollera att värmepumpens varmvattenentiteter är valda i installationen."}</div>
       ${hotWaterSensorsHtml(d.hot_water)}
       ${d.heat_battery ? "" : `<div class="note" style="margin-top:8px"><span>Varmvattengivarna (topp, laddning och startgivare) väljs var för sig i installationen. Laddnivån räknas mot start- och stoppbörvärdena, som är egna number-entiteter i Home Assistant - utan dem visas givarna men ingen laddnivå.</span> <a href="${hotWaterHelpUrl()}" target="_blank" rel="noopener"><span>Hjälp: varmvatten och givare</span></a></div>`}
       <div style="margin-top:18px">${heatBatteryHtml(d.heat_battery, false)}</div>
     </div>
-    <div class="grid" style="margin-bottom:16px">
+    <div class="grid" data-del="styrning" style="margin-bottom:16px">
       <div class="card">
         <h2>🌡️ Rumsvärme</h2>
         <div class="note" style="margin-bottom:8px">Auto = EnergyWizard styr efter elpriset (normalläget). Tvinga PÅ/AV gäller i högst 6 timmar, sedan går det tillbaka till Auto av sig självt.</div>
@@ -5293,7 +5293,7 @@ async function renderApp() {
   const loopback = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
   const activePort = window.location.port || (window.location.protocol === "https:" ? "443" : "8503");
   main.innerHTML = `
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" data-del="android" style="margin-bottom:16px">
       <div style="font-size:1.2rem;font-weight:700">📱 EnergyWizard för Android</div>
       <div class="note" style="margin-top:6px;line-height:1.5">
         Följ husets elflöde i realtid, styr elbilsladdning, värmepump och spabad, se elpriser och få snabb åtkomst med hemskärmswidget och automatisk växling mellan hemma-WiFi och mobilnät.
@@ -5305,7 +5305,7 @@ async function renderApp() {
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:16px">
+    <div class="card" data-del="utanfor" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌐 Komma åt appen utanför hemma-WiFi</div>
       <div class="note" style="margin-top:6px;line-height:1.6">
         På hemma-WiFi fungerar appen direkt utan någon routerinställning.<br>
@@ -5472,7 +5472,7 @@ function wireSettingsNav(mounts, first) {
   };
   buttons.forEach((b) => { b.onclick = () => show(b.dataset.set, true); });
   if (pick) pick.onchange = () => show(pick.value, true);
-  show(first || (buttons[0] ? buttons[0].dataset.set : ""), false);
+  show(first || (window.EWOrdning && EWOrdning.first("installningar")) || (buttons[0] ? buttons[0].dataset.set : ""), false);
 }
 
 // Lampmeny (#889): premium vid registrering. Oregistrerad ser förklaring + befintliga grupper,

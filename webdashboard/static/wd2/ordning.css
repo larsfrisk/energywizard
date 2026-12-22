@@ -25,3 +25,18 @@ html.w2m .w2-orddim { display:block; position:fixed; inset:0; z-index:44; backgr
 html.w2m .w2-ordpanel { inset:44px 0 0 0; width:auto; border:0; border-radius:20px 20px 0 0; padding:16px 14px calc(14px + env(safe-area-inset-bottom)); }
 /* "Just nu" ligger intill husbilden men har bara innehåll när det finns en varning; annars syntes ett tomt kort. */
 #flowslot:not(:has(.flow-notes > :not(.flow-why))) { display:none; }
+/* Ordningen på övriga sidor, och dolda delar på alla sidor. */
+.w2-dold { display:none !important; }
+#main.w2-ordered > * { margin-top:0 !important; margin-bottom:16px !important; scroll-margin-top:80px; }
+#main.w2-ordered > :empty { margin-bottom:0 !important; }
+#main.w2-ordered .card { animation:none; }
+.w2-ordrow.off .w2-ordname, .w2-ordrow.off b { opacity:.5; }
+.w2-ordrow.off { border-style:dashed; }
+.w2-ordrow [data-eye] { display:grid; place-items:center; }
+.w2-ordcount { display:inline-flex; gap:4px; margin-inline-start:2px; padding:1px 8px; border-radius:10px; background:var(--deep); color:var(--card); font-size:.74rem; font-weight:650; }
+.w2-doldvarn { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; border-color:var(--warn, #f59e0b); }
+.w2-doldvarn button { flex:none; }
+html.w2m .w2-ordrow .w2-ordgrip { width:36px; }
+html.w2m .w2-ordrow button { width:40px; }
+#klgrid > [data-del="kurvor"] { grid-column:1 / -1; min-width:0; }
+#klgrid { margin-top:0; }
