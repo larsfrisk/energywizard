@@ -112,6 +112,7 @@
   const part = (page, key) => PARTS[page].find((c) => c[0] === key);
   const own = (page, key) => all(part(page, key)[2] || [`#main [data-del="${key}"]`]);
   const kept = (page, key) => all(part(page, key)[3] || []);
+  const eyeSvg = (off, px) => `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>${off ? `<path d="M4 20 20 4"/>` : ""}</svg>`;
   const all = (sels) => sels.flatMap((sel) => [...document.querySelectorAll(sel)]);
 
   // Sparad ordning -> hel ordning: okända och dubbla nycklar bort. En del som saknas (ny i en senare version)
@@ -201,11 +202,12 @@
     const id = page(), main = $("main");
     if (!id || !main) return;
     const l = layout(id), hidden = l.order.filter((k) => l.hidden.includes(k) && own(id, k).length);
+    const shown = l.order.filter((k) => !l.hidden.includes(k)).flatMap((k) => own(id, k)), filled = (el) => el.innerHTML.trim() !== "";
     if (watching) watch.disconnect();
-    hidden.forEach((k) => own(id, k).forEach((el) => watch.observe(el, { childList: true, subtree: true, characterData: true })));
+    if (hidden.length) [...hidden.flatMap((k) => own(id, k)), ...shown.filter((el) => !filled(el))].forEach((el) => watch.observe(el, { childList: true, subtree: true, characterData: true }));
     watching = hidden.length > 0;
     const bad = hidden.filter((k) => !NO_WARN.includes(`${id}/${k}`) && own(id, k).some(warns));
-    const empty = hidden.length > 0 && !l.order.some((k) => !l.hidden.includes(k) && own(id, k).length);
+    const empty = hidden.length > 0 && !shown.some(filled);
     const old = $("w2-doldinfo"), want = bad.join() + "|" + empty;
     if (old && old.dataset.for === want) return;
     if (old) old.remove();
@@ -236,8 +238,9 @@
       b.hidden = !(canSave && id);
       let badge = b.querySelector(".w2-ordcount");
       if (!n) { if (badge) badge.remove(); return; }
-      if (!badge) { b.insertAdjacentHTML("beforeend", `<span class="w2-ordcount"><b data-noi18n></b> <span>dolda</span></span>`); badge = b.querySelector(".w2-ordcount"); }
-      if (badge.firstChild.textContent !== String(n)) badge.firstChild.textContent = n;
+      if (!badge) { b.insertAdjacentHTML("beforeend", `<span class="w2-ordcount" title="Dolda delar">${eyeSvg(true, 14)}<b data-noi18n></b></span>`); badge = b.querySelector(".w2-ordcount"); }
+      const num = badge.querySelector("b");
+      if (num.textContent !== String(n)) num.textContent = n;
     });
   }
 
@@ -247,7 +250,7 @@
       close();
       lastPage = currentPage;
       touched = false;
-      if (page() && page() !== "oversikt") load().then(() => { apply(); buttons(); });   // översikten hämtar själv, bakom skelettet
+      if (page() && page() !== "oversikt") load().then(() => { apply(); openFirst(); buttons(); });   // översikten hämtar själv, bakom skelettet
     }
     buttons();
   }
@@ -269,7 +272,6 @@
   }
 
   // ---------- Panelen ----------
-  const EYE = `<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>`;
   let keys = [], timer = 0, dragging = false;                      // keys: delarna i listan
   const listed = () => layout(page()).order.filter((k) => keys.includes(k));
 
@@ -277,7 +279,7 @@
     const off = layout(page()).hidden.includes(key);
     return `<li class="w2-ordrow${off ? " off" : ""}" data-key="${key}"><span class="w2-ordgrip" aria-hidden="true"><svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></svg></span>
       <span class="w2-ordname" id="w2-ord-${key}"><span>${E(part(page(), key)[1])}</span>${off ? `<small>Dold</small>` : key === "hus" ? `<small>Härnäst följer med bredvid</small>` : ""}</span>
-      <button type="button" data-eye aria-label="${off ? "Visa" : "Dölj"}" title="${off ? "Visa" : "Dölj"}" aria-describedby="w2-ord-${key}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${EYE}${off ? `<path d="M4 20 20 4"/>` : ""}</svg></button>
+      <button type="button" data-eye aria-label="${off ? "Visa" : "Dölj"}" title="${off ? "Visa" : "Dölj"}" aria-describedby="w2-ord-${key}">${eyeSvg(off, 22)}</button>
       <button type="button" data-step="-1" aria-label="Flytta tidigare" aria-describedby="w2-ord-${key}"${i === 0 ? " disabled" : ""}>−</button>
       <b>${i + 1}</b>
       <button type="button" data-step="1" aria-label="Flytta senare" aria-describedby="w2-ord-${key}"${i === n - 1 ? " disabled" : ""}>+</button></li>`;
@@ -419,6 +421,12 @@
   function first(id) {
     const l = layout(id);
     return l.order.find((k) => !l.hidden.includes(k)) || "";
+  }
+
+  // Kom valen efter att Inställningar ritats kan sidan ha öppnats på en dold sektion. En länk rakt till sektionen gäller ändå.
+  function openFirst() {
+    const on = page() === "installningar" && document.querySelector(".setnavbtn.on.w2-dold"), to = on && first("installningar");
+    if (to && !settingsSectionFromHash(location.hash)) document.querySelector(`.setnavbtn[data-set="${to}"]`).click();
   }
 
   window.EWOrdning = { load, apply, sync, open, first, normalize, move, DEFAULT, PARTS };
