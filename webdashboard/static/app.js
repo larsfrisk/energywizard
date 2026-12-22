@@ -774,7 +774,7 @@ async function mountLokalMpc(slotId) {
   if (!slot) return;
   let d; try { d = await api("api/lokal-mpc"); } catch (e) { slot.innerHTML = ""; return; }
   if (!d.ok) { slot.innerHTML = ""; return; }
-  const p = d.plan, t = d.total, kr = (v) => `${v > 0 ? "+" : ""}${fmt(v, 1, "")} ${moneyUnit()}`;
+  const p = d.plan, t = d.total, kr = (v) => `${v > 0 ? "+" : ""}${fmt(v, 1, "")}`;
   const model = p && p.model ? (p.model.ok ? `Husmodellen träffar innetemperaturen med ${fmt(p.model.error_c, 1, "")} °C fel ${p.model.window_h} timmar framåt.`
     : "Värmen är inte med än: husmodellen behöver mer mätdata eller är för osäker.") : "";
   const rows = d.days.map((x) => `<tr style="white-space:nowrap"><td>${esc(x.day.slice(5))}</td><td>${fmt(x.cost_a, 1, "")}</td><td>${fmt(x.cost_s, 1, "")}</td><td>${kr(x.state)}</td><td><b>${kr(x.saving)}</b></td><td>${x.temp_a == null ? "–" : `${fmt(x.temp_a, 1, "")} / ${fmt(x.temp_s, 1, "")}`}</td></tr>`).join("");
@@ -785,7 +785,7 @@ async function mountLokalMpc(slotId) {
     ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>`
         : `<div class="note" style="margin-top:8px">Den första planen kommer inom en kvart.</div>`}
     ${t ? `<h3 style="margin:14px 0 4px">Hade den varit billigare?</h3><div class="note">Kostnad för el och batterislitage. Läge är värdet av skillnaden i batterinivå, innetemperatur och laddad bil.</div>
-      <div style="overflow-x:auto"><table class="datatable" style="width:100%;margin-top:6px"><thead><tr><th>Dag</th><th>EW</th><th>MPC</th><th>Läge</th><th>Vinst</th><th>°C inne / MPC</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+      <table class="datatable" style="width:100%;margin-top:6px;font-size:.8rem"><thead><tr><th>Dag</th><th>EW</th><th>MPC</th><th>Läge</th><th>Vinst</th><th>°C inne / MPC</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
   </div>`;
   document.getElementById("lokalmpcon").onchange = async (e) => {
     const on = e.target.checked;

@@ -142,7 +142,7 @@ def learn(conn, now, tz):
                     load_with_pump={k: med(v) for k, v in with_pump.items()},
                     max_kw=max(1.0, heats[int(len(heats) * 0.98)]) if heats else None,
                     usual_temp=sum(recent) / len(recent) if len(recent) > 100 else None)
-    print(f"🧭 Lokal MPC: husmodellen {'är lärd på ' + str(model['n']) + ' timmar, fel ' + str(model['error_c']) + ' °C på ' + str(model['window_h']) + ' h' if model.get('ok') else 'används inte: ' + model['reason']}.")
+    print(f"🧭 Lokal MPC: husmodellen {'är lärd på ' + str(model['n']) + ' timmar, fel ' + str(model['error_c']) + ' °C på ' + str(model['window_h']) + ' h' if model.get('ok') else 'används inte: ' + model['why']}.")
     return _learned
 
 
@@ -383,7 +383,7 @@ def run(engine, now, ctx):
     plan = {"made_at": now.isoformat(), "rows": rows, "solve_s": round(monotonic() - began, 2),
             "ev_deadline": evs[0]["when"] if evs else None, "has_battery": bool(battery), "has_heat": bool(heat),
             "comfort": {k: round(heat[k], 1) for k in ("tmin", "tmax", "target")} if heat else None,
-            "model": {k: learned["model"].get(k) for k in ("ok", "reason", "n", "r2", "error_c", "window_h")}}
+            "model": {k: learned["model"].get(k) for k in ("ok", "why", "n", "r2", "error_c", "window_h")}}
     with engine.begin() as c:
         c.execute(text("INSERT INTO lokal_mpc_plan (id, made_at, plan) VALUES (1, :m, :p) "
                        "ON CONFLICT (id) DO UPDATE SET made_at = EXCLUDED.made_at, plan = EXCLUDED.plan"),

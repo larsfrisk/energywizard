@@ -47,7 +47,7 @@ def _finite(*values):
 
 def fit_house(rows):
     """rows: [(timindex, inne, ute, pump_kw, sol_kw)], ett snitt per timme, stigande timindex (heltal; hål är tillåtna).
-    Returnerar modellen eller {'ok': False, 'reason': ...}. Sista 30 % av tiden används bara för att pröva modellen."""
+    Returnerar modellen eller {'ok': False, 'why': ...}. Sista 30 % av tiden används bara för att pröva modellen."""
     import numpy as np
     from scipy.optimize import nnls
     by = {int(r[0]): r for r in rows}
@@ -67,7 +67,7 @@ def fit_house(rows):
         y.append((need[back + H][1] - need[back][1]) / H)
     n = len(y)
     if n < MIN_FIT_ROWS:
-        return {"ok": False, "reason": "för lite mätdata", "n": n}
+        return {"ok": False, "why": "för lite mätdata", "n": n}
     X, y = np.array(X), np.array(y)
     cut = int(n * 0.7)
     w, _ = nnls(X[:cut], y[:cut])
@@ -80,9 +80,9 @@ def fit_house(rows):
     model = {"g": g, "b": float(w[3]), "s": float(w[4]), "d": float(w[5] - w[6]), "n": n,
              "r2": round(r2, 2), "error_c": round(rmse, 2), "window_h": H}
     if sum(g) <= 0.01 or model["b"] <= 0.0005:
-        return {**model, "ok": False, "reason": "sambandet mellan värme och temperatur syns inte i mätvärdena"}
+        return {**model, "ok": False, "why": "sambandet mellan värme och temperatur syns inte i mätvärdena"}
     if r2 < MIN_R2:
-        return {**model, "ok": False, "reason": "modellen förutsäger temperaturen för dåligt"}
+        return {**model, "ok": False, "why": "modellen förutsäger temperaturen för dåligt"}
     return {**model, "ok": True}
 
 
