@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id);
   const E = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // Sida -> delar: [nyckel, namn, vad som hör till delen (utan lista: elementet med data-del=nyckel), vad som syns även när
-  // delen är dold]. Ordningen här är standardordningen. Sidor med en enda del (Lampor, Om) har inget att ordna och saknas.
+  // delen är dold]. Ordningen här är standardordningen. Sidor med en enda del (Om) har inget att ordna och saknas.
   // Delar som inte finns i huset hoppas över, och okända nycklar i sparade ordningar likaså.
   const PARTS = {
     oversikt: [
@@ -18,19 +18,17 @@
     ],
     ekonomi: [
       ["summa", "Köpt, sålt och netto"],
+      ["kostnad", "Kostnad per dag"],
       ["tajmning", "Sparat genom smart tajmning", ["#savingsslot"]],
       ["komfort", "Pris och komfort"],
+      ["priser", "Elpris"],
       ["elstod", "Uppskattat elstöd denna månad"],
-      ["kostnad", "Kostnad per dag"],
-      ["sparat", "Sparat per dag"],
-      ["priser", "Elpris just nu"],
-      ["dygnspris", "Elpris senaste dygnet"],
     ],
     elforbrukning: [
-      ["siffror", "Nyckeltal"],
-      ["faser", "Faser"],
-      ["aret", "Årets förbrukning", ["#yearuse"]],
+      ["siffror", "Husets elförbrukning just nu"],
       ["uppdelning", "Vad drar strömmen"],
+      ["faser", "Faser och effektvakt"],
+      ["aret", "Årets förbrukning", ["#yearuse"]],
     ],
     elbil: [
       ["bilar", "Bilar"],
@@ -41,17 +39,18 @@
       ["las", "Tesla – lås & luckor", ["#tesla-access"]],
     ],
     varmepump: [
-      ["temperatur", "Temperaturer"],
-      ["pump", "Värmepumpen just nu"],
-      ["drift", "Driftläge, senaste 24 timmarna", ["#pumpmodes"]],
+      ["temperatur", "Läget nu"],
+      ["styrning", "Styr själv"],
       ["varmvatten", "Varmvattenberedaren som värmebatteri"],
-      ["styrning", "Rumsvärme och varmvatten"],
+      ["drift", "Driftläge, senaste 24 timmarna", ["#pumpmodes"]],
+      ["pump", "Värmepumpen just nu"],
       ["givare", "Rum", ["#temps"]],
     ],
     solceller: [
-      ["siffror", "Nyckeltal"],
-      ["aterbetalning", "Återbetalning", ["#solarpayback"]],
+      ["siffror", "Läget nu"],
       ["batteri", "Husbatteri"],
+      ["manaden", "Solelen hittills den här månaden", ["#solarmonth"]],
+      ["aterbetalning", "Återbetalning", ["#solarpayback"]],
       ["elpris", "Elpris"],
     ],
     spabad: [
@@ -62,16 +61,23 @@
       ["dygnet", "Senaste dygnet"],
       ["tradlos", "Trådlös anslutning"],
     ],
+    lampor: [
+      ["lage", "Läget nu"],
+      ["grupper", "Lampgrupper"],
+      ["inlasning", "Läs in grupper från Home Assistant"],
+      ["nattregel", "Nattregel"],
+      ["knappar", "Knappar i appen"],
+    ],
     prognos: [
       ["elpris", "Elpris kommande timmar"],
       ["vader", "Väderprognos"],
     ],
     historik: [
-      ["rapporter", "Månadsrapporter", ["#mrslot"]],
       ["energi", "Energi"],
       ["effekt", "Effekt över tid"],
       ["timmar", "Dygnet timme för timme", ["#timelineslot"]],
       ["planen", "Höll vi planen?", ["#journalcard"]],
+      ["rapporter", "Månadsrapporter", ["#mrslot"]],
     ],
     logg: [
       ["logg", "Logg"],

@@ -10,7 +10,7 @@ function costBars(elId, days, sym, onPick) {
   if (!days || !days.length || days.every((r) => r.net == null)) { chartEmpty(el, "Samlar data — ingen mätdata än. Staplarna visas när första dagen är uppmätt."); return; }
   const chart = echarts.init(el, null, { renderer: "svg" });
   const css = getComputedStyle(document.documentElement);
-  const blue = css.getPropertyValue("--acc2").trim() || "#38bdf8", good = css.getPropertyValue("--acc").trim() || "#22d3a0";
+  const blue = css.getPropertyValue("--primary").trim() || "#38bdf8", good = css.getPropertyValue("--acc").trim() || "#22d3a0";
   const axis = (r) => r.label || r.day.slice(5);
   chart.setOption({
     grid: { left: 44, right: 4, top: 6, bottom: 30 },
