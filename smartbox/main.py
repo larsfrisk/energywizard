@@ -390,12 +390,12 @@ _guest_state, _guest_price = {}, {}
 _cap_cache = {"at": None, "hours": [], "peaks": [], "info": None}   # effektavgift efter högsta timmar (capacity_tariff.py)          # gästbil per bilens laddbox (guest_charge.py)
 
 
-def _battery_note(model, live):
-    """Texten under batteribeslutet: det inlärda, och om dygnet just nu planeras långsammare (#251)."""
+def _battery_note(model, live, power_test=None, cfg=None):
+    """Texten under batteribeslutet: det inlärda, batteriprovets effekt, och om dygnet just nu planeras långsammare (#251)."""
     note = ""
-    if model:
-        note = battery_learning.describe(model)
-        saved = model.get("saving_yesterday_kr")
+    if model or battery_learning.measured_kw(power_test):
+        note = battery_learning.describe(model, power_test, cfg)
+        saved = (model or {}).get("saving_yesterday_kr")
         if saved is not None:
             note += f" Igår sparade batteriet {saved:.0f} {nordpool.cost_settings()['symbol']} (uppmätt)."
     if live:
@@ -3954,7 +3954,8 @@ while True:
                         "support_credit_kr_per_kwh": (_bplan or {}).get("support_credit_kr_per_kwh"),
                         "balance_target_soc": (_bplan or {}).get("balance_target_soc") if _balance["request"] else None,
                         "balance_hold_now": (_bplan or {}).get("balance_hold_now") if _balance["request"] else False,
-                        "learned_note": _battery_note(_battery["model"], (_bplan or {}).get("live_charge_note")),
+                        "learned_note": _battery_note(_battery["model"], (_bplan or {}).get("live_charge_note"),
+                                                      _battery_settings.get(battery_power_test.SETTING_RESULT), battery_cfg),
                         "fuse_charge_cap_w": _battery_fuse_cap_w(battery_state.get("power_w")),
                         "topup_target": _tu_t or None,
                     }

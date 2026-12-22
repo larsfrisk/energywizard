@@ -2398,7 +2398,7 @@
   "Prognoskällan är sparad": "المصدر الجاهز",
   "Prova automatiskt kl": "اركضي تلقائياً",
   "Prova igen, eller starta från tillverkarens app": "حاول مرة أخرى، أو أبدأ من تطبيق الصانع",
-  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "The test orders the highest allowed power for five minutes in each direction, pauses car charging and stays within the main fuse. The discharge goes to the grid. The plan counts on # % of the measured value for seven days. The automatic nightly test is off by default.",
+  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i upp till # dygn. Det automatiska nattprovet är av som standard.": "The test orders the highest allowed power for five minutes in each direction, pauses car charging and stays within the main fuse. The discharge goes to the grid. The plan counts on # % of the measured value for up to # days. The automatic nightly test is off by default.",
   "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "تُوجّهُ الإختبارُ وَتَفْريغ البطاريةِ بكامل طاقتها لحوالي 10 دقائقِ وتَوقّفُ رسومَ السيارةَ.",
   "Provet startar inom några sekunder": "الإختبار يبدأ خلال ثواني",
   "Provet startar inom några sekunder.": "الإختبار يبدأ خلال ثواني قليلة",

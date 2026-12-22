@@ -2398,7 +2398,7 @@
   "Prognoskällan är sparad": "מקור החיזוי הציל",
   "Prova automatiskt kl": "לרוץ באופן אוטומטי",
   "Prova igen, eller starta från tillverkarens app": "נסה שוב, או להתחיל את זה מהאפליקציית היצרן",
-  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "המבחן מקנה את הכוח הגבוה ביותר המותר לחמש דקות בכל כיוון, מעכב את הרכב הטעינה ונשאר בתוך הפתיל הראשי.הההה מגיעה לרשת.התוכנית נחשבת ל- #% מהערך הנמדד במשך שבעה ימים.מבחן הלילה האוטומטי אינו מתבטל כברירת מחדל.",
+  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i upp till # dygn. Det automatiska nattprovet är av som standard.": "המבחן מקנה את הכוח הגבוה ביותר המותר לחמש דקות בכל כיוון, מעכב את הרכב הטעינה ונשאר בתוך הפתיל הראשי.הההה מגיעה לרשת.התוכנית נחשבת ל- #% מהערך הנמדד במשך עד # ימים.מבחן הלילה האוטומטי אינו מתבטל כברירת מחדל.",
   "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "המבחנים מפרסמים את הסוללה במלוא העוצמה למשך כ-10 דקות ומעצורים את הרכב הטעינה.הההההפצה מוכרת לרשת.התחל?",
   "Provet startar inom några sekunder": "המבחן מתחיל בתוך כמה שניות",
   "Provet startar inom några sekunder.": "המבחן מתחיל בתוך כמה שניות.",

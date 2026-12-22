@@ -55,7 +55,6 @@ _BORTTAGET = {
     "felrapporten är ersatt av Kopiera logg": (
         "test_felrapport.py::test_formular_vid_felstallen_wd_och_app",
         "test_husbatteri_auto_pavan.py::test_autofound_kort_aven_pa_system_och_tom_sokning_cachas_kort",
-        "test_issue_774_installningar.py::test_installningar_har_fyra_grupper_och_status_ligger_pa_system",
         "test_skicka_logg_felstallen.py::test_wd_sendlog_helper_och_felstallen",
         "test_skicka_logg_felstallen.py::test_verifiering_och_systemtest"),
     "den lokala utgåvans egna texter finns bara på svenska": (

@@ -98,7 +98,8 @@ if (none !== "") process.exit(1);
 const compact = src.slice(src.indexOf("function compact"), src.indexOf("function sunWindow"));
 if (!compact.includes("Kupé") || !compact.includes("c.inside")) process.exit(1);
 const web = fs.readFileSync("webdashboard/static/app.js", "utf8");
-const car = web.slice(web.indexOf("api/car"), web.indexOf("api/car") + 2500);
+const page = web.indexOf("async function renderElbil");
+const car = web.slice(page, page + 3500);
 if (!car.includes("Kupé") || !car.includes("climate_temp")) process.exit(1);
 """
     result = subprocess.run(["node", "-e", script], cwd=ROOT, text=True, capture_output=True)

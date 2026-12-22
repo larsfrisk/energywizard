@@ -25,6 +25,7 @@ const ctx = {
   badge: (kind, text) => text,
   phaseBar: () => '',
   esc: (x) => x,
+  setLink: (id) => `<button data-setlink="${id}"></button>`,
 };
 vm.createContext(ctx);
 vm.runInContext(source.slice(source.indexOf('async function renderElforbrukning('),

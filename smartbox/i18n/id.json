@@ -2398,7 +2398,7 @@
   "Prognoskällan är sparad": "Sumber forecast disimpan",
   "Prova automatiskt kl": "Jalankan otomatis di",
   "Prova igen, eller starta från tillverkarens app": "Coba lagi , atau mulai dari aplikasi produsen",
-  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "Tes memerintahkan kekuatan tertinggi diizinkan selama lima menit di setiap arah . Pengisian mobil berhenti dan tetap dalam keadaan darurat . Pengangkatan dilakukan oleh debit . Rencana dihitung pada # % dari nilai diukur untuk tujuh hari . Uji otomatis malam dimatikan oleh default .",
+  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i upp till # dygn. Det automatiska nattprovet är av som standard.": "Tes memerintahkan kekuatan tertinggi diizinkan selama lima menit di setiap arah . Pengisian mobil berhenti dan tetap dalam keadaan darurat . Pengangkatan dilakukan oleh debit . Rencana dihitung pada # % dari nilai diukur hingga # hari . Uji otomatis malam dimatikan oleh default .",
   "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "Biaya tes dan menonaktifkan baterai dengan daya penuh selama sekitar 10 menit dan berhenti charg. debit yang dijual ke grid. mulai ?",
   "Provet startar inom några sekunder": "Tes dimulai dalam beberapa detik",
   "Provet startar inom några sekunder.": "Tes dimulai dalam beberapa detik .",

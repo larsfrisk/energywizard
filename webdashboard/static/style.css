@@ -203,12 +203,18 @@ input[type=checkbox]:not(.switch input):checked::after, input[type=radio]:checke
 input[type=checkbox]:not(.switch input):focus-visible, input[type=radio]:focus-visible { box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 25%, transparent); outline:none; }
 input[type=range] { accent-color:var(--acc); }
 
-/* #774: fyra grupper på Inställningar. Raden stannar kvar när innehållet scrollar. */
+/* Inställningar: nio sektioner, en i taget. Raden stannar kvar när innehållet scrollar. Knappar på dator, rullista på mobil. */
 .setnav { position:sticky; top:0; z-index:2; display:flex; gap:8px; flex-wrap:wrap; margin:0 0 8px; padding:10px 0 12px; background:var(--bg); }
 .setnavbtn { min-height:44px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--txt); font:inherit; font-size:.88rem; font-weight:650; cursor:pointer; }
 .setnavbtn.on { border-color:var(--primary); color:var(--deep); background:var(--soft); }
 .setgroup { scroll-margin-top:64px; }
 .sethead { margin:6px 0 12px; font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--mut); }
+.setnavpick { display:none; position:relative; width:100%; }
+.setnavpick select { width:100%; min-height:48px; padding:0 40px 0 14px; border:1px solid var(--primary); border-radius:12px; background-image:none; background-color:var(--card); font-weight:700; }
+.setnavpick::after { content:"▼"; position:absolute; right:16px; top:50%; transform:translateY(-50%); color:var(--primary); font-size:.8rem; pointer-events:none; }
+@media (max-width:860px) { .setnavbtn, .setgroup .sethead { display:none; } .setnavpick { display:block; } .setnav { margin-bottom:0; } }
+.setgroup .numfield .icobtn { white-space:nowrap; flex:none; }
+.setlink { max-width:100%; white-space:normal; text-align:left; }
 
 /* Mobil: lugnare rubriktext och luft i översikten (2026-11-20, Emil: för stor text, tajt) */
 @media (max-width:560px) { .dhead { font-size:.98rem !important; line-height:1.4; } main { padding:12px 10px 44px; } main .card { padding:13px; } main .card + .card { margin-top:12px; } .grid { gap:10px; } }

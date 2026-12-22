@@ -312,7 +312,7 @@ def planning_kw(settings, direction):
     key = "charge_kw" if direction == "charge" else "discharge_kw"
     cap_key = "max_charge_w" if direction == "charge" else "max_discharge_w"
     cap = _positive_kw(settings, cap_key)
-    measured = settings.get("measured_" + key)         # nattens effekttest (battery_power_test.py), giltigt i 7 dygn
+    measured = settings.get("measured_" + key)         # nattens effekttest (battery_power_test.py), giltigt i VALID_DAYS dygn
     if measured:
         return min(cap, float(measured)) if cap is not None else float(measured)
     if cap is not None:
@@ -401,17 +401,25 @@ def model_from_dict(data, now=None):
             "measurement_revision": MEASUREMENT_REVISION, "restored": True}
 
 
+def measured_kw(power_test, now=None):
+    """{'charge_kw', 'discharge_kw'} som planen räknar med ur ett giltigt batteriprov; tomt utan giltigt prov."""
+    if not power_test:
+        return {}
+    import battery_power_test
+    out = {}
+    for direction in ("charge", "discharge"):
+        w = battery_power_test.measured_w(power_test, direction, now)
+        if w:
+            out[direction + "_kw"] = w * battery_power_test.PLANNING_FRACTION / 1000.0
+    return out
+
+
 def apply(settings, model, power_test=None, now=None):
     """Configens batteriinställningar + det inlärda som klarat kontrollerna. power_test = senaste nattliga effekttestet
     (battery_power_test.SETTING_RESULT): ett giltigt uppmätt värde går före det inlärda, med
     PLANNING_FRACTION (90 %) som marginal - mätningen är ett ögonblick, planen ska hålla även en kall natt."""
     out = dict(settings)
-    if power_test:
-        import battery_power_test
-        for direction, key in (("charge", "measured_charge_kw"), ("discharge", "measured_discharge_kw")):
-            w = battery_power_test.measured_w(power_test, direction, now)
-            if w:
-                out[key] = w * battery_power_test.PLANNING_FRACTION / 1000.0
+    out.update({"measured_" + k: v for k, v in measured_kw(power_test, now).items()})
     use = (model or {}).get("use") or {}
     for k in ("efficiency", "capacity_kwh"):
         if k in use:
@@ -454,8 +462,18 @@ def _power_phrase(use, learned, key, verb, unused):
     return f"{verb} {float(used):.1f} kW"
 
 
-def describe(model):
-    """Kort mening om vad som lärts, för gränssnittet."""
+def _limit_kw(settings, direction):
+    return _positive_kw(settings or {}, "max_charge_w" if direction == "charge" else "max_discharge_w")
+
+
+def describe(model, power_test=None, settings=None, now=None):
+    """Kort mening om vad som lärts, för gränssnittet. Finns ett giltigt batteriprov visas effekten planen
+    faktiskt räknar med (samma som planning_kw: provet före det inlärda, aldrig över configens tak)."""
+    tested = measured_kw(power_test, now)
+    for direction in ("charge", "discharge"):
+        key, cap = direction + "_kw", _limit_kw(settings, direction)
+        if key in tested and cap is not None and cap < tested[key]:
+            del tested[key]                                 # configens tak bestämmer, inte provet
     use = (model or {}).get("use") or {}
     lr = (model or {}).get("learned") or {}
     parts = []
@@ -464,10 +482,14 @@ def describe(model):
     if "capacity_kwh" in use:
         parts.append(f"användbar kapacitet {use['capacity_kwh']:.1f} kWh")
     charge = _power_phrase(use, lr, "charge_kw", "laddar med", "inlärt laddning")
-    if charge:
+    if "charge_kw" in tested:
+        parts.append(f"laddar med {tested['charge_kw']:.1f} kW enligt batteriprovet")
+    elif charge:
         parts.append(charge)
     discharge = _power_phrase(use, lr, "discharge_kw", "laddar ur med", "inlärt urladdning")
-    if discharge and ("(" in discharge or "används inte" in discharge):
+    if "discharge_kw" in tested:
+        parts.append(f"laddar ur med {tested['discharge_kw']:.1f} kW enligt batteriprovet")
+    elif discharge and ("(" in discharge or "används inte" in discharge):
         parts.append(discharge)
     taper = use.get("charge_taper_kw") or {}
     if taper:

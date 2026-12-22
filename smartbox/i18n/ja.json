@@ -2398,7 +2398,7 @@
   "Prognoskällan är sparad": "保存された予測ソース",
   "Prova automatiskt kl": "自動的に実行して下さい",
   "Prova igen, eller starta från tillverkarens app": "再度試し、またはメーカーのアプリから起動してください",
-  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "試験は、各方向に5分間許された電力を注文し、車の充電を一時停止し、メインヒューズ内で滞在します。排出はグリッドに行きます。計画は、測定値の#%に7日間カウントします。自動夜間テストはデフォルトでオフです。",
+  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i upp till # dygn. Det automatiska nattprovet är av som standard.": "試験は、各方向に5分間許された電力を注文し、車の充電を一時停止し、メインヒューズ内で滞在します。排出はグリッドに行きます。計画は、測定値の#%に最大#日間カウントします。自動夜間テストはデフォルトでオフです。",
   "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "試験料金でバッテリーをフルパワーで10分放電し、充電を一時停止します。排出はグリッドに販売されます。 スタート?",
   "Provet startar inom några sekunder": "試験は数秒以内で開始します",
   "Provet startar inom några sekunder.": "試験は数秒以内で開始します。",

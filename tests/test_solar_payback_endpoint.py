@@ -137,9 +137,11 @@ def test_elstod_syns_pa_aterbetalningen_nar_manaden_ar_aktuell(mod, monkeypatch)
     assert out["support_pending"] is False
 
 
-def test_inkopsuppgifterna_ar_ihopfallda_aven_utan_data():
-    """Emil 2026-12-21 (Anton): inköpskostnaden ska inte vara utfälld. Formuläret öppnades
-    automatiskt när ingen kostnad/månad fanns, så det tog upp hela Solceller-sidan."""
+def test_inkopsuppgifterna_ligger_under_installningar_inte_pa_solceller():
+    """Emil 2026-12-21 (Anton): inköpskostnaden tog upp hela Solceller-sidan. Den ligger nu i Inställningar → Sol."""
     js = (ROOT / "webdashboard" / "static" / "app.js").read_text(encoding="utf-8")
-    assert '<details style="margin-top:14px"><summary>Uppgifter om anläggningen</summary>' in js
+    plant = js[js.index("async function mountSolarPlant"):js.index("async function renderSolarPayback")]
+    page = js[js.index("async function renderSolarPayback"):js.index("async function renderSolarOrder")]
+    assert "Uppgifter om anläggningen" in plant and 'inp("spbinv"' in plant
+    assert "Uppgifter om anläggningen" not in page and 'setLink("sol")' in page
     assert '${hasData ? "" : "open"}><summary>Uppgifter om anläggningen' not in js

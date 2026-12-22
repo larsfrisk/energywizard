@@ -2398,7 +2398,7 @@
   "Prognoskällan är sparad": "Nguồn đã được lưu",
   "Prova automatiskt kl": "Chạy tự động tại",
   "Prova igen, eller starta från tillverkarens app": "Thử lại, hoặc bắt đầu lại từ ứng dụng của nhà sản xuất",
-  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "Lệnh kiểm tra có năng lượng cao nhất trong 5 phút theo mỗi hướng, dừng nạp xe và ở lại trong cầu chì chính. Việc giải phóng này đi tới lưới. Kế hoạch này tính trên #% giá trị đo trong 7 ngày. Kiểm tra tự động vào ban đêm bị tắt theo mặc định.",
+  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i upp till # dygn. Det automatiska nattprovet är av som standard.": "Lệnh kiểm tra có năng lượng cao nhất trong 5 phút theo mỗi hướng, dừng nạp xe và ở lại trong cầu chì chính. Việc giải phóng này đi tới lưới. Kế hoạch này tính trên #% giá trị đo trong tối đa # ngày. Kiểm tra tự động vào ban đêm bị tắt theo mặc định.",
   "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "Việc kiểm tra và giải phóng pin trong khoảng 10 phút và dừng việc sạc xe.",
   "Provet startar inom några sekunder": "Thử ra trong vài giây",
   "Provet startar inom några sekunder.": "Thử nghiệm sẽ bắt đầu trong vài giây nữa.",

@@ -2,6 +2,12 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.11 (2026-12-22)
+- Alla inställningar ligger samlade under Inställningar, i nio sektioner: Utrustning, Styrning, Värme och varmvatten, Batteri, Bil, Sol, Elpris och nät, Notiser och rapporter samt Appen. Sidorna där de låg förut länkar till rätt sektion.
+- Lokal MPC: tabellen visar resultatet i klartext, belopp med enhet och två decimaler, och förklarar varje kolumn.
+- Batteriprovets värde används i planen i upp till 60 dygn i stället för 7. Texten vid batteriet visar effekten planen räknar med.
+- Rättat: ett batteriprov som huvudsäkringen stoppade i förtid kan inte längre sänka laddeffekten.
+
 ## 2026.12.10 (2026-12-22)
 - Väderprognosen visar vädret timme för timme: ikon, temperatur, molnighet, regn- och snörisk, vindstyrka och vindriktning.
 - Lokal MPC lär sig hur vinden påverkar värmebehovet. Vinden räknas bara med när den gör husmodellen bättre på timmar den inte har sett. Kortet visar om den används.

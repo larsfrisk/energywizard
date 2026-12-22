@@ -2398,7 +2398,7 @@
   "Prognoskällan är sparad": "預測源已儲存",
   "Prova automatiskt kl": "自動執行於",
   "Prova igen, eller starta från tillverkarens app": "再試一次,或者從製造商的應用程式開始",
-  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i sju dygn. Det automatiska nattprovet är av som standard.": "測試命令每個方向最高允許的功率5分鐘, 暫停汽車充電, 並停留在主引信內。 排出量會進入電網。 計劃計數為測量值的 #%, 共7天。 自動夜間測試預設關閉 。",
+  "Provet beställer största tillåtna effekt i fem minuter åt vardera håll, pausar billaddningen och håller sig inom huvudsäkringen. Urladdningen går mot nätet. Planen räknar med # % av det uppmätta värdet i upp till # dygn. Det automatiska nattprovet är av som standard.": "測試命令每個方向最高允許的功率5分鐘, 暫停汽車充電, 並停留在主引信內。 排出量會進入電網。 計劃計數為測量值的 #%, 最多#天。 自動夜間測試預設關閉 。",
   "Provet laddar och laddar ur batteriet med full effekt i ca 10 minuter och pausar billaddningen. Urladdningen säljer till nätet. Starta?": "測試充電和充電充電約10分鐘,暫停充電,放電會銷往電網,啟動嗎?",
   "Provet startar inom några sekunder": "測試在幾秒鐘內開始",
   "Provet startar inom några sekunder.": "測試在幾秒鐘內開始.",

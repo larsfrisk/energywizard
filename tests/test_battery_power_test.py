@@ -125,11 +125,38 @@ def test_nattligt_prov_hoppas_over_nar_effekten_redan_nar_taket():
     assert bpt.max_w_by({}) == {"charge": 10000.0, "discharge": 10000.0}
 
 
-def test_giltighet_sju_dygn():
-    r = {"charge": {"w": 8000, "at": "2026-12-04T23:10:00"}}
-    assert bpt.measured_w(r, "charge", datetime(2026, 12, 10, 23, 0)) == 8000
-    assert bpt.measured_w(r, "charge", datetime(2026, 12, 12, 0, 0)) is None
-    assert bpt.measured_w(r, "discharge", datetime(2026, 12, 5)) is None
+def test_giltighet_sextio_dygn_men_nytt_prov_efter_sju():
+    r = {"charge": {"w": 8000, "at": "2026-12-04T23:10:00"}, "discharge": {"w": 8000, "at": "2026-12-04T23:10:00"}}
+    assert bpt.measured_w(r, "charge", datetime(2027, 2, 2, 23, 0)) == 8000
+    assert bpt.measured_w(r, "charge", datetime(2027, 2, 3, 0, 0)) is None
+    assert bpt.measured_w({"charge": r["charge"]}, "discharge", datetime(2026, 12, 5)) is None
+    mx, on = {"charge": 8000.0, "discharge": 8000.0}, {bpt.SETTING_ENABLED: True, bpt.SETTING_RESULT: r}
+    assert not bpt.due(on, datetime(2026, 12, 11, 23, 5), mx)
+    assert bpt.due(on, datetime(2026, 12, 12, 23, 5), mx)
+
+
+def test_prov_som_sakringen_stoppade_ar_bara_en_nedre_grans():
+    """Fullt utrymme nästan hela steget, sedan tar säkringen slut: värdet får inte sänka ett högre från tidigare."""
+    row, _ = _phase("charge", [6000] * 200, caps=[10000] * 50 + [300])
+    assert "Stoppades: säkringen" in row["note"] and row["ok"] is True and row["limited"] is True
+    now = datetime(2026, 12, 20, 23, 10)
+    old = {"charge": {"w": 9000, "at": "2026-12-01T23:10:00"}}
+    assert bpt.merge(old, "charge", {"w": row["w"], "limited": row["limited"]}, now)["charge"]["w"] == 9000
+
+
+def test_texten_visar_samma_effekt_som_planen():
+    now = datetime.now()
+    pt = {"charge": {"w": 9000, "at": now.isoformat()}, "discharge": {"w": 8000, "at": now.isoformat()}}
+    model = {"use": {"charge_kw": 4.1}, "learned": {"charge_kw": 4.1}}
+    cfg = {"max_power_w": 10000}
+    txt = battery_learning.describe(model, pt, cfg)
+    assert "laddar med 8.1 kW enligt batteriprovet" in txt and "laddar ur med 7.2 kW enligt batteriprovet" in txt and "4.1" not in txt
+    assert battery_learning.planning_kw(battery_learning.apply(cfg, model, pt), "charge") == 8.1
+    assert "laddar med 4.1 kW" in battery_learning.describe(model, None, cfg)
+    capped = battery_learning.describe(model, pt, {"max_charge_w": 5000})        # configens tak bestämmer, inte provet
+    assert "8.1" not in capped
+    old = {"charge": {"w": 9000, "at": (now - timedelta(days=61)).isoformat()}}
+    assert "laddar med 4.1 kW" in battery_learning.describe(model, old, cfg)
 
 
 def test_begransat_varde_ersatter_inte_hogre():
@@ -138,7 +165,7 @@ def test_begransat_varde_ersatter_inte_hogre():
     assert bpt.merge(old, "charge", {"w": 6000, "limited": True}, now)["charge"]["w"] == 9000
     assert bpt.merge(old, "charge", {"w": 6000, "limited": False}, now)["charge"]["w"] == 6000
     assert bpt.merge(old, "charge", {"w": 9500, "limited": True}, now)["charge"]["w"] == 9500
-    expired = {"charge": {"w": 9000, "at": "2026-11-20T23:10:00"}}
+    expired = {"charge": {"w": 9000, "at": "2026-10-01T23:10:00"}}
     assert bpt.merge(expired, "charge", {"w": 6000, "limited": True}, now)["charge"]["w"] == 6000   # utgånget toppvärde fastnar inte
 
 
@@ -148,7 +175,7 @@ def test_planen_anvander_uppmatt_effekt_men_aldrig_over_config_taket():
     assert battery_learning.planning_kw(out, "charge") == 6.3 and battery_learning.planning_kw(out, "discharge") == 7.2   # 90 % av mätvärdet
     out = battery_learning.apply({"max_power_w": 10000, "max_charge_w": 5000}, None, pt)
     assert battery_learning.planning_kw(out, "charge") == 5.0
-    old = {"charge": {"w": 7000, "at": (datetime.now() - timedelta(days=9)).isoformat()}}
+    old = {"charge": {"w": 7000, "at": (datetime.now() - timedelta(days=61)).isoformat()}}
     assert battery_learning.planning_kw(battery_learning.apply({"max_power_w": 10000}, None, old), "charge") == 10.0
 
 

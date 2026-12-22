@@ -14,7 +14,7 @@ Gången:
   4. Tillbaka till auto, alltid. En omstart mitt i återställs av system_test.recover (samma återställningsflagga).
 Mätvärdet = medianen av avläsningarna efter SETTLE_S (uppvärmning), toppen sparas också. Stoppades steget av säkringen är
 värdet bara en nedre gräns och ersätter bara ett äldre värde om det är högre. Värdet gäller i VALID_DAYS dygn; sedan gäller
-det inlärda igen tills nästa test. Ren logik med injicerade funktioner - testas i tests/test_battery_power_test.py.
+det inlärda igen. Ett nytt prov efterfrågas redan efter FRESH_DAYS. Ren logik med injicerade funktioner - testas i tests/test_battery_power_test.py.
 """
 import json
 import threading
@@ -34,7 +34,8 @@ START_WINDOW_MIN = 25          # startas inte om motorn varit nere längre (Chec
 PHASE_S = 300
 SETTLE_S = 60
 POLL_S = 5
-VALID_DAYS = 7
+VALID_DAYS = 60                # så länge räknar planen med mätvärdet (ett batteri tappar inte effekt på en vecka)
+FRESH_DAYS = 7                 # så gammalt får värdet vara innan det nattliga provet körs igen
 MIN_ORDER_W = 1000             # mindre säkringsutrymme än så: ingen mening att prova
 MOVE_MIN_W = 200
 ASSUME_S = 45                  # så länge efter en beställning räknas den som levererad (batterimätningen släpar, fasströmmarna syns direkt)
@@ -65,9 +66,9 @@ def max_w_by(cfg) -> dict:
 
 
 def proven(result, max_w, now=None) -> bool:
-    """Båda riktningarna har ett giltigt mätvärde som nått (nästan) taket - då finns inget mer att ta reda på."""
+    """Båda riktningarna har ett färskt mätvärde som nått (nästan) taket - då finns inget mer att ta reda på."""
     for direction in ("charge", "discharge"):
-        w = measured_w(result, direction, now)
+        w = measured_w(result, direction, now, FRESH_DAYS)
         if w is None or w < PROVEN_FRACTION * float(max_w[direction]):
             return False
     return True
@@ -90,14 +91,14 @@ def due(ew_settings, now, max_w=None) -> bool:
     return at <= now < at + timedelta(minutes=START_WINDOW_MIN)
 
 
-def measured_w(result, direction, now=None):
-    """Giltigt mätvärde (W) för 'charge'/'discharge', annars None (saknas eller äldre än VALID_DAYS)."""
+def measured_w(result, direction, now=None, max_days=VALID_DAYS):
+    """Giltigt mätvärde (W) för 'charge'/'discharge', annars None (saknas eller äldre än max_days)."""
     row = (result or {}).get(direction) if isinstance(result, dict) else None
     if not isinstance(row, dict) or not row.get("w"):
         return None
     try:
         age = (now or datetime.now()) - datetime.fromisoformat(row["at"])
-        if age > timedelta(days=VALID_DAYS) or age < timedelta(days=-1):
+        if age > timedelta(days=max_days) or age < timedelta(days=-1):
             return None
         return float(row["w"])
     except (KeyError, ValueError, TypeError):
@@ -162,7 +163,7 @@ def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: 
         return row
     row["ordered_w"] = round(power)
     ordered_at = clock()
-    samples, limited_s, stop = [], 0.0, None
+    samples, limited_s, stop, fuse_stop = [], 0.0, None, False
     last_t = t0
     low_polls = 0
     while clock() - t0 < dur_s:
@@ -189,6 +190,7 @@ def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: 
         if want < MIN_ORDER_W:
             low_polls += 1              # en enstaka låg avläsning (fasströmmarna svänger när effekten stiger) stoppar inte provet
             if low_polls >= LOW_POLLS_STOP:
+                fuse_stop = True
                 stop = f"Stoppades: säkringen har bara {max(0.0, float(cap)) / 1000:.1f} kW ledigt."
                 break
             continue
@@ -201,7 +203,7 @@ def run_phase(intent, max_w, reserve_soc, io, sleep, clock, publish=lambda row: 
             except Exception:
                 pass
     row["secs"] = round(clock() - t0)
-    row["limited"] = limited_s > 0.2 * max(1.0, clock() - t0)
+    row["limited"] = fuse_stop or limited_s > 0.2 * max(1.0, clock() - t0)      # stoppad av säkringen = bara en nedre gräns
     if len(samples) >= 3:
         sustained = float(median(samples))
         row.update(w=round(sustained), peak_w=round(max(samples)))
