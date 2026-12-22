@@ -2,6 +2,12 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.19 (2026-12-23)
+- MPC provar att styra värmepumpen via framledningen, i skuggläge. Varje kvart räknar den fram en effekt, en framledning och ett börvärde, med hög COP som mål. Inget skickas till pumpen, den styrs precis som förut.
+- MPC-kortet visar förslaget bredvid det pumpen gjorde, och COP, el, kostnad och innetemperatur dag för dag för båda. Samma siffror skrivs i loggen.
+- Planen låter hellre pumpen gå länge på låg effekt än kort och hårt. Den räknar med att en start tar tid, att pumpen har en lägsta effekt och att framledningen är högst 40 °C.
+- Omräkningen till framledning och börvärde lärs ur husets egna loggar, och bara pumpens rumsgivare används. Provet pausar när pumpen har bortalägets låga börvärde.
+
 ## 2026.12.17 (2026-12-22)
 - Batteriet hålls igen efter ett batteriprov. Förut trodde EnergyWizard att hållet fortfarande gällde när provet var klart, och batteriet laddade ur mot huset tills planen bytte läge.
 - Hållet, alltså laddning med 0 W, förnyas nu även när batteriet nått laddtaket och när effekttaket eller säkringen begränsar. Förut släppte växelriktaren det efter några minuter.

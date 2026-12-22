@@ -5498,5 +5498,16 @@
   "Kompressor": "Compressor",
   "Drift": "Mode",
   "Frekvens": "Frequency",
-  "El in": "Power in"
+  "El in": "Power in",
+  "Värmen via framledningen": "Heating via the supply temperature",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "Every quarter-hour MPC works out a setpoint for the heat pump, aiming for a high COP. It is not sent to the pump, which is controlled as before.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Suggestion now: the pump rests, setpoint # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Suggestion now: setpoint # °C, supply temperature # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "The pump, last quarter-hour: setpoint # °C, supply temperature # °C.",
+  "El EW / MPC (kWh)": "Electricity EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Electricity cost EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "So far MPC would have used # kWh less electricity, with the indoor temperature taken into account.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "So far MPC would have used # kWh more electricity, with the indoor temperature taken into account.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "The supply temperature calculated from the pump's power is off by # °C on average.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP is calculated for both with the same learned curve. It is therefore comparable, but not measured."
 }

@@ -5424,5 +5424,16 @@
   "Kompressor": "מדחס",
   "Drift": "פעולה",
   "Frekvens": "תדר",
-  "El in": "הספק נכנס"
+  "El in": "הספק נכנס",
+  "Värmen via framledningen": "חימום לפי טמפרטורת האספקה",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "בכל רבע שעה MPC מחשב ערך יעד למשאבת החום, במטרה להגיע ל-COP גבוה. הערך אינו נשלח למשאבה, שממשיכה להיות נשלטת כמו קודם.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "הצעה כעת: המשאבה נחה, ערך יעד # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "הצעה כעת: ערך יעד # °C, אספקה # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "המשאבה ברבע השעה האחרון: ערך יעד # °C, אספקה # °C.",
+  "El EW / MPC (kWh)": "חשמל EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "עלות חשמל EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "עד כה MPC היה צורך # kWh פחות חשמל, בהתחשב בטמפרטורה בבית.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "עד כה MPC היה צורך # kWh יותר חשמל, בהתחשב בטמפרטורה בבית.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "טמפרטורת האספקה שמחושבת מהספק המשאבה סוטה בממוצע ב-# °C.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "ה-COP מחושב לשניהם לפי אותה עקומה נלמדת. לכן הוא בר השוואה, אך לא נמדד."
 }

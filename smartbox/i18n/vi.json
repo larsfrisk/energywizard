@@ -5424,5 +5424,16 @@
   "Kompressor": "Máy nén",
   "Drift": "Vận hành",
   "Frekvens": "Tần số",
-  "El in": "Điện vào"
+  "El in": "Điện vào",
+  "Värmen via framledningen": "Sưởi theo nhiệt độ nước cấp",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "Cứ mỗi 15 phút, MPC tính một điểm đặt cho bơm nhiệt, hướng tới COP cao. Giá trị này không được gửi tới bơm, bơm vẫn được điều khiển như trước.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Đề xuất hiện tại: bơm nghỉ, điểm đặt # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Đề xuất hiện tại: điểm đặt # °C, nước cấp # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "Bơm trong 15 phút vừa qua: điểm đặt # °C, nước cấp # °C.",
+  "El EW / MPC (kWh)": "Điện EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Chi phí điện EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Đến nay MPC sẽ dùng ít hơn # kWh điện, đã tính đến nhiệt độ trong nhà.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Đến nay MPC sẽ dùng nhiều hơn # kWh điện, đã tính đến nhiệt độ trong nhà.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "Nhiệt độ nước cấp tính từ công suất bơm sai lệch trung bình # °C.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP của cả hai được tính bằng cùng một đường cong đã học. Vì vậy có thể so sánh được, nhưng không phải là giá trị đo."
 }

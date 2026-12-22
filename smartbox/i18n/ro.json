@@ -5424,5 +5424,16 @@
   "Kompressor": "Compresor",
   "Drift": "Funcționare",
   "Frekvens": "Frecvență",
-  "El in": "Putere absorbită"
+  "El in": "Putere absorbită",
+  "Värmen via framledningen": "Încălzire prin temperatura de tur",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "La fiecare sfert de oră, MPC calculează o valoare setată pentru pompa de căldură, urmărind un COP ridicat. Nu este trimisă pompei, care este controlată ca înainte.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Propunere acum: pompa este în repaus, valoare setată # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Propunere acum: valoare setată # °C, tur # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "Pompa în ultimul sfert de oră: valoare setată # °C, tur # °C.",
+  "El EW / MPC (kWh)": "Electricitate EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Cost electricitate EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Până acum MPC ar fi consumat cu # kWh mai puțină electricitate, ținând cont de temperatura interioară.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Până acum MPC ar fi consumat cu # kWh mai multă electricitate, ținând cont de temperatura interioară.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "Turul calculat din puterea pompei are o abatere medie de # °C.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP este calculat pentru ambele cu aceeași curbă învățată. Este deci comparabil, dar nu măsurat."
 }

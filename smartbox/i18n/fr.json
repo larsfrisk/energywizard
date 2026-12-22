@@ -5424,5 +5424,16 @@
   "Kompressor": "Compresseur",
   "Drift": "Fonctionnement",
   "Frekvens": "Fréquence",
-  "El in": "Puissance absorbée"
+  "El in": "Puissance absorbée",
+  "Värmen via framledningen": "Chauffage par la température de départ",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "Chaque quart d'heure, MPC calcule une consigne pour la pompe à chaleur en visant un COP élevé. Elle n'est pas envoyée à la pompe, qui est pilotée comme avant.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Proposition actuelle : la pompe est au repos, consigne # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Proposition actuelle : consigne # °C, départ # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "La pompe au dernier quart d'heure : consigne # °C, départ # °C.",
+  "El EW / MPC (kWh)": "Électricité EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Coût de l'électricité EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Jusqu'ici, MPC aurait consommé # kWh d'électricité en moins, température intérieure prise en compte.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Jusqu'ici, MPC aurait consommé # kWh d'électricité en plus, température intérieure prise en compte.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "La température de départ calculée à partir de la puissance de la pompe s'écarte de # °C en moyenne.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "Le COP est calculé pour les deux avec la même courbe apprise. Il est donc comparable, mais pas mesuré."
 }

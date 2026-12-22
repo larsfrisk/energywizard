@@ -817,6 +817,24 @@ function lokalMpcBatteryWhy(d) {
     no_soc: "Batteriets laddnivå saknas just nu." }[bat.why] || "EW:s batteriplan gäller tills MPC har en färsk plan.";
 }
 
+// Provet att styra pumpen via framledningen (lokal_mpc_heat.py). Förslaget visas bredvid det pumpen gjorde, det når aldrig pumpen.
+function lokalMpcHeat(h) {
+  if (!h) return "";
+  const t = h.total, f = (v, d = 1) => (v == null ? "–" : fmt(v, d, "")), pair = (a, b, d) => `${f(a, d)} / ${f(b, d)}`;
+  const col = ["COP EW / MPC", "El EW / MPC (kWh)", `Elkostnad EW / MPC (${moneyUnit()})`, "°C inne / MPC"];
+  const rows = h.days.map((x) => `<tr><td class="month">${esc(x.day.slice(5))}</td><td data-label="${col[0]}"><b>${pair(x.cop_a, x.cop_s, 2)}</b></td><td data-label="${col[1]}">${pair(x.el_a, x.el_s)}</td><td data-label="${col[2]}">${pair(x.cost_a, x.cost_s, 2)}</td><td data-label="${col[3]}">${pair(x.temp_a, x.temp_s)}</td></tr>`).join("");
+  const now = h.now, p = h.pump;
+  return `<h3 style="margin:18px 0 4px">Värmen via framledningen</h3>
+    <div class="note">MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.</div>
+    ${h.old ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>`
+      : `<div style="margin-top:6px;font-weight:600">${now.ahead_fwd_c == null ? `Förslag nu: pumpen vilar, börvärde ${f(now.setpoint_c)} °C.` : `Förslag nu: börvärde ${f(now.setpoint_c)} °C, framledning ${f(now.ahead_fwd_c)} °C.`}</div>
+        ${p.sp != null && p.fwd != null ? `<div class="note">${`Pumpen senaste kvarten: börvärde ${f(p.sp)} °C, framledning ${f(p.fwd)} °C.`}</div>` : ""}`}
+    ${t ? `<table class="datatable yeartable" style="margin-top:8px"><thead><tr><th>Dag</th>${col.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+      <div class="note" style="margin-top:8px">${t.saved >= 0 ? `Hittills hade MPC dragit ${f(t.saved)} kWh mindre el, med innetemperaturen inräknad.` : `Hittills hade MPC dragit ${f(-t.saved)} kWh mer el, med innetemperaturen inräknad.`}</div>
+      ${t.fwd_error_c == null ? "" : `<div class="note">${`Framledningen som räknas fram ur pumpens effekt har i snitt ${f(t.fwd_error_c)} °C fel.`}</div>`}
+      <div class="note">COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.</div>` : ""}`;
+}
+
 async function mountLokalMpc(slotId) {
   const slot = document.getElementById(slotId);
   if (!slot) return;
@@ -842,6 +860,7 @@ async function mountLokalMpc(slotId) {
         <div><b>MPC</b>: <span>vad den hade kostat om MPC hade styrt.</span></div>
         <div><b>Lagrad energi</b>: <span>värdet av den energi MPC hade haft mer eller mindre kvar i batteriet, huset och bilen.</span></div>
         <div><b>Skillnad</b>: <span>EW minus MPC plus lagrad energi. Plus betyder att MPC är billigare, minus att EW är billigare.</span></div></div>` : ""}
+    ${lokalMpcHeat(d.heat)}
   </div>`;
   if (p) lokalMpcChart("lokalmpcchart", p);
 }
