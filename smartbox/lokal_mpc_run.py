@@ -25,6 +25,8 @@ SETTING = "lokal_mpc_shadow"          # av/på i webben (standard på). Gäller 
 Q = timedelta(minutes=15)
 HORIZON = 36 * 4
 LAG_Q = max(mpc.LAGS_H) * 4
+RESTART = timedelta(hours=1)          # efter ett längre avbrott börjar skuggan om från husets verkliga läge
+LOG_DAYS = 3                          # så många avslutade dygn skrivs i loggen varje natt
 _lock = threading.Lock()
 _running = False
 _last_quarter = None
@@ -163,7 +165,7 @@ def learn(conn, now, tz):
                     load_with_pump={k: med(v) for k, v in with_pump.items()},
                     max_kw=max(1.0, heats[int(len(heats) * 0.98)]) if heats else None,
                     usual_temp=sum(recent) / len(recent) if len(recent) > 100 else None)
-    print(f"🧭 Lokal MPC: husmodellen {'är lärd på ' + str(model['n']) + ' timmar, fel ' + str(model['error_c']) + ' °C på ' + str(model['window_h']) + ' h, vinden ' + ('räknas med' if model['wind'] else 'gör ingen mätbar skillnad än') if model.get('ok') else 'används inte: ' + model['why']}. Värme per extra kWh el: {' / '.join(str(v) for v in model['curve'])} ({'lärd på ' + str(curve['n']) + ' timmar' if curve else 'uppmätt förra vintern'}).")
+    print(f"🧭 Lokal MPC: husmodellen {'är lärd på ' + str(model['n']) + ' timmar, fel ' + str(model['error_c']) + ' °C på ' + str(model['window_h']) + ' h, vinden ' + ('räknas med' if model['wind'] else 'gör ingen mätbar skillnad än') if model.get('ok') else 'används inte: ' + model['why']}. Värme per extra kWh el: {' / '.join(str(v) for v in model['curve'])} ({'lärd på ' + str(curve['n']) + ' timmar, medelfel ' + str(curve['error_pct']) + ' %' if curve else 'uppmätt förra vintern'}).")
     return _learned
 
 
@@ -315,25 +317,85 @@ def settle(prev_rows, plan, real, battery, model, buy, sell, mid):
 
 
 def summarize(rows):
-    """Jämförelsen för en period. rows: rader (dict) i tidsordning. Första radens värdeskillnad är utgångsläget."""
+    """Jämförelsen för en period. rows: rader (dict) i tidsordning. start_diff på första raden är utgångsläget.
+    En rad med restart börjar om från noll: det skuggan låg efter eller före när avbrottet kom räknas fortfarande med."""
     if not rows:
         return None
-    start = rows[0].get("start_diff") or 0.0
+    state, before = 0.0, rows[0].get("start_diff") or 0.0
+    for r in rows:
+        state += r["value_diff"] - (0.0 if r.get("restart") else before)
+        before = r["value_diff"]
     a = sum(r["cost_a"] + r["wear_a"] for r in rows)
     s = sum(r["cost_s"] + r["wear_s"] for r in rows)
-    state = rows[-1]["value_diff"] - start
     temps = [(r["tin"], r["tin"] + r["dt_shadow"]) for r in rows if r["tin"] is not None]
     mean = lambda v: round(sum(v) / len(v), 2) if v else None
+    starts = lambda k: sum(1 for x, y in zip(rows, rows[1:]) if x[k] <= 0.05 < y[k])
     return {"quarters": len(rows), "followed": sum(1 for r in rows if r["followed"]), "cost_a": round(a, 2), "cost_s": round(s, 2),
             "state": round(state, 2), "saving": round(a - s + state, 2),
             "temp_a": mean([t[0] for t in temps]), "temp_s": mean([t[1] for t in temps]),
             "temp_s_min": round(min(t[1] for t in temps), 1) if temps else None,
+            "dt_min": round(min(r["dt_shadow"] for r in rows), 2), "starts_a": starts("heat_a"), "starts_s": starts("heat_s"),
+            "restarts": sum(1 for r in rows if r.get("restart")),
             "heat_a": round(sum(r["heat_a"] for r in rows) * mpc.DT, 1), "heat_s": round(sum(r["heat_s"] for r in rows) * mpc.DT, 1)}
 
 
 def _history(conn, a, b):
     return [dict(r) for r in conn.execute(text("SELECT * FROM lokal_mpc_kvart WHERE t >= :a AND t < :b ORDER BY t"),
                                           {"a": a, "b": b}).mappings()]
+
+
+def compare(conn, now, tz):
+    """Jämförelsen dag för dag, äldst först, och för hela perioden (högst 30 dygn)."""
+    rows = _history(conn, now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=30), now)
+    days, last = {}, None
+    for r in rows:
+        r["start_diff"] = last["value_diff"] if last else 0.0
+        r["restart"] = bool(last) and r["t"] - last["t"] > RESTART
+        days.setdefault(r["t"].astimezone(tz).date().isoformat(), []).append(r)
+        last = r
+    return [{"day": d, **summarize(v)} for d, v in sorted(days.items())], summarize(rows)
+
+
+def model_check(conn, model, a, b):
+    """Husmodellen mot verkligheten: innetemperaturen FIT_WINDOW_H timmar fram, räknad med den värme pumpen verkligen gav.
+    Returnerar (antal fönster, medelavvikelse, medelfel) i °C, där plus betyder att modellen gissar för varmt, eller None."""
+    H, back = mpc.FIT_WINDOW_H, max(mpc.LAGS_H)
+    by = {int(r[0].timestamp() // 3600): [_f(v) for v in r[1:]] for r in conn.execute(text(f"""
+        SELECT date_trunc('hour', timestamp), avg(indoor_temp), avg(outdoor_temp), avg({_HEAT_SQL}) / 1000.0,
+               avg(GREATEST(pv_power_w, 0)) / 1000.0, avg(wind_speed)
+        FROM sensor_log WHERE timestamp >= :a AND timestamp < :b GROUP BY 1"""), {"a": a - timedelta(hours=back), "b": b})}
+    err = []
+    for i in sorted(by):
+        need = [by.get(k) for k in range(i - back, i + H + 1)]
+        if any(r is None or None in r[:3] for r in need):
+            continue
+        made = [mpc.heat_kw(r[2], r[1], model["curve"]) for r in need]
+        t = need[back][0]
+        for k in range(back, back + H):
+            _, tout, _, pv, wind = need[k]
+            t = mpc.step_temp(model, t, tout, [made[k - lag] for lag in mpc.LAGS_H], pv or 0.0, dt=1.0, wind=wind)
+        err.append(t - need[-1][0])
+    if not err:
+        return None
+    return len(err), round(sum(err) / len(err), 2), round(math.sqrt(sum(e * e for e in err) / len(err)), 2)
+
+
+def log_days(conn, now, tz, model):
+    """Skriver de senaste avslutade dygnens jämförelse i loggen, så att provkörningen kan följas även utan webben."""
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    days, total = compare(conn, today, tz)
+    line = lambda name, s: (
+        f"🧭 Lokal MPC, {name}: EW {s['cost_a']:.2f}, MPC {s['cost_s']:.2f}, lagrad energi {s['state']:+.2f}, skillnad {s['saving']:+.2f} kr. "
+        f"Inne {s['temp_a']} / {s['temp_s']} °C, som kallast {s['dt_min']:+.2f} °C mot EW. Pumpstarter {s['starts_a']} / {s['starts_s']}, "
+        f"värme-el {s['heat_a']} / {s['heat_s']} kWh. {s['quarters']} kvartar, {s['followed']} med plan, {s['restarts']} omstarter.")
+    for d in days[-LOG_DAYS:]:
+        print(line(d["day"], d))
+    if total:
+        print(line(f"totalt {len(days)} dygn", total))
+    seen = model_check(conn, model, today - timedelta(days=1), today) if model else None
+    if seen:
+        print(f"🧭 Lokal MPC: husmodellen mot uppmätt innetemperatur i går, {mpc.FIT_WINDOW_H} h fram: i snitt {seen[1]:+.2f} °C, "
+              f"fel {seen[2]:.2f} °C, {seen[0]} prov.")
 
 
 def _load_plan(conn):
@@ -390,7 +452,8 @@ def run(engine, now, ctx):
             if real["n"] >= 5 and real["net"] is not None and not (battery and real["bat"] is None):
                 mine = old["rows"][0] if old and datetime.fromisoformat(old["rows"][0]["t"]) == prev else None
                 past = prices(c, prev, tz, support)[0]
-                if done and prev - done[-1]["t"] > timedelta(hours=1):
+                new_day = bool(done) and done[-1]["t"].astimezone(tz).date() < prev.date()
+                if done and prev - done[-1]["t"] > RESTART:
                     done = []                          # långt avbrott: skuggan börjar om från husets verkliga läge
                 row = settle(done, mine, real, battery, model, past[1], past[2], mid)
                 row["steered"] = lokal_mpc_battery.steered(prev)
@@ -399,6 +462,12 @@ def run(engine, now, ctx):
                                    "ON CONFLICT (t) DO NOTHING"), {"t": prev, **row})
                     w.execute(text("DELETE FROM lokal_mpc_kvart WHERE t < :a"), {"a": q0 - timedelta(days=400)})
                 done.append({"t": prev, **row})
+                if new_day or len(done) == 1:
+                    try:
+                        log_days(c, now, tz, model)
+                    except Exception as e:             # bara en utskrift, planen räknas ändå
+                        c.rollback()
+                        print(f"⚠️ Lokal MPC: dygnets jämförelse kunde inte skrivas ({type(e).__name__}: {e})")
         latest = done[-1] if done else {}
         n = len(curve)
         pv = solar(q0, n, tz, ctx.get("has_solar", True))
@@ -491,13 +560,9 @@ def payload(conn, now=None):
         plan["rows"] = [dict(r, t=datetime.fromisoformat(r["t"]).astimezone(tz).isoformat()) for r in plan["rows"]]
         plan["old"] = now - datetime.fromisoformat(plan["made_at"]) > timedelta(minutes=45)
         out["plan"] = plan
-    rows = _history(conn, now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=30), now)
-    days, diff = {}, 0.0
-    for r in rows:
-        r["start_diff"] = diff
-        days.setdefault(r["t"].astimezone(tz).date().isoformat(), []).append(r)
-        diff = r["value_diff"]
-    out["days"] = [{"day": d, **summarize(v)} for d, v in sorted(days.items(), reverse=True)][:14]
-    out["total"] = summarize(rows)
-    out["battery"]["steered"] = sum(1 for r in rows if r.get("steered"))
+    days, out["total"] = compare(conn, now, tz)
+    out["days"] = days[::-1][:14]
+    # to_jsonb: kolumnen finns först när motorn räknat en omgång i den här versionen
+    out["battery"]["steered"] = conn.execute(text("SELECT count(*) FROM lokal_mpc_kvart k WHERE t >= :a AND to_jsonb(k)->>'steered' = 'true'"),
+                                             {"a": now - timedelta(days=30)}).scalar()
     return out

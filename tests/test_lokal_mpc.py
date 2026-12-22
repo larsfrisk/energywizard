@@ -189,6 +189,29 @@ def test_skuggans_batteri_följer_verklig_last_inte_prognosen():
     assert r["soc_s"] == pytest.approx(17.0 - 0.5 / 0.93)
 
 
+def test_ett_avbrott_ger_ingen_påhittad_besparing(monkeypatch):
+    """Skuggan drar på batteriet i stället för nätet. Kostnaden är lägre men batteriet är tommare, så besparingen är noll.
+    Efter ett avbrott börjar den om från husets verkliga läge: det urladdade får inte bli gratis."""
+    bat = {**_bat(), "eff_c": 1.0, "eff_d": 1.0, "wear": 0.0}
+    plan = {"heat_kw": 0.0, "ev_kw": {}, "battery_kw": -2.0, "intent": "auto"}
+    start = datetime(2026, 12, 22, 6, 0, tzinfo=TZ)
+
+    def period(gap):
+        rows, done, t = [], [], start
+        for i in range(12):
+            if gap and i == 8:
+                done, t = [], t + timedelta(hours=2)
+            r = {"t": t, **run.settle(done, plan if done else None, _real(net=2.0, heat=0.0), bat, None, 2.0, 1.0, 2.0)}
+            done.append(r)
+            rows.append(r)
+            t += timedelta(minutes=15)
+        monkeypatch.setattr(run, "_history", lambda *a: [dict(r) for r in rows])
+        return run.compare(None, start + timedelta(hours=8), TZ)[1]
+    whole, broken = period(False), period(True)
+    assert whole["cost_a"] - whole["cost_s"] > 5 and whole["saving"] == pytest.approx(0.0, abs=0.01)
+    assert broken["restarts"] == 1 and broken["saving"] == pytest.approx(0.0, abs=0.01)
+
+
 def test_planeraren_når_bara_batteriet_och_bara_via_bron():
     """Vakten: planeraren skickar inga kommandon. Sedan 2026.12.13 får den lämna en batteriplan till lokal_mpc_battery.py, som är av
     från början och bara räcker en åtgärd till main.py. Vad som händer med den prövas i test_lokal_mpc_battery.py."""
@@ -202,7 +225,7 @@ def test_planeraren_når_bara_batteriet_och_bara_via_bron():
 
 
 @pytest.mark.skipif(not os.environ.get("POSTGRES_HOST"), reason="kräver databas")
-def test_en_hel_omgång_mot_databasen(monkeypatch):
+def test_en_hel_omgång_mot_databasen(monkeypatch, capsys):
     import ew_settings
     import timeline
     import weather
@@ -270,6 +293,13 @@ def test_en_hel_omgång_mot_databasen(monkeypatch):
         assert d["total"]["heat_s"] >= 0
         assert d["battery"] == {"enabled": False, "why": None, "steered": 1}
         assert d["plan"]["rows"][0]["soc_pct"] < 60
+        with eng.connect() as c:
+            n, bias, error = run.model_check(c, run._learned["model"], now - timedelta(days=2), now)
+            assert n > 20 and abs(bias) < 0.3 and error < 0.4       # huset i testet följer modellen
+            capsys.readouterr()
+            run.log_days(c, now + timedelta(days=1), TZ, run._learned["model"])
+        said = capsys.readouterr().out
+        assert "Lokal MPC, 2026-12-22: EW" in said and "totalt 1 dygn" in said
     finally:
         run._learned["at"] = None
         lokal_mpc_battery._plan = None

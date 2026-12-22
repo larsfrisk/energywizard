@@ -186,7 +186,7 @@ def test_planen_visas_i_tidslinjen_och_bilens_plan_läses():
 
 
 def test_bara_ägaren_kan_slå_på_valet_i_webben(tmp_path, monkeypatch):
-    testclient = pytest.importorskip("fastapi.testclient")
+    import asyncio
     import importlib.util
     monkeypatch.undo()                                 # de riktiga inställningarna, i en egen fil
     monkeypatch.setattr(ew_settings, "PATH", str(tmp_path / "energywizard.json"))
@@ -196,12 +196,16 @@ def test_bara_ägaren_kan_slå_på_valet_i_webben(tmp_path, monkeypatch):
     spec.loader.exec_module(mod)
     who = {"s": ("viewer", "gäst")}
     monkeypatch.setattr(mod.AUTH, "session", lambda request: who["s"])
-    monkeypatch.setattr(mod.AUTH, "guard", lambda *a, **k: None, raising=False)
-    c = testclient.TestClient(mod.app)
-    assert c.post("/api/lokal-mpc", json={"battery": True}).status_code == 403 and not bat.wanted()
+
+    def post(body):
+        class Req:
+            async def json(self):
+                return body
+        out = asyncio.run(mod.api_lokal_mpc_save(Req()))
+        return out if isinstance(out, dict) else out.status_code
+    assert post({"battery": True}) == 403 and not bat.wanted()
     who["s"] = ("owner", "lars")
     for bad in ({}, {"battery": "true"}, {"battery": 1}, {"annat": True}):
-        assert c.post("/api/lokal-mpc", json=bad).status_code == 400 and not bat.wanted()
-    assert c.post("/api/lokal-mpc", json={"battery": True}).json() == {"ok": True, "enabled": True, "battery": True}
-    assert bat.wanted()
-    assert c.post("/api/lokal-mpc", json={"enabled": False}).json() == {"ok": True, "enabled": False, "battery": True}
+        assert post(bad) == 400 and not bat.wanted()
+    assert post({"battery": True}) == {"ok": True, "enabled": True, "battery": True} and bat.wanted()
+    assert post({"enabled": False}) == {"ok": True, "enabled": False, "battery": True}
