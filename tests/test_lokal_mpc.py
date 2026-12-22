@@ -15,7 +15,7 @@ import lokal_mpc as mpc
 import lokal_mpc_run as run
 
 TZ = ZoneInfo("Europe/Stockholm")
-MODEL = {"g": [0.03, 0.085, 0.075], "b": 0.0085, "s": 0.0, "d": 0.05, "ok": True}
+MODEL = {"g": [0.0087, 0.0216, 0.019], "b": 0.0081, "s": 0.0, "d": 0.042, "ok": True, "curve": list(mpc.MEASURED_CURVE)}
 BAT = {"soc_kwh": 10.0, "min_kwh": 3.0, "max_kwh": 30.0, "charge_kw": 4.0, "discharge_kw": 5.0, "eff_c": 0.93, "eff_d": 0.93,
        "wear": 0.3, "allow_export": True}
 
@@ -25,7 +25,7 @@ def flat(n, v):
 
 
 def heat(n, **kw):
-    return {"model": MODEL, "t0": 21.0, "tout": flat(n, 0.0), "history": flat(24, 0.6), "max_kw": 2.4, "tmin": 20.0, "tmax": 22.0,
+    return {"model": MODEL, "t0": 21.0, "tout": flat(n, 0.0), "history": flat(24, 2.9), "max_kw": 2.4, "tmin": 20.0, "tmax": 22.0,
             "target": 21.0, **kw}
 
 
@@ -35,11 +35,11 @@ def test_husmodellen_hittar_husets_tröghet():
         p = rnd.choice([0, 0, 0.6, 1.2, 2.0])
         out = 3 * math.sin(h / 40) - 1
         rows.append((h, t, out, p, 0.0))
-        v = [mpc.effective_kw(p)] + v[:6]
+        v = [mpc.heat_kw(p, out)] + v[:6]
         t = mpc.step_temp(MODEL, t, out, [v[0], v[3], v[6]] if len(v) > 6 else [v[0], 0, 0], dt=1.0)
     m = mpc.fit_house(rows)
     assert m["ok"] and m["r2"] > 0.9
-    assert m["b"] == pytest.approx(MODEL["b"], rel=0.25) and sum(m["g"]) == pytest.approx(0.19, rel=0.15)
+    assert m["b"] == pytest.approx(MODEL["b"], rel=0.25) and sum(m["g"]) == pytest.approx(sum(MODEL["g"]), rel=0.15)
 
 
 def test_husmodellen_säger_nej_utan_samband():
@@ -57,6 +57,34 @@ def test_värmen_flyttas_till_billiga_timmar_utan_att_huset_blir_kallt():
     assert cheap > 0.55                                        # en tredjedel av tiden är billig
     assert min(r["temp_c"] for r in p) >= 19.95 and max(r["temp_c"] for r in p) <= 22.05
     assert sum(r["temp_c"] for r in p) / n >= 20.95
+
+
+def test_pumpen_ger_mindre_värme_per_kwh_när_den_går_hårt_och_när_det_är_kallt():
+    cop = lambda p, t=0.0: mpc.heat_kw(p, t) / p
+    assert cop(0.5) > cop(1.3) > cop(2.0) > cop(3.0)
+    assert cop(0.5) == pytest.approx(4.9) and cop(3.0) == pytest.approx(3.3, abs=0.1)      # uppmätt 3,3 vid 2,8 kW
+    assert cop(1.0, -15) < cop(1.0, 5)
+
+
+def test_värmen_körs_lugnt_när_prisskillnaden_är_mindre_än_cop_förlusten():
+    n = 144
+    buy = [2.4 if (i // 4) % 24 < 6 else 3.0 for i in range(n)]
+    p = mpc.solve(buy, flat(n, 1.0), flat(n, 0.5), flat(n, 0.0), heat=heat(n))
+    assert max(r["heat_kw"] for r in p) < 1.81                 # tredje steget ger under hälften så mycket värme per krona
+    assert all(3.0 < r["cop"] < 5.5 for r in p if r["cop"])
+
+
+def test_cop_kurvan_lärs_ur_energiloggen_och_faller_annars_tillbaka():
+    rnd = random.Random(4)
+    true = (5.2, 3.2, 2.5)
+    rows = []
+    for _ in range(200):
+        e, t = rnd.uniform(0.4, 3.2), rnd.uniform(-10, 8)
+        rows.append((e, mpc.heat_kw(e, t, true) * rnd.uniform(0.95, 1.05), t))
+    c = mpc.fit_curve(rows)
+    assert c["curve"] == pytest.approx(true, rel=0.12) and c["error_pct"] < 6
+    assert mpc.fit_curve(rows[:40]) is None
+    assert mpc.fit_curve([r for r in rows if r[0] < 1.5]) is None      # utan hård drift syns inte kurvans slut
 
 
 def test_en_kommande_köldknäpp_ger_mer_värme_i_förväg():
@@ -158,20 +186,22 @@ def test_en_hel_omgång_mot_databasen(monkeypatch):
     with eng.begin() as c:
         c.execute(text("CREATE TABLE sensor_log (timestamp TIMESTAMPTZ PRIMARY KEY, indoor_temp NUMERIC, outdoor_temp NUMERIC, pump_duty TEXT, "
                        "compressor_power_w NUMERIC, compressor_power_kw NUMERIC, compressor_running SMALLINT, pv_power_w NUMERIC, net_power NUMERIC, "
-                       "battery_power_w NUMERIC, battery_soc NUMERIC, ev_power_kw NUMERIC, ev_carport_power_kw NUMERIC)"))
+                       "battery_power_w NUMERIC, battery_soc NUMERIC, ev_power_kw NUMERIC, ev_carport_power_kw NUMERIC, "
+                       "hotwater_valve SMALLINT, electric_used_kwh_1h NUMERIC, heat_produced_kwh_1h NUMERIC)"))
         c.execute(text("CREATE TABLE elpriser (time_start TIMESTAMPTZ, sek_per_kwh NUMERIC)"))
         c.execute(text("CREATE TABLE weather_forecast (timestamp TIMESTAMPTZ, temp NUMERIC)"))
         rnd, t, v, rows = random.Random(3), 21.0, [0.0] * 25, []
         a = now - timedelta(days=30)
         for q in range(30 * 96):
             if q % 8 == 0:
-                p = rnd.choice([0, 0, 0.6, 1.2, 2.0])
+                p = rnd.choice([0, 0, 0.6, 1.2, 2.2])
             out = 3 * math.sin(q / 160) - 1
-            v = [mpc.effective_kw(p)] + v[:24]
+            v = [mpc.heat_kw(p, out)] + v[:24]
             t = mpc.step_temp(MODEL, t, out, [v[0], v[12], v[24]])
             for m in (1, 4, 7, 9, 11, 13):
-                rows.append({"t": run.quarter(a) + timedelta(minutes=15 * q + m), "i": t, "o": out, "p": p * 1000, "n": 800 + p * 1000})
-        c.execute(text("INSERT INTO sensor_log VALUES (:t, :i, :o, NULL, :p, NULL, 1, 0, :n, 0, 50, 0, 0)"), rows)
+                rows.append({"t": run.quarter(a) + timedelta(minutes=15 * q + m), "i": t, "o": out, "p": p * 1000, "n": 800 + p * 1000, "r": int(p > 0),
+                             "u": p, "q": mpc.heat_kw(p, out)})
+        c.execute(text("INSERT INTO sensor_log VALUES (:t, :i, :o, NULL, :p, NULL, :r, 0, :n, 0, 50, 0, 0, 0, :u, :q)"), rows)
         c.execute(text("INSERT INTO elpriser VALUES (:t, :p)"), [{"t": now.replace(hour=0, minute=0) + timedelta(hours=h - 24),
                                                                   "p": 1.0 + (0.8 if 6 <= h % 24 < 22 else 0)} for h in range(72)])
         c.execute(text("INSERT INTO weather_forecast VALUES (:t, :o)"), [{"t": now.replace(minute=0) + timedelta(hours=h), "o": -3.0} for h in range(-3, 48)])
@@ -184,12 +214,13 @@ def test_en_hel_omgång_mot_databasen(monkeypatch):
            "evs": [{"id": "tesla", "kwh": 12.0, "deadline": now + timedelta(hours=16), "min_kw": 4.1, "max_kw": 11.0}], "grid_limit_kw": 13.0}
     try:
         plan = run.run(eng, now, ctx)
+        assert plan["model"]["curve_n"] and plan["model"]["curve"] == pytest.approx(mpc.MEASURED_CURVE, rel=0.1)
         assert plan["has_heat"] and plan["has_battery"] and len(plan["rows"]) == run.HORIZON
         assert plan["rows"][0]["known"] and not plan["rows"][-1]["known"]
         assert sum(r["ev_kw"]["tesla"] for r in plan["rows"][:64]) / 4 == pytest.approx(12.0, abs=0.1)
         later = now + timedelta(minutes=15)
         with eng.begin() as c:
-            c.execute(text("INSERT INTO sensor_log VALUES (:t, 21, 0, NULL, 1000, NULL, 1, 0, 1800, 0, 50, 0, 0)"),
+            c.execute(text("INSERT INTO sensor_log VALUES (:t, 21, 0, NULL, 1000, NULL, 1, 0, 1800, 0, 50, 0, 0, 0, 1, 4.6)"),
                       [{"t": run.quarter(now) + timedelta(minutes=m)} for m in range(3, 15)])
         run.run(eng, later, ctx)
         with eng.connect() as c:

@@ -2,6 +2,11 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.6 (2026-12-22)
+- Lokal MPC räknar med pumpens uppmätta COP: ju hårdare den går, desto mindre värme ger varje extra kWh. COP är också lägre när det är kallt ute.
+- Kurvan lärs om ur pumpens energilogg när det finns tillräckligt med timmar. Till dess gäller kurvan som mättes förra vintern.
+- Varmvattenladdningen räknas inte längre som husvärme i Lokal MPC.
+
 ## 2026.12.5 (2026-12-22)
 - Ny gemensam planerare (lokal MPC) för värme, batteri och bil. Den räknar helt i huset på elpriser, väderprognos, husets inlärda tröghet, huvudsäkring och bilens klar-tid.
 - Den körs som provkörning: den styr ingenting. Kortet Lokal MPC på Översikt visar planen och vad den hade kostat jämfört med dagens styrning, dag för dag.

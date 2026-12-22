@@ -762,7 +762,7 @@ function lokalMpcChart(elId, plan) {
       const i = ps[0].dataIndex, r = rows[i];
       return [`<b>${labels[i]}</b>`, `${I18N.tr("Köp")} ${fmt(r.buy, 2, "")} ${moneyUnit()}/kWh${r.known ? "" : ` (${I18N.tr("antaget pris")})`}`,
         r.tout != null ? `${I18N.tr("Ute")} ${fmt(r.tout, 1, "")} °C` : "", r.temp_c != null ? `${I18N.tr("Inne")} ${fmt(r.temp_c, 1, "")} °C` : "",
-        plan.has_heat ? `${I18N.tr("Värme")} ${fmt(r.heat_kw, 1, "")} kW` : "", ev[i] > 0.05 ? `${I18N.tr("Bil")} ${fmt(ev[i], 1, "")} kW` : "",
+        plan.has_heat ? `${I18N.tr("Värme")} ${fmt(r.heat_kw, 1, "")} kW${r.cop ? ` · COP ${fmt(r.cop, 1, "")}` : ""}` : "", ev[i] > 0.05 ? `${I18N.tr("Bil")} ${fmt(ev[i], 1, "")} kW` : "",
         plan.has_battery ? `${I18N.tr("Batteri")} ${fmt(r.battery_kw, 1, "")} kW · ${fmt(r.soc_pct, 0, "")} %` : ""].filter(Boolean).join("<br>"); } },
     series,
   });
@@ -782,7 +782,7 @@ async function mountLokalMpc(slotId) {
     <div class="note">En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning och styr ingenting.</div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="lokalmpcon"${d.enabled ? " checked" : ""}> Räkna i bakgrunden</label>
     ${p && p.old && d.enabled ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>` : ""}
-    ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>`
+    ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>${p.model && p.model.ok && p.model.curve ? `<div class="note">${p.model.curve_n ? `COP-kurvan är lärd ur pumpens energilogg, ${p.model.curve_n} timmar.` : "COP-kurvan är uppmätt på din pump förra vintern."}</div>` : ""}`
         : `<div class="note" style="margin-top:8px">Den första planen kommer inom en kvart.</div>`}
     ${t ? `<h3 style="margin:14px 0 4px">Hade den varit billigare?</h3><div class="note">Kostnad för el och batterislitage. Läge är värdet av skillnaden i batterinivå, innetemperatur och laddad bil.</div>
       <table class="datatable" style="width:100%;margin-top:6px;font-size:.8rem"><thead><tr><th>Dag</th><th>EW</th><th>MPC</th><th>Läge</th><th>Vinst</th><th>°C inne / MPC</th></tr></thead><tbody>${rows}</tbody></table>` : ""}

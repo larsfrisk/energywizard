@@ -15,16 +15,22 @@ Den här filen är ren matematik: ingen databas, inget nät, ingen styrning. lok
 
 HUSMODELLEN
     dT/dt = g0*V(t) + g3*V(t-3h) + g6*V(t-6h) - b*(T - Tute) + s*sol + d
-V är pumpens eleffekt i kW, där effekt över KNEE_KW räknas ned (OVER_KNEE): en inverterpump ger mindre värme per kWh
-när den går hårt, och utan det skulle planen överskatta vinsten med att samla värmen i få timmar.
+V är värmen pumpen ger (kW), räknad ur eleffekten med pumpens uppmätta COP-kurva (heat_kw). En inverterpump ger mindre
+värme per kWh när den går hårt: framledningen stiger och köldbäraren blir kallare. Kurvan är delad i tre steg, där varje
+extra kWh el ger mindre värme än den förra. Därför lönar det sig sällan att samla all värme i några få billiga timmar.
+Vid samma effekt är COP dessutom lägre när det är kallt ute (COLD_PER_C), eftersom värmekurvan då höjer framledningen.
 """
 import math
 
 DT = 0.25
 STEPS_H = 4
 LAGS_H = (0, 3, 6)
-KNEE_KW = 1.2
-OVER_KNEE = 0.85
+KNEES_KW = (0.9, 1.8)         # stegens gränser i eleffekt
+# Värme per kWh el i varje steg vid 0 °C ute. Uppmätt på husets S1255-12: 700 jämna driftstimmar dec 2025-nov 2026 (utan
+# varmvatten och elpatron), medelfel 6 %. Gäller tills en ny kurva kan läras ur pumpens energilogg (fit_curve).
+MEASURED_CURVE = (4.9, 2.9, 2.4)
+COLD_PER_C = 0.005            # COP ändras så här mycket per grad utetemperatur vid samma effekt
+MIN_CURVE_ROWS = 60
 FIT_WINDOW_H = 8
 MIN_FIT_ROWS = 240            # timmar med användbara fönster (tio dygn)
 MIN_R2 = 0.30
@@ -35,17 +41,48 @@ FUSE_PENALTY = 50.0           # kr per kWh över huvudsäkringens gräns
 SOLVE_LIMIT_S = 20.0
 
 
-def effective_kw(p):
-    """Pumpens eleffekt omräknad till värmeverkan (kW)."""
-    p = max(0.0, float(p))
-    return min(p, KNEE_KW) + OVER_KNEE * max(0.0, p - KNEE_KW)
+def steps_kw(p):
+    """Eleffekten uppdelad på kurvans tre steg."""
+    p, (a, b) = max(0.0, float(p)), KNEES_KW
+    return min(p, a), min(max(0.0, p - a), b - a), max(0.0, p - b)
+
+
+def cold_factor(tout):
+    return 1.0 if tout is None else min(1.1, max(0.85, 1.0 + COLD_PER_C * float(tout)))
+
+
+def heat_kw(p, tout=0.0, curve=MEASURED_CURVE):
+    """Värmen (kW) pumpen ger vid eleffekten p (kW) och utetemperaturen tout."""
+    return cold_factor(tout) * sum(k * v for k, v in zip(curve, steps_kw(p)))
+
+
+def fit_curve(rows):
+    """Pumpens COP-kurva ur dess egen energilogg. rows: [(använd el kWh, producerad värme kWh, ute °C)] per timme med
+    kompressorn igång hela timmen och utan varmvatten. Returnerar {'curve', 'n', 'error_pct'} eller None när underlaget
+    inte räcker; då gäller MEASURED_CURVE."""
+    import numpy as np
+    from scipy.optimize import nnls
+    rows = [r for r in rows if _finite(r[0], r[1]) and r[0] >= 0.2 and 1.5 <= r[1] / r[0] <= 8.0]
+    low, high = sum(1 for r in rows if r[0] < KNEES_KW[0]), sum(1 for r in rows if r[0] > KNEES_KW[1])
+    if len(rows) < MIN_CURVE_ROWS or low < 15 or high < 15:
+        return None
+    s = np.array([steps_kw(r[0]) for r in rows])
+    scale = np.array([cold_factor(r[2]) / r[1] for r in rows])[:, None]
+    # Avtagande nytta per steg byggs in: lutning 3, 2 och 1 är summor av icke-negativa delar.
+    A = np.column_stack([s.sum(axis=1), s[:, 0] + s[:, 1], s[:, 0]]) * scale
+    w, _ = nnls(A, np.ones(len(rows)))
+    curve = (float(w.sum()), float(w[0] + w[1]), float(w[0]))
+    error = float(np.abs(A @ w - 1.0).mean())
+    if error > 0.15 or not 3.0 <= curve[0] <= 7.0 or curve[2] < 1.0:
+        return None
+    return {"curve": [round(v, 2) for v in curve], "n": len(rows), "error_pct": round(error * 100, 1)}
 
 
 def _finite(*values):
     return all(v is not None and math.isfinite(v) for v in values)
 
 
-def fit_house(rows):
+def fit_house(rows, curve=MEASURED_CURVE):
     """rows: [(timindex, inne, ute, pump_kw, sol_kw)], ett snitt per timme, stigande timindex (heltal; hål är tillåtna).
     Returnerar modellen eller {'ok': False, 'why': ...}. Sista 30 % av tiden används bara för att pröva modellen."""
     import numpy as np
@@ -60,7 +97,7 @@ def fit_house(rows):
         win = need[back:back + H]
         if len({r[1] for r in need}) == 1:
             continue                                   # givaren står still
-        v = [effective_kw(r[3]) for r in need]
+        v = [heat_kw(r[3], r[2], curve) for r in need]
         tin = sum(r[1] for r in win) / H
         row = [sum(v[back - l:back - l + H]) / H for l in LAGS_H]
         X.append(row + [-(tin - sum(r[2] for r in win) / H), sum((r[4] or 0.0) for r in win) / H, 1.0, -1.0])
@@ -77,9 +114,9 @@ def fit_house(rows):
     rmse = float(np.sqrt((err ** 2).mean())) * H
     w, _ = nnls(X, y)                                  # den prövade modellen lärs till sist på all data
     g = [float(v) for v in w[:len(LAGS_H)]]
-    model = {"g": g, "b": float(w[3]), "s": float(w[4]), "d": float(w[5] - w[6]), "n": n,
+    model = {"curve": [float(k) for k in curve], "g": g, "b": float(w[3]), "s": float(w[4]), "d": float(w[5] - w[6]), "n": n,
              "r2": round(r2, 2), "error_c": round(rmse, 2), "window_h": H}
-    if sum(g) <= 0.01 or model["b"] <= 0.0005:
+    if sum(g) <= 0.002 or model["b"] <= 0.0005:
         return {**model, "ok": False, "why": "sambandet mellan värme och temperatur syns inte i mätvärdena"}
     if r2 < MIN_R2:
         return {**model, "ok": False, "why": "modellen förutsäger temperaturen för dåligt"}
@@ -87,15 +124,20 @@ def fit_house(rows):
 
 
 def step_temp(model, t, tout, v_lagged, solar_kw=0.0, dt=DT):
-    """Innetemperaturen ett steg senare. v_lagged: värmeverkan (kW) nu, för 3 h sedan, för 6 h sedan."""
+    """Innetemperaturen ett steg senare. v_lagged: värmen (kW) nu, för 3 h sedan, för 6 h sedan."""
     return t + dt * (sum(g * v for g, v in zip(model["g"], v_lagged)) - model["b"] * (t - tout)
                      + model["s"] * solar_kw + model["d"])
+
+
+def kwh_per_degree(model):
+    """El (kWh) för att höja huset en grad, räknat med pumpens COP på lugn gång."""
+    return 1.0 / max(0.05, sum(model["g"]) * model["curve"][0])
 
 
 def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw=None, first_quarter=0):
     """Räknar ut planen. Alla listor är per kvart, lika långa. first_quarter: vilken kvart i timmen (0-3) listan börjar på.
 
-    heat: {'model', 't0', 'tout': [..], 'history': värmeverkan (kW) de senaste 6 h per kvart, äldst först,
+    heat: {'model', 't0', 'tout': [..], 'history': värmen (kW) de senaste 6 h per kvart, äldst först,
            'max_kw', 'tmin', 'tmax', 'target'}
     battery: {'soc_kwh', 'min_kwh', 'max_kwh', 'charge_kw', 'discharge_kw', 'eff_c', 'eff_d', 'wear', 'allow_export'}
     evs: [{'id', 'kwh', 'deadline': antal kvartar, 'min_kw', 'max_kw'}]
@@ -145,22 +187,22 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
             con(terms, 0.0 if i else b["soc_kwh"], 0.0 if i else b["soc_kwh"])
             balance[i] += [(ch[i], -1.0), (dis[i], 1.0)]
 
-    temp = p_low = p_high = None
+    temp, steps = None, []
     hour = [(i + first_quarter) // STEPS_H for i in range(n)]
     if heat:
         m, hist = heat["model"], list(heat["history"])
         need = max(LAGS_H) * STEPS_H
         hist = ([0.0] * need + hist)[-need:]
         n_h = hour[-1] + 1
-        knee = min(KNEE_KW, heat["max_kw"])
-        p_low = [var(0.0, 0.0, knee) for _ in range(n_h)]
-        p_high = [var(0.0, 0.0, max(0.0, heat["max_kw"] - knee)) for _ in range(n_h)]
+        # Ett steg i COP-kurvan i taget. Första steget ger mest värme per kWh, så uträkningen fyller det först av sig själv.
+        steps = [[var(0.0, 0.0, size) for _ in range(n_h)] for size in steps_kw(heat["max_kw"])]
+        cold = [cold_factor(t) for t in heat["tout"]]
         temp = [var(0.0, -50.0, 60.0) for _ in range(n)]
         short = var(MEAN_PENALTY * n * DT)
         con([(t, 1.0 / n) for t in temp] + [(short, 1.0)], heat["target"], np.inf)
         # Värme som ligger kvar i huset i slutet sparar uppvärmning senare; 80 % eftersom en del hinner läcka ut.
         # Bara upp till målet: att värma huset över målet i slutet har inget värde i sig.
-        end = var(-0.8 * mid / max(0.05, sum(m["g"])), -50.0, heat["target"])
+        end = var(-0.8 * mid * kwh_per_degree(m), -50.0, heat["target"])
         con([(temp[-1], 1.0), (end, -1.0)], 0.0, np.inf)
         # Värme som redan är på väg ut ur golvet efter horisonten räknas inte; den syns i nästa plan.
         for i in range(n):
@@ -171,7 +213,7 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
                 if k < 0:
                     fixed += DT * g * hist[need + k]
                 else:
-                    terms += [(p_low[hour[k]], -DT * g), (p_high[hour[k]], -DT * g * OVER_KNEE)]
+                    terms += [(p[hour[k]], -DT * g * cold[k] * cop) for p, cop in zip(steps, m["curve"])]
             keep = 1.0 - DT * m["b"]
             if i:
                 terms.append((temp[i - 1], -keep))
@@ -180,7 +222,7 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
             con(terms, fixed, fixed)
             con([(temp[i], 1.0), (var(COMFORT_PENALTY * DT), 1.0)], heat["tmin"], np.inf)
             con([(temp[i], 1.0), (var(COMFORT_PENALTY * DT), -1.0)], -np.inf, heat["tmax"])
-            balance[i] += [(p_low[hour[i]], -1.0), (p_high[hour[i]], -1.0)]
+            balance[i] += [(p[hour[i]], -1.0) for p in steps]
 
     ev_vars = {}
     for e in evs:
@@ -213,13 +255,14 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
     x = res.x
     out = []
     for i in range(n):
-        h = float(x[p_low[hour[i]]] + x[p_high[hour[i]]]) if heat else 0.0
+        h = float(sum(x[p[hour[i]]] for p in steps))
         bat = float(x[ch[i]] - x[dis[i]]) if battery else 0.0
         ev = {k: float(x[v[i]]) for k, v in ev_vars.items()}
         net = load[i] - pv[i] + h + bat + sum(ev.values())
         out.append({"heat_kw": round(h, 3), "battery_kw": round(bat, 3), "ev_kw": {k: round(v, 3) for k, v in ev.items()},
                     "grid_kw": round(net, 3), "soc_kwh": round(float(x[soc[i]]), 3) if battery else None,
                     "temp_c": round(float(x[temp[i]]), 2) if heat else None,
+                    "cop": round(heat_kw(h, heat["tout"][i], heat["model"]["curve"]) / h, 1) if h > 0.05 else None,
                     "cost": round(DT * net * (buy[i] if net > 0 else sell[i]), 4)})
     return out
 

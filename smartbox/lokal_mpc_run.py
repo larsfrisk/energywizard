@@ -38,8 +38,17 @@ DDL = (
 )
 
 # Pumpens eleffekt till husvärme: varmvattenladdningen hör till övrig last, den kan inte flyttas av den här planen.
-_HEAT_SQL = ("CASE WHEN pump_duty = 'hotwater' THEN 0 WHEN compressor_power_w IS NOT NULL THEN compressor_power_w "
+_HOT_SQL = "(pump_duty = 'hot_water' OR (pump_duty IS NULL AND hotwater_valve = 1))"
+_HEAT_SQL = (f"CASE WHEN {_HOT_SQL} THEN 0 WHEN compressor_power_w IS NOT NULL THEN compressor_power_w "
              "WHEN compressor_running = 0 THEN 0 ELSE compressor_power_kw * 1000 END")
+# Pumpens energilogg gäller den senaste timmen. Bara timmar då kompressorn värmt huset utan avbrott, även timmen före.
+_CURVE_SQL = f"""
+    SELECT used, made, tout, steady, lag(steady) OVER (ORDER BY h) AS before, h - lag(h) OVER (ORDER BY h) AS gap FROM (
+        SELECT date_trunc('hour', timestamp) AS h, avg(outdoor_temp) AS tout,
+               (array_agg(electric_used_kwh_1h ORDER BY timestamp DESC) FILTER (WHERE electric_used_kwh_1h IS NOT NULL))[1] AS used,
+               (array_agg(heat_produced_kwh_1h ORDER BY timestamp DESC) FILTER (WHERE heat_produced_kwh_1h IS NOT NULL))[1] AS made,
+               count(*) >= 4 AND min(compressor_running) = 1 AND NOT bool_or(COALESCE({_HOT_SQL}, FALSE)) AS steady
+        FROM sensor_log WHERE timestamp >= :a GROUP BY 1) AS hours ORDER BY h"""
 _EV_SQL = " + ".join(f"CASE WHEN {c} > 100 THEN {c} / 1000 ELSE GREATEST(COALESCE({c}, 0), 0) END"
                      for c in ("ev_power_kw", "ev_carport_power_kw"))
 
@@ -137,12 +146,20 @@ def learn(conn, now, tz):
             loads.setdefault(key, []).append(max(0.0, total - (heat or 0.0)))
     med = lambda v: sorted(v)[len(v) // 2]
     heats.sort()
-    model = mpc.fit_house(house)
+    curve = None
+    try:
+        with conn.begin_nested():
+            curve = mpc.fit_curve([tuple(_f(v) for v in r[:3]) for r in conn.execute(text(_CURVE_SQL), {"a": now - timedelta(days=120)})
+                                   if r[3] and r[4] and r[5] == timedelta(hours=1)])
+    except Exception as e:
+        print(f"🧭 Lokal MPC: COP-kurvan kunde inte läras ({type(e).__name__}), den uppmätta från förra vintern gäller.")
+    model = mpc.fit_house(house, curve["curve"] if curve else mpc.MEASURED_CURVE)
+    model["curve"], model["curve_n"] = list(curve["curve"] if curve else mpc.MEASURED_CURVE), curve["n"] if curve else None
     _learned.update(at=now, model=model, load={k: med(v) for k, v in loads.items()},
                     load_with_pump={k: med(v) for k, v in with_pump.items()},
                     max_kw=max(1.0, heats[int(len(heats) * 0.98)]) if heats else None,
                     usual_temp=sum(recent) / len(recent) if len(recent) > 100 else None)
-    print(f"🧭 Lokal MPC: husmodellen {'är lärd på ' + str(model['n']) + ' timmar, fel ' + str(model['error_c']) + ' °C på ' + str(model['window_h']) + ' h' if model.get('ok') else 'används inte: ' + model['why']}.")
+    print(f"🧭 Lokal MPC: husmodellen {'är lärd på ' + str(model['n']) + ' timmar, fel ' + str(model['error_c']) + ' °C på ' + str(model['window_h']) + ' h' if model.get('ok') else 'används inte: ' + model['why']}. Värme per extra kWh el: {' / '.join(str(v) for v in model['curve'])} ({'lärd på ' + str(curve['n']) + ' timmar' if curve else 'uppmätt förra vintern'}).")
     return _learned
 
 
@@ -255,12 +272,14 @@ def settle(prev_rows, plan, real, battery, model, buy, sell, mid):
     debt += (ev_a - ev_s) * mpc.DT
     if model:
         def lagged(name, now_value):
-            hist = [r.get(name) or 0.0 for r in prev_rows]
-            return [now_value] + [hist[-lag * 4] if len(hist) >= lag * 4 else None for lag in mpc.LAGS_H[1:]]
+            made = lambda p, tout: mpc.heat_kw(p or 0.0, tout, model["curve"])
+            return [made(now_value, real["tout"])] + [
+                made(prev_rows[-lag * 4].get(name), prev_rows[-lag * 4].get("tout")) if len(prev_rows) >= lag * 4 else None
+                for lag in mpc.LAGS_H[1:]]
         push = 0.0
         for g, s, a in zip(model["g"], lagged("heat_s", heat_s), lagged("heat_a", heat_a)):
             if s is not None and a is not None:
-                push += g * (mpc.effective_kw(s) - mpc.effective_kw(a))
+                push += g * (s - a)
         dev += mpc.DT * (push - model["b"] * dev)
     wear = battery["wear"] if battery else 0.0
     # Vad skuggans läge är värt mer (+) eller mindre (-) än husets: batteri, värme i huset och bilens laddning.
@@ -268,7 +287,7 @@ def settle(prev_rows, plan, real, battery, model, buy, sell, mid):
     if soc_s is not None and soc_a is not None:
         diff += (soc_s - soc_a) * battery["eff_d"] * mid
     if model:
-        diff += dev / max(0.05, sum(model["g"])) * mid
+        diff += dev * mpc.kwh_per_degree(model) * mid
     return {"buy": buy, "sell": sell, "tin": real["tin"], "dt_shadow": dev, "tout": real["tout"], "net_a": real["net"], "net_s": net_s,
             "heat_a": heat_a, "heat_s": heat_s, "ev_a": ev_a, "ev_s": ev_s, "bat_a": bat_a, "bat_s": bat_s, "soc_a": soc_a,
             "soc_s": soc_s, "ev_debt": debt, "cost_a": mpc.money(real["net"], buy, sell), "cost_s": mpc.money(net_s, buy, sell),
@@ -350,12 +369,12 @@ def run(engine, now, ctx):
             floor, top = _f(ctx.get("indoor_min")) or 19.0, _f(ctx.get("indoor_max")) or 22.5
             target = min(max(learned["usual_temp"], floor + 0.3), top - 0.3)      # samma snittemperatur som huset brukar ha
             heat = {"model": model, "t0": tin + (latest.get("dt_shadow") or 0.0), "tout": out_c, "max_kw": learned["max_kw"],
-                    "history": [mpc.effective_kw(r["heat_s"] or 0.0) for r in done[-LAG_Q:]],
+                    "history": [mpc.heat_kw(r["heat_s"] or 0.0, r["tout"], model["curve"]) for r in done[-LAG_Q:]],
                     "tmin": max(floor, target - 1.0), "tmax": min(top, target + 1.2), "target": target}
             if len(done) < LAG_Q:                      # skuggan är ny: pumpens verkliga körning före starten
                 for k in range(LAG_Q - len(done)):
                     r = measured(c, q0 - Q * (len(done) + k + 1), q0 - Q * (len(done) + k))
-                    heat["history"].insert(0, mpc.effective_kw(r["heat"] or 0.0))
+                    heat["history"].insert(0, mpc.heat_kw(r["heat"] or 0.0, r["tout"], model["curve"]))
         if battery and latest.get("soc_s") is not None:
             battery["soc_kwh"] = latest["soc_s"]
         profile = learned["load"] if heat else learned["load_with_pump"]
@@ -383,7 +402,7 @@ def run(engine, now, ctx):
     plan = {"made_at": now.isoformat(), "rows": rows, "solve_s": round(monotonic() - began, 2),
             "ev_deadline": evs[0]["when"] if evs else None, "has_battery": bool(battery), "has_heat": bool(heat),
             "comfort": {k: round(heat[k], 1) for k in ("tmin", "tmax", "target")} if heat else None,
-            "model": {k: learned["model"].get(k) for k in ("ok", "why", "n", "r2", "error_c", "window_h")}}
+            "model": {k: learned["model"].get(k) for k in ("ok", "why", "n", "r2", "error_c", "window_h", "curve", "curve_n")}}
     with engine.begin() as c:
         c.execute(text("INSERT INTO lokal_mpc_plan (id, made_at, plan) VALUES (1, :m, :p) "
                        "ON CONFLICT (id) DO UPDATE SET made_at = EXCLUDED.made_at, plan = EXCLUDED.plan"),

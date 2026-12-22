@@ -5350,5 +5350,7 @@
   "antaget pris": "assumed price",
   "Vinst": "Gain",
   "Läge": "State",
-  "°C inne / MPC": "°C indoors / MPC"
+  "°C inne / MPC": "°C indoors / MPC",
+  "COP-kurvan är lärd ur pumpens energilogg, # timmar.": "The COP curve is learned from the heat pump's energy log, # hours.",
+  "COP-kurvan är uppmätt på din pump förra vintern.": "The COP curve was measured on your heat pump last winter."
 }
