@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.7 (2026-12-22)
+- Solcellerna räknas inte längre som okända när de står på 0 W i mörker, gryning, skymning eller under snö. Husets förbrukning och Övrigt visade därför 0 W på natten, och "sol okänd" stod i husbilden.
+
 ## 2026.12.6 (2026-12-22)
 - Lokal MPC räknar med pumpens uppmätta COP: ju hårdare den går, desto mindre värme ger varje extra kWh. COP är också lägre när det är kallt ute.
 - Kurvan lärs om ur pumpens energilogg när det finns tillräckligt med timmar. Till dess gäller kurvan som mättes förra vintern.

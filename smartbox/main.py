@@ -2630,7 +2630,17 @@ while True:
                 # totalen okänd, den är inte senaste värdet.
                 _age = (max(_ages) if _pv_ents.get("sum_inverters") else min(_ages)) if _ages else None
                 if _age is not None and _age > 900:
-                    _raw_pv = None
+                    try:
+                        _sun_deg = energy_balance.sun_elevation(float(weather.LATITUDE), float(weather.LONGITUDE), now)
+                    except Exception:
+                        _sun_deg = None
+                    try:
+                        import solar_snow
+                        _snow = solar_snow.covered()
+                    except Exception:
+                        _snow = False
+                    if not energy_balance.zero_solar_is_real(_raw_pv, _sun_deg, _snow):
+                        _raw_pv = None
             if solar_data is not None:
                 solar_data['pv_power_w'] = _raw_pv
                 if energy_balance.pv_floor_enabled(_ew_settings.get('pv_floor_from_export', True)):

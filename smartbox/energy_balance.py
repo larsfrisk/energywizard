@@ -40,6 +40,37 @@ def pv_floor_from_export(raw_pv_w, grid_net_w, battery_w, sun_up=True):
     return max(raw_pv_w, export_from_sun)
 
 
+ZERO_SOLAR_MAX_ELEVATION = 5.0      # grader: med solen lägre än så är 0 W från solcellerna trovärdigt
+
+
+def sun_elevation(lat, lon, when):
+    """Solens höjd över horisonten i grader (enkel formel, fel under en grad). when måste ha tidszon."""
+    import math
+    from datetime import timezone
+    t = when.astimezone(timezone.utc)
+    day = t.timetuple().tm_yday + (t.hour + t.minute / 60.0) / 24.0
+    g = 2 * math.pi * (day - 1) / 365.0
+    decl = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g)
+            + 0.000907 * math.sin(2 * g) - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+    eq = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g) - 0.014615 * math.cos(2 * g)
+                   - 0.040849 * math.sin(2 * g))
+    hour_angle = math.radians((t.hour * 60 + t.minute + eq + 4 * lon) / 4.0 - 180.0)
+    phi = math.radians(lat)
+    s = math.sin(phi) * math.sin(decl) + math.cos(phi) * math.cos(decl) * math.cos(hour_angle)
+    return math.degrees(math.asin(max(-1.0, min(1.0, s))))
+
+
+def zero_solar_is_real(raw_pv_w, elevation_deg, snow_covered=False):
+    """Är 0 W från en solgivare som inte rapporterat på länge ett riktigt värde? (lokal utgåva)
+
+    Home Assistant uppdaterar inte tidsstämpeln när värdet står still, så en givare på 0 W såg fryst ut hela natten och
+    husets förbrukning blev okänd. 0 W är rätt i mörker, i gryning och skymning och när panelerna är täckta av snö.
+    När solen står högre, eller med ett annat värde än 0, gäller spärren mot frysta givare som förut."""
+    if raw_pv_w is None or raw_pv_w != 0:
+        return False
+    return bool(snow_covered) or (elevation_deg is not None and elevation_deg < ZERO_SOLAR_MAX_ELEVATION)
+
+
 def house_consumption_w(solar_w, grid_net_w, battery_w):
     """Husets förbrukning = sol + nät - batteri (+ = laddar). None om någon del är okänd
     eller summan är implausibel (kraftigt negativ = fel tecken/enhet hos någon givare,
