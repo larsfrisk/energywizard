@@ -4565,7 +4565,7 @@ function awayReturnHtml(d) {
         <button type="button" class="icobtn" id="awaysave">Spara</button>${at ? `<button type="button" class="icobtn" id="awayclear">Ta bort</button>` : ""}
       </div></div>
     ${status}
-    <div class="note">${at ? "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma." : "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg."}</div>
+    <div class="note">${at ? "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger." : "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg."}</div>
   </div>`;
 }
 function bindAwayReturn() {

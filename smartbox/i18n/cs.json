@@ -5502,7 +5502,7 @@
   "Hemkomst": "Návrat domů",
   "När kommer du hem?": "Kdy se vrátíte domů?",
   "Ställ in hemkomst": "Nastavit návrat",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Dům bude na váš návrat vytopený. Začátek se počítá podle toho, jak rychle se váš dům ohřívá, a režim Pryč se po vašem návratu vypne.",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "Dům bude na váš návrat vytopený. Začátek se počítá podle toho, jak rychle se váš dům ohřívá, a režim Pryč se vypne v zadaný čas.",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Bez data zůstane režim Pryč zapnutý, dokud nezvolíte Doma, a dům se předem nevytopí.",
   "Uppvärmningen börjar ungefär": "Vytápění začne přibližně",
   "Uppvärmningen har börjat.": "Vytápění začalo.",

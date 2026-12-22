@@ -5428,7 +5428,7 @@
   "Hemkomst": "Heimkoma",
   "När kommer du hem?": "Hvenær kemur þú heim?",
   "Ställ in hemkomst": "Stilla heimkomu",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Húsið verður hlýtt við heimkomu. Upphafið er reiknað út frá því hve hratt húsið hitnar og fjarveruhamur slokknar þegar þú ert heima.",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "Húsið verður hlýtt við heimkomu. Upphafið er reiknað út frá því hve hratt húsið hitnar og fjarveruhamur slokknar á þeim tíma sem þú velur.",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Án dagsetningar er fjarveruhamur á þar til þú velur Heima og húsið er ekki hitað upp fyrir fram.",
   "Uppvärmningen börjar ungefär": "Upphitun hefst um það bil",
   "Uppvärmningen har börjat.": "Upphitun er hafin.",

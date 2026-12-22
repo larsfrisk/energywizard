@@ -5428,7 +5428,7 @@
   "Hemkomst": "回家",
   "När kommer du hem?": "您何時回家?",
   "Ställ in hemkomst": "設定回家時間",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "您回家時房子會是暖的。開始時間依房子升溫的速度計算,您到家時外出模式會關閉。",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "您回家時房子會是暖的。開始時間依房子升溫的速度計算,外出模式會在您設定的時間關閉。",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "沒有設定日期時,外出模式會持續到您選擇在家為止,房子不會提前加熱。",
   "Uppvärmningen börjar ungefär": "預計開始加熱",
   "Uppvärmningen har börjat.": "已開始加熱。",

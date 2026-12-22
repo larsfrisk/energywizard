@@ -5428,7 +5428,7 @@
   "Hemkomst": "Întoarcerea acasă",
   "När kommer du hem?": "Când ajungi acasă?",
   "Ställ in hemkomst": "Setează întoarcerea",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Casa va fi caldă la întoarcere. Pornirea se calculează după cât de repede se încălzește casa, iar modul plecat se oprește când ajungi acasă.",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "Casa va fi caldă la întoarcere. Pornirea se calculează după cât de repede se încălzește casa, iar modul plecat se oprește la ora setată.",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Fără dată, modul plecat rămâne activ până alegi Acasă, iar casa nu este încălzită din timp.",
   "Uppvärmningen börjar ungefär": "Încălzirea începe în jurul",
   "Uppvärmningen har börjat.": "Încălzirea a început.",

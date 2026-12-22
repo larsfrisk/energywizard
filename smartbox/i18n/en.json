@@ -5502,7 +5502,7 @@
   "Hemkomst": "Return home",
   "När kommer du hem?": "When will you be home?",
   "Ställ in hemkomst": "Set return date",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "The house will be warm for your return. The start is calculated from how quickly your house warms up, and away mode turns off when you are home.",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "The house will be warm for your return. The start is calculated from how quickly your house warms up, and away mode turns off at the time you set.",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Without a date, away mode stays on until you choose Home, and the house is not warmed up in advance.",
   "Uppvärmningen börjar ungefär": "Warm-up starts around",
   "Uppvärmningen har börjat.": "Warm-up has started.",

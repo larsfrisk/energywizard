@@ -5428,7 +5428,7 @@
   "Hemkomst": "Về nhà",
   "När kommer du hem?": "Khi nào bạn về nhà?",
   "Ställ in hemkomst": "Đặt ngày về nhà",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Nhà sẽ ấm khi bạn về. Thời điểm bắt đầu được tính theo tốc độ nhà bạn ấm lên, và chế độ vắng nhà sẽ tắt khi bạn ở nhà.",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "Nhà sẽ ấm khi bạn về. Thời điểm bắt đầu được tính theo tốc độ nhà bạn ấm lên, và chế độ vắng nhà sẽ tắt vào thời điểm bạn đặt.",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Nếu không có ngày, chế độ vắng nhà vẫn bật cho đến khi bạn chọn Ở nhà, và nhà không được làm ấm trước.",
   "Uppvärmningen börjar ungefär": "Bắt đầu làm ấm vào khoảng",
   "Uppvärmningen har börjat.": "Đã bắt đầu làm ấm.",

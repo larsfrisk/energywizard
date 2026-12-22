@@ -5428,7 +5428,7 @@
   "Hemkomst": "Retour à la maison",
   "När kommer du hem?": "Quand rentrez-vous ?",
   "Ställ in hemkomst": "Définir le retour",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "La maison sera chaude à votre retour. Le démarrage est calculé selon la vitesse à laquelle votre maison se réchauffe, et le mode absence s'arrête quand vous êtes rentré.",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "La maison sera chaude à votre retour. Le démarrage est calculé selon la vitesse à laquelle votre maison se réchauffe, et le mode absence s'arrête à l'heure indiquée.",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Sans date, le mode absence reste actif jusqu'à ce que vous choisissiez Maison, et la maison n'est pas chauffée à l'avance.",
   "Uppvärmningen börjar ungefär": "Le chauffage commence vers",
   "Uppvärmningen har börjat.": "Le chauffage a commencé.",

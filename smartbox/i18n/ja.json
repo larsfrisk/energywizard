@@ -5428,7 +5428,7 @@
   "Hemkomst": "帰宅",
   "När kommer du hem?": "いつ帰宅しますか?",
   "Ställ in hemkomst": "帰宅日時を設定",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "帰宅時には家が暖まっています。開始時刻は家が暖まる速さから計算され、帰宅時に外出モードはオフになります。",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "帰宅時には家が暖まっています。開始時刻は家が暖まる速さから計算され、設定した時刻に外出モードはオフになります。",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "日付がない場合、在宅を選ぶまで外出モードが続き、家は事前に暖められません。",
   "Uppvärmningen börjar ungefär": "暖め始める目安",
   "Uppvärmningen har börjat.": "暖め始めました。",

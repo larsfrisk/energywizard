@@ -1045,11 +1045,11 @@ function awaySheet() {
     <button class="mini" data-x="yes" style="width:100%;margin-top:10px">Sätt i Borta-läge</button>
     <button class="mini" data-x="no" style="width:100%;margin-top:8px">Avbryt</button>`);
   $("#sheet").onclick = async (e) => { const b = e.target.closest("[data-x]"); if (!b) { if (e.target.id === "sheet") closeSheet(); return; } closeSheet(); if (b.dataset.x === "no") return;
-    buzz(); try { const r = await api("home/away", { value: "away" }); toast(r.msg); H = await api("home"); render(); awayReturnSheet(); } catch (er) { toast(er.message); } };
+    buzz(); try { await api("home/away", { value: "away" }); H = await api("home"); render(); awayReturnSheet(); } catch (er) { toast(er.message); } };
 }
 function awayReturnSheet() {
   const at = (H && H.away_return) || "", field = "font-size:16px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt)";
-  sheet(`<h3>När kommer du hem?</h3><div class="note">Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.</div>
+  sheet(`<h3>När kommer du hem?</h3><div class="note">Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.</div>
     <div class="setrow"><span>Hemkomst</span><input id="ard" type="date" value="${esc(at.slice(0, 10))}" style="${field}"> <input id="art" class="hhmm" type="text" inputmode="numeric" maxlength="5" placeholder="TT:MM" autocomplete="off" value="${esc(at.slice(11, 16) || "16:00")}" style="${field};width:5.6em;text-align:center"></div>
     <div class="seg"><button data-x="save">Spara</button>${at ? `<button data-x="clear">Ta bort</button>` : `<button data-x="no">Hoppa över</button>`}</div>`);
   $("#sheet").onclick = async (e) => { const b = e.target.closest("[data-x]"); if (!b) { if (e.target.id === "sheet") closeSheet(); return; } if (b.dataset.x === "no") return closeSheet();

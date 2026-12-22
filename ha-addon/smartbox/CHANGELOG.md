@@ -2,12 +2,6 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
-## 2026.12.18 (2026-12-23)
-- Hemkomst i bortaläget: välj Borta och ange datum och tid, så värms huset upp i förväg och bortaläget stängs av när du är hemma. Finns under Värmepump på webben och på Hus i appen.
-- Starten räknas ut med den husmodell som lokal MPC lärt av dina mätvärden, med marginal, så att en trög golvplatta får tid på sig. Sidan visar ungefär när uppvärmningen börjar.
-- Under uppvärmningen höjs börvärdet i takt med innetemperaturen i stället för att hoppa flera grader på en gång. När uppvärmningen har börjat fortsätter den till hemkomsten.
-- Ett gammalt hemkomstdatum tas bort när du väljer Hemma eller när det har passerat.
-
 ## 2026.12.17 (2026-12-22)
 - Batteriet hålls igen efter ett batteriprov. Förut trodde EnergyWizard att hållet fortfarande gällde när provet var klart, och batteriet laddade ur mot huset tills planen bytte läge.
 - Hållet, alltså laddning med 0 W, förnyas nu även när batteriet nått laddtaket och när effekttaket eller säkringen begränsar. Förut släppte växelriktaren det efter några minuter.

@@ -5428,7 +5428,7 @@
   "Hemkomst": "العودة إلى المنزل",
   "När kommer du hem?": "متى ستعود إلى المنزل؟",
   "Ställ in hemkomst": "تعيين موعد العودة",
-  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "سيكون المنزل دافئًا عند عودتك. يُحسب وقت البدء بحسب سرعة تدفئة منزلك، ويتوقف وضع الغياب عندما تكون في المنزل.",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger.": "سيكون المنزل دافئًا عند عودتك. يُحسب وقت البدء بحسب سرعة تدفئة منزلك، ويتوقف وضع الغياب في الوقت الذي تحدده.",
   "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "بدون تاريخ يبقى وضع الغياب قيد التشغيل حتى تختار المنزل، ولا يُدفأ المنزل مسبقًا.",
   "Uppvärmningen börjar ungefär": "تبدأ التدفئة تقريبًا",
   "Uppvärmningen har börjat.": "بدأت التدفئة.",
