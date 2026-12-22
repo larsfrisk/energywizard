@@ -164,6 +164,23 @@
     return `<svg class="w2-house" data-husbild="a" viewBox="0 0 ${W} ${H}" role="img" aria-label="Husets energiflöde">${s}</svg>`;
   }
 
+  // Mobil: bilden beskärs till själva huset, så att siffrorna går att läsa. Det som står utanför (elnät, sol, bilar,
+  // spabad, andra batteriet) ligger som text under.
+  function close(c) {
+    const b2 = c.scene && c.scene.battery2, home = (c.scene && c.scene.home) || {}, { E, fw } = c;
+    const soc = (n) => (/\d+ %/.exec(n.detail || "") || [""])[0];
+    const item = (n, name, big, small) => (big ? `<button type="button" class="n"${c.pg(n)}><span>${E(name)}</span><b>${E(big)}</b><span>${E(small)}</span></button>` : "");
+    const rows = [
+      c.nat && item(c.nat, "Elnät", c.nat.w == null ? "–" : fw(c.nat.w), c.nat.w > 50 ? "Köper" : c.nat.w < -50 ? "Säljer" : ""),
+      c.sol && item(c.sol, "Sol", c.sol.w == null ? "–" : fw(c.sol.w), ""),
+      ...c.cars.map((n) => (!n.active && home[String(n.key).slice(3)] === false ? item(n, n.label, soc(n) || "–", "Inte hemma")
+        : item(n, n.label, soc(n) || (n.w == null ? "–" : fw(n.w)), n.active && n.w ? fw(n.w) : "Laddar inte"))),
+      c.spa && item(c.spa, c.spa.label, String(c.spa.detail || "–").split(" · ")[0], c.spa.active && c.spa.w ? fw(c.spa.w) : ""),
+      b2 && item({}, b2.label, b2.soc == null ? "–" : `${b2.soc} %`, b2.w == null ? "" : b2.w > 30 ? "Laddning pågår" : b2.w < -30 ? "Laddar ur" : "vilar"),
+    ];
+    return draw({ ...c, cars: [], spa: null, scene: { ...c.scene, battery2: null } }).replace(/viewBox="[^"]*"/, 'viewBox="172 74 336 260"') + `<div class="w2-utanfor">${rows.filter(Boolean).join("")}</div>`;
+  }
+
   // c: det houseSvg() i wd2.js redan räknat fram.
   function render(c) {
     const btn = (attr, name, sel) => `<button type="button" ${attr} class="${sel ? "on" : ""}" aria-pressed="${!!sel}">${name}</button>`;
@@ -171,7 +188,7 @@
       : c.variants.map(([v, t]) => `<button type="button" data-house-variant="${v}" aria-pressed="false" aria-label="${t}" title="${t}">${v.toUpperCase()}</button>`).join("");
     const choice = `<div class="w2-housechoice husa">${btn("data-husa-on", c.mobile ? "Hus" : "A", true)}${others}`
       + `<button type="button" data-house-pause aria-pressed="${c.paused}">${c.paused ? "▶ Starta" : "⏸ Pausa"}</button></div>`;
-    return `<div class="w2-housewrap w2-ef">${draw(c)}${c.balance}${choice}</div>`;
+    return `<div class="w2-housewrap w2-ef">${c.mobile ? close(c) : draw(c)}${c.balance}${choice}</div>`;
   }
 
   // Efter varje ritning. I E/F/G läggs en knapp till, så att man hittar tillbaka till A.

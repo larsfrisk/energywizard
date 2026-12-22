@@ -5,17 +5,13 @@
   const $ = (id) => document.getElementById(id);
   const E = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   // [nyckel, namn, vad som flyttas]. Ordningen här är standardordningen. Det första elementet är kortet, resten följer med
-  // direkt efter: tipskorten efter följsamheten, och varningen om batteriets tecken (flowslot) efter husbilden.
+  // direkt efter: tariffen efter läget, varningen om batteriets tecken (flowslot) efter husbilden och tipskorten efter siffrorna.
+  // Korten före 2026.12.14 (sparat, enheter, tariff, detaljer, dygnet) finns inte längre; normalize() hoppar över dem i sparade ordningar.
   const CARDS = [
-    ["lage", "Läget nu", ["#w2top .w2-status"]],
-    ["nyckeltal", "Nyckeltal", ["#w2top .w2-kpis"]],
-    ["sparat", "Sparat genom smart tajmning", ["#savingsslot"]],
+    ["lage", "Läget nu", ["#w2top .w2-status", "#tariffslot"]],
     ["hus", "Huset just nu", ["#w2top .w2-two", "#flowslot"]],
-    ["enheter", "Följer enheterna planen idag?", ["#w2top .w2-devcard", "#indoorslot", "#historyslot", "#meterslot", "#plannerslot", "#androidpromoslot"]],
-    ["plan", "Planen framåt", ["#planslot"]],
-    ["tariff", "Tariff just nu", ["#tariffslot"]],
-    ["detaljer", "Detaljer", ["#main .ov-details"]],
-    ["dygnet", "Dygnet timme för timme", ["#timelineslot"]],
+    ["plan", "Planen framåt", ["#w2top .w2-plan"]],
+    ["nyckeltal", "Nyckeltal", ["#w2top .w2-kpis", "#indoorslot", "#historyslot", "#meterslot", "#plannerslot"]],
     ["mpc", "Lokal MPC", ["#lokalmpcslot"]],
   ];
   const DEFAULT = CARDS.map((c) => c[0]);
@@ -84,7 +80,7 @@
   function rowHtml(key, i, n) {
     const name = card(key)[1];
     return `<li class="w2-ordrow" data-key="${key}"><span class="w2-ordgrip" aria-hidden="true"><svg viewBox="0 0 12 20" width="12" height="20" fill="currentColor"><circle cx="3" cy="4" r="1.7"/><circle cx="9" cy="4" r="1.7"/><circle cx="3" cy="10" r="1.7"/><circle cx="9" cy="10" r="1.7"/><circle cx="3" cy="16" r="1.7"/><circle cx="9" cy="16" r="1.7"/></svg></span>
-      <span class="w2-ordname" id="w2-ord-${key}"><span>${E(name)}</span>${key === "hus" ? `<small>Planklockan följer med bredvid</small>` : ""}</span>
+      <span class="w2-ordname" id="w2-ord-${key}"><span>${E(name)}</span>${key === "hus" ? `<small>Härnäst följer med bredvid</small>` : ""}</span>
       <button type="button" data-step="-1" aria-label="Flytta tidigare" aria-describedby="w2-ord-${key}"${i === 0 ? " disabled" : ""}>−</button>
       <b>${i + 1}</b>
       <button type="button" data-step="1" aria-label="Flytta senare" aria-describedby="w2-ord-${key}"${i === n - 1 ? " disabled" : ""}>+</button></li>`;

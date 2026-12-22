@@ -31,8 +31,8 @@ def test_design_1_2_3_header_hem_kontrast_tryckytor():
     assert "w2-morebtn" in js and "Fler åtgärder" in js
     assert "w2-sub-mobile" in js and "Växla tema" in js and "Logga ut" in js
     assert 'html.w2m #themebtn, html.w2m #logoutbtn { display:none; }' in css
-    # 2: promo-banners efter hus/följsamhet, besparing efter KPI, husbild kompakt synlig på mobil (#956)
-    assert "androidpromoslot" in js and "plannerslot" in js and ".w2-two" in js
+    # 2: husbild kompakt synlig på mobil (#956); tipskorten ligger efter siffrorna (ordning.js)
+    assert "plannerslot" in (ROOT / "webdashboard/static/wd2/ordning.js").read_text(encoding="utf-8")
     assert "html.w2m .w2-house { display:block; }" in css
     assert "html.w2m .grid { grid-template-columns:repeat(2,1fr);" in css
     # 3: Nordisk blå (#955) + tryckytor minst 44 px
@@ -103,23 +103,17 @@ def test_oversikt_beslutstexten_dubbleras_inte_i_just_nu():
     assert 'dh.isConnected' in js and '$("w2top")' in js
 
 
-def test_oversikt_bred_skarm_a_hus_vanster_planklocka_hoger():
-    """Emil 2026-12-18 variant A: bred skärm hus vänster, planklocka + elpris höger.
-
-    Enhetskortet flyttar under raden (inget innehåll tappas), planklockan är
-    samma EWPlanClock som Plan-sidan och döljs på smal skärm/mobil."""
+def test_oversikt_svaret_forst_ar_inkopplad():
+    """2026.12.14: läget, huset med Härnäst, en plan (tidslinje eller klocka) och siffror (oversikt.js)."""
+    html = (ROOT / "webdashboard/static/index.html").read_text(encoding="utf-8")
     js = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
-    css = (ROOT / "webdashboard/static/wd2/wd2.css").read_text(encoding="utf-8")
-    # Hus före planklocka i samma rad, enhetskortet efter raden
-    assert js.index('<div class="w2-two"><div class="card"><h2>Huset just nu</h2>') < js.index("${clockCard}</div>") < js.index("Följer enheterna planen idag?")
-    assert "Planklocka · i dag" in js
-    assert 'class="card w2-clockcard"' in js and 'class="card w2-devcard"' in js
-    # Riktig data: api/planclock monteras med EWPlanClock, händelser ur api/plan
-    assert 'okT("api/planclock", 8000)' in js and 'okT("api/plan", 8000)' in js
-    assert "window.EWPlanClock.mount(clockEl, pc" in js
-    assert "planEventsHtml(plan)" in js and "Ingen plan att visa just nu." in js
-    # 53/47 bara på bred skärm och aldrig i mobilläge; klockan dold annars
-    assert "@media (min-width:1200px)" in css
-    assert "html:not(.w2m) .w2-two { grid-template-columns:53fr 47fr;" in css
-    assert ".w2-clockcard { display:none; }" in css
-    assert "html:not(.w2m) .w2-clockcard { display:block;" in css
+    ov = (ROOT / "webdashboard/static/wd2/oversikt.js").read_text(encoding="utf-8")
+    app = (ROOT / "webdashboard/static/app.js").read_text(encoding="utf-8")
+    py = (ROOT / "webdashboard/app.py").read_text(encoding="utf-8")
+    assert html.index("wd2/oversikt.js") < html.index("wd2/wd2.js") and '"wd2/oversikt.css", "wd2/oversikt.js"' in py
+    assert html.index("static/verification.css") < html.index("wd2/oversikt.css")   # menyraden skriver över knappfärgerna
+    assert "EWOversikt.html(view)" in js and "EWOversikt.bind(wrap, view)" in js
+    assert 'okT("api/planclock", 8000)' in js and 'okT("api/plan", 8000)' in js and "EWPlanClock.mount(clock, c.pc" in ov
+    # Det som flyttades från översikten finns på Ekonomi och Historik, och i den klassiska reserven
+    assert app.count('mountSavings("savingsslot")') == 2 and app.count('mountTimeline("timelineslot")') == 2
+    assert "window.mountClassicOversikt()" in js and "window.mountClassicOversikt = " in app

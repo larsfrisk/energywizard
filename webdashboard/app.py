@@ -6486,7 +6486,7 @@ def _index_html() -> str:
     """index.html med versionsmärkta app.js/style.css/wd2 (?v=innehållets hash). #167: Home Assistant-appen på iOS visade en
     sparad, gammal style.css trots Cache-Control: no-cache - ett nytt filnamn per version hämtas alltid på nytt."""
     import hashlib
-    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js", "wd2/ordning.css", "wd2/ordning.js",
+    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js", "wd2/ordning.css", "wd2/ordning.js", "wd2/oversikt.css", "wd2/oversikt.js",
               "verification.css", "verification.js")
     files = ("static/index.html", *(f"static/{name}" for name in assets))
     key = tuple(os.path.getmtime(f) for f in files)

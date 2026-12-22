@@ -57,8 +57,8 @@ def test_955_inventarie_bevarad_alla_sidor_och_oversikt():
                  "installningar", "aviseringar", "nyheter", "om", "system"):
         assert f'"id": "{page}"' in app_py, page
     wd2 = _read("webdashboard/static/wd2/wd2.js")
-    for kept in ("Huset just nu", "Följer enheterna planen idag?", "kurvlabb", "bnav",
-                 "androidpromoslot", "savingsslot", "w2-kpis", "deviceHtml", "kpiHtml"):
+    wd2 += _read("webdashboard/static/wd2/oversikt.js")
+    for kept in ("Huset just nu", "Följer enheterna planen idag?", "kurvlabb", "bnav", "w2-kpis", "deviceHtml", "figuresHtml"):
         assert kept in wd2, kept
     app = _read("webdashboard/static/app.js")
     for kept in ("flowslot", "planCardHtml", "mountFlow", "mountPlan", "EWPlanView"):

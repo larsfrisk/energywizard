@@ -25,11 +25,11 @@ def test_sparad_ordning_tal_okanda_dubbla_och_nya_kort():
     assert _node("O.normalize(null)") == std and _node("O.normalize(['finnsinte'])") == std
     hus = _node("O.normalize(['hus','lage','hus','finnsinte','nyckeltal','sparat','enheter','plan','tariff','detaljer','dygnet'])")
     assert hus[0] == "hus" and sorted(hus) == sorted(std)
-    assert hus[-2:] == ["dygnet", "mpc"]                     # saknat kort hamnar efter sin föregångare i standardordningen
+    assert hus == ["hus", "lage", "nyckeltal", "mpc", "plan"]  # borttagna kort hoppas över, mpc hamnar efter sin föregångare
 
 
 def test_flytt_raknar_bara_synliga_kort():
-    # tariff är dolt: plan flyttas ett steg senare, alltså förbi detaljer
+    # tariff är dolt (nycklarna är bara exempel): plan flyttas ett steg senare, alltså förbi detaljer
     order = "['plan','tariff','detaljer','mpc']"
     vis = "['plan','detaljer','mpc']"
     assert _node(f"O.move({order},{vis},'plan',1)") == ["tariff", "detaljer", "plan", "mpc"]

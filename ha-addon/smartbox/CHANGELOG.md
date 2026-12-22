@@ -2,6 +2,13 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.14 (2026-12-22)
+- Ny översikt: läget och priset överst, sedan huset med Härnäst bredvid, planen och fyra siffror. Planen visas en gång, som tidslinje eller klocka. Dra längs tidslinjen för att se pris och plan för en viss kvart.
+- På mobilen visas huset större, och elnät, sol, bilar och spabad står som text under.
+- Besparingen med uppdelning ligger nu på Ekonomi, och Dygnet timme för timme på Historik. Kortet Detaljer är borttaget.
+- Menyraden är lugnare: mobilappen, tema, logga ut och version ligger under ⋯. Moln visas bara om du kopplat in det. I sidomenyn ligger App, Nyheter, Om och System under Mer.
+- Konfigurera har fem kort. En ordning du sparat tidigare gäller fortfarande för de kort som finns kvar.
+
 ## 2026.12.13 (2026-12-22)
 - Lokal MPC kan styra batteriet. Valet är av från början och finns under Inställningar, Styrning. Planen räknas varje kvart från batteriets verkliga laddnivå. Säkring, effekttak, reservnivå och laddtak går alltid före, och utan en färsk plan gäller den vanliga batteriplanen.
 - Lokal MPC: ett avbrott på mer än en timme ger inte längre en påhittad besparing i jämförelsen, inte heller för dygn som redan är sparade. Varje natt skrivs de senaste dygnens jämförelse i loggen.
