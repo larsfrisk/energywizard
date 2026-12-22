@@ -5425,5 +5425,16 @@
   "Kompressor": "Kompressor",
   "Drift": "Betrieb",
   "Frekvens": "Frequenz",
-  "El in": "Strom rein"
+  "El in": "Strom rein",
+  "Värmen via framledningen": "Heizen über die Vorlauftemperatur",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "MPC berechnet jede Viertelstunde einen Sollwert für die Wärmepumpe, mit hoher COP als Ziel. Er wird nicht an die Pumpe gesendet, sie wird wie bisher gesteuert.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Vorschlag jetzt: Die Pumpe ruht, Sollwert # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Vorschlag jetzt: Sollwert # °C, Vorlauf # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "Die Pumpe in der letzten Viertelstunde: Sollwert # °C, Vorlauf # °C.",
+  "El EW / MPC (kWh)": "Strom EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Stromkosten EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Bisher hätte MPC # kWh weniger Strom verbraucht, die Innentemperatur eingerechnet.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Bisher hätte MPC # kWh mehr Strom verbraucht, die Innentemperatur eingerechnet.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "Der aus der Pumpenleistung berechnete Vorlauf weicht im Schnitt um # °C ab.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP wird für beide mit derselben gelernten Kurve berechnet. Sie ist also vergleichbar, aber nicht gemessen."
 }

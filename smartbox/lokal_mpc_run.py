@@ -2,7 +2,7 @@
 
 Ingenting här styr något: inga kommandon till pump, batteri eller laddbox, och inga av motorns egna plantabeller skrivs.
 Samma omgång räknar också en plan för enbart batteriet, från dess verkliga laddnivå, och lämnar den till lokal_mpc_battery.py.
-Den används bara om ägaren slagit på det valet.
+Den används bara om ägaren slagit på det valet. Sist provar lokal_mpc_heat.py att räkna fram ett börvärde åt pumpen, också det bara i skuggan.
 
 Så här jämförs den med dagens styrning. Varje kvart sparas vad planen hade gjort. När kvarten är slut mäts vad som
 verkligen hände, och skuggans kostnad räknas ur samma mätning: verklig nettoeffekt + (skuggans pump, bil och batteri -
@@ -20,6 +20,7 @@ from sqlalchemy import text
 import away_plan
 import lokal_mpc as mpc
 import lokal_mpc_battery
+import lokal_mpc_heat
 from local_sql import installation_timezone, local_sql
 
 SETTING = "lokal_mpc_shadow"          # av/på i webben (standard på). Gäller bara uträkningen, den styr inget.
@@ -549,6 +550,11 @@ def run(engine, now, ctx):
     if evs:
         parts.append(f"bil {sum(r['ev_kw'].values()):.1f} kW")
     print(f"🧭 Lokal MPC (provkörning): {', '.join(parts)}. Räknat på {plan['solve_s']} s.")
+    if heat:
+        try:
+            lokal_mpc_heat.run(engine, now, tz, curve, load, pv, heat, q0.minute // 15)
+        except Exception as e:                         # ett eget prov vid sidan av, planen ovan är redan sparad
+            print(f"⚠️ Lokal MPC, framledning: ingen uträkning den här kvarten ({type(e).__name__}: {e})")
     return plan
 
 
@@ -583,7 +589,7 @@ def payload(conn, now=None):
     """Allt webbkortet visar."""
     tz = installation_timezone()
     now = (now or datetime.now(tz)).astimezone(tz)
-    out = {"ok": True, "enabled": enabled(), "plan": None, "days": [], "total": None, "battery": lokal_mpc_battery.status(conn)}
+    out = {"ok": True, "enabled": enabled(), "plan": None, "days": [], "total": None, "battery": lokal_mpc_battery.status(conn), "heat": None}
     if conn.execute(text("SELECT to_regclass('lokal_mpc_kvart')")).scalar() is None:
         return out
     plan = _load_plan(conn)
@@ -591,6 +597,7 @@ def payload(conn, now=None):
         plan["rows"] = [dict(r, t=datetime.fromisoformat(r["t"]).astimezone(tz).isoformat()) for r in plan["rows"]]
         plan["old"] = now - datetime.fromisoformat(plan["made_at"]) > timedelta(minutes=45)
         out["plan"] = plan
+    out["heat"] = lokal_mpc_heat.payload(conn, now, tz)
     days, out["total"] = compare(conn, now, tz)
     out["days"] = days[::-1][:14]
     # to_jsonb: kolumnen finns först när motorn räknat en omgång i den här versionen

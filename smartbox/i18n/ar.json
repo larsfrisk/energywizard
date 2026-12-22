@@ -5425,5 +5425,16 @@
   "Kompressor": "الضاغط",
   "Drift": "التشغيل",
   "Frekvens": "التردد",
-  "El in": "الكهرباء الداخلة"
+  "El in": "الكهرباء الداخلة",
+  "Värmen via framledningen": "التدفئة عبر درجة حرارة الإمداد",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "يحسب MPC كل ربع ساعة قيمة ضبط للمضخة الحرارية بهدف الوصول إلى COP مرتفع. لا تُرسل القيمة إلى المضخة، التي يستمر التحكم بها كما كان.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "الاقتراح الآن: المضخة في راحة، قيمة الضبط # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "الاقتراح الآن: قيمة الضبط # °C، الإمداد # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "المضخة في ربع الساعة الأخير: قيمة الضبط # °C، الإمداد # °C.",
+  "El EW / MPC (kWh)": "الكهرباء EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "تكلفة الكهرباء EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "حتى الآن كان MPC سيستهلك كهرباء أقل بمقدار # kWh، مع احتساب درجة الحرارة الداخلية.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "حتى الآن كان MPC سيستهلك كهرباء أكثر بمقدار # kWh، مع احتساب درجة الحرارة الداخلية.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "درجة حرارة الإمداد المحسوبة من قدرة المضخة تنحرف في المتوسط بمقدار # °C.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "يُحسب COP للاثنين بالمنحنى المتعلَّم نفسه. لذلك فهو قابل للمقارنة، لكنه غير مقاس."
 }

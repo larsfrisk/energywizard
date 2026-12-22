@@ -5425,5 +5425,16 @@
   "Kompressor": "Kompresor",
   "Drift": "Operasi",
   "Frekvens": "Frekuensi",
-  "El in": "Daya masuk"
+  "El in": "Daya masuk",
+  "Värmen via framledningen": "Pemanasan melalui suhu suplai",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "Setiap seperempat jam MPC menghitung setpoint untuk pompa kalor dengan target COP tinggi. Setpoint itu tidak dikirim ke pompa, yang tetap dikendalikan seperti sebelumnya.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Usulan sekarang: pompa beristirahat, setpoint # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Usulan sekarang: setpoint # °C, suhu suplai # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "Pompa pada seperempat jam terakhir: setpoint # °C, suhu suplai # °C.",
+  "El EW / MPC (kWh)": "Listrik EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Biaya listrik EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Sejauh ini MPC akan memakai # kWh listrik lebih sedikit, dengan memperhitungkan suhu dalam ruangan.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Sejauh ini MPC akan memakai # kWh listrik lebih banyak, dengan memperhitungkan suhu dalam ruangan.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "Suhu suplai yang dihitung dari daya pompa rata-rata meleset # °C.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP dihitung untuk keduanya dengan kurva terpelajar yang sama. Jadi dapat dibandingkan, tetapi bukan hasil pengukuran."
 }

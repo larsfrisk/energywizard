@@ -5425,5 +5425,16 @@
   "Kompressor": "压缩机",
   "Drift": "运行",
   "Frekvens": "频率",
-  "El in": "输入功率"
+  "El in": "输入功率",
+  "Värmen via framledningen": "通过供水温度供暖",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "MPC 每刻钟为热泵计算一个设定值，以高 COP 为目标。该值不会发送给热泵，热泵仍按原来的方式控制。",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "当前建议：热泵休息，设定值 # °C。",
+  "Förslag nu: börvärde # °C, framledning # °C.": "当前建议：设定值 # °C，供水温度 # °C。",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "热泵最近一刻钟：设定值 # °C，供水温度 # °C。",
+  "El EW / MPC (kWh)": "用电 EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "电费 EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "到目前为止，计入室内温度后，MPC 会少用 # kWh 电。",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "到目前为止，计入室内温度后，MPC 会多用 # kWh 电。",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "根据热泵功率计算的供水温度平均误差为 # °C。",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "两者的 COP 都用同一条学习得到的曲线计算，因此可以比较，但不是实测值。"
 }

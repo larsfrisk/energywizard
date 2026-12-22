@@ -5425,5 +5425,16 @@
   "Kompressor": "Compressor",
   "Drift": "Funcionamento",
   "Frekvens": "Frequência",
-  "El in": "Potência absorvida"
+  "El in": "Potência absorvida",
+  "Värmen via framledningen": "Aquecimento pela temperatura de ida",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "A cada quarto de hora, o MPC calcula um valor de referência para a bomba de calor, visando um COP elevado. Não é enviado à bomba, que é controlada como antes.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Proposta agora: a bomba está em repouso, valor de referência # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Proposta agora: valor de referência # °C, ida # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "A bomba no último quarto de hora: valor de referência # °C, ida # °C.",
+  "El EW / MPC (kWh)": "Eletricidade EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Custo da eletricidade EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Até agora o MPC teria usado menos # kWh de eletricidade, tendo em conta a temperatura interior.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Até agora o MPC teria usado mais # kWh de eletricidade, tendo em conta a temperatura interior.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "A temperatura de ida calculada a partir da potência da bomba tem um desvio médio de # °C.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "O COP é calculado para ambos com a mesma curva aprendida. É, portanto, comparável, mas não medido."
 }

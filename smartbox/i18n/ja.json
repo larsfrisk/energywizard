@@ -5425,5 +5425,16 @@
   "Kompressor": "コンプレッサー",
   "Drift": "運転",
   "Frekvens": "周波数",
-  "El in": "消費電力"
+  "El in": "消費電力",
+  "Värmen via framledningen": "送水温度による暖房",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "MPC は15分ごとに、高い COP を目標としてヒートポンプの設定値を計算します。この値はポンプには送られず、ポンプはこれまでどおり制御されます。",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "現在の提案：ポンプは休止、設定値 # °C。",
+  "Förslag nu: börvärde # °C, framledning # °C.": "現在の提案：設定値 # °C、送水温度 # °C。",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "直近15分のポンプ：設定値 # °C、送水温度 # °C。",
+  "El EW / MPC (kWh)": "電力 EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "電気代 EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "これまでに MPC なら、室温を考慮して電力使用量が # kWh 少なかったはずです。",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "これまでに MPC なら、室温を考慮して電力使用量が # kWh 多かったはずです。",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "ポンプの電力から計算した送水温度の誤差は平均 # °C です。",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP はどちらも同じ学習済みの曲線で計算しています。比較はできますが、実測値ではありません。"
 }

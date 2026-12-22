@@ -5499,5 +5499,16 @@
   "Kompressor": "Kompresor",
   "Drift": "Provoz",
   "Frekvens": "Frekvence",
-  "El in": "Příkon"
+  "El in": "Příkon",
+  "Värmen via framledningen": "Vytápění podle teploty přívodu",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "MPC každou čtvrthodinu spočítá požadovanou hodnotu pro tepelné čerpadlo s cílem vysokého COP. Do čerpadla se neposílá, to je řízeno jako dosud.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Návrh nyní: čerpadlo odpočívá, požadovaná hodnota # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Návrh nyní: požadovaná hodnota # °C, přívod # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "Čerpadlo za poslední čtvrthodinu: požadovaná hodnota # °C, přívod # °C.",
+  "El EW / MPC (kWh)": "Elektřina EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Cena elektřiny EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Zatím by MPC spotřebovalo o # kWh méně elektřiny, se započtením vnitřní teploty.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Zatím by MPC spotřebovalo o # kWh více elektřiny, se započtením vnitřní teploty.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "Teplota přívodu vypočtená z výkonu čerpadla se v průměru liší o # °C.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP se pro obojí počítá podle stejné naučené křivky. Je tedy srovnatelné, ale není změřené."
 }

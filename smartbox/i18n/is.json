@@ -5425,5 +5425,16 @@
   "Kompressor": "Þjappa",
   "Drift": "Rekstur",
   "Frekvens": "Tíðni",
-  "El in": "Rafmagn inn"
+  "El in": "Rafmagn inn",
+  "Värmen via framledningen": "Hitun með framrásarhita",
+  "MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.": "MPC reiknar á hverju kortéri út stillgildi fyrir varmadæluna með háan COP að markmiði. Það er ekki sent til dælunnar, sem er stýrt eins og áður.",
+  "Förslag nu: pumpen vilar, börvärde # °C.": "Tillaga núna: dælan hvílir, stillgildi # °C.",
+  "Förslag nu: börvärde # °C, framledning # °C.": "Tillaga núna: stillgildi # °C, framrás # °C.",
+  "Pumpen senaste kvarten: börvärde # °C, framledning # °C.": "Dælan síðasta kortérið: stillgildi # °C, framrás # °C.",
+  "El EW / MPC (kWh)": "Rafmagn EW / MPC (kWh)",
+  "Elkostnad EW / MPC (kr)": "Rafmagnskostnaður EW / MPC (kr)",
+  "Hittills hade MPC dragit # kWh mindre el, med innetemperaturen inräknad.": "Hingað til hefði MPC notað # kWh minna rafmagn, að teknu tilliti til innihitans.",
+  "Hittills hade MPC dragit # kWh mer el, med innetemperaturen inräknad.": "Hingað til hefði MPC notað # kWh meira rafmagn, að teknu tilliti til innihitans.",
+  "Framledningen som räknas fram ur pumpens effekt har i snitt # °C fel.": "Framrásarhitinn sem reiknaður er út frá afli dælunnar er að meðaltali # °C frá réttu.",
+  "COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.": "COP er reiknaður fyrir bæði með sama lærða ferlinum. Hann er því samanburðarhæfur en ekki mældur."
 }
