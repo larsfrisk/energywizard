@@ -5329,5 +5329,10 @@
   "Ändra nätbolag": "Change grid operator",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "Your grid operator is not in the database yet. Fill in the fees manually below, as they appear on your electricity bill.",
   "Sparat - nätbolag och avgifter bekräftade": "Saved - grid operator and fees confirmed",
-  "Okänt nätbolag eller säkring": "Unknown grid operator or fuse"
+  "Okänt nätbolag eller säkring": "Unknown grid operator or fuse",
+  "Köp inkl. avgifter och elstöd": "Buy incl. fees and support",
+  "Köp inkl. avgifter": "Buy incl. fees",
+  "Sälj inkl. nätnytta": "Sell incl. grid benefit",
+  "Köp = elpris, moms, skatt och elnät minus uppskattat elstöd (# öre/kWh). Sälj = elpris och nätnytta.": "Buy = electricity price, VAT, tax and grid fee minus estimated support (# öre/kWh). Sell = electricity price and grid benefit.",
+  "Köp = elpris, moms, skatt och elnät. Sälj = elpris och nätnytta.": "Buy = electricity price, VAT, tax and grid fee. Sell = electricity price and grid benefit."
 }

@@ -5329,5 +5329,10 @@
   "Ändra nätbolag": "Změnit distributora",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "Váš distributor ještě není v databázi. Vyplňte poplatky ručně níže, tak jak jsou na vašem vyúčtování.",
   "Sparat - nätbolag och avgifter bekräftade": "Uloženo - distributor a poplatky potvrzeny",
-  "Okänt nätbolag eller säkring": "Neznámý distributor nebo pojistka"
+  "Okänt nätbolag eller säkring": "Neznámý distributor nebo pojistka",
+  "Köp inkl. avgifter och elstöd": "Nákup vč. poplatků a podpory",
+  "Köp inkl. avgifter": "Nákup vč. poplatků",
+  "Sälj inkl. nätnytta": "Prodej vč. síťového příspěvku",
+  "Köp = elpris, moms, skatt och elnät minus uppskattat elstöd (# öre/kWh). Sälj = elpris och nätnytta.": "Nákup = cena elektřiny, DPH, daň a distribuce minus odhad podpory (# öre/kWh). Prodej = cena elektřiny a síťový příspěvek.",
+  "Köp = elpris, moms, skatt och elnät. Sälj = elpris och nätnytta.": "Nákup = cena elektřiny, DPH, daň a distribuce. Prodej = cena elektřiny a síťový příspěvek."
 }

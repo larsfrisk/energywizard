@@ -35,6 +35,57 @@ DEFAULT_CHARGER_CAR = {"ev_power_kw": "laddbox_1", "ev_carport_power_kw": "laddb
 CAR_COLORS = ["#22d3a0", "#38bdf8", "#a78bfa", "#f472b6"]
 
 
+_support_cache = {}      # (år, månad) -> (monotonic, kr/kWh, giltighet i sekunder)
+
+
+def _support_rate(conn, moment):
+    """Uppskattat elstöd (kr per köpt kWh) för månaden moment ligger i - samma tal som batteriplanen räknar med.
+    Sparas i tio minuter: uträkningen summerar månadens köpta el och ska inte göras varje gång sidan öppnas."""
+    from time import monotonic
+    import electricity_support
+    key = (moment.year, moment.month)
+    hit = _support_cache.get(key)
+    if hit and monotonic() - hit[0] < hit[2]:
+        return hit[1]
+    try:
+        rate = electricity_support.discount_kr_per_kwh(conn, moment)
+    except Exception:
+        conn.rollback()
+        rate = 0.0
+    _support_cache[key] = (monotonic(), rate, 600 if rate else 120)
+    return rate
+
+
+def add_costs(d, conn, now, include_support):
+    """Köpkostnad och säljpris per timme ur timmens elpris (lokal utgåva).
+
+    Köp = elpris + moms + elskatt + elnät (nordpool.full_buy_cost, med tidstariffen), minus uppskattat elstöd när det är
+    påslaget. Sälj = elpris + nätnytta (nordpool.full_sell_income). Samma funktioner som styrningen räknar med."""
+    import nordpool
+    now = now.astimezone(installation_timezone())
+    buy, sell, used = [], [], 0.0
+    for iso, price in zip(d["hours"], d["price"]):
+        if price is None:
+            buy.append(None)
+            sell.append(None)
+            continue
+        t = datetime.fromisoformat(iso)
+        rate = 0.0
+        if include_support:
+            month, this_month = (t.year, t.month), (now.year, now.month)
+            if month == this_month:
+                rate = _support_rate(conn, now)
+            elif month < this_month:        # gårdagen låg i förra månaden: hela den månadens snitt gäller
+                rate = _support_rate(conn, now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+                                     - timedelta(minutes=1))
+            used = max(used, rate)
+        buy.append(round(nordpool.full_buy_cost(price, t) - rate, 4))
+        sell.append(round(nordpool.full_sell_income(price, t), 4))
+    d["buy_cost"], d["sell_income"] = buy, sell
+    d["support_kr_per_kwh"] = round(used, 4) if used else None
+    return d
+
+
 def _hour(ts):
     SWE = installation_timezone()
     ts = ts.astimezone(SWE) if ts.tzinfo else ts.replace(tzinfo=SWE)
@@ -330,6 +381,11 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
     car_ids = [c for c, _n, _col in cars] if cars is not None else list(charger_car.values())
     if cars is not None:      # bara installationens bilar i planen (gamla bil-id i ev_plan_slots döljs)
         ev_plan = {h: {c: v for c, v in d.items() if c in car_ids} for h, d in ev_plan.items()}
-    return build(now, past, fut_prices, fut_solar, heat_modes, ev_plan, car_ids=car_ids,
-                 battery_plan=bat_plan, car_names=car_names, has_spa=has_spa is not False, has_heat=has_heat is not False,
-                 battery_soc_plan=bat_soc_plan, flex_plan=flex_plan)
+    d = build(now, past, fut_prices, fut_solar, heat_modes, ev_plan, car_ids=car_ids,
+              battery_plan=bat_plan, car_names=car_names, has_spa=has_spa is not False, has_heat=has_heat is not False,
+              battery_soc_plan=bat_soc_plan, flex_plan=flex_plan)
+    try:
+        import ew_settings
+        return add_costs(d, conn, now, ew_settings.load().get("battery_support_arbitrage") is True)
+    except Exception:
+        return d          # utan kostnadslinjer hellre än ingen graf

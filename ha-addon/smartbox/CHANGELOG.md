@@ -2,6 +2,10 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.4 (2026-12-22)
+- Grafen Dygnet timme för timme visar vad en köpt kWh kostar (elpris, moms, skatt och elnät) och vad en såld kWh ger (elpris och nätnytta).
+- Uppskattat elstöd dras av från köpkostnaden när "Handla med uppskattat högkostnadsskydd" är påslaget. Avdraget är samma tal som batteriplanen använder.
+
 ## 2026.12.3 (2026-12-21)
 - Elmätaren räknas inte längre som frusen när du säljer 0 W hela natten. Batteriet släpptes då till växelriktaren i stället för att följa planen. Står hela mätaren still gäller säkerhetsspärren som förut.
 - Det batteriet lärt sig återställs vid omstart i stället för att räknas om.

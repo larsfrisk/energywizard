@@ -3718,7 +3718,7 @@ async def planskyline_js():
 
 
 @app.get("/api/timeline")
-async def api_timeline():
+def api_timeline():
     """Dygnet timme för timme: uppmätt 24 h bakåt och framåt så långt elpriserna räcker (timeline.py)."""
     import timeline
     cars, has_spa, has_heat = _house_parts()

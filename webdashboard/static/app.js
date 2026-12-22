@@ -641,6 +641,8 @@ function timelineChart(elId, d) {
   const futArea = nowIdx >= 0 ? [[{ xAxis: nowIdx, itemStyle: { color: "rgba(148,163,184,.08)" } }, { xAxis: n - 1 }]] : [];
   // Batteriets laddnivå (#750) bara när den är känd; då växer högermarginalen för %-axeln längst till höger.
   const soc = d.soc && [...(d.soc.measured || []), ...(d.soc.plan || [])].some((v) => v != null) ? d.soc : null;
+  // Köpkostnad (elpris + moms + skatt + elnät, minus elstöd när det är på) och säljpris (elpris + nätnytta), i samma enhet.
+  const costs = [["Köp", d.buy_cost, "#dc2626"], ["Sälj", d.sell_income, "#8b5cf6"]].filter(([, v]) => (v || []).some((x) => x != null));
   // Mobil: smalare etikettkolumn, färre klockslag och axelnamnen i förklaringen (förut överlappade allt)
   const narrow = el.clientWidth < 560, L = narrow ? 70 : 120, R = (narrow ? 30 : 52) + (soc ? (narrow ? 30 : 40) : 0);
   const short = (t) => (narrow && t.length > 9 ? t.split(" ")[0].slice(0, 9) : t);
@@ -648,8 +650,8 @@ function timelineChart(elId, d) {
   chart.setOption({
     axisPointer: { link: [{ xAxisIndex: "all" }] },
     // Fyra förklaringsposter på mobil radbryts; ge dem plats så de inte lägger sig över grafen.
-    grid: [{ left: L, right: R, top: soc && narrow ? 52 : 30, height: "36%" }, { left: L, right: R, top: "52%", bottom: 34 }],
-    legend: { data: soc ? ["Elpris", "Sol", "Batteri %", "Batteri plan %"] : ["Elpris", "Sol"], top: 0, left: narrow ? "center" : L, itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 },
+    grid: [{ left: L, right: R, top: (soc || costs.length) && narrow ? 52 : 30, height: costs.length ? "42%" : "36%" }, { left: L, right: R, top: costs.length ? "58%" : "52%", bottom: 34 }],
+    legend: { data: ["Elpris", ...costs.map(([nm]) => nm), "Sol", ...(soc ? ["Batteri %", "Batteri plan %"] : [])], top: 0, left: narrow ? "center" : L, itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 },
               formatter: (nm) => (nm === "Elpris" ? `Elpris ${moneyUnit()}/kWh` : nm === "Sol" ? "Sol kW" : nm) },
     xAxis: [
       { type: "category", data: labels, gridIndex: 0, axisLabel: { show: false }, axisTick: { show: false }, axisLine: { lineStyle: { color: mut } } },
@@ -664,7 +666,7 @@ function timelineChart(elId, d) {
       { type: "category", gridIndex: 1, data: lanes.map((l) => short(l.label)), inverse: true, axisLabel: { color: css.getPropertyValue("--txt").trim() || "#fff", fontWeight: 600, fontSize: narrow ? 11 : 12 }, axisLine: { show: false }, axisTick: { show: false } },
     ],
     tooltip: {
-      trigger: "axis",
+      trigger: "axis", confine: true,
       formatter: (ps) => {
         // Banornas serie (custom) har bara celler med värde > 0.02, så dess dataIndex är en plats i laneData och inte
         // timmen - över banorna blev tooltipen fel timme. Där ligger timmens index i value[0].
@@ -672,11 +674,12 @@ function timelineChart(elId, d) {
         const i = p0.seriesType === "custom" && Array.isArray(p0.value) ? p0.value[0] : p0.dataIndex, h = d.hours[i];
         const head = `<b>${h.slice(11, 16)}${d.future[i] ? " · planerat" : ""}</b>`;
         const pr = (d.price || [])[i] != null ? `Elpris ${fmt(d.price[i], 2, "")} ${moneyUnit()}/kWh` : "";
+        const cost = costs.map(([nm, v]) => v[i] == null ? "" : `${nm === "Köp" ? (d.support_kr_per_kwh ? "Köp inkl. avgifter och elstöd" : "Köp inkl. avgifter") : "Sälj inkl. nätnytta"} ${fmt(v[i], 2, "")} ${moneyUnit()}/kWh`);
         const sol = (d.solar_kw || [])[i] != null ? `Sol ${fmt(d.solar_kw[i], 1, "")} kW${(d.future || [])[i] ? " (prognos)" : ""}` : "";
         const socM = soc ? (soc.measured || [])[i] : null, socP = soc ? (soc.plan || [])[i] : null;
         const socTxt = !d.future[i] && socM != null ? `Batteri ${Math.round(socM)} %`
                      : socP != null ? `Batteri ${Math.round(socP)} % (plan)` : "";
-        return [head, pr, sol, socTxt, ...lanes.map((l) => `${esc(l.label)}: ${esc(l.text[i] || "–")}`)].filter(Boolean).join("<br>");
+        return [head, pr, ...cost, sol, socTxt, ...lanes.map((l) => `${esc(l.label)}: ${esc(l.text[i] || "–")}`)].filter(Boolean).join("<br>");
       },
     },
     series: [
@@ -684,6 +687,7 @@ function timelineChart(elId, d) {
       { name: "Elpris", type: "line", color: "#1D6FB8", step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: d.price, symbol: "none", lineStyle: { color: "#1D6FB8", width: 2 },
         markLine: nowIdx >= 0 ? { symbol: "none", label: { formatter: "nu", color: mut, position: "insideStartTop" }, lineStyle: { color: mut, type: "dashed" }, data: [{ xAxis: nowIdx }] } : undefined,
         markArea: { silent: true, data: futArea } },
+      ...costs.map(([nm, v, col]) => ({ name: nm, type: "line", color: col, step: "middle", xAxisIndex: 0, yAxisIndex: 0, data: v, symbol: "none", lineStyle: { color: col, width: 2 } })),
       // Uppmätt heldraget bakåt, plan streckad framåt; de möts vid "nu" (förankringen görs i timeline.py).
       ...(soc ? [
         { name: "Batteri %", type: "line", color: "#22c55e", xAxisIndex: 0, yAxisIndex: 2, data: soc.measured, symbol: "none", lineStyle: { color: "#22c55e", width: 2 } },
@@ -718,7 +722,7 @@ async function mountTimeline(slotId) {
   if (!slot) return;
   let d; try { d = await api("api/timeline"); } catch (e) { slot.innerHTML = ""; return; }
   if (!d.ok) { slot.innerHTML = ""; return; }
-  slot.innerHTML = `<div class="card"><h2>🕒 Dygnet timme för timme</h2><div class="note">Till vänster om strecket: det som hände (uppmätt). Till höger: det som är planerat. Starkare färg = mer.</div><div id="timelinechart" style="height:${260 + (d.lanes || []).length * 34}px;margin-top:10px"></div></div>`;
+  slot.innerHTML = `<div class="card"><h2>🕒 Dygnet timme för timme</h2><div class="note">Till vänster om strecket: det som hände (uppmätt). Till höger: det som är planerat. Starkare färg = mer.</div>${(d.buy_cost || []).some((v) => v != null) ? `<div class="note" style="margin-top:4px">${d.support_kr_per_kwh ? `Köp = elpris, moms, skatt och elnät minus uppskattat elstöd (${fmt(d.support_kr_per_kwh * 100, 0, "")} öre/kWh).` : "Köp = elpris, moms, skatt och elnät."} Sälj = elpris och nätnytta.</div>` : ""}<div id="timelinechart" style="height:${((d.buy_cost || []).some((v) => v != null) ? 330 : 260) + (d.lanes || []).length * 34}px;margin-top:10px"></div></div>`;
   timelineChart("timelinechart", d);
 }
 
