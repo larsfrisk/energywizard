@@ -3,6 +3,7 @@ värmepumpens kurvförskjutning (number.offset_47011) som ett ❌ - men enligt f
 konvention (update_states: enstaka timeout är drift) ska den vara en varning med omprövning.
 set_number/set_select får därför en omprövning vid timeout/avbrott/502-503-504 och
 timeout=10 som övriga skrivningar. Mockar requests helt - rör aldrig en riktig HA."""
+from itertools import chain, repeat
 from unittest.mock import MagicMock, patch
 
 import requests
@@ -121,8 +122,10 @@ def test_nibe_kurvforskjutning_gar_igenom_set_number():
 def test_568_timeout_men_vardet_gick_igenom_ar_inget_fel():
     """#568: Tesla/myUplink svarar efter timeout fast kommandot gick igenom. Står entiteten på värdet är det ingen
     tappad styrsignal (ingen ❌ i loggen, därmed ingen felrapport)."""
+    # Entiteten läses en gång extra när den inte ligger i cachen (_ensure_entity_cached), så antalet läsningar beror på
+    # vilka tester som körts före. Alla läsningar efter den första ger därför samma svar.
     seen = _resp(200, {"state": "11"})
-    with patch("homeassistant.requests.get", side_effect=[_no_states(), seen]), \
+    with patch("homeassistant.requests.get", side_effect=chain([_no_states()], repeat(seen))), \
          patch("homeassistant.requests.post") as mock_post, \
          patch("homeassistant.time.sleep"):
         mock_post.side_effect = [_read_timeout(), _read_timeout()]
@@ -132,7 +135,7 @@ def test_568_timeout_men_vardet_gick_igenom_ar_inget_fel():
 
 def test_568_timeout_och_fel_varde_ar_fortfarande_ett_fel():
     other = _resp(200, {"state": "5"})
-    with patch("homeassistant.requests.get", side_effect=[_no_states(), other]), \
+    with patch("homeassistant.requests.get", side_effect=chain([_no_states()], repeat(other))), \
          patch("homeassistant.requests.post") as mock_post, \
          patch("homeassistant.time.sleep"):
         mock_post.side_effect = [_read_timeout(), _read_timeout()]
