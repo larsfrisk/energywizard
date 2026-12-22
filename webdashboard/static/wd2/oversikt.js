@@ -168,7 +168,7 @@
     const sun = plan && plan.ok && plan.solar_days;
     if (sun && sun.today_kwh != null) fig('data-sida="solceller"', "<span>Solel</span> · <span>idag</span>", `<span data-noi18n>${N(sun.produced_today_kwh != null ? sun.produced_today_kwh : sun.today_kwh, 1)}</span>`, "kWh",
       sun.tomorrow_kwh == null ? "" : `<span>Imorgon</span> <span data-noi18n>${N(sun.tomorrow_kwh, 1)} kWh</span>`);
-    if (mpc && mpc.ok) fig("data-till-mpc", "Lokal MPC", mpc.enabled ? "Provkör" : "Av", "", mpc.total ? E(verdict(mpc.total.saving)) : "");
+    if (mpc && mpc.ok) fig("data-till-mpc", "Lokal MPC", mpc.enabled ? (mpc.battery && mpc.battery.enabled && mpc.battery.why === "mpc" ? "Styr batteriet" : "Provkör") : "Av", "", mpc.total ? E(verdict(mpc.total.saving)) : "");
     return `<div class="w2-kpis">${out.join("")}</div>`;
   }
 

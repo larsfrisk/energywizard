@@ -65,6 +65,11 @@ def test_siffror_hittar_inte_pa_varden():
     assert "33 % högre än utan styrning" in out and "0.80" in out and "3.5 kWh" in out and "Provkör" in out and "utfall" in out
 
 
+def test_mpc_sager_styr_bara_nar_dess_plan_galler():
+    for why, ord_ in (("mpc", "Styr batteriet"), ("no_plan", "Provkör")):
+        assert ord_ in _text(_html(mpc={"ok": True, "enabled": True, "battery": {"enabled": True, "why": why}}))
+
+
 def test_perioder_och_axelsteg():
     assert _node("O.runs([1,1,0,2,2,1], (v) => v)") == [[1, 0, 2], [2, 3, 5], [1, 5, 6]]
     for hogst in (0.03, 0.4, 2.66, 7, 45):

@@ -5406,6 +5406,20 @@
   "Flytta senare": "Posunout později",
   "Återställ": "Obnovit výchozí",
   "Ordningen kunde inte sparas": "Pořadí se nepodařilo uložit",
+  "MPC får styra batteriet.": "MPC smí řídit baterii.",
+  "EW:s batteriplan styr batteriet.": "Baterii řídí bateriový plán EW.",
+  "Slå på provkörningen, den räknar fram planen. Tills dess gäller EW:s batteriplan.": "Zapněte zkušební provoz, ten počítá plán. Do té doby platí bateriový plán EW.",
+  "MPC:s plan gäller för batteriet nu.": "Pro baterii teď platí plán MPC.",
+  "EW:s batteriplan gäller tills MPC har räknat med de nya batterigränserna.": "Bateriový plán EW platí, dokud MPC nepřepočítá plán s novými limity baterie.",
+  "EW:s batteriplan gäller medan batteriet balanseras.": "Během balancování baterie platí bateriový plán EW.",
+  "EnergyWizard styr inte batteriet. Ändra det under Vem styr vad?": "EnergyWizard baterii neřídí. Změňte to v části Kdo co řídí?",
+  "Batteriets laddnivå saknas just nu.": "Úroveň nabití baterie teď chybí.",
+  "EW:s batteriplan gäller tills MPC har en färsk plan.": "Bateriový plán EW platí, dokud MPC nemá čerstvý plán.",
+  "En gemensam plan för värme, batteri och bil. Den får styra batteriet, men inte värmen och bilen.": "Společný plán pro vytápění, baterii a auto. Smí řídit baterii, ale ne vytápění a auto.",
+  "En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning.": "Společný plán pro vytápění, baterii a auto. Počítá souběžně s dnešním řízením.",
+  "MPC har styrt batteriet i # kvartar. Då visar EW-kolumnen vad huset kostade med MPC:s batteristyrning, så skillnaden säger mindre.": "MPC řídilo baterii # čtvrthodin. Sloupec EW pak ukazuje náklady domu s řízením baterie pomocí MPC, takže rozdíl vypovídá méně.",
+  "Låt MPC styra batteriet": "Nechat MPC řídit baterii",
+  "Planen räknas varje kvart från batteriets verkliga laddnivå. Säkring, effekttak, reservnivå och laddtak går alltid före. Utan en färsk plan gäller EW:s vanliga batteriplan.": "Plán se přepočítává každou čtvrthodinu ze skutečné úrovně baterie. Pojistka, limit výkonu, rezerva a limit nabití mají vždy přednost. Bez čerstvého plánu platí běžný bateriový plán EW.",
   "Dyr el nu": "Elektřina je teď drahá",
   "Billig el nu": "Elektřina je teď levná",
   "Normalt elpris nu": "Cena elektřiny je teď běžná",
@@ -5419,5 +5433,6 @@
   "# % högre än utan styrning": "o # % více než bez řízení",
   "Marknadssnitt": "Průměr trhu",
   "Provkör": "Zkušební provoz",
-  "Härnäst följer med bredvid": "Karta Další zůstává vedle"
+  "Härnäst följer med bredvid": "Karta Další zůstává vedle",
+  "Styr batteriet": "Řídí baterii"
 }

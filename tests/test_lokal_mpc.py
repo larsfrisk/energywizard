@@ -12,6 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "smartbox"))
 import lokal_mpc as mpc
+import lokal_mpc_battery
 import lokal_mpc_run as run
 
 TZ = ZoneInfo("Europe/Stockholm")
@@ -211,10 +212,15 @@ def test_ett_avbrott_ger_ingen_påhittad_besparing(monkeypatch):
     assert broken["restarts"] == 1 and broken["saving"] == pytest.approx(0.0, abs=0.01)
 
 
-def test_ingenting_i_planeraren_kan_styra_något():
-    for f in ("lokal_mpc.py", "lokal_mpc_run.py"):
+def test_planeraren_når_bara_batteriet_och_bara_via_bron():
+    """Vakten: planeraren skickar inga kommandon. Sedan 2026.12.13 får den lämna en batteriplan till lokal_mpc_battery.py, som är av
+    från början och bara räcker en åtgärd till main.py. Vad som händer med den prövas i test_lokal_mpc_battery.py."""
+    for f in ("lokal_mpc.py", "lokal_mpc_run.py", "lokal_mpc_battery.py"):
         src = (ROOT / "smartbox" / f).read_text(encoding="utf-8")
-        for word in ("import homeassistant", "drivers", "set_override", "INSERT INTO ev_plan", "INSERT INTO battery_plan", "requests"):
+        words = ["import homeassistant", "drivers", "battery_commands", "set_override", "INSERT INTO ev_plan", "INSERT INTO overrides", "requests"]
+        if f != "lokal_mpc_battery.py":
+            words.append("INSERT INTO battery_plan")       # bron får visa planen i tidslinjen, planeraren inte
+        for word in words:
             assert word not in src, (f, word)
 
 
@@ -264,6 +270,11 @@ def test_en_hel_omgång_mot_databasen(monkeypatch, capsys):
            "evs": [{"id": "tesla", "kwh": 12.0, "deadline": now + timedelta(hours=16), "min_kw": 4.1, "max_kw": 11.0}], "grid_limit_kw": 13.0}
     try:
         plan = run.run(eng, now, ctx)
+        real = lokal_mpc_battery._plan
+        assert real["made_at"] == now and len(real["rows"]) == run.HORIZON
+        assert abs(real["rows"][0]["soc_pct"] - 50.0) < 4      # från husets verkliga nivå
+        with eng.connect() as c:
+            assert lokal_mpc_battery.ev_kw(c, [now]) == [0.0]  # inga bilar har planerats: tabellen finns inte
         assert plan["model"]["curve_n"] and plan["model"]["curve"] == pytest.approx(mpc.MEASURED_CURVE, rel=0.1)
         assert plan["has_heat"] and plan["has_battery"] and len(plan["rows"]) == run.HORIZON
         assert plan["rows"][0]["known"] and not plan["rows"][-1]["known"]
@@ -272,12 +283,16 @@ def test_en_hel_omgång_mot_databasen(monkeypatch, capsys):
         with eng.begin() as c:
             c.execute(text("INSERT INTO sensor_log VALUES (:t, 21, 0, NULL, 1000, NULL, 1, 0, 1800, 0, 50, 0, 0, 0, 1, 4.6)"),
                       [{"t": run.quarter(now) + timedelta(minutes=m)} for m in range(3, 15)])
-        run.run(eng, later, ctx)
+        lokal_mpc_battery.mark(now)
+        run.run(eng, later, {**ctx, "soc_pct": 80.0})
+        assert lokal_mpc_battery._plan["rows"][0]["soc_pct"] > 76      # skuggans batteri är kvar runt 50 %
         with eng.connect() as c:
             d = run.payload(c, later)
             assert [r[0] for r in c.execute(text("SELECT followed FROM lokal_mpc_kvart ORDER BY t"))] == [False, True]
         assert d["plan"]["rows"][0]["t"].startswith("2026-12-22T14:15") and d["days"][0]["quarters"] == 2
         assert d["total"]["heat_s"] >= 0
+        assert d["battery"] == {"enabled": False, "why": None, "steered": 1}
+        assert d["plan"]["rows"][0]["soc_pct"] < 60
         with eng.connect() as c:
             n, bias, error = run.model_check(c, run._learned["model"], now - timedelta(days=2), now)
             assert n > 20 and abs(bias) < 0.3 and error < 0.4       # huset i testet följer modellen
@@ -287,5 +302,7 @@ def test_en_hel_omgång_mot_databasen(monkeypatch, capsys):
         assert "Lokal MPC, 2026-12-22: EW" in said and "totalt 1 dygn" in said
     finally:
         run._learned["at"] = None
+        lokal_mpc_battery._plan = None
+        lokal_mpc_battery._steered.clear()
         with base.begin() as c:
             c.execute(text("DROP SCHEMA lokal_mpc_test CASCADE"))
