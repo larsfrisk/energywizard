@@ -5420,5 +5420,9 @@
   "delvis": "部分",
   "från solen": "来自太阳能",
   "effekt": "功率",
-  "sedan": "自"
+  "sedan": "自",
+  "Kompressor": "压缩机",
+  "Drift": "运行",
+  "Frekvens": "频率",
+  "El in": "输入功率"
 }

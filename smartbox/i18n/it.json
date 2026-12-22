@@ -5420,5 +5420,9 @@
   "delvis": "parziale",
   "från solen": "dal solare",
   "effekt": "potenza",
-  "sedan": "dal"
+  "sedan": "dal",
+  "Kompressor": "Compressore",
+  "Drift": "Funzionamento",
+  "Frekvens": "Frequenza",
+  "El in": "Potenza assorbita"
 }

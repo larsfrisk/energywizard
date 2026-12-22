@@ -5420,5 +5420,9 @@
   "delvis": "一部",
   "från solen": "太陽光から",
   "effekt": "電力",
-  "sedan": "開始日"
+  "sedan": "開始日",
+  "Kompressor": "コンプレッサー",
+  "Drift": "運転",
+  "Frekvens": "周波数",
+  "El in": "消費電力"
 }

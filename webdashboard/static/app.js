@@ -2495,7 +2495,8 @@ async function renderElforbrukning() {
     // avg_w_tot är värmepumpens el (uppmätt eller schablon). Totalen står i svaret, pumpen för sig.
     const kw = (w) => fmt(w != null ? w / 1000 : null, 2, " kW");
     const pump = d.pump_power_w ?? d.avg_w_tot;
-    const amps = ["l1", "l2", "l3"].map((ph) => d["phase_a_" + ph] ?? d["avg_w_" + ph]);
+    const ampere = (ph) => d["phase_a_" + ph] ?? d["avg_w_" + ph];             // äldre motor skickar bara det gamla namnet
+    const amps = ["l1", "l2", "l3"].map(ampere);
     const top = Math.max(...amps.map((a) => a ?? -1));
     const fuseText = d.peak_shaving_active ? "Effektvakten griper in just nu." : !fuse || top < 0 ? "" : top > fuse ? "⚠️ En fas ligger över huvudsäkringen."
       : top > fuse * 0.8 ? "En fas ligger nära huvudsäkringens gräns." : "Huvudsäkringen har gott om marginal.";
@@ -5766,6 +5767,13 @@ function collectLamp() {
            skip: [...document.getElementById("lampskip").selectedOptions].map((o) => o.value) };
 }
 
+// Lamporna som fick ordern har nytt läge. En HA-grupp i listan följer sina medlemmar.
+function lampOrdered(group, action, sent) {
+  const saved = _lamp.config.groups.find((g) => g.id === group);
+  _lamp.entities.forEach((e) => { if (sent.includes(e.entity) || (e.members && saved && saved.entities.includes(e.entity))) e.state = action; });
+  lampRefresh();
+}
+
 async function lampAction(group, action) {
   // Punkt 15: Tänd/Släck nu sparar ALDRIG hela configen (osparade
   // raderingar/ändringar i formuläret ska inte bli verklighet av en
@@ -5773,10 +5781,8 @@ async function lampAction(group, action) {
   try {
     const unsaved = JSON.stringify(collectLamp()) !== JSON.stringify(_lamp.config);
     const r = await postJSON("api/lamp-menu/action", { group, action });
-    const n = (r.entities || []).length, saved = _lamp.config.groups.find((g) => g.id === group);
-    // Lamporna som fick ordern har nytt läge. En HA-grupp i listan följer sina medlemmar.
-    _lamp.entities.forEach((e) => { if ((r.entities || []).includes(e.entity) || (e.members && saved && saved.entities.includes(e.entity))) e.state = action; });
-    lampRefresh();
+    const n = (r.entities || []).length;
+    lampOrdered(group, action, r.entities || []);
     toast((action === "on" ? "Tänt" : "Släckt") + (n ? ` (${n} lampor)` : "")
       + (unsaved ? " - osparade ändringar i formuläret är inte sparade" : ""));
   } catch (e) { toast("⚠️ " + userErr(e)); }

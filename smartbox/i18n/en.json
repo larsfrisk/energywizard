@@ -5494,5 +5494,9 @@
   "delvis": "partial",
   "från solen": "from solar",
   "effekt": "power",
-  "sedan": "since"
+  "sedan": "since",
+  "Kompressor": "Compressor",
+  "Drift": "Mode",
+  "Frekvens": "Frequency",
+  "El in": "Power in"
 }
