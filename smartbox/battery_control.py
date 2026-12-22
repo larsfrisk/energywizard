@@ -39,10 +39,8 @@ FUSE_CAP_STEP_W = 100         # #399: minsta minskning som skrivs när säkrings
 POWER_DEADBAND_W = 200        # #194: mindre effektändringar inom samma läge skrivs inte
 MIN_CHANGE_INTERVAL = timedelta(minutes=5)     # lägesbyten sparsamt (flashminne), säkerhetsregler undantagna
 SAFETY_RULES = {"stale", "fuse", "fuse_cap", "peak", "soc_limit", "reserve"}
-# Håll-vid-liv skriver om senaste lyckade kommandot. De här säkerhetsreglerna förnyas inte, eftersom de kan
-# vara laddning eller urladdning. Reservnivån saknas: den är bara håll, och Solis RC släpper den efter
-# RC Timeout så batteriet annars laddar ur under reserven (#615).
-KEEPALIVE_SKIP_RULES = SAFETY_RULES - {"reserve"}
+# Håll-vid-liv skriver om senaste lyckade kommandot. Under säkerhetsreglerna förnyas ingen laddning eller
+# urladdning, bara håll (se keepalive_allowed).
 FUSE_MIN_W = 500
 PEAK_IMPORT_W = 100           # #491: huset (utan batteri) köper mer än så här -> effekttaket gäller
 PEAK_TARGET_NET_W = 200       # #491: peak-urladdningen siktar på så här mycket import kvar, inte export
@@ -281,16 +279,18 @@ def should_apply(new, last, last_change_at, now, min_change_minutes=5.0):
 
 
 def keepalive_allowed(rule, last) -> bool:
-    """Håll-vid-liv får skriva om senaste kommandot. Reservnivån får det bara när det som redan
-    skrivits är håll: då förlängs varken laddning eller urladdning. Övriga säkerhetsregler är av."""
-    if rule == "reserve":
-        last = last or {}
-        return last.get("intent") == "hold"
-    if rule in ("fuse_cap", "fuse"):
-        # Säkringstaket begränsar bara en laddning (eller håller): det som redan är skrivet är då laddning/håll på en effekt som
-        # redan tagit hänsyn till säkringen, och det får förnyas. Utan förnyelse går Solis RC ut efter sin timeout och
-        # växelriktaren faller tillbaka till eget läge, vilket laddar ur batteriet mot husets last (laddar/laddar ur-pendling).
-        # Senast skrivet måste vara en säkringsregel: ett äldre kommando på full effekt får inte förlängas.
-        last = last or {}
-        return last.get("rule") in ("fuse_cap", "fuse") and last.get("intent") in ("charge", "hold")
-    return rule not in KEEPALIVE_SKIP_RULES
+    """Håll-vid-liv får skriva om senaste kommandot.
+
+    Håll (Solis: tvångsladdning med 0 W) förnyas under alla regler utom gammal data: det förlänger varken laddning
+    eller urladdning. Utan förnyelse släpper Solis RC efter sin timeout och batteriet laddar ur mot huset, fast
+    beslutet fortfarande är håll. should_apply skriver inte om samma avsikt, så ingen annan rättar det. Det hände
+    2026-12-18 vid laddtaket (soc_limit), och tidigare vid reservnivån (#615)."""
+    if rule not in SAFETY_RULES:
+        return True
+    last = last or {}
+    if last.get("intent") == "hold":
+        return rule != "stale"
+    # Säkringstaket: en laddning som redan är skriven av en säkringsregel har tagit hänsyn till säkringen och får
+    # förnyas. Ett äldre kommando på full effekt får inte förlängas.
+    return (rule in ("fuse_cap", "fuse") and last.get("intent") == "charge"
+            and last.get("rule") in ("fuse_cap", "fuse"))

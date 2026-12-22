@@ -2,6 +2,11 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.17 (2026-12-22)
+- Batteriet hålls igen efter ett batteriprov. Förut trodde EnergyWizard att hållet fortfarande gällde när provet var klart, och batteriet laddade ur mot huset tills planen bytte läge.
+- Hållet, alltså laddning med 0 W, förnyas nu även när batteriet nått laddtaket och när effekttaket eller säkringen begränsar. Förut släppte växelriktaren det efter några minuter.
+- Varningen att batteriet inte följer visas inte längre medan ett batteriprov pågår.
+
 ## 2026.12.16 (2026-12-22)
 - Översiktens stil finns nu på Ekonomi, Elförbrukning, Elbil, Värmepump, Solceller, Lampor, Prognos och Historik. Det viktigaste står överst, till exempel när bilen laddas nästa gång. Långa förklaringar och formulär är hopfällda.
 - Bil, värme, sol, batteri och varmvatten har samma färg överallt. Laddplanen visar elpriset, med kvartarna då bilen laddar i bilens färg.

@@ -440,6 +440,7 @@ def _battery_command_surface():
 
 
 def _system_test_apply(intent, power_w):
+    _battery["test_wrote"] = True      # provet lämnar batteriet i auto: motorns senaste beslut gäller inte längre
     return battery_commands.apply(_battery_commands, battery_driver, intent, power_w)
 
 
@@ -3813,6 +3814,10 @@ while True:
                 _battery_released = not system_test.active() and battery_driver.watchdog()
                 if _battery_released:
                     _battery.update(last=None, at=None)
+                if _battery.get("test_wrote") and not system_test.active():
+                    # Ett batteriprov har skrivit över motorns kommando och slutat i auto. Glöm det gamla beslutet, annars
+                    # tror motorn att t.ex. håll fortfarande gäller och skickar det aldrig igen (2026-12-22).
+                    _battery.update(last=None, at=None, test_wrote=False)
                 battery_state = _battery_early or battery_driver.read_state() or {}   # redan läst ovan (husets förbrukning)
                 if HAS_BATTERY:   # #800: implausibel SOC/effekt är saknad data i logg och beslut
                     battery_state = dict(battery_state,
@@ -4059,7 +4064,10 @@ while True:
                             pass
                     # Följer batteriet det vi säger åt det? (battery_follow.py) - visas i appen/webben, notis vid avvikelse
                     _hub_maintenance = getattr(battery_driver, "hub_maintenance_active", lambda: False)()
-                    if _hub_maintenance:
+                    if system_test.active():       # provet styr batteriet: jämför inte med motorns eget beslut
+                        _battery_follow.step(None, None, None, None, None, time.time())
+                        _st, _txt, _new = None, "", False
+                    elif _hub_maintenance:
                         _battery_follow.step(None, None, None, None, None, time.time())
                         _st, _txt, _new = "maintenance", "", False
                     elif battery_cfg["control"] == "styr" and _battery.get("last"):
