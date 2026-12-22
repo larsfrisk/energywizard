@@ -4,6 +4,7 @@ Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github
 
 ## 2026.12.13 (2026-12-22)
 - Lokal MPC kan styra batteriet. Valet är av från början och finns under Inställningar, Styrning. Planen räknas varje kvart från batteriets verkliga laddnivå. Säkring, effekttak, reservnivå och laddtak går alltid före, och utan en färsk plan gäller den vanliga batteriplanen.
+- Lokal MPC: ett avbrott på mer än en timme ger inte längre en påhittad besparing i jämförelsen, inte heller för dygn som redan är sparade. Varje natt skrivs de senaste dygnens jämförelse i loggen.
 
 ## 2026.12.12 (2026-12-22)
 - Översikt: välj själv ordningen på korten. Tryck på Konfigurera i menyraden (på mobilen under ⋯) och dra korten, eller flytta dem med − och +. Ordningen sparas per användare. Larm visas alltid överst.
