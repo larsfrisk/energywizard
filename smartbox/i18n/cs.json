@@ -5353,5 +5353,16 @@
   "°C inne / MPC": "°C uvnitř / MPC",
   "COP-kurvan är lärd ur pumpens energilogg, # timmar.": "Křivka COP je naučena z energetického záznamu čerpadla, # hodin.",
   "COP-kurvan är uppmätt på din pump förra vintern.": "Křivka COP byla změřena na vašem čerpadle minulou zimu.",
-  "Inte hemma · # %": "Není doma · # %"
+  "Inte hemma · # %": "Není doma · # %",
+  "Molnighet": "Oblačnost",
+  "Regnrisk": "Riziko deště",
+  "Snörisk": "Riziko sněžení",
+  "Nederbördsrisk": "Riziko srážek",
+  "Åskrisk": "Riziko bouřky",
+  "Vind": "Vítr",
+  "Mulet": "Zataženo",
+  "Pilen visar vart vinden blåser, siffran är m/s.": "Šipka ukazuje, kam vítr vane, číslo je v m/s.",
+  "Vinden räknas med: huset svalnar märkbart fortare när det blåser.": "Vítr je zahrnut: dům při větru chladne znatelně rychleji.",
+  "Vinden är prövad men gör inte modellen bättre än, så den räknas inte med.": "Vítr byl vyzkoušen, ale model zatím nezlepšuje, proto není zahrnut.",
+  "Klar himmel": "Jasná obloha"
 }

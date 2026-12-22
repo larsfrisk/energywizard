@@ -14,7 +14,8 @@ med hänsyn till
 Den här filen är ren matematik: ingen databas, inget nät, ingen styrning. lokal_mpc_run.py matar den och sparar planen.
 
 HUSMODELLEN
-    dT/dt = g0*V(t) + g3*V(t-3h) + g6*V(t-6h) - b*(T - Tute) + s*sol + d
+    dT/dt = g0*V(t) + g3*V(t-3h) + g6*V(t-6h) - (b + k*vind)*(T - Tute) + s*sol + d
+Vinden (k) räknas bara med när den gör modellen bättre på timmar den inte har sett (WIND_GAIN), annars är k = 0.
 V är värmen pumpen ger (kW), räknad ur eleffekten med pumpens uppmätta COP-kurva (heat_kw). En inverterpump ger mindre
 värme per kWh när den går hårt: framledningen stiger och köldbäraren blir kallare. Kurvan är delad i tre steg, där varje
 extra kWh el ger mindre värme än den förra. Därför lönar det sig sällan att samla all värme i några få billiga timmar.
@@ -34,6 +35,8 @@ MIN_CURVE_ROWS = 60
 FIT_WINDOW_H = 8
 MIN_FIT_ROWS = 240            # timmar med användbara fönster (tio dygn)
 MIN_R2 = 0.30
+WIND_GAIN = 0.02              # vinden måste sänka felet med minst så här stor andel för att räknas med
+WIND_BLOCKS = 5
 COMFORT_PENALTY = 8.0         # kr per °C och timme utanför komfortbandet
 MEAN_PENALTY = 4.0            # kr per °C och timme när snittemperaturen inte når målet
 EV_MISS_PENALTY = 25.0        # kr per kWh som saknas vid klar-tiden
@@ -82,14 +85,28 @@ def _finite(*values):
     return all(v is not None and math.isfinite(v) for v in values)
 
 
+def _blocked_error(X, y, idx, gap):
+    """Medelfelet när varje femtedel av tiden förutsägs av en modell lärd på resten, med lucka mellan delarna."""
+    import numpy as np
+    from scipy.optimize import nnls
+    edges, err = np.quantile(idx, np.linspace(0, 1, WIND_BLOCKS + 1)), []
+    for a, b in zip(edges, edges[1:]):
+        test, train = (idx >= a) & (idx <= b), (idx < a - gap) | (idx > b + gap)
+        if train.sum() < 50 or not test.any():
+            return None
+        w, _ = nnls(X[train], y[train])
+        err += list(y[test] - X[test] @ w)
+    return float(np.sqrt(np.mean(np.square(err))))
+
+
 def fit_house(rows, curve=MEASURED_CURVE):
-    """rows: [(timindex, inne, ute, pump_kw, sol_kw)], ett snitt per timme, stigande timindex (heltal; hål är tillåtna).
+    """rows: [(timindex, inne, ute, pump_kw, sol_kw, vind m/s)] (vinden får saknas), ett snitt per timme, stigande timindex (heltal; hål är tillåtna).
     Returnerar modellen eller {'ok': False, 'why': ...}. Sista 30 % av tiden används bara för att pröva modellen."""
     import numpy as np
     from scipy.optimize import nnls
     by = {int(r[0]): r for r in rows}
     H, back = FIT_WINDOW_H, max(LAGS_H)
-    X, y = [], []
+    X, y, idx, windy = [], [], [], []
     for i in sorted(by):
         need = [by.get(k) for k in range(i - back, i + H + 1)]
         if any(r is None for r in need) or any(not _finite(r[1], r[2], r[3]) for r in need):
@@ -100,12 +117,23 @@ def fit_house(rows, curve=MEASURED_CURVE):
         v = [heat_kw(r[3], r[2], curve) for r in need]
         tin = sum(r[1] for r in win) / H
         row = [sum(v[back - l:back - l + H]) / H for l in LAGS_H]
-        X.append(row + [-(tin - sum(r[2] for r in win) / H), sum((r[4] or 0.0) for r in win) / H, 1.0, -1.0])
+        lift = tin - sum(r[2] for r in win) / H
+        winds = [r[5] if len(r) > 5 else None for r in win]
+        windy.append(-lift * sum(winds) / H if _finite(*winds) else None)
+        idx.append(i)
+        X.append(row + [-lift, sum((r[4] or 0.0) for r in win) / H, 1.0, -1.0])
         y.append((need[back + H][1] - need[back][1]) / H)
     n = len(y)
     if n < MIN_FIT_ROWS:
         return {"ok": False, "why": "för lite mätdata", "n": n}
     X, y = np.array(X), np.array(y)
+    wind = False
+    if all(v is not None for v in windy):
+        both, at = np.column_stack([X, windy]), np.array(idx)
+        plain, better = (_blocked_error(m, y, at, H + back) for m in (X, both))
+        wind = plain is not None and better is not None and better < plain * (1 - WIND_GAIN)
+        if wind:
+            X = both
     cut = int(n * 0.7)
     w, _ = nnls(X[:cut], y[:cut])
     err = y[cut:] - X[cut:] @ w
@@ -114,7 +142,8 @@ def fit_house(rows, curve=MEASURED_CURVE):
     rmse = float(np.sqrt((err ** 2).mean())) * H
     w, _ = nnls(X, y)                                  # den prövade modellen lärs till sist på all data
     g = [float(v) for v in w[:len(LAGS_H)]]
-    model = {"curve": [float(k) for k in curve], "g": g, "b": float(w[3]), "s": float(w[4]), "d": float(w[5] - w[6]), "n": n,
+    model = {"curve": [float(k) for k in curve], "g": g, "b": float(w[3]), "s": float(w[4]), "d": float(w[5] - w[6]), "k": float(w[7]) if wind else 0.0,
+             "wind": bool(wind), "wind_seen": all(v is not None for v in windy), "n": n,
              "r2": round(r2, 2), "error_c": round(rmse, 2), "window_h": H}
     if sum(g) <= 0.002 or model["b"] <= 0.0005:
         return {**model, "ok": False, "why": "sambandet mellan värme och temperatur syns inte i mätvärdena"}
@@ -123,9 +152,14 @@ def fit_house(rows, curve=MEASURED_CURVE):
     return {**model, "ok": True}
 
 
-def step_temp(model, t, tout, v_lagged, solar_kw=0.0, dt=DT):
+def loss_rate(model, wind=None):
+    """Husets värmeförlust per grad och timme vid en viss vind (m/s)."""
+    return model["b"] + (model.get("k") or 0.0) * max(0.0, wind or 0.0)
+
+
+def step_temp(model, t, tout, v_lagged, solar_kw=0.0, dt=DT, wind=None):
     """Innetemperaturen ett steg senare. v_lagged: värmen (kW) nu, för 3 h sedan, för 6 h sedan."""
-    return t + dt * (sum(g * v for g, v in zip(model["g"], v_lagged)) - model["b"] * (t - tout)
+    return t + dt * (sum(g * v for g, v in zip(model["g"], v_lagged)) - loss_rate(model, wind) * (t - tout)
                      + model["s"] * solar_kw + model["d"])
 
 
@@ -137,7 +171,7 @@ def kwh_per_degree(model):
 def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw=None, first_quarter=0):
     """Räknar ut planen. Alla listor är per kvart, lika långa. first_quarter: vilken kvart i timmen (0-3) listan börjar på.
 
-    heat: {'model', 't0', 'tout': [..], 'history': värmen (kW) de senaste 6 h per kvart, äldst först,
+    heat: {'model', 't0', 'tout': [..], 'wind': [m/s ..] (får saknas), 'history': värmen (kW) de senaste 6 h per kvart, äldst först,
            'max_kw', 'tmin', 'tmax', 'target'}
     battery: {'soc_kwh', 'min_kwh', 'max_kwh', 'charge_kw', 'discharge_kw', 'eff_c', 'eff_d', 'wear', 'allow_export'}
     evs: [{'id', 'kwh', 'deadline': antal kvartar, 'min_kw', 'max_kw'}]
@@ -197,6 +231,7 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
         # Ett steg i COP-kurvan i taget. Första steget ger mest värme per kWh, så uträkningen fyller det först av sig själv.
         steps = [[var(0.0, 0.0, size) for _ in range(n_h)] for size in steps_kw(heat["max_kw"])]
         cold = [cold_factor(t) for t in heat["tout"]]
+        loss = [loss_rate(m, v) for v in (heat.get("wind") or [None] * n)]
         temp = [var(0.0, -50.0, 60.0) for _ in range(n)]
         short = var(MEAN_PENALTY * n * DT)
         con([(t, 1.0 / n) for t in temp] + [(short, 1.0)], heat["target"], np.inf)
@@ -206,7 +241,7 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
         con([(temp[-1], 1.0), (end, -1.0)], 0.0, np.inf)
         # Värme som redan är på väg ut ur golvet efter horisonten räknas inte; den syns i nästa plan.
         for i in range(n):
-            fixed = DT * (m["b"] * heat["tout"][i] + m["s"] * pv[i] + m["d"])
+            fixed = DT * (loss[i] * heat["tout"][i] + m["s"] * pv[i] + m["d"])
             terms = [(temp[i], 1.0)]
             for g, lag in zip(m["g"], LAGS_H):
                 k = i - lag * STEPS_H
@@ -214,7 +249,7 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
                     fixed += DT * g * hist[need + k]
                 else:
                     terms += [(p[hour[k]], -DT * g * cold[k] * cop) for p, cop in zip(steps, m["curve"])]
-            keep = 1.0 - DT * m["b"]
+            keep = 1.0 - DT * loss[i]
             if i:
                 terms.append((temp[i - 1], -keep))
             else:

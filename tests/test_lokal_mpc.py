@@ -49,6 +49,33 @@ def test_husmodellen_säger_nej_utan_samband():
     assert mpc.fit_house(rows[:100])["ok"] is False
 
 
+def _windy_house(k, hours=900):
+    rnd, t, v, rows = random.Random(5), 21.0, [0.0] * 7, []
+    true = {**MODEL, "k": k}
+    for h in range(hours):
+        p, out = rnd.choice([0, 0.6, 1.2, 1.2, 2.0]), 3 * math.sin(h / 40) - 3
+        wind = max(0.0, 4 + 4 * math.sin(h / 17) + rnd.uniform(-1, 1))
+        rows.append((h, t + rnd.uniform(-0.05, 0.05), out, p, 0.0, wind))
+        v = [mpc.heat_kw(p, out)] + v[:6]
+        t = mpc.step_temp(true, t, out, [v[0], v[3], v[6]], dt=1.0, wind=wind)
+    return rows
+
+
+def test_vinden_räknas_bara_med_när_den_hjälper():
+    m = mpc.fit_house(_windy_house(0.0012))
+    assert m["wind"] and m["k"] == pytest.approx(0.0012, rel=0.35)
+    calm = mpc.fit_house(_windy_house(0.0))
+    assert not calm["wind"] and calm["k"] == 0.0 and calm["wind_seen"]
+    assert mpc.fit_house([r[:5] for r in _windy_house(0.0012)])["wind_seen"] is False      # utan vinddata: som förut
+
+
+def test_blåst_ger_mer_värme_i_planen():
+    n = 144
+    windy = {**MODEL, "k": 0.0012}
+    plan = lambda w: sum(r["heat_kw"] for r in mpc.solve(flat(n, 2.0), flat(n, 1.0), flat(n, 0.5), flat(n, 0.0), heat=heat(n, model=windy, wind=flat(n, w))))
+    assert plan(8.0) > plan(0.0) * 1.2
+
+
 def test_värmen_flyttas_till_billiga_timmar_utan_att_huset_blir_kallt():
     n = 144
     buy = [1.5 if (i // 4) % 24 < 8 else 3.5 for i in range(n)]
@@ -187,9 +214,9 @@ def test_en_hel_omgång_mot_databasen(monkeypatch):
         c.execute(text("CREATE TABLE sensor_log (timestamp TIMESTAMPTZ PRIMARY KEY, indoor_temp NUMERIC, outdoor_temp NUMERIC, pump_duty TEXT, "
                        "compressor_power_w NUMERIC, compressor_power_kw NUMERIC, compressor_running SMALLINT, pv_power_w NUMERIC, net_power NUMERIC, "
                        "battery_power_w NUMERIC, battery_soc NUMERIC, ev_power_kw NUMERIC, ev_carport_power_kw NUMERIC, "
-                       "hotwater_valve SMALLINT, electric_used_kwh_1h NUMERIC, heat_produced_kwh_1h NUMERIC, extra_battery_w NUMERIC, extra_pv_w NUMERIC)"))
+                       "hotwater_valve SMALLINT, electric_used_kwh_1h NUMERIC, heat_produced_kwh_1h NUMERIC, extra_battery_w NUMERIC, extra_pv_w NUMERIC, wind_speed NUMERIC)"))
         c.execute(text("CREATE TABLE elpriser (time_start TIMESTAMPTZ, sek_per_kwh NUMERIC)"))
-        c.execute(text("CREATE TABLE weather_forecast (timestamp TIMESTAMPTZ, temp NUMERIC)"))
+        c.execute(text("CREATE TABLE weather_forecast (timestamp TIMESTAMPTZ, temp NUMERIC, wind_speed NUMERIC)"))
         rnd, t, v, rows = random.Random(3), 21.0, [0.0] * 25, []
         a = now - timedelta(days=30)
         for q in range(30 * 96):
@@ -204,7 +231,7 @@ def test_en_hel_omgång_mot_databasen(monkeypatch):
         c.execute(text("INSERT INTO sensor_log VALUES (:t, :i, :o, NULL, :p, NULL, :r, 0, :n, 0, 50, 0, 0, 0, :u, :q)"), rows)
         c.execute(text("INSERT INTO elpriser VALUES (:t, :p)"), [{"t": now.replace(hour=0, minute=0) + timedelta(hours=h - 24),
                                                                   "p": 1.0 + (0.8 if 6 <= h % 24 < 22 else 0)} for h in range(72)])
-        c.execute(text("INSERT INTO weather_forecast VALUES (:t, :o)"), [{"t": now.replace(minute=0) + timedelta(hours=h), "o": -3.0} for h in range(-3, 48)])
+        c.execute(text("INSERT INTO weather_forecast VALUES (:t, :o, 4)"), [{"t": now.replace(minute=0) + timedelta(hours=h), "o": -3.0} for h in range(-3, 48)])
     monkeypatch.setattr(timeline, "_support_rate", lambda c, m: 0.2)
     monkeypatch.setattr(ew_settings, "load", lambda: {})
     monkeypatch.setitem(run._learned, "at", None)

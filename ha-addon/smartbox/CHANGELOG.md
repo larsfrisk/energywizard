@@ -2,6 +2,10 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.10 (2026-12-22)
+- Väderprognosen visar vädret timme för timme: ikon, temperatur, molnighet, regn- och snörisk, vindstyrka och vindriktning.
+- Lokal MPC lär sig hur vinden påverkar värmebehovet. Vinden räknas bara med när den gör husmodellen bättre på timmar den inte har sett. Kortet visar om den används.
+
 ## 2026.12.9 (2026-12-22)
 - Ett andra batteri på samma elmätare (SAJ) räknas in i husets förbrukning, med sina solceller. Huset visade för lite när det batteriet matade huset, och för mycket när det laddade.
 - Batteriet syns bredvid huset i husbilden med laddnivå och effekt. EnergyWizard läser det bara och styr det aldrig.

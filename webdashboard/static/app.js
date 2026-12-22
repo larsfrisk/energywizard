@@ -782,7 +782,7 @@ async function mountLokalMpc(slotId) {
     <div class="note">En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning och styr ingenting.</div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="lokalmpcon"${d.enabled ? " checked" : ""}> Räkna i bakgrunden</label>
     ${p && p.old && d.enabled ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>` : ""}
-    ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>${p.model && p.model.ok && p.model.curve ? `<div class="note">${p.model.curve_n ? `COP-kurvan är lärd ur pumpens energilogg, ${p.model.curve_n} timmar.` : "COP-kurvan är uppmätt på din pump förra vintern."}</div>` : ""}`
+    ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>${p.model && p.model.ok && p.model.curve ? `<div class="note">${p.model.curve_n ? `COP-kurvan är lärd ur pumpens energilogg, ${p.model.curve_n} timmar.` : "COP-kurvan är uppmätt på din pump förra vintern."}</div>` : ""}${p.model && p.model.ok && p.model.wind_seen ? `<div class="note">${p.model.wind ? "Vinden räknas med: huset svalnar märkbart fortare när det blåser." : "Vinden är prövad men gör inte modellen bättre än, så den räknas inte med."}</div>` : ""}`
         : `<div class="note" style="margin-top:8px">Den första planen kommer inom en kvart.</div>`}
     ${t ? `<h3 style="margin:14px 0 4px">Hade den varit billigare?</h3><div class="note">Kostnad för el och batterislitage. Läge är värdet av skillnaden i batterinivå, innetemperatur och laddad bil.</div>
       <table class="datatable" style="width:100%;margin-top:6px;font-size:.8rem"><thead><tr><th>Dag</th><th>EW</th><th>MPC</th><th>Läge</th><th>Vinst</th><th>°C inne / MPC</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
@@ -2468,14 +2468,76 @@ async function mountTemperaturesOnPump() {
   if (currentPage === "varmepump") scrollPending();
 }
 
+// Väderprognosen: ikon per timme överst, temperatur, molnighet och nederbördsrisk i mitten, vind underst.
+function weatherIcon(w) {
+  if ((w.thunder_probability || 0) >= 50) return "⛈️";
+  if ((w.snow_cm || 0) > 0) return "🌨️";
+  if (w.rain) return "🌧️";
+  const c = w.cloud_cover == null ? 50 : w.cloud_cover;
+  if (c >= 85) return "☁️";
+  if (w.night) return c < 50 ? "🌙" : "☁️";
+  return c < 20 ? "☀️" : c < 50 ? "🌤️" : "⛅";
+}
+function weatherText(w) {
+  if ((w.thunder_probability || 0) >= 50) return "Åska";
+  if ((w.snow_cm || 0) > 0) return "Snö";
+  if (w.rain) return "Regn";
+  const c = w.cloud_cover == null ? 50 : w.cloud_cover;
+  return c >= 85 ? "Mulet" : c >= 20 ? "Halvklart" : "Klar himmel";
+}
+// wind_dir är varifrån det blåser (0 = norr). Pilen pekar dit luften är på väg.
+function windArrow(deg) { return deg == null ? "" : ["↓", "↙", "←", "↖", "↑", "↗", "→", "↘"][Math.round((((deg % 360) + 360) % 360) / 45) % 8]; }
+function weatherChart(elId, rows) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  const chart = echarts.init(el, null, { renderer: "svg" });
+  const mut = "#93a0b8", narrow = el.clientWidth < 560, fs = narrow ? 10 : 12, n = rows.length;
+  const L = 38, R = 40, step = Math.max(1, Math.ceil(n / Math.max(4, Math.floor((el.clientWidth - L - R) / (narrow ? 34 : 46)))));
+  const hour = (t) => new Date(t).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+  const day = (t) => new Date(t).toLocaleDateString(document.documentElement.lang || "sv", { weekday: "short", day: "numeric" });
+  const labels = rows.map((w) => hour(w.t));
+  const strip = (pos, offset, text, size) => ({ type: "category", data: labels.map((_, i) => i), position: pos, offset, axisLine: { show: false }, axisTick: { show: false }, axisPointer: { show: false },
+    axisLabel: { interval: (i) => i % step === 0, fontSize: size, lineHeight: size + 4, color: mut, formatter: (v) => text(rows[Number(v)]) } });
+  const temps = rows.map((w) => w.temp).filter((v) => v != null);
+  chart.setOption({
+    legend: { data: ["Temperatur", "Molnighet", "Regnrisk", "Snörisk"], top: 0, left: "center", itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 } },
+    grid: { left: L, right: R, top: 74, bottom: 62 },
+    xAxis: [
+      { type: "category", data: labels, axisLine: { onZero: false, lineStyle: { color: mut } }, axisTick: { interval: (i) => i % step === 0 },
+        axisLabel: { interval: (i) => i % step === 0, color: mut, fontSize: fs } },
+      strip("top", 2, weatherIcon, narrow ? 15 : 18),
+      strip("bottom", 24, (w) => (w.wind_speed == null ? "" : `${windArrow(w.wind_dir)} ${Math.round(w.wind_speed)}`), fs + 1),
+    ],
+    yAxis: [
+      { type: "value", minInterval: 1, min: Math.floor(Math.min(...temps) - 0.5), max: Math.ceil(Math.max(...temps) + 0.5),
+        axisLabel: { color: mut, fontSize: fs, formatter: "{value}°" }, splitLine: { lineStyle: { color: "rgba(148,163,184,.12)" } } },
+      { type: "value", min: 0, max: 100, interval: 50, axisLabel: { color: mut, fontSize: fs, formatter: "{value} %" }, splitLine: { show: false } },
+    ],
+    tooltip: { trigger: "axis", confine: true, formatter: (ps) => {
+      const w = rows[ps[0].dataIndex], tr = (s) => I18N.tr(s);
+      return [`<b>${esc(day(w.t))} ${hour(w.t)}</b> ${weatherIcon(w)} ${tr(weatherText(w))}`, w.temp != null ? `${tr("Temperatur")} ${fmt(w.temp, 1, "")} °C` : "",
+        w.wind_speed != null ? `${tr("Vind")} ${fmt(w.wind_speed, 1, "")} m/s ${windArrow(w.wind_dir)}` : "", w.cloud_cover != null ? `${tr("Molnighet")} ${fmt(w.cloud_cover, 0, "")} %` : "",
+        w.rain_probability != null ? `${tr("Nederbördsrisk")} ${fmt(w.rain_probability, 0, "")} %` : "", w.snow_cm ? `${tr("Snö")} ${fmt(w.snow_cm, 1, "")} cm` : "",
+        w.thunder_probability ? `${tr("Åskrisk")} ${fmt(w.thunder_probability, 0, "")} %` : ""].filter(Boolean).join("<br>");
+    } },
+    series: [
+      { name: "Molnighet", type: "line", yAxisIndex: 1, data: rows.map((w) => w.cloud_cover), symbol: "none", smooth: true, color: "#94a3b8", lineStyle: { width: 1, color: "#94a3b8", opacity: 0.6 }, areaStyle: { color: "rgba(148,163,184,.16)" } },
+      { name: "Regnrisk", type: "bar", stack: "p", yAxisIndex: 1, color: "#3b82f6", barWidth: "62%", itemStyle: { color: "#3b82f6", opacity: 0.55 }, data: rows.map((w) => ((w.snow_cm || 0) > 0 ? null : w.rain_probability)) },
+      { name: "Snörisk", type: "bar", stack: "p", yAxisIndex: 1, color: "#7dd3fc", barWidth: "62%", itemStyle: { color: "#7dd3fc", opacity: 0.8 }, data: rows.map((w) => ((w.snow_cm || 0) > 0 ? w.rain_probability : null)) },
+      { name: "Temperatur", type: "line", data: rows.map((w) => w.temp), symbol: "none", smooth: true, color: "#d97706", lineStyle: { width: 2.5, color: "#d97706" }, z: 5 },
+    ],
+  });
+  new ResizeObserver(() => chart.resize()).observe(el);
+}
+
 async function renderPrognos() {
   const d = await loadPage("api/forecast", (d) => `
     <div class="card" style="margin-bottom:16px"><h2>📅 Elpris kommande timmar</h2><div id="forecastpricechart" style="height:220px;margin-top:10px"></div></div>
-    <div class="card"><h2>🌤️ Väderprognos</h2><div id="forecastweatherchart" style="height:220px;margin-top:10px"></div>
-      <div class="note" style="margin-top:8px">Regnrisk/åskrisk anges i procent, molnighet i procent av himlen.</div></div>`);
+    <div class="card"><h2>🌤️ Väderprognos</h2><div id="forecastweatherchart" style="height:300px;margin-top:10px"></div>
+      <div class="note" style="margin-top:8px">Pilen visar vart vinden blåser, siffran är m/s.</div></div>`);
   if (d) {
     if (d.prices.length) lineChart("forecastpricechart", d.prices, { step: "end", unit: moneyUnit() + "/kWh", decimals: 2 });
-    if (d.weather.length) lineChart("forecastweatherchart", d.weather, { yKey: "temp", unit: "°C", decimals: 1, color: "#fbbf24", areaColor: "rgba(251,191,36,.15)" });
+    if (d.weather.length) weatherChart("forecastweatherchart", d.weather);
   }
 }
 

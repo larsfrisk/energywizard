@@ -127,13 +127,13 @@ def learn(conn, now, tz):
     rows = conn.execute(text(f"""
         SELECT date_trunc('hour', timestamp), avg(indoor_temp), avg(outdoor_temp), avg({_HEAT_SQL}) / 1000.0,
                avg(GREATEST(pv_power_w, 0)) / 1000.0, avg(net_power) / 1000.0, avg(COALESCE(battery_power_w, 0)) / 1000.0,
-               avg({_EV_SQL}), avg(COALESCE(extra_battery_w, 0) - COALESCE(extra_pv_w, 0)) / 1000.0
+               avg({_EV_SQL}), avg(COALESCE(extra_battery_w, 0) - COALESCE(extra_pv_w, 0)) / 1000.0, avg(wind_speed)
         FROM sensor_log WHERE timestamp >= :a AND timestamp < :b GROUP BY 1 ORDER BY 1"""),
         {"a": now - timedelta(days=45), "b": now.replace(minute=0, second=0, microsecond=0)}).fetchall()
     house, loads, with_pump, heats, recent = [], {}, {}, [], []
     for r in rows:
-        tin, tout, heat, pv, net, bat, ev, extra = (_f(v) for v in r[1:])
-        house.append((int(r[0].timestamp() // 3600), tin, tout, heat, pv or 0.0))
+        tin, tout, heat, pv, net, bat, ev, extra, wind = (_f(v) for v in r[1:])
+        house.append((int(r[0].timestamp() // 3600), tin, tout, heat, pv or 0.0, wind))
         if heat is not None:
             heats.append(heat)
         if tin is not None and r[0] >= now - timedelta(days=14):
@@ -159,7 +159,7 @@ def learn(conn, now, tz):
                     load_with_pump={k: med(v) for k, v in with_pump.items()},
                     max_kw=max(1.0, heats[int(len(heats) * 0.98)]) if heats else None,
                     usual_temp=sum(recent) / len(recent) if len(recent) > 100 else None)
-    print(f"🧭 Lokal MPC: husmodellen {'är lärd på ' + str(model['n']) + ' timmar, fel ' + str(model['error_c']) + ' °C på ' + str(model['window_h']) + ' h' if model.get('ok') else 'används inte: ' + model['why']}. Värme per extra kWh el: {' / '.join(str(v) for v in model['curve'])} ({'lärd på ' + str(curve['n']) + ' timmar' if curve else 'uppmätt förra vintern'}).")
+    print(f"🧭 Lokal MPC: husmodellen {'är lärd på ' + str(model['n']) + ' timmar, fel ' + str(model['error_c']) + ' °C på ' + str(model['window_h']) + ' h, vinden ' + ('räknas med' if model['wind'] else 'gör ingen mätbar skillnad än') if model.get('ok') else 'används inte: ' + model['why']}. Värme per extra kWh el: {' / '.join(str(v) for v in model['curve'])} ({'lärd på ' + str(curve['n']) + ' timmar' if curve else 'uppmätt förra vintern'}).")
     return _learned
 
 
@@ -184,6 +184,21 @@ def prices(conn, q0, tz, support_rate=None):
         lt = t.astimezone(tz)
         rate = support_rate(lt) if support_rate else 0.0
         out.append((t, nordpool.full_buy_cost(p, lt) - rate, nordpool.full_sell_income(p, lt), known))
+    return out
+
+
+def wind_ahead(conn, q0, n):
+    """Prognosens vind (m/s) per kvart, eller None. Saknade timmar får närmast föregående värde."""
+    rows = conn.execute(text("SELECT timestamp, wind_speed FROM weather_forecast WHERE timestamp >= :a AND timestamp <= :b "
+                             "AND wind_speed IS NOT NULL ORDER BY timestamp"),
+                        {"a": q0 - timedelta(hours=2), "b": q0 + Q * n}).fetchall()
+    if not rows:
+        return None
+    out, k = [], 0
+    for i in range(n):
+        while k + 1 < len(rows) and rows[k + 1][0] <= q0 + Q * i:
+            k += 1
+        out.append(float(rows[k][1]))
     return out
 
 
@@ -369,6 +384,7 @@ def run(engine, now, ctx):
             floor, top = _f(ctx.get("indoor_min")) or 19.0, _f(ctx.get("indoor_max")) or 22.5
             target = min(max(learned["usual_temp"], floor + 0.3), top - 0.3)      # samma snittemperatur som huset brukar ha
             heat = {"model": model, "t0": tin + (latest.get("dt_shadow") or 0.0), "tout": out_c, "max_kw": learned["max_kw"],
+                    "wind": wind_ahead(c, q0, n) if model.get("wind") else None,
                     "history": [mpc.heat_kw(r["heat_s"] or 0.0, r["tout"], model["curve"]) for r in done[-LAG_Q:]],
                     "tmin": max(floor, target - 1.0), "tmax": min(top, target + 1.2), "target": target}
             if len(done) < LAG_Q:                      # skuggan är ny: pumpens verkliga körning före starten
@@ -402,7 +418,7 @@ def run(engine, now, ctx):
     plan = {"made_at": now.isoformat(), "rows": rows, "solve_s": round(monotonic() - began, 2),
             "ev_deadline": evs[0]["when"] if evs else None, "has_battery": bool(battery), "has_heat": bool(heat),
             "comfort": {k: round(heat[k], 1) for k in ("tmin", "tmax", "target")} if heat else None,
-            "model": {k: learned["model"].get(k) for k in ("ok", "why", "n", "r2", "error_c", "window_h", "curve", "curve_n")}}
+            "model": {k: learned["model"].get(k) for k in ("ok", "why", "n", "r2", "error_c", "window_h", "curve", "curve_n", "wind", "wind_seen")}}
     with engine.begin() as c:
         c.execute(text("INSERT INTO lokal_mpc_plan (id, made_at, plan) VALUES (1, :m, :p) "
                        "ON CONFLICT (id) DO UPDATE SET made_at = EXCLUDED.made_at, plan = EXCLUDED.plan"),

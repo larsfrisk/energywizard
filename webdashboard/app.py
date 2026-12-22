@@ -4037,13 +4037,23 @@ async def api_curves(day: int = 0):
             "hours": [{"t": k, **v} for k, v in sorted(hours.items())]}
 
 
+def _is_night(when):
+    """Är solen nere? Till väderikonerna (måne i stället för sol)."""
+    import energy_balance
+    import weather
+    try:
+        return energy_balance.sun_elevation(float(weather.LATITUDE), float(weather.LONGITUDE), when) < -0.8
+    except Exception:
+        return False
+
+
 @app.get("/api/forecast")
 async def api_forecast():
     """Prognos-sidan: kommande väder (weather_forecast) och kommande elpriser (elpriser) -
     samma tabeller gpm.py redan planerar mot, bara en vy på dem."""
     with ENGINE.connect() as c:
         weather = c.execute(text(
-            "SELECT timestamp, temp, cloud_cover, wind_speed, rain_probability, thunder_probability "
+            "SELECT timestamp, temp, cloud_cover, wind_speed, wind_dir, rain_probability, thunder_probability, precipitation_category, snowfall_cm "
             "FROM weather_forecast WHERE timestamp >= now() ORDER BY timestamp LIMIT 48"
         )).mappings().all()
         prices = c.execute(text(
@@ -4052,7 +4062,9 @@ async def api_forecast():
     return {"ok": True,
             "weather": [{"t": w["timestamp"].isoformat(), "temp": _n(w["temp"]), "cloud_cover": _n(w["cloud_cover"]),
                          "wind_speed": _n(w["wind_speed"]), "rain_probability": _n(w["rain_probability"]),
-                         "thunder_probability": _n(w["thunder_probability"])} for w in weather],
+                         "thunder_probability": _n(w["thunder_probability"]), "wind_dir": _n(w["wind_dir"]),
+                         "rain": _n(w["precipitation_category"]) == 3, "snow_cm": _n(w["snowfall_cm"]),
+                         "night": _is_night(w["timestamp"])} for w in weather],
             "prices": [{"t": r[0].isoformat(), "p": float(r[1])} for r in prices]}
 
 

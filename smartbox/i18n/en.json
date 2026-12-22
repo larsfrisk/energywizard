@@ -5353,5 +5353,16 @@
   "°C inne / MPC": "°C indoors / MPC",
   "COP-kurvan är lärd ur pumpens energilogg, # timmar.": "The COP curve is learned from the heat pump's energy log, # hours.",
   "COP-kurvan är uppmätt på din pump förra vintern.": "The COP curve was measured on your heat pump last winter.",
-  "Inte hemma · # %": "Not at home · # %"
+  "Inte hemma · # %": "Not at home · # %",
+  "Molnighet": "Cloud cover",
+  "Regnrisk": "Rain risk",
+  "Snörisk": "Snow risk",
+  "Nederbördsrisk": "Precipitation risk",
+  "Åskrisk": "Thunder risk",
+  "Vind": "Wind",
+  "Mulet": "Overcast",
+  "Pilen visar vart vinden blåser, siffran är m/s.": "The arrow shows where the wind is blowing to; the number is m/s.",
+  "Vinden räknas med: huset svalnar märkbart fortare när det blåser.": "Wind is included: the house cools noticeably faster when it is windy.",
+  "Vinden är prövad men gör inte modellen bättre än, så den räknas inte med.": "Wind has been tested but does not improve the model yet, so it is not included.",
+  "Klar himmel": "Clear sky"
 }

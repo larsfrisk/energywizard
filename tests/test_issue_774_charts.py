@@ -12,4 +12,7 @@ def test_linechart_has_yaxis_unit_and_tooltip():
     assert "tooltip:" in fn
     assert "name: unit" in fn
     assert 'unit: moneyUnit() + "/kWh"' in js
-    assert 'unit: "°C"' in js
+    # Temperaturen ritas av weatherChart: grader på axeln, °C i rutan man får upp
+    weather = js[js.index("function weatherChart(elId, rows)"):js.index("async function renderPrognos()")]
+    assert 'formatter: "{value}°"' in weather and "°C`" in weather
+    assert "tooltip:" in weather and "m/s" in weather
