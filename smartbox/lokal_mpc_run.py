@@ -1,6 +1,8 @@
 """lokal_mpc_run.py - kör den gemensamma planeraren (lokal_mpc.py) varje kvart, i SKUGGLÄGE. Lokal utgåva.
 
 Ingenting här styr något: inga kommandon till pump, batteri eller laddbox, och inga av motorns egna plantabeller skrivs.
+Samma omgång räknar också en plan för enbart batteriet, från dess verkliga laddnivå, och lämnar den till lokal_mpc_battery.py.
+Den används bara om ägaren slagit på det valet.
 
 Så här jämförs den med dagens styrning. Varje kvart sparas vad planen hade gjort. När kvarten är slut mäts vad som
 verkligen hände, och skuggans kostnad räknas ur samma mätning: verklig nettoeffekt + (skuggans pump, bil och batteri -
@@ -16,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 
 import lokal_mpc as mpc
+import lokal_mpc_battery
 from local_sql import installation_timezone, local_sql
 
 SETTING = "lokal_mpc_shadow"          # av/på i webben (standard på). Gäller bara uträkningen, den styr inget.
@@ -35,6 +38,7 @@ DDL = (
         value_diff REAL, followed BOOLEAN)""",
     """CREATE TABLE IF NOT EXISTS lokal_mpc_plan (
         id INTEGER PRIMARY KEY, made_at TIMESTAMPTZ, plan TEXT)""",
+    "ALTER TABLE lokal_mpc_kvart ADD COLUMN IF NOT EXISTS steered BOOLEAN",      # MPC:n styrde husets batteri den kvarten
 )
 
 # Pumpens eleffekt till husvärme: varmvattenladdningen hör till övrig last, den kan inte flyttas av den här planen.
@@ -164,7 +168,7 @@ def learn(conn, now, tz):
 
 
 def prices(conn, q0, tz, support_rate=None):
-    """[(t, köp, sälj, publicerat)] per kvart, HORIZON framåt. Efter de publicerade priserna antas samma klockslag dygnet före."""
+    """[(t, köp, sälj, publicerat, spot)] per kvart, HORIZON framåt. Efter de publicerade priserna antas samma klockslag dygnet före."""
     import nordpool
     got = conn.execute(text("SELECT time_start, sek_per_kwh FROM elpriser WHERE time_start >= :a AND time_start < :b"),
                        {"a": q0 - timedelta(hours=25), "b": q0 + Q * HORIZON}).fetchall()
@@ -183,7 +187,7 @@ def prices(conn, q0, tz, support_rate=None):
             break
         lt = t.astimezone(tz)
         rate = support_rate(lt) if support_rate else 0.0
-        out.append((t, nordpool.full_buy_cost(p, lt) - rate, nordpool.full_sell_income(p, lt), known))
+        out.append((t, nordpool.full_buy_cost(p, lt) - rate, nordpool.full_sell_income(p, lt), known, p))
     return out
 
 
@@ -337,6 +341,25 @@ def _load_plan(conn):
     return json.loads(r[1]) if r else None
 
 
+def _load(profile, curve, tz):
+    fallback = sum(profile.values()) / len(profile) if profile else 1.0
+    times = [p[0].astimezone(tz) for p in curve]
+    return [profile.get((t.weekday() >= 5, t.hour), fallback) for t in times]
+
+
+def _plan_battery(conn, now, tz, curve, learned, pv, battery, ctx):
+    """Planen för det verkliga batteriet. Misslyckas den lämnas ingen ny plan, och skuggan räknar vidare."""
+    try:
+        times = [p[0].astimezone(tz) for p in curve]
+        with conn.begin_nested():
+            ev = lokal_mpc_battery.ev_kw(conn, times)
+        lokal_mpc_battery.keep(lokal_mpc_battery.make(
+            now, times, curve, _load(learned["load_with_pump"], curve, tz), pv, ev, battery, ctx["battery_cfg"],
+            grid_limit_kw=ctx.get("grid_limit_kw"), peak=lokal_mpc_battery.peak_limits(ctx.get("peak"), times)))
+    except Exception as e:
+        print(f"⚠️ Lokal MPC: ingen ny plan för batteriet ({type(e).__name__}: {e}). Dagens batteriplan gäller när den förra är gammal.")
+
+
 def run(engine, now, ctx):
     """En omgång: avsluta förra kvarten, räkna en ny plan ur skuggans läge och spara den."""
     from time import monotonic
@@ -370,6 +393,7 @@ def run(engine, now, ctx):
                 if done and prev - done[-1]["t"] > timedelta(hours=1):
                     done = []                          # långt avbrott: skuggan börjar om från husets verkliga läge
                 row = settle(done, mine, real, battery, model, past[1], past[2], mid)
+                row["steered"] = lokal_mpc_battery.steered(prev)
                 with engine.begin() as w:
                     w.execute(text(f"INSERT INTO lokal_mpc_kvart (t, {', '.join(row)}) VALUES (:t, {', '.join(':' + k for k in row)}) "
                                    "ON CONFLICT (t) DO NOTHING"), {"t": prev, **row})
@@ -377,6 +401,9 @@ def run(engine, now, ctx):
                 done.append({"t": prev, **row})
         latest = done[-1] if done else {}
         n = len(curve)
+        pv = solar(q0, n, tz, ctx.get("has_solar", True))
+        if battery:
+            _plan_battery(c, now, tz, curve, learned, pv, dict(battery), ctx)
         out_c = outdoor(c, q0, n, _f(ctx.get("outdoor_c")))
         tin = _f(ctx.get("indoor_c"))
         heat = None
@@ -393,12 +420,7 @@ def run(engine, now, ctx):
                     heat["history"].insert(0, mpc.heat_kw(r["heat"] or 0.0, r["tout"], model["curve"]))
         if battery and latest.get("soc_s") is not None:
             battery["soc_kwh"] = latest["soc_s"]
-        profile = learned["load"] if heat else learned["load_with_pump"]
-        fallback = sum(profile.values()) / len(profile) if profile else 1.0
-        load = []
-        for t, *_ in curve:
-            lt = t.astimezone(tz)
-            load.append(profile.get((lt.weekday() >= 5, lt.hour), fallback))
+        load = _load(learned["load"] if heat else learned["load_with_pump"], curve, tz)
         evs, debt = [], latest.get("ev_debt") or 0.0
         for e in ctx.get("evs") or []:
             when = e["deadline"] or (datetime.fromisoformat(old["ev_deadline"]) if old and old.get("ev_deadline") else None)
@@ -407,7 +429,6 @@ def run(engine, now, ctx):
             kwh = max(0.0, e["kwh"] + debt)
             debt = 0.0
             evs.append({**e, "kwh": kwh, "deadline": max(1, int((when.astimezone(tz) - q0) / Q)), "when": when.isoformat()})
-        pv = solar(q0, n, tz, ctx.get("has_solar", True))
         c.rollback()
     rows = mpc.solve([p[1] for p in curve], [p[2] for p in curve], load, pv, heat=heat, battery=battery, evs=evs,
                      grid_limit_kw=ctx.get("grid_limit_kw"), first_quarter=q0.minute // 15)
@@ -427,7 +448,7 @@ def run(engine, now, ctx):
     parts = ([f"pump {r['heat_kw']:.1f} kW"] if heat else []) + ([f"batteri {r['battery_kw']:+.1f} kW ({r['intent']})"] if battery else [])
     if evs:
         parts.append(f"bil {sum(r['ev_kw'].values()):.1f} kW")
-    print(f"🧭 Lokal MPC (skuggläge, styr inget): {', '.join(parts)}. Räknat på {plan['solve_s']} s.")
+    print(f"🧭 Lokal MPC (provkörning): {', '.join(parts)}. Räknat på {plan['solve_s']} s.")
     return plan
 
 
@@ -462,7 +483,7 @@ def payload(conn, now=None):
     """Allt webbkortet visar."""
     tz = installation_timezone()
     now = (now or datetime.now(tz)).astimezone(tz)
-    out = {"ok": True, "enabled": enabled(), "plan": None, "days": [], "total": None}
+    out = {"ok": True, "enabled": enabled(), "plan": None, "days": [], "total": None, "battery": lokal_mpc_battery.status(conn)}
     if conn.execute(text("SELECT to_regclass('lokal_mpc_kvart')")).scalar() is None:
         return out
     plan = _load_plan(conn)
@@ -478,4 +499,5 @@ def payload(conn, now=None):
         diff = r["value_diff"]
     out["days"] = [{"day": d, **summarize(v)} for d, v in sorted(days.items(), reverse=True)][:14]
     out["total"] = summarize(rows)
+    out["battery"]["steered"] = sum(1 for r in rows if r.get("steered"))
     return out

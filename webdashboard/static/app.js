@@ -788,7 +788,30 @@ async function mountLokalMpcSetting() {
     const on = box.checked;
     try { await postJSON("api/lokal-mpc", { enabled: on }); toast(on ? "Provkörningen är på." : "Provkörningen är av."); }
     catch (err) { box.checked = !on; toast(userErr(err)); }
+    mountLokalMpcSetting();
   };
+  const bat = d.battery || {}, batBox = document.getElementById("lokalmpcbat"), why = document.getElementById("lokalmpcbatwhy");
+  document.getElementById("lokalmpcbatrow").hidden = !(bat.enabled || (d.plan && d.plan.has_battery));
+  batBox.checked = !!bat.enabled;
+  why.textContent = I18N.tr(lokalMpcBatteryWhy(d));
+  batBox.onchange = async () => {
+    const on = batBox.checked;
+    try { await postJSON("api/lokal-mpc", { battery: on }); toast(on ? "MPC får styra batteriet." : "EW:s batteriplan styr batteriet."); }
+    catch (err) { batBox.checked = !on; toast(userErr(err)); return; }
+    mountLokalMpcSetting();
+  };
+}
+
+// Vems plan som gäller för batteriet just nu, när ägaren låtit MPC styra det. Motorn skriver orsaken (lokal_mpc_battery.py).
+function lokalMpcBatteryWhy(d) {
+  const bat = d.battery || {};
+  if (!bat.enabled) return "";
+  if (!d.enabled) return "Slå på provkörningen, den räknar fram planen. Tills dess gäller EW:s batteriplan.";
+  return { mpc: "MPC:s plan gäller för batteriet nu.",
+    limits: "EW:s batteriplan gäller tills MPC har räknat med de nya batterigränserna.",
+    balance: "EW:s batteriplan gäller medan batteriet balanseras.",
+    not_control: "EnergyWizard styr inte batteriet. Ändra det under Vem styr vad?",
+    no_soc: "Batteriets laddnivå saknas just nu." }[bat.why] || "EW:s batteriplan gäller tills MPC har en färsk plan.";
 }
 
 async function mountLokalMpc(slotId) {
@@ -802,13 +825,15 @@ async function mountLokalMpc(slotId) {
   const col = [`EW (${moneyUnit()})`, `MPC (${moneyUnit()})`, `Lagrad energi (${moneyUnit()})`, `Skillnad (${moneyUnit()})`, "°C inne / MPC"];
   const rows = d.days.map((x) => `<tr><td class="month">${esc(x.day.slice(5))}</td><td data-label="${col[0]}">${fmt(x.cost_a, 2, "")}</td><td data-label="${col[1]}">${fmt(x.cost_s, 2, "")}</td><td data-label="${col[2]}">${kr(x.state)}</td><td data-label="${col[3]}"><b>${kr(x.saving)}</b></td><td data-label="${col[4]}">${x.temp_a == null ? "–" : `${fmt(x.temp_a, 1, "")} / ${fmt(x.temp_s, 1, "")}`}</td></tr>`).join("");
   slot.innerHTML = `<div class="card"><h2>🧭 Lokal MPC – provkörning</h2>
-    <div class="note">En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning och styr ingenting.</div>
+    <div class="note">${d.battery && d.battery.enabled ? "En gemensam plan för värme, batteri och bil. Den får styra batteriet, men inte värmen och bilen." : "En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning och styr ingenting."}</div>
+    ${d.battery && d.battery.enabled ? `<div class="note" style="margin-top:6px">${lokalMpcBatteryWhy(d)}</div>` : ""}
     ${d.enabled ? "" : `<div class="note" style="margin-top:6px">Provkörningen är av.</div>`}
     ${setLink("styrning")}
     ${p && p.old && d.enabled ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>` : ""}
     ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>${p.model && p.model.ok && p.model.curve ? `<div class="note">${p.model.curve_n ? `COP-kurvan är lärd ur pumpens energilogg, ${p.model.curve_n} timmar.` : "COP-kurvan är uppmätt på din pump förra vintern."}</div>` : ""}${p.model && p.model.ok && p.model.wind_seen ? `<div class="note">${p.model.wind ? "Vinden räknas med: huset svalnar märkbart fortare när det blåser." : "Vinden är prövad men gör inte modellen bättre än, så den räknas inte med."}</div>` : ""}`
         : `<div class="note" style="margin-top:8px">Den första planen kommer inom en kvart.</div>`}
     ${t ? `<h3 style="margin:14px 0 4px">Hade den varit billigare?</h3><div style="font-weight:600">${lokalMpcVerdict(t.saving)}</div>
+      ${d.battery && d.battery.steered ? `<div class="note" style="margin-top:4px">MPC har styrt batteriet i ${d.battery.steered} kvartar. Då visar EW-kolumnen vad huset kostade med MPC:s batteristyrning, så skillnaden säger mindre.</div>` : ""}
       <table class="datatable yeartable"><thead><tr><th>Dag</th>${col.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
       <div class="note" style="margin-top:8px;line-height:1.5"><div><b>EW</b>: <span>vad dagen kostade i verkligheten, el och batterislitage.</span></div>
         <div><b>MPC</b>: <span>vad den hade kostat om MPC hade styrt.</span></div>
@@ -6541,8 +6566,15 @@ async function renderInstallningar() {
     <div class="card" style="margin-bottom:16px" id="lokalmpccard" hidden>
       <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
         <div style="font-size:1.1rem;font-weight:700">🧭 Lokal MPC – provkörning</div>
-        <div class="note" style="margin-top:4px;line-height:1.5"><span>En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning och styr ingenting.</span></div></div>
+        <div class="note" style="margin-top:4px;line-height:1.5"><span>En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning.</span></div></div>
         <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="lokalmpcon" aria-label="Räkna i bakgrunden"><span class="slider"></span></label></div>
+      <div id="lokalmpcbatrow" style="margin-top:14px" hidden>
+        <div class="togglerow" style="align-items:flex-start;gap:14px"><div>
+          <div style="font-weight:600">Låt MPC styra batteriet</div>
+          <div class="note" style="margin-top:4px;line-height:1.5">Planen räknas varje kvart från batteriets verkliga laddnivå. Säkring, effekttak, reservnivå och laddtak går alltid före. Utan en färsk plan gäller EW:s vanliga batteriplan.</div></div>
+          <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="lokalmpcbat" aria-label="Låt MPC styra batteriet"><span class="slider"></span></label></div>
+        <div class="note" id="lokalmpcbatwhy" style="margin-top:6px"></div>
+      </div>
     </div>
     <div class="card" style="margin-bottom:16px" id="gridrewardscard" hidden>
       <div style="font-size:1.1rem;font-weight:700">🔌 <span>Tibber Grid Rewards</span>${helpBtn("chargers")}</div>

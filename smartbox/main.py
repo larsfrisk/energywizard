@@ -49,6 +49,7 @@ import health            # Sensor-/länkövervakning (varnar när en sensor tyst
 import learning         # AI-modeller för temperatur och avsvalning
 import extra_battery     # Ett andra batteri som bara läses, t.ex. SAJ hos CheckWatt (lokal utgåva)
 import husbild           # Väder och "bilen hemma" till husbilden (lokal utgåva)
+import lokal_mpc_battery # Valet att låta MPC:n styra batteriet (lokal utgåva, av från början)
 import lokal_mpc_run     # Gemensam plan för värme, batteri och bil (lokal utgåva, skuggläge: styr inget)
 import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veckovis självvalidering)
 import house_config      # EnergyWizard Open: drivrutinsarkitektur (bil/laddare/värmepump/sol/spa)
@@ -3882,6 +3883,20 @@ while True:
                 if solar_data is not None:
                     solar_data["battery_soc"] = battery_state.get("soc_pct")
                     solar_data["battery_power_w"] = battery_state.get("power_w")
+                # Lokal MPC som styr batteriet (av från början): åtgärden för kvarten, eller None = dagens batteriplan gäller
+                _mpc_bat, _mpc_why = None, "off"
+                try:
+                    _mpc_bat, _mpc_why = lokal_mpc_battery.choose(now, battery_cfg, battery_state.get("soc_pct"), bool(_balance["request"]))
+                except Exception as _me:
+                    _mpc_why = "no_plan"
+                    print(f"⚠️ Lokal MPC för batteriet hoppade över: {type(_me).__name__}: {_me}")
+                if _battery.get("mpc_why") != _mpc_why:
+                    if _battery.get("mpc_why") == "mpc":
+                        _battery.update(plan_at=None)      # dagens batteriplan tar över: räkna om den direkt
+                    logger.set_override(lokal_mpc_battery.STATUS_OVERRIDE, json.dumps(_mpc_why))
+                    _battery["mpc_why"] = _mpc_why
+                    if _mpc_why != "off":
+                        print(f"🧭 Batteriet styrs av {'lokal MPC' if _mpc_bat else 'dagens batteriplan (' + _mpc_why + ')'}.")
                 if battery_cfg["control"] != "av" and battery_state.get("soc_pct") is not None:
                     # Elbilen räknas som laddande när laddboxarna faktiskt drar ström - inte när ström bara är beordrad
                     # (#174: ett laddtvång på en frånkopplad Tesla höll batteriet borta från planens urladdning i timmar)
@@ -3921,6 +3936,13 @@ while True:
                                 print(f"⚠️ Batteriplanen hoppade över: {_pe}")
                                 _battery["plan"] = None
                     _bplan = _battery["plan"] if battery_cfg["control"] == "styr" else None
+                    if _mpc_bat:       # bara åtgärd och effekt byts; battery_control.decide() prövar säkerhetsreglerna först som vanligt
+                        _bplan = lokal_mpc_battery.replace(_bplan, _mpc_bat)
+                        try:
+                            from database_engine import engine as _mbeng
+                            lokal_mpc_battery.publish(_mbeng, _battery["plan_at"])
+                        except Exception as _me:
+                            print(f"⚠️ Lokal MPC: batteriets plan kunde inte visas: {type(_me).__name__}: {_me}")
                     # #396: "Toppa nu till X %" - klart vid målet eller efter maxtiden, sedan tar planen över
                     try:
                         _tu_t = int(str(all_overrides.get("battery_topup_target") or "0") or 0)
@@ -3961,6 +3983,10 @@ while True:
                     }
                     _bdec = battery_control.decide(_bstate, battery_cfg, battery_driver.supported_intents())
                     gpm_actions["log"].append(f"🔋 (BATTERI): {_bdec['reason']}")
+                    if _mpc_bat and _bdec.get("rule") == "plan":
+                        gpm_actions["log"].append("🧭 (BATTERI): Planen kommer från lokal MPC.")
+                        if not shadow.active() or getattr(battery_driver, '_live_in_shadow', False) is True:
+                            lokal_mpc_battery.mark(now)
                     _sofar = sofar_shadow.observation((house_cfg.get("battery") or {}).get("shadow_recipe"), _bstate, battery_cfg)
                     if _sofar:
                         gpm_actions["log"].append(f"🔋 (BATTERI): {_sofar}")
@@ -4938,7 +4964,8 @@ while True:
                     "soc_pct": battery_state.get("soc_pct"), "indoor_c": indoor_temp,
                     "outdoor_c": (pump_data or {}).get("outdoor_temp"), "indoor_min": cfg.get("indoor_min", 19.0),
                     "indoor_max": cfg.get("indoor_max", 22.5), "has_solar": HAS_SOLAR,
-                    "evs": [dict(e) for e in _lokal_mpc_evs], "grid_limit_kw": _plan_grid_limit_kw()})
+                    "evs": [dict(e) for e in _lokal_mpc_evs], "grid_limit_kw": _plan_grid_limit_kw(),
+                    "peak": _capacity_peak_settings(now)})
             except Exception as _lme:
                 print(f"⚠️ Lokal MPC startade inte: {type(_lme).__name__}: {_lme}")
 
