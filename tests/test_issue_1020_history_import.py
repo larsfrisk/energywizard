@@ -103,5 +103,5 @@ def test_kortet_ar_markt_som_importerat_och_flyttas_i_wd2():
     js = (ROOT / "webdashboard/static/app.js").read_text(encoding="utf-8")
     assert 'id="historyslot"' in js and "api/history-import" in js
     assert "Importerad historik ur Home Assistant" in js
-    wd2 = (ROOT / "webdashboard/static/wd2/wd2.js").read_text(encoding="utf-8")
-    assert '"historyslot"' in wd2
+    ordning = (ROOT / "webdashboard/static/wd2/ordning.js").read_text(encoding="utf-8")
+    assert "#historyslot" in ordning

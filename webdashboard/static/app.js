@@ -1071,8 +1071,9 @@ async function renderOversikt() {
     <div class="note" style="margin-top:10px">Senast mätt: ${esc(String(d.sthlm_time || "").slice(0, 16))}</div>`;
   mountFlow("flowslot");
   mountAutoFound();
-  mountSavings("savingsslot");
-  mountPlan("planslot", d.planner_cloud);
+  // De här korten visas bara om wd2-huvudet inte gick att bygga: planen står annars i wd2/oversikt.js,
+  // besparingen på Ekonomi och dygnet timme för timme på Historik.
+  window.mountClassicOversikt = () => { mountSavings("savingsslot"); mountPlan("planslot", d.planner_cloud); mountTimeline("timelineslot"); };
   const fillBanner = (id, html) => {                     // platsen finns från början, så sidan inte hoppar och rubriken inte begravs
     const slot = document.getElementById(id);
     if (!slot || !slot.isConnected || slot.dataset.filled || !html) return false;
@@ -1195,7 +1196,6 @@ async function renderOversikt() {
       };
     }
   }
-  mountTimeline("timelineslot");
   mountLokalMpc("lokalmpcslot");
   portalCard(main);                                       // frivillig registrering för optimeringsmotorn (news_systest.js)
   shadowReportCard();                                     // skugglägesrapport efter 30/60 räknade dygn (news_systest.js)
@@ -2071,6 +2071,7 @@ async function renderEkonomi() {
       ${statTile("💰 Netto", money(m.net), econPeriod === "all" ? `köpt minus sålt${avgNet} · ${m.days} dagar med data` : `köpt minus sålt${avgNet}`)}
       ${econSavedTile(t, money)}
     </div>
+    <div id="savingsslot" style="margin-bottom:16px"></div>
     ${econComfortCard(d.comfort)}
     ${d.electricity_support_area ? `<div class="card" style="margin-bottom:16px">
       <h2><span>Uppskattat elstöd denna månad</span> · <span data-noi18n>${esc(d.electricity_support_area)}</span></h2>
@@ -2094,6 +2095,7 @@ async function renderEkonomi() {
     <div class="note" style="margin-top:10px">Beloppen räknas minut för minut med dina inställningar under Inställningar → Elpris och avgifter (${esc(label)}).${econPeriod === "all" && m.since ? ` <span data-noi18n>(${esc(m.since)})</span>` : ""}</div>`;
   });
   if (!d) return;
+  mountSavings("savingsslot");
   if (d.timing && d.timing.support_pending && !econSupportRetried) {
     econSupportRetried = true;
     setTimeout(() => { if (document.getElementById("electricity-support-calculate") || document.getElementById("econcostbars")) renderEkonomi(); }, 4000);
@@ -2848,7 +2850,8 @@ async function renderHistorik() {
     const el = document.getElementById("journalcard"); if (el) { el.outerHTML = jHtml(); jWire(); sqWire(); }
   });
   const draw = () => {
-    main.innerHTML = `<div id="mrslot"></div>` + historyHtml(d) + jHtml();
+    main.innerHTML = `<div id="mrslot"></div>` + historyHtml(d) + `<div id="timelineslot" style="margin-bottom:16px"></div>` + jHtml();
+    mountTimeline("timelineslot");
     mrCardHtml().then((html) => { const slot = document.getElementById("mrslot"); if (slot) { slot.innerHTML = html; mrWire(); } });
     jWire(); sqWire();
     historyChart(d.series);
@@ -4894,6 +4897,8 @@ async function connectionCard(fillBanner) {
   const html = bad
     ? `<div class="card" id="connectionbanner" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)"><b>📡 ${esc(I18N.tr("Kopplingar"))}</b>${body}</div>`
     : `<div class="card" id="connectionbanner" style="margin-bottom:16px"><details><summary><b>✅ ${esc(I18N.tr("Kopplingar"))}</b></summary>${body}</details></div>`;
+  const slot = document.getElementById("connectionslot");
+  if (!bad && slot) slot.parentNode.appendChild(slot);     // allt svarar: ingen nyhet, så kortet ligger sist. Tystnar något står det kvar överst.
   fillBanner("connectionslot", html);
 }
 

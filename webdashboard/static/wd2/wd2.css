@@ -48,8 +48,6 @@ html.w2m #w2-skeleton { padding:12px 10px 44px; }
 .w2-dot.exp { background:var(--amber); box-shadow:0 0 0 5px #FEF3C7; }
 .w2-status h1 { margin:0; font-size:1.35rem; line-height:1.25; font-weight:750; }
 .w2-status .sub { color:var(--mut); font-size:.88rem; margin-top:3px; }
-.w2-sub-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
-.w2-sub-chips > span { white-space:nowrap; padding:2px 9px; border-radius:99px; background:var(--card2); border:1px solid var(--line); font-size:.82rem; color:var(--txt); }
 .w2-why { margin-top:10px; }
 .w2-why summary { cursor:pointer; color:var(--acc2); font-size:.84rem; font-weight:600; list-style:none; }
 .w2-why summary::-webkit-details-marker { display:none; }
@@ -67,24 +65,8 @@ html.w2m #w2-skeleton { padding:12px 10px 44px; }
 .w2-bar { height:6px; border-radius:6px; background:var(--line); margin-top:8px; overflow:hidden; }
 .w2-bar > i { display:block; height:100%; background:var(--primary); border-radius:6px; }
 .w2-two { display:grid; grid-template-columns:1fr; gap:16px; margin-bottom:16px; }
-/* Bred skärm A (Emil 2026-12-18): hus vänster 53 %, planklocka + elpris höger 47 %.
-   Under 1200 px staplas korten och planklockan döljs (finns på Plan-sidan;
-   dess touch-action:none ska inte låsa scrollen på smal skärm/mobil). */
-.w2-clockcard { display:none; }
-.w2-devcard { margin-bottom:16px; }
 .w2-cardhead { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .w2-cardhead h2 { margin:0; }
-.w2-events { display:grid; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
-.w2-events .ev { display:grid; grid-template-columns:118px 1fr; gap:12px; align-items:baseline; min-width:0; }
-.w2-events time { font-weight:800; color:var(--deep); font-variant-numeric:tabular-nums; }
-.w2-events .sub { display:block; color:var(--mut); font-size:.84rem; margin-top:1px; }
-/* Klockan något mindre på Översikten än på Plan-sidan, så korten balanserar. */
-.w2-clockcard .ewpc { max-width:340px; }
-.w2-clockcard .ewpc-strip, .w2-clockcard .ewpc-panel { max-width:460px; }
-@media (min-width:1200px) {
-  html:not(.w2m) .w2-two { grid-template-columns:53fr 47fr; align-items:start; }
-  html:not(.w2m) .w2-clockcard { display:block; min-width:0; }
-}
 .w2-house { width:100%; height:auto; display:block; margin:0 auto; }
 .w2-house .st { stroke:var(--mut); fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
 .w2-house text { font-family:Inter, system-ui, sans-serif; }
@@ -222,7 +204,6 @@ html.w2m .w2-status { gap:10px; margin-bottom:12px; }
 html.w2m .w2-status h1 { font-size:1.06rem; }
 html.w2m .w2-dot { width:9px; height:9px; margin-top:6px; }
 html.w2m .w2-why { margin-top:2px; }
-html.w2m .w2-sub-chips > span { font-size:.78rem; padding:2px 8px; }
 html.w2m .grid.cargrid { grid-template-columns:1fr; }
 html.w2m .w2-chip { font-size:.75rem; padding:2px 4px; border:0; background:none; }
 html.w2m .w2-chip.on { background:none; }

@@ -1,0 +1,107 @@
+/* Översikten "Svaret först" (oversikt.js), den lugna menyraden och sidomenyn (EnergyWizard Lokal). */
+:root { --e-sol:#D99A00; --e-bat:#1D6FB8; --e-varme:#C2571A; --e-bil:#7A4FB5; --e-vatten:#0E7F86; --e-pris:#9DB3C6; --e-blek:18%; --e-pa:#fff; }
+:root[data-theme=dark] { --e-sol:#E0AE3A; --e-bat:#4C9BDD; --e-varme:#E8895A; --e-bil:#B196E8; --e-vatten:#4DB6BC; --e-pris:#5C7A94; --e-blek:30%; --e-pa:#0C1B29; }
+
+.w2-lage { flex:1; min-width:0; }
+.w2-lage p { margin:4px 0 0; color:var(--mut); }
+.w2-dot.exp { box-shadow:0 0 0 5px color-mix(in srgb, var(--amber) 22%, transparent); }
+.w2-status .w2-why { margin:0 0 -10px; }
+.w2-status .w2-why summary { width:max-content; }
+.w2-pris { flex:none; text-align:end; color:var(--mut); font-size:.9rem; }
+.w2-pris b { color:var(--txt); font-size:1.75rem; font-weight:750; font-variant-numeric:tabular-nums; line-height:1.1; }
+.w2-pris small { display:block; font-size:.84rem; }
+
+@media (min-width:1100px) { html:not(.w2m) .w2-two { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); align-items:stretch; } }
+.w2-next ol { list-style:none; margin:6px 0 0; padding:0; }
+.w2-next li { display:grid; grid-template-columns:96px 22px minmax(0,1fr); gap:12px; align-items:start; padding:11px 0; border-top:1px solid var(--line); line-height:1.35; }
+.w2-next li:first-child { border-top:0; }
+.w2-next li[hidden] { display:none; }
+.w2-next time { font-size:.88rem; color:var(--mut); font-variant-numeric:tabular-nums; }
+.w2-next time b { display:block; color:var(--txt); }
+.w2-next li b { font-weight:650; }
+.w2-next small { display:block; color:var(--mut); font-size:.88rem; margin-top:1px; }
+.w2-next .w2-link { margin:4px 0 0; padding:0; font-size:.88rem; gap:4px; }
+.w2-ent { color:var(--mut); } .w2-ent.bat { color:var(--e-bat); } .w2-ent.varme { color:var(--e-varme); } .w2-ent.bil { color:var(--e-bil); } .w2-ent.vatten { color:var(--e-vatten); }
+
+.w2-vy { display:inline-flex; gap:2px; padding:3px; border-radius:11px; background:color-mix(in srgb, var(--mut) 14%, transparent); }
+.w2-vy button { min-height:44px; padding:0 16px; border:0; border-radius:8px; background:none; color:var(--mut); font:inherit; font-size:.88rem; font-weight:600; cursor:pointer; }
+.w2-vy button[aria-pressed=true] { background:var(--card); color:var(--txt); box-shadow:0 1px 3px rgba(20,36,51,.2); }
+:root[data-theme=dark] .w2-vy button[aria-pressed=true] { background:var(--line); }
+.w2-avlas { display:flex; flex-wrap:wrap; gap:2px 18px; min-height:24px; margin-top:8px; font-size:.92rem; color:var(--mut); font-variant-numeric:tabular-nums; }
+.w2-avlas b { color:var(--txt); }
+.w2-tidsvg { direction:ltr; }
+.w2-tidsvg svg { display:block; touch-action:pan-y; cursor:crosshair; }
+.w2-tidsvg svg:focus-visible { outline:2px solid var(--primary); outline-offset:4px; border-radius:6px; }
+.w2-tidsvg text { font-size:12px; font-weight:600; fill:var(--txt); pointer-events:none; }
+.w2-tidsvg .t { font-weight:400; fill:var(--mut); font-variant-numeric:tabular-nums; }
+.w2-tidsvg .n { font-size:13.5px; }
+.w2-tidsvg .g { stroke:var(--line); }
+.w2-tidsvg .p { fill:var(--e-pris); } .w2-tidsvg .p.nu { fill:var(--txt); }
+.w2-tidsvg .bana { fill:color-mix(in srgb, var(--mut) 9%, transparent); }
+.w2-tidsvg .cur[hidden] { display:none; }
+.w2-tidsvg .cur { stroke:var(--txt); stroke-width:1.2; pointer-events:none; }
+.w2-tidsvg .bat { --c:var(--e-bat); } .w2-tidsvg .bil { --c:var(--e-bil); } .w2-tidsvg .varme { --c:var(--e-varme); } .w2-tidsvg .sol { --c:var(--e-sol); } .w2-tidsvg .vatten { --c:var(--e-vatten); }
+.w2-tidsvg .seg rect { fill:color-mix(in srgb, var(--c) var(--e-blek), transparent); }
+.w2-tidsvg .seg.hel rect { fill:var(--c); } .w2-tidsvg .seg.hel text { fill:var(--e-pa); }
+#w2clock .ewpc { max-width:360px; }
+#w2clock .ewpc-strip, #w2clock .ewpc-panel { max-width:520px; }
+.w2-plannot { margin-top:10px; }
+.w2-foljer { margin-top:10px; border-top:1px solid var(--line); }
+.w2-foljer summary { display:flex; align-items:center; gap:10px; flex-wrap:wrap; cursor:pointer; font-size:.92rem; font-weight:600; list-style:none; }
+.w2-foljer summary::-webkit-details-marker { display:none; }
+.w2-foljer summary::after { content:"▾"; color:var(--mut); margin-inline-start:auto; }
+.w2-foljer[open] summary::after { content:"▴"; }
+
+.w2-kpis { grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); }
+button.w2-kpi { display:flex; flex-direction:column; justify-content:flex-start; font:inherit; color:inherit; text-align:start; cursor:pointer; }
+button.w2-kpi:hover { border-color:var(--primary); }
+button.w2-kpi > span { display:block; }
+button.w2-kpi .l { font-size:.88rem; font-weight:500; letter-spacing:0; text-transform:none; }
+button.w2-kpi .l span, button.w2-kpi .v span { display:inline; }
+button.w2-kpi .v { font-weight:700; }
+
+#connectionslot { margin-top:16px; }
+.icobtn { font-family:inherit; }
+
+/* Menyraden: titeln, hur huset styrs, Konfigurera och resten bakom "…" */
+.topbar .brand-block { margin-inline-end:auto; }
+#sharpbtn, #sharpbtn.shadow { order:1; background:none; border-color:transparent; color:var(--txt); font-weight:600; }
+#sharpbtn:hover { border-color:var(--line); }
+#sharpbtn::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--ok); }
+#sharpbtn.shadow::before { background:var(--mut); }
+#sharpbtn.obs::before { background:var(--amber); }
+.w2-house { direction:ltr; }
+#cloudbtn[hidden], #sharpbtn[hidden], .w2-hdr-temps[hidden] { display:none; }
+#w2-orderbtn { order:2; }
+.w2-morebtn { order:3; display:inline-flex; justify-content:center; min-width:44px; }
+html:not(.w2m) .topbar > a[href="mobile/"], html:not(.w2m) #themebtn, html:not(.w2m) #logoutbtn, html:not(.w2m) .running-version, html:not(.w2m) #house-id, .topbar .brand .dot { display:none; }
+#shell:has(#w2top) .w2-hdr-temps { display:none; }   /* huset visar inne, läget visar priset */
+.w2-topmenu { position:fixed; z-index:40; top:56px; inset-inline-end:16px; min-width:230px; padding:6px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 12px 32px rgba(15,50,90,.2); }
+.w2-topmenu > * { display:flex; align-items:center; gap:12px; width:100%; min-height:44px; box-sizing:border-box; padding:0 12px; border:0; border-radius:8px; background:none; color:var(--txt); font:inherit; font-size:.92rem; text-decoration:none; text-align:start; cursor:pointer; }
+.w2-topmenu > :is(a, button):hover { background:var(--soft); }
+.w2-topmenu .info { color:var(--mut); font-size:.82rem; }
+.w2-topmenu div.info { cursor:default; }
+
+/* Sidomenyn: grupper i vanlig text, sällansidorna under Mer */
+.sidebar .navgroup { font-size:.82rem; font-weight:600; letter-spacing:0; text-transform:none; }
+.w2-mer summary { display:flex; align-items:center; gap:12px; padding:0 13px; color:var(--mut); font-size:.91rem; font-weight:500; cursor:pointer; list-style:none; border-radius:var(--r-sm); }
+.w2-mer summary::-webkit-details-marker { display:none; }
+.w2-mer summary:hover { background:var(--line); color:var(--txt); }
+.w2-mer summary::after { content:"▾"; margin-inline-start:auto; }
+.w2-mer[open] summary::after { content:"▴"; }
+.w2-mer .navitem, .w2-mer a { padding-inline-start:26px; }
+.w2-mer a { display:flex; align-items:center; min-height:44px; color:var(--mut); font-size:.91rem; text-decoration:none; }
+
+html.w2m .w2-status { flex-wrap:wrap; }
+html.w2m .w2-pris { text-align:start; width:100%; padding-inline-start:19px; }
+html.w2m .w2-pris small { display:inline; margin-inline-start:4px; }
+html.w2m .w2-kpis { grid-template-columns:repeat(2, minmax(0,1fr)); }
+html.w2m .w2-next li { grid-template-columns:88px 22px minmax(0,1fr); gap:10px; }
+html.w2m #sharpbtn { border-radius:10px; }
+html.w2m .w2-vy button { padding:0 13px; }
+
+/* Husbilden på mobil: huset fyller bredden, det som står utanför bilden ligger som en rad under */
+.w2-utanfor { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px 8px; margin-top:10px; padding-top:12px; border-top:1px solid var(--line); }
+.w2-utanfor > * { display:flex; flex-direction:column; justify-content:flex-start; min-width:0; border:0; padding:0; background:none; color:inherit; font:inherit; font-size:.88rem; text-align:start; line-height:1.35; overflow-wrap:anywhere; }
+.w2-utanfor span { display:block; color:var(--mut); }
+.w2-utanfor b { display:block; font-size:1rem; }

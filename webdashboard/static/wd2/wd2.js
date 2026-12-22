@@ -30,6 +30,8 @@
     lab: '<path d="M3 17l5-6 4 4 4-8 5 6"/><path d="M3 21h18"/>',
     more: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
     grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    battery: '<rect x="3" y="8" width="16" height="9" rx="2"/><path d="M22 11v3M7 11v3M11 11v3"/>',
+    drop: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
     out: '<path d="M10 17l5-5-5-5M15 12H3M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>',
     back: '<path d="M15 6l-6 6 6 6"/>',
     moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
@@ -79,6 +81,14 @@
     try { document.execCommand("copy"); done(); } catch (e) { /* toast uteblir = ärligt */ }
     ta.remove();
   }
+  // Inställningar syns alltid; sidorna man sällan öppnar ligger hopfällda under Mer.
+  function systemHtml(pages) {
+    const rest = pages.filter((p) => !["installningar", "installationer"].includes(p.id));
+    const open = rest.some((p) => p.id === currentPage) || document.documentElement.classList.contains("w2m");
+    return pages.filter((p) => !rest.includes(p)).map((p) => navItem(p, currentPage)).join("")
+      + `<details class="w2-mer"${open ? " open" : ""}><summary>${ico("more")}<span>Mer</span></summary>${rest.map((p) => navItem(p, currentPage)).join("")}`
+      + `<a href="${typeof SPONSOR_URL !== "undefined" ? SPONSOR_URL : "https://github.com/sponsors/murre87"}" target="_blank" rel="noopener"><span>Sponsra EnergyWizard</span></a></details>`;
+  }
   window.renderSidebar = function () {
     const pages = allPages();
     const groups = navGroups(pages);
@@ -86,12 +96,11 @@
     const nav = $("sidebar");
     nav.innerHTML = `<button type="button" class="w2-sub-mobile w2-sub-btn w2-houseid w2-houseid-empty" id="w2-houseid" title="Husets ID — tryck för att kopiera (används vid ärenden)"><span></span></button>`
       + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-ordermenu" hidden>${ico("sliders")}<span>Konfigurera översikten</span></button>`   // ordning.js
-      + groups.map((g) => (head ? `<div class="navgroup">${E(g.name)}</div>` : "") + g.pages.map((p) => navItem(p, currentPage)).join("")).join("")
+      + groups.map((g) => (g.name === "System" ? systemHtml(g.pages) : (head ? `<div class="navgroup">${E(g.name)}</div>` : "") + g.pages.map((p) => navItem(p, currentPage)).join(""))).join("")
       + `<div class="sub"><a class="w2-sub-mobile" href="mobile/">${ico("phone")}<span>Mobilappen</span></a>`
       + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-themebtn">${ico("moon")}<span>Växla tema</span></button>`
       + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-logoutbtn">${ico("out")}<span>Logga ut</span></button>`
-      + `<a href="./">${ico("back")}<span>Klassisk vy (wd)</span></a>`
-      + `<a href="${typeof SPONSOR_URL !== "undefined" ? SPONSOR_URL : "https://github.com/sponsors/murre87"}" target="_blank" rel="noopener"><span>Sponsra EnergyWizard</span></a></div>`;
+      + `</div>`;
     nav.querySelectorAll(".navitem[data-page]").forEach((b) => (b.onclick = () => openPage(b.dataset.page)));
     const wt = $("w2-themebtn"); if (wt) wt.onclick = () => toggleTheme();
     const wl = $("w2-logoutbtn"); if (wl) wl.onclick = () => $("logoutbtn").click();
@@ -171,7 +180,34 @@
   moreBtn.className = "icobtn w2-morebtn";
   moreBtn.setAttribute("aria-label", "Fler åtgärder");
   moreBtn.innerHTML = ico("more");
-  moreBtn.onclick = () => { syncHouseId(); $("sidebar").classList.toggle("open"); $("sidebarbackdrop").classList.toggle("open"); };
+  moreBtn.onclick = () => {
+    if (!document.documentElement.classList.contains("w2m")) { toggleTopMenu(); return; }
+    syncHouseId(); $("sidebar").classList.toggle("open"); $("sidebarbackdrop").classList.toggle("open");
+  };
+  // På dator öppnar … en liten meny med det som används sällan: version, hus-ID, mobilapp, tema och logga ut.
+  function closeTopMenu() {
+    const m = $("w2-topmenu"); if (!m) return;
+    m.remove(); moreBtn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", outsideTopMenu); document.removeEventListener("keydown", escTopMenu);
+  }
+  const outsideTopMenu = (e) => { if (!e.target.closest("#w2-topmenu, #w2-morebtn")) closeTopMenu(); };
+  const escTopMenu = (e) => { if (e.key === "Escape") { closeTopMenu(); moreBtn.focus(); } };
+  function toggleTopMenu() {
+    if ($("w2-topmenu")) { closeTopMenu(); return; }
+    const ver = $("running-version"), hid = $("house-id"), m = document.createElement("div");
+    m.id = "w2-topmenu"; m.className = "w2-topmenu";
+    m.innerHTML = `<a href="mobile/">${ico("phone")}<span>Mobilappen</span></a><button type="button" data-tema>${ico("moon")}<span>Växla tema</span></button>`
+      + `<button type="button" data-ut>${ico("out")}<span>Logga ut</span></button>`
+      + (hid && !hid.hidden ? `<button type="button" class="info" data-hus title="Husets ID — tryck för att kopiera (används vid ärenden)">${E(hid.textContent.trim())}</button>` : "")
+      + (ver && !ver.hidden && ver.textContent.trim() ? `<div class="info">${E(ver.textContent.trim())}</div>` : "");
+    document.body.appendChild(m);
+    moreBtn.setAttribute("aria-expanded", "true");
+    m.querySelector("[data-tema]").onclick = () => toggleTheme();
+    m.querySelector("[data-ut]").onclick = () => { closeTopMenu(); $("logoutbtn").click(); };
+    const h = m.querySelector("[data-hus]"); if (h) h.onclick = () => { copyHouseId(); closeTopMenu(); };
+    document.addEventListener("pointerdown", outsideTopMenu); document.addEventListener("keydown", escTopMenu);
+    m.querySelector("a").focus({ preventScroll: true });
+  }
   const topbar = document.querySelector(".topbar");
   if (topbar) topbar.appendChild(moreBtn);
   const orderBtn = document.createElement("button");   // ordning.js; på mobil ligger valet i ⋯-menyn
@@ -264,8 +300,8 @@
   function fetchEnhanceData() {
     return Promise.all([withTimeout(loadHousePref(), 8000),
       okT("api/overview", 20000), okT("api/savings", 8000), okT("api/control-journal?back=0", 8000),
-      okT("api/consumption", 8000), okT("api/flow", 8000), okT("api/planclock", 8000), okT("api/plan", 8000)])
-      .then(([, d, sav, jour, cons, flow, pc, plan]) => [d, sav, jour, cons, flow, pc, plan]);
+      okT("api/lokal-mpc", 8000), okT("api/flow", 8000), okT("api/planclock", 8000), okT("api/plan", 8000)])
+      .then(([, d, sav, jour, mpc, flow, pc, plan]) => [d, sav, jour, mpc, flow, pc, plan]);
   }
   const classicOversikt = window.renderOversikt;
   window.renderOversikt = async function () {
@@ -279,7 +315,7 @@
       // finns: visa den som uttalad fallback i stället för att dölja beslutskortet.
       if (!built && gen === w2SkelGen && currentPage === "oversikt" && !$("w2top")) {
         const main = $("main");
-        if (main && main.querySelector(".dhead")) main.classList.add("w2-classic-fallback");
+        if (main && main.querySelector(".dhead")) { main.classList.add("w2-classic-fallback"); window.mountClassicOversikt(); }
       }
     } catch (e) {
       // Klassiska renderingen kastade (overview-API nere): ärligt felkort med
@@ -303,51 +339,23 @@
     const main = $("main");
     const dh = main.querySelector(".dhead");
     if (!dh || currentPage !== "oversikt" || $("w2top")) return false;
-    const [d, sav, jour, cons, flow, pc, plan] = await (dataP || fetchEnhanceData());
+    const [d, sav, jour, mpc, flow, pc, plan] = await (dataP || fetchEnhanceData());
     await orderP;
     // Dubbelkörning (t.ex. hash + klick samtidigt): första körningen har redan bytt ut kortet,
     // andra ska inte bygga ett andra huvud eller flytta slotar ur dokumentet.
     if (!d || !d.ok || currentPage !== "oversikt" || !dh.isConnected || $("w2top")) return false;
     updateHeaderTemps(d);
     const unit = typeof moneyUnit === "function" ? moneyUnit() : "kr";
-    const mode = d.mode === "CHEAP" ? ["cheap", "Billig el nu – huset laddar värme och elbil"] : d.mode === "EXPENSIVE" ? ["exp", "Dyr el nu – huset drar ner och använder lagrad värme"] : ["", "Normal drift"];
-    const items = Array.isArray(d.decision_items) ? d.decision_items : [];
-    const head = `<div class="card w2-status"><span class="w2-dot ${mode[0]}"></span><div style="min-width:0">
-      <h1>${E(mode[1])}</h1>
-      <div class="sub w2-sub-chips"><span>Spotpris ${N(d.price, 2)} ${unit}/kWh</span>${d.indoor_temp != null ? `<span>Inne ${N(d.indoor_temp, 1)} °C (mål ${N(d.indoor_target, 1)})</span>` : ""}${d.outdoor_temp != null ? `<span>Ute ${N(d.outdoor_temp, 1)} °C</span>` : ""}</div>
-      ${d.decision || items.length ? `<details class="w2-why"><summary>Visa motorns motivering</summary><div class="body">${d.decision ? (typeof decisionHeadlineHtml === "function" ? decisionHeadlineHtml(d.decision) : E(d.decision)) : ""}${items.length ? `<ul>${items.map((i) => `<li>${E(typeof i === "string" ? i : i.text || i.title || JSON.stringify(i))}</li>`).join("")}</ul>` : ""}</div></details>` : ""}
-    </div></div>`;
     const card = dh.closest(".card");
     const wrap = document.createElement("div");
     wrap.id = "w2top";
-    // Bred skärm A (Emil 2026-12-18): huset till vänster (vad händer just nu),
-    // planklocka + elpris till höger (vad händer härnäst). Enhetskortet flyttar
-    // under raden i full bredd så inget innehåll tappas. På smal skärm/mobil
-    // staplas allt och planklockan döljs (den finns på Plan-sidan; klockans
-    // touch-action:none ska inte låsa scrollen på telefon).
-    const clockTag = d.mode === "CHEAP" ? ["ok", "Billigt nu"] : d.mode === "EXPENSIVE" ? ["warn", "Dyrt nu"] : ["na", "Normalt nu"];
-    const clockCard = `<div class="card w2-clockcard"><div class="w2-cardhead"><h2>Planklocka · i dag</h2><span class="pill ${clockTag[0]}">${clockTag[1]}</span></div>`
-      + `<div id="w2clock">${pc && pc.ok && pc.slots && pc.slots.length ? "" : `<div class="note">Ingen plan att visa just nu.</div>`}</div>${planEventsHtml(plan)}</div>`;
-    wrap.innerHTML = head + kpiHtml(d, sav, jour, cons, unit)
-      + `<div class="w2-two"><div class="card"><h2>Huset just nu</h2><div id="w2house">${flow && flow.ok ? houseSvg(flow, d) : `<div class="note">Ingen flödesdata just nu.</div>`}</div></div>${clockCard}</div>`
-      + `<div class="card w2-devcard"><h2>Följer enheterna planen idag?</h2>${deviceHtml(jour)}</div>`;
+    // Läget, huset med Härnäst, planen och siffrorna byggs i oversikt.js.
+    const view = { d, sav, jour, pc, plan, mpc, unit, E, N, ico, deviceHtml, verdict: lokalMpcVerdict, decisionHtml: decisionHeadlineHtml,
+      strip: premiumStripHtml(d.planner_cloud, plan && plan.items), house: flow && flow.ok ? houseSvg(flow, d) : `<div class="note">Ingen flödesdata just nu.</div>` };
+    wrap.innerHTML = EWOversikt.html(view);
     if (card) { card.replaceWith(wrap); } else main.prepend(wrap);
-    const savSlot = $("savingsslot");
-    const kpisEl = wrap.querySelector(".w2-kpis");
-    if (savSlot && kpisEl) {
-      savSlot.style.marginBottom = "16px";
-      kpisEl.insertAdjacentElement("afterend", savSlot);
-      const numEl = savSlot.querySelector("#savnum");
-      if (numEl && typeof renderOdometer === "function") renderOdometer(numEl, numEl.dataset.val, "savingsslot", true);
-      const numEl2 = savSlot.querySelector("#savnum2");
-      if (numEl2 && typeof renderOdometer === "function") renderOdometer(numEl2, numEl2.dataset.val, "savingsslot_total", true);
-    }
-    // Promo/nudge-banners (app, moln, mätare, innegivare) efter hus/följsamhet så de
-    // inte begraver status+KPI på första skärmen. Larm/skuggläge/uppdatering stannar överst.
-    const twoEl = wrap.querySelector(".w2-devcard") || wrap.querySelector(".w2-two");
-    if (twoEl) ["androidpromoslot", "plannerslot", "meterslot", "historyslot", "indoorslot"].forEach((id) => {
-      const s = $(id); if (s) twoEl.insertAdjacentElement("afterend", s);
-    });
+    ["planslot", "savingsslot", "timelineslot", "androidpromoslot"].forEach((id) => { const s = $(id); if (s) s.remove(); });   // planen står i oversikt.js, resten på Ekonomi, Historik och App
+    main.querySelectorAll(".ov-details").forEach((x) => x.remove());
     const slot = $("w2top");
     slot.querySelectorAll("[data-rcpt]").forEach((b) => (b.onclick = () => {
       const r = $("rc-" + b.dataset.rcpt); if (r) r.hidden = !r.hidden;
@@ -355,12 +363,7 @@
     document.querySelectorAll(".card .dhead").forEach((x) => x.closest(".card") && x.closest(".card").remove());
     bindHouse();
     if (window.EWOrdning) { EWOrdning.apply(); EWOrdning.sync(); }   // medan skelettet täcker sidan, så att korten inte hoppar
-    // Samma dragbara planklocka som Plan-sidan (EWPlanClock, api/planclock):
-    // klocka + prisstaplar + Körs/Härnäst. Ingen ny plan räknas här.
-    const clockEl = $("w2clock");
-    if (clockEl && pc && pc.ok && pc.slots && pc.slots.length && window.EWPlanClock) {
-      try { window.EWPlanClock.mount(clockEl, pc, { lang: (window.I18N && I18N.lang) || "sv", unit }); } catch (e) { /* noten under räcker */ }
-    }
+    EWOversikt.bind(wrap, view);
     clearInterval(w2HouseTimer);
     w2HouseTimer = setInterval(async () => {
       if (!$("w2house") || currentPage !== "oversikt") { clearInterval(w2HouseTimer); return; }
@@ -368,42 +371,6 @@
       if (f && f.ok && $("w2house")) { $("w2house").innerHTML = houseSvg(f, d); bindHouse(); }
     }, 15000);
     return true;
-  }
-
-  function kpiHtml(d, sav, jour, cons, unit) {
-    const per = sav && sav.ok && sav.periods ? ((sav.periods.today && sav.periods.today.kwh > 0.2 ? ["idag", sav.periods.today] : null) || (sav.periods.week && sav.periods.week.kwh > 0 ? ["7 dagar", sav.periods.week] : null)) : null;
-    let k1 = `<div class="v">–</div><div class="s">Samlar förbrukning…</div>`;
-    if (per) {
-      const you = per[1].paid_kr / per[1].kwh, mkt = (per[1].paid_kr + per[1].saved_kr) / per[1].kwh;
-      const diff = mkt - you;
-      k1 = `<div class="v ${diff >= 0 ? "good" : "bad"}">${N(you, 2)} <small>${unit}/kWh</small></div><div class="s">Marknadssnitt ${N(mkt, 2)} · ${diff >= 0 ? "du ligger " + N(diff, 2) + " under" : "du ligger " + N(-diff, 2) + " över"} (${per[0]})</div>`;
-    }
-    const ind = d.indoor_temp, tgt = d.indoor_target;
-    const dev = ind != null && tgt != null ? ind - tgt : null;
-    const k2 = ind == null ? `<div class="v">–</div>` : `<div class="v ${dev != null && Math.abs(dev) > 1 ? "warn" : "good"}">${N(ind, 1)} <small>°C</small></div><div class="s">Mål ${N(tgt, 1)} °C${dev != null ? ` · ${dev >= 0 ? "+" : "−"}${N(Math.abs(dev), 1)}` : ""}</div>`;
-    let k3 = `<div class="v">${d.net_power_w != null ? N(Math.abs(d.net_power_w) / 1000, 1) : "–"} <small>kW ${d.net_power_w != null && d.net_power_w < 0 ? "säljer" : "köper"}</small></div>`;
-    if (cons && cons.ok && cons.fuse_size_a) {
-      const ph = [cons.phase_a_l1 ?? cons.avg_w_l1, cons.phase_a_l2 ?? cons.avg_w_l2, cons.phase_a_l3 ?? cons.avg_w_l3].filter((x) => x != null); // ampere, inte watt
-      const mx = ph.length ? Math.max(...ph) : null;
-      if (mx != null) k3 += `<div class="s">Högsta fas ${N(mx, 0)} A av ${N(cons.fuse_size_a, 0)} A</div><div class="w2-bar"><i style="width:${Math.min(100, mx / cons.fuse_size_a * 100)}%;${mx / cons.fuse_size_a > 0.85 ? "background:var(--warn)" : ""}"></i></div>`;
-    }
-    const devs = (jour && jour.devices) || [];
-    const withPct = devs.filter((x) => x.pct != null);
-    const avg = withPct.length ? Math.round(withPct.reduce((a, x) => a + x.pct, 0) / withPct.length) : null;
-    const bad = devs.filter((x) => x.pct != null && x.pct < 95).length;
-    const k4 = avg == null ? `<div class="v">–</div><div class="s">Samlar dagens journal…</div>` : `<div class="v ${bad ? "warn" : "good"}">${avg} <small>%</small></div><div class="s">${bad ? bad + " enhet" + (bad > 1 ? "er" : "") + " avviker" : "Alla enheter följer planen"}</div>`;
-    const t = (l, b) => `<div class="w2-kpi"><div class="l">${l}</div>${b}</div>`;
-    return `<div class="w2-kpis">${t("Ditt snittpris", k1)}${t("Komfort inne", k2)}${t("Effekt nu", k3)}${t("Följsamhet idag", k4)}</div>`;
-  }
-
-  // Händelserna bredvid planklockan (variant A): nästa pass ur api/plan,
-  // samma poster som Plan-sidans lista. Inga påhittade tider - saknas plan
-  // visas ingenting här (klockkortets not säger det).
-  function planEventsHtml(plan) {
-    const items = (plan && plan.ok && Array.isArray(plan.items)) ? plan.items.slice(0, 5) : [];
-    if (!items.length) return "";
-    return `<div class="w2-events">${items.map((i) => `<div class="ev"><time>${i.active ? "Nu" : E(i.when || "")}</time>`
-      + `<div><span>${E(i.title || "")}</span>${i.detail ? `<span class="sub">${String(i.detail).split(" · ").map((p) => `<span>${E(p)}</span>`).join(" · ")}</span>` : ""}</div></div>`).join("")}</div>`;
   }
 
   function deviceHtml(jour) {

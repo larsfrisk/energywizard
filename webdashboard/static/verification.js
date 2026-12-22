@@ -406,8 +406,8 @@
           : d.active ? tr("Skarp av")
           : d.needs_reverification ? tr("Verifiera")
           : tr("Skarp på");
-        btn.innerHTML = (d.needs_reverification && !d.active ? "⚠ " : "⚡ ")
-          + '<span class="tb-full">' + full + '</span><span class="tb-short">' + short + "</span>";
+        btn.classList.toggle("obs", !!d.needs_reverification && !d.active);   // pricken före texten: grön, grå eller gul (oversikt.css)
+        btn.innerHTML = '<span class="tb-full">' + full + '</span><span class="tb-short">' + short + "</span>";
         btn.title = d.no_equipment
           ? tr("Ingen utrustning att styra än — tryck för att se vad som saknas")
           : d.active
@@ -440,7 +440,7 @@
       .then(function (d) {
         if (!d) { unknownButton(btn, "☁️ " + tr("Moln ?"),
           tr("Molnoptimeraren kunde inte läsas - läget är okänt.")); return; }
-        btn.hidden = false;
+        btn.hidden = !d.active;   // den lokala utgåvan planerar själv; knappen visas bara för den som kopplat in molnet
         btn.classList.toggle("shadow", !d.active);
         btn.textContent = d.active ? "☁️ " + tr("Moln på") : "☁️ " + tr("Moln av");
         btn.title = d.active

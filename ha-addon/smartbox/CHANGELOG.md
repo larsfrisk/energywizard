@@ -2,6 +2,13 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.14 (2026-12-22)
+- Ny översikt: läget och priset överst, sedan huset med Härnäst bredvid, planen och fyra siffror. Planen visas en gång, som tidslinje eller klocka. Dra längs tidslinjen för att se pris och plan för en viss kvart.
+- På mobilen visas huset större, och elnät, sol, bilar och spabad står som text under.
+- Besparingen med uppdelning ligger nu på Ekonomi, och Dygnet timme för timme på Historik. Kortet Detaljer är borttaget.
+- Menyraden är lugnare: mobilappen, tema, logga ut och version ligger under ⋯. Moln visas bara om du kopplat in det. I sidomenyn ligger App, Nyheter, Om och System under Mer.
+- Konfigurera har fem kort. En ordning du sparat tidigare gäller fortfarande för de kort som finns kvar.
+
 ## 2026.12.12 (2026-12-22)
 - Översikt: välj själv ordningen på korten. Tryck på Konfigurera i menyraden (på mobilen under ⋯) och dra korten, eller flytta dem med − och +. Ordningen sparas per användare. Larm visas alltid överst.
 - Varningen om omvänt tecken på batteriets effekt visas nu intill husbilden, och kortet Just nu syns inte längre när det är tomt.
