@@ -1052,7 +1052,7 @@ async function renderOversikt() {
     ${rightNowCard()}
     <div id="planslot" style="margin-bottom:16px"></div>
     <div id="savingsslot" style="margin-bottom:16px"></div>
-    ${tariffRow ? `<div class="card" style="margin-bottom:16px"><span class="note">${tariffRow}</span></div>` : ""}
+    ${tariffRow ? `<div class="card" id="tariffslot" style="margin-bottom:16px"><span class="note">${tariffRow}</span></div>` : ""}
     <details class="ov-details">
       <summary>Detaljer</summary>
       <div class="grid" style="margin-bottom:16px">

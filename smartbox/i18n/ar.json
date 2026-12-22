@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "غيّر مشغّل الشبكة",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "مشغّل الشبكة الخاص بك ليس في قاعدة البيانات بعد. املأ الرسوم يدويًا أدناه كما تظهر في فاتورة الكهرباء.",
   "Sparat - nätbolag och avgifter bekräftade": "تم الحفظ - تم تأكيد مشغّل الشبكة والرسوم",
-  "Okänt nätbolag eller säkring": "مشغّل شبكة أو منصهر غير معروف"
+  "Okänt nätbolag eller säkring": "مشغّل شبكة أو منصهر غير معروف",
+  "Konfigurera": "تهيئة",
+  "Konfigurera översikten": "تهيئة النظرة العامة",
+  "Ordning på översikten": "ترتيب النظرة العامة",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "اسحب النقاط، أو اضغط − للتقديم و+ للتأخير.",
+  "Larm visas alltid överst.": "تظهر التنبيهات دائمًا في الأعلى.",
+  "Läget nu": "الوضع الآن",
+  "Nyckeltal": "الأرقام الرئيسية",
+  "Tariff just nu": "التعرفة الآن",
+  "Lokal MPC": "MPC محلي",
+  "Planklockan följer med bredvid": "تبقى ساعة الخطة بجانبه",
+  "Flytta tidigare": "نقل إلى موضع أسبق",
+  "Flytta senare": "نقل إلى موضع لاحق",
+  "Återställ": "إعادة الضبط",
+  "Ordningen kunde inte sparas": "تعذر حفظ الترتيب"
 }

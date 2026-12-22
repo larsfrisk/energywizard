@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "Đổi đơn vị lưới điện",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "Đơn vị lưới điện của bạn chưa có trong cơ sở dữ liệu. Hãy điền phí thủ công bên dưới, đúng như trên hóa đơn điện.",
   "Sparat - nätbolag och avgifter bekräftade": "Đã lưu - đã xác nhận đơn vị lưới điện và phí",
-  "Okänt nätbolag eller säkring": "Đơn vị lưới điện hoặc cầu chì không xác định"
+  "Okänt nätbolag eller säkring": "Đơn vị lưới điện hoặc cầu chì không xác định",
+  "Konfigurera": "Cấu hình",
+  "Konfigurera översikten": "Cấu hình trang tổng quan",
+  "Ordning på översikten": "Thứ tự trên trang tổng quan",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "Kéo các dấu chấm, hoặc nhấn − để lên trước và + để ra sau.",
+  "Larm visas alltid överst.": "Cảnh báo luôn hiển thị trên cùng.",
+  "Läget nu": "Tình trạng hiện tại",
+  "Nyckeltal": "Số liệu chính",
+  "Tariff just nu": "Biểu giá hiện tại",
+  "Lokal MPC": "MPC cục bộ",
+  "Planklockan följer med bredvid": "Đồng hồ kế hoạch luôn ở bên cạnh",
+  "Flytta tidigare": "Chuyển lên trước",
+  "Flytta senare": "Chuyển ra sau",
+  "Återställ": "Đặt lại",
+  "Ordningen kunde inte sparas": "Không thể lưu thứ tự"
 }

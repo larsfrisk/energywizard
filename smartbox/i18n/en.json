@@ -5392,5 +5392,19 @@
   "Hittills hade MPC blivit # kr dyrare än EW.": "So far MPC would have been # kr more expensive than EW.",
   "laddar med # kW enligt batteriprovet": "charging at # kW per the battery test",
   "laddar ur med # kW enligt batteriprovet": "discharging at # kW per the battery test",
-  "Följ rumsgivarna (justera börvärdet efter inneklimatet)": "Follow the room sensors (adjust the setpoint to the indoor climate)"
+  "Följ rumsgivarna (justera börvärdet efter inneklimatet)": "Follow the room sensors (adjust the setpoint to the indoor climate)",
+  "Konfigurera": "Configure",
+  "Konfigurera översikten": "Configure the overview",
+  "Ordning på översikten": "Order of the overview",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "Drag the dots, or press − for earlier and + for later.",
+  "Larm visas alltid överst.": "Alerts are always shown at the top.",
+  "Läget nu": "Status now",
+  "Nyckeltal": "Key figures",
+  "Tariff just nu": "Tariff right now",
+  "Lokal MPC": "Local MPC",
+  "Planklockan följer med bredvid": "The plan clock stays beside it",
+  "Flytta tidigare": "Move earlier",
+  "Flytta senare": "Move later",
+  "Återställ": "Reset",
+  "Ordningen kunde inte sparas": "The order could not be saved"
 }

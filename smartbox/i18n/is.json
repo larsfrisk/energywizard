@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "Breyta dreifiveitu",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "Dreifiveitan þín er ekki enn í gagnagrunninum. Fylltu gjöldin út handvirkt hér fyrir neðan, eins og þau standa á rafmagnsreikningnum.",
   "Sparat - nätbolag och avgifter bekräftade": "Vistað - dreifiveita og gjöld staðfest",
-  "Okänt nätbolag eller säkring": "Óþekkt dreifiveita eða öryggi"
+  "Okänt nätbolag eller säkring": "Óþekkt dreifiveita eða öryggi",
+  "Konfigurera": "Stilla",
+  "Konfigurera översikten": "Stilla yfirlitið",
+  "Ordning på översikten": "Röðun á yfirlitinu",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "Dragðu punktana, eða ýttu á − til að færa framar og + til að færa aftar.",
+  "Larm visas alltid överst.": "Viðvaranir birtast alltaf efst.",
+  "Läget nu": "Staðan núna",
+  "Nyckeltal": "Lykiltölur",
+  "Tariff just nu": "Gjaldskrá núna",
+  "Lokal MPC": "Staðbundið MPC",
+  "Planklockan följer med bredvid": "Áætlunarklukkan fylgir með við hliðina",
+  "Flytta tidigare": "Færa framar",
+  "Flytta senare": "Færa aftar",
+  "Återställ": "Endurstilla",
+  "Ordningen kunde inte sparas": "Ekki tókst að vista röðina"
 }

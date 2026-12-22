@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "Schimbați operatorul de rețea",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "Operatorul dumneavoastră de rețea nu este încă în baza de date. Completați taxele manual mai jos, așa cum apar pe factură.",
   "Sparat - nätbolag och avgifter bekräftade": "Salvat - operatorul și taxele confirmate",
-  "Okänt nätbolag eller säkring": "Operator de rețea sau siguranță necunoscută"
+  "Okänt nätbolag eller säkring": "Operator de rețea sau siguranță necunoscută",
+  "Konfigurera": "Configurează",
+  "Konfigurera översikten": "Configurează prezentarea generală",
+  "Ordning på översikten": "Ordinea în prezentarea generală",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "Trage de puncte sau apasă − pentru mai devreme și + pentru mai târziu.",
+  "Larm visas alltid överst.": "Alertele sunt afișate întotdeauna sus.",
+  "Läget nu": "Situația actuală",
+  "Nyckeltal": "Cifre cheie",
+  "Tariff just nu": "Tariful actual",
+  "Lokal MPC": "MPC local",
+  "Planklockan följer med bredvid": "Ceasul planului rămâne alături",
+  "Flytta tidigare": "Mută mai devreme",
+  "Flytta senare": "Mută mai târziu",
+  "Återställ": "Resetează",
+  "Ordningen kunde inte sparas": "Ordinea nu a putut fi salvată"
 }

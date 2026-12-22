@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "送配電事業者を変更",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "お使いの送配電事業者はまだデータベースにありません。電気料金明細のとおり、下に手動で入力してください。",
   "Sparat - nätbolag och avgifter bekräftade": "保存しました - 送配電事業者と料金を確認済み",
-  "Okänt nätbolag eller säkring": "不明な送配電事業者またはヒューズ"
+  "Okänt nätbolag eller säkring": "不明な送配電事業者またはヒューズ",
+  "Konfigurera": "設定",
+  "Konfigurera översikten": "概要を設定",
+  "Ordning på översikten": "概要の並び順",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "点をドラッグするか、− で前へ、+ で後ろへ移動します。",
+  "Larm visas alltid överst.": "警告は常に一番上に表示されます。",
+  "Läget nu": "現在の状況",
+  "Nyckeltal": "主要な数値",
+  "Tariff just nu": "現在の料金プラン",
+  "Lokal MPC": "ローカルMPC",
+  "Planklockan följer med bredvid": "プラン時計は隣に表示されます",
+  "Flytta tidigare": "前へ移動",
+  "Flytta senare": "後ろへ移動",
+  "Återställ": "リセット",
+  "Ordningen kunde inte sparas": "並び順を保存できませんでした"
 }

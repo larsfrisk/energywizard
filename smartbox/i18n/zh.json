@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "變更電網業者",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "您的電網業者尚不在資料庫中。請依電費帳單在下方手動填寫費用。",
   "Sparat - nätbolag och avgifter bekräftade": "已儲存 - 電網業者與費用已確認",
-  "Okänt nätbolag eller säkring": "未知的電網業者或保險絲"
+  "Okänt nätbolag eller säkring": "未知的電網業者或保險絲",
+  "Konfigurera": "設定",
+  "Konfigurera översikten": "設定總覽",
+  "Ordning på översikten": "總覽的順序",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "拖曳圓點，或按 − 往前移、按 + 往後移。",
+  "Larm visas alltid överst.": "警示一律顯示在最上方。",
+  "Läget nu": "目前狀態",
+  "Nyckeltal": "關鍵數據",
+  "Tariff just nu": "目前費率",
+  "Lokal MPC": "本地 MPC",
+  "Planklockan följer med bredvid": "計畫時鐘會一併顯示在旁邊",
+  "Flytta tidigare": "往前移",
+  "Flytta senare": "往後移",
+  "Återställ": "重設",
+  "Ordningen kunde inte sparas": "無法儲存順序"
 }
