@@ -24,7 +24,7 @@ DEVICES = [
     ("elbil", "🚗", "Elbil", ("EV", "EV PLAN", "SOLAR EV", "BATTERISKYDD", "FASVÄXLING", "MANUELL EV",
                              "MANUELL PAUS", "AI EV-VANOR", "GPM FAILSAFE")),
     ("varmepump", "🌡️", "Värmepump", ("HUS", "GRUNDLÄGE", "KOMPRESSOR", "WATCHDOG", "FAILSAFE", "BORTA", "FUKT")),
-    ("varmvatten", "💧", "Varmvatten", ("VV-FAILSAFE", "TERMISKT BATTERI", "LEGIONELLA", "AI DUSCH")),
+    ("varmvatten", "💧", "Varmvatten", ("VV-FAILSAFE", "TERMISKT BATTERI", "LEGIONELLA", "AI DUSCH", "VARMVATTEN BORTA")),
     ("spabad", "🛁", "Spabad", ("SPA", "TVÅNGSVÄRME", "MANUELL ECO")),
     ("sol", "☀️", "Solceller", ("SOL-PI", "EKONOMISKT OPTIMUM")),
     ("batteri", "🔋", "Batteri", ("BATTERI",)),
