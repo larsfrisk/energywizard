@@ -47,6 +47,7 @@ import core_api         # Core:s eget API (steg 6a), AV som standard: EW_CORE_AP
 import ha_publisher      # Publicerar härledda värden (priser, effektfördelning, COP, besparing) till HA
 import health            # Sensor-/länkövervakning (varnar när en sensor tystnat, sammanfattar HA-avbrott)
 import learning         # AI-modeller för temperatur och avsvalning
+import extra_battery     # Ett andra batteri som bara läses, t.ex. SAJ hos CheckWatt (lokal utgåva)
 import husbild           # Väder och "bilen hemma" till husbilden (lokal utgåva)
 import lokal_mpc_run     # Gemensam plan för värme, batteri och bil (lokal utgåva, skuggläge: styr inget)
 import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veckovis självvalidering)
@@ -1156,12 +1157,13 @@ def _update_husbild(now, cfg_house, outdoor, overrides):
             row = cur.fetchone()
         husbild.tick(homeassistant.states_snapshot(fetch=False), (cfg_house or {}).get("evs") or [], forecast=row, outdoor=outdoor,
                      elevation=energy_balance.sun_elevation(float(weather.LATITUDE), float(weather.LONGITUDE), now),
-                     snow_on_panels=HAS_SOLAR and solar_snow.covered(),
+                     snow_on_panels=HAS_SOLAR and solar_snow.covered(), extra=_extra_bat["now"],
                      write=lambda v: logger.set_override(husbild.DEVICE, v), read=lambda: (overrides or {}).get(husbild.DEVICE))
     except Exception as e:
         print(f"⚠️ Husbildens väder hoppades över: {type(e).__name__}")
 
 
+_extra_bat = {"now": None}  # senaste läsningen av det andra batteriet (extra_battery.py)
 _lokal_mpc_evs = []      # bilarnas behov till den gemensamma planen (lokal_mpc_run.py)
 
 
@@ -3087,6 +3089,18 @@ while True:
                                                          getattr(battery_driver, "max_power_w", None))
                       if HAS_BATTERY else 0.0)
             house_consumption_w = energy_balance.house_consumption_w(solar_prod_w, avg_net, _bat_w)
+            # Andra batteriet på samma mätare: läses bara, och räknas in i huset så att huset inte ser ut att dra för lite.
+            try:
+                _extra_bat["now"] = extra_battery.read(
+                    homeassistant.states_snapshot(fetch=False), _ew_settings.get(extra_battery.SETTING), time.time(),
+                    solar_entities=extra_battery.entities((house_cfg or {}).get("solar")),
+                    own_battery=extra_battery.entities((house_cfg or {}).get("battery")))
+            except Exception as _xe:
+                _extra_bat["now"] = None
+                print(f"⚠️ Andra batteriet kunde inte läsas: {type(_xe).__name__}")
+            house_consumption_w = extra_battery.add_to_house(house_consumption_w, _extra_bat["now"])
+            if solar_data is not None and _extra_bat["now"]:
+                solar_data["extra_battery_w"], solar_data["extra_pv_w"] = _extra_bat["now"]["w"], _extra_bat["now"]["pv_w"]
             # Ser mätaren elbilen? (ev_in_meter.py, kollas en gång per dygn) Om inte: bilen läggs till husets förbrukning
             # här, så att allt som drar av bilen längre ner (grundlast, prognoser, vad som drar strömmen) blir rätt.
             if time.time() - _EV_METER["at"] > 86400:

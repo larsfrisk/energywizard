@@ -2,6 +2,12 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.9 (2026-12-22)
+- Ett andra batteri på samma elmätare (SAJ) räknas in i husets förbrukning, med sina solceller. Huset visade för lite när det batteriet matade huset, och för mycket när det laddade.
+- Batteriet syns bredvid huset i husbilden med laddnivå och effekt. EnergyWizard läser det bara och styr det aldrig.
+- Rättat: husbilden kunde inte ritas en klar eller halvklar natt (felet kom i 2026.12.8).
+- Finns både moln- och Modbusvärden i Home Assistant används de som är färskast.
+
 ## 2026.12.8 (2026-12-22)
 - Husbilden visar vädret just nu: moln, regn, snö, åska, måne och stjärnor, och utetemperaturen. SMHI i Home Assistant används först, annars annan väderentitet eller EW:s egen prognos.
 - Bilen syns bara när den är hemma. Annars står laddstolpen kvar med kabeln upphängd och texten "Inte hemma". Ingen position sparas.

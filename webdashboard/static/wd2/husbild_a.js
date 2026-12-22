@@ -14,12 +14,12 @@
   function sky(wx, animate) {
     if (!wx) return { back: "", front: "", moon: false };
     const run = animate ? "" : "animation-play-state:paused;", c = wx.clouds || 0;
+    // Klockan styr var i rörelsen varje droppe är, så att regnet inte hoppar när bilden ritas om med nya siffror.
+    const clock = Date.now() / 1000;
     let back = "", front = "";
     const wet = wx.rain || wx.snow;
     if (wx.night && c < 85 && !wet) back += [[190, 30, 2.1], [222, 86, 1.5], [336, 18, 1.7], [420, 62, 2.2], [462, 24, 1.5], [516, 78, 1.8], [570, 34, 2.2], [608, 96, 1.5]]
       .slice(0, c < 40 ? 8 : 4).map(([x, y, q], i) => `<circle class="star" style="${run}animation-delay:${(-((clock + i * 0.6) % 4)).toFixed(1)}s" cx="${x}" cy="${y}" r="${q}"/>`).join("");
-    // Klockan styr var i rörelsen varje droppe är, så att regnet inte hoppar när bilden ritas om med nya siffror.
-    const clock = Date.now() / 1000;
     for (const kind of ["snow", "rain"]) {
       const snowy = kind === "snow", n = (snowy ? [0, 30, 52, 76] : [0, 30, 56, 90])[wx[kind] || 0] || 0;
       for (let i = 0; i < n; i++) {
@@ -110,6 +110,15 @@
       s += `<g class="n"${pg(n)}><title>${E(n.detail || n.label)}</title><rect x="${x}" y="${y}" width="140" height="65" class="cell${n.active ? " on" : ""}"/>${ic}
         <text class="ts" x="${tx}" y="${y + 20}">${E(n.label)}</text><text class="tv" x="${tx}" y="${y + 41}">${v}</text><text class="ts" x="${tx}" y="${y + 58}">${E(l3)}</text></g>`;
     });
+    // Andra batteriet (läses bara, t.ex. SAJ hos CheckWatt) står utanför huset, mellan stolpen och väggen.
+    const b2 = scene && scene.battery2;
+    if (b2) {
+      const on = b2.w != null && Math.abs(b2.w) > 30, soc = b2.soc, h = soc == null ? 0 : 36 * Math.min(100, soc) / 100;
+      s += `<g class="n"><title>${E(b2.label)}${soc == null ? "" : " · " + soc + " %"}</title><rect class="fillm" x="153" y="282" width="10" height="4" rx="1"/>
+        <rect class="st" x="146" y="286" width="24" height="44" rx="4"/><rect class="${soc != null && soc < 20 ? "fillb" : "filla"}" x="150" y="${(326 - h).toFixed(1)}" width="16" height="${h.toFixed(1)}" rx="2"/>
+        <path class="${on ? `flow buy${b2.w > 0 ? " rev" : ""}` : "wire"}"${on ? ` style="${dur(b2.w)}"` : ""} d="M170 308H200"/>
+        <text class="th" x="190" y="352" text-anchor="middle">${E(b2.label)}${soc == null ? "" : ` ${soc} %`}</text><text class="ts" x="190" y="371" text-anchor="middle">${b2.w == null ? "–" : b2.w > 30 ? "laddar " + fw(b2.w) : b2.w < -30 ? "ur " + fw(b2.w) : "vilar"}</text></g>`;
+    }
     s += `<text class="th" x="340" y="352" text-anchor="middle">Hemmet</text><text class="ts" x="340" y="371" text-anchor="middle">${hus ? fw(hus.w) : "–"}</text>`;
     // gården: bil(ar) med laddstolpe och spabad. Första sakerna står bredvid huset, resten på rader under.
     [...cars, ...(spa ? [spa] : [])].forEach((n, k) => {

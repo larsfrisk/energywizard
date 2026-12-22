@@ -127,12 +127,12 @@ def learn(conn, now, tz):
     rows = conn.execute(text(f"""
         SELECT date_trunc('hour', timestamp), avg(indoor_temp), avg(outdoor_temp), avg({_HEAT_SQL}) / 1000.0,
                avg(GREATEST(pv_power_w, 0)) / 1000.0, avg(net_power) / 1000.0, avg(COALESCE(battery_power_w, 0)) / 1000.0,
-               avg({_EV_SQL})
+               avg({_EV_SQL}), avg(COALESCE(extra_battery_w, 0) - COALESCE(extra_pv_w, 0)) / 1000.0
         FROM sensor_log WHERE timestamp >= :a AND timestamp < :b GROUP BY 1 ORDER BY 1"""),
         {"a": now - timedelta(days=45), "b": now.replace(minute=0, second=0, microsecond=0)}).fetchall()
     house, loads, with_pump, heats, recent = [], {}, {}, [], []
     for r in rows:
-        tin, tout, heat, pv, net, bat, ev = (_f(v) for v in r[1:])
+        tin, tout, heat, pv, net, bat, ev, extra = (_f(v) for v in r[1:])
         house.append((int(r[0].timestamp() // 3600), tin, tout, heat, pv or 0.0))
         if heat is not None:
             heats.append(heat)
@@ -140,7 +140,7 @@ def learn(conn, now, tz):
             recent.append(tin)
         if net is not None and r[0] >= now - timedelta(days=28):
             lt = r[0].astimezone(tz)
-            total = net + (pv or 0.0) - (bat or 0.0) - (ev or 0.0)
+            total = net + (pv or 0.0) - (bat or 0.0) - (ev or 0.0) - (extra or 0.0)
             key = (lt.weekday() >= 5, lt.hour)
             with_pump.setdefault(key, []).append(max(0.0, total))
             loads.setdefault(key, []).append(max(0.0, total - (heat or 0.0)))

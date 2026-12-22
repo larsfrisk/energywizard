@@ -79,7 +79,7 @@ def car_home(car, states, before=None):
     return before
 
 
-def build(states, cars, before, *, forecast=None, outdoor=None, elevation=None, snow_on_panels=False):
+def build(states, cars, before, *, forecast=None, outdoor=None, elevation=None, snow_on_panels=False, extra=None):
     """Hela läget som en dict. before: förra läget (för bilar vars plats är okänd just nu)."""
     wx = weather_from_ha(states) or weather_from_forecast(forecast)
     if wx:
@@ -92,7 +92,10 @@ def build(states, cars, before, *, forecast=None, outdoor=None, elevation=None, 
         wx["panel_snow"] = bool(snow_on_panels)
     old = (before or {}).get("home") or {}
     home = {str(c["id"]): car_home(c, states, old.get(str(c["id"]))) for c in cars or [] if c.get("id")}
-    return {"wx": wx, "home": {k: v for k, v in home.items() if v is not None}}
+    out = {"wx": wx, "home": {k: v for k, v in home.items() if v is not None}}
+    if extra:                      # det andra batteriet (extra_battery.py), ritas bredvid huset
+        out["battery2"] = {"label": extra["label"], "w": round(extra["w"]), "soc": None if extra["soc"] is None else round(extra["soc"])}
+    return out
 
 
 def tick(states, cars, *, write, read=None, now_s=None, **facts):
@@ -121,4 +124,4 @@ def read(conn, now_s=None):
         return None
     if not isinstance(value, dict) or (time.time() if now_s is None else now_s) - (_num(value.get("at")) or 0) > MAX_AGE_S:
         return None
-    return {"wx": value.get("wx"), "home": value.get("home") or {}}
+    return {"wx": value.get("wx"), "home": value.get("home") or {}, "battery2": value.get("battery2")}

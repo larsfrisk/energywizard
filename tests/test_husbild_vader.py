@@ -65,7 +65,7 @@ def test_gammalt_läge_visas_inte():
         def execute(self, *a): return self
         def scalar(self): return self.v
     raw = json.dumps({"wx": {"clouds": 5}, "home": {"tesla": True}, "at": 1000})
-    assert husbild.read(C(raw), 1600) == {"wx": {"clouds": 5}, "home": {"tesla": True}}
+    assert husbild.read(C(raw), 1600) == {"wx": {"clouds": 5}, "home": {"tesla": True}, "battery2": None}
     assert husbild.read(C(raw), 1000 + husbild.MAX_AGE_S + 1) is None
     assert husbild.read(C(None), 1) is None and husbild.read(C("skräp"), 1) is None
 
@@ -86,3 +86,19 @@ console.log(JSON.stringify([c(null),c({wx,home:{tesla:false}}),c({wx,home:{tesla
     assert 'class="car on"' in charging and "flow buy" in charging                     # laddar här = hemma, vad GPS:en än säger
     assert snow.count("psnow") == 3 and "moon" in snow and "flake" in snow and 'class="sun"' not in snow
     assert "drop" in sleet and "flake" in sleet
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js krävs")
+def test_alla_väder_går_att_rita():
+    js = (ROOT / "webdashboard/static/wd2/husbild_a.js").read_text(encoding="utf-8")
+    code = "global.window={};global.localStorage={getItem:()=>null,setItem(){}};" + js + """
+let n=0;const B=[undefined,null,{label:'SAJ',w:-250,soc:72},{label:'SAJ',w:1418,soc:null},{label:'SAJ',w:null,soc:5}];
+for(const night of [true,false]) for(const clouds of [0,5,30,60,100]) for(const rain of [0,1,2,3]) for(const snow of [0,1,2,3]) for(const thunder of [true,false])
+ for(const wind of [null,0,30]) for(const battery2 of B){
+  const s=window.EWHusA.render({scene:{wx:{night,clouds,rain,snow,thunder,wind,temp:wind,panel_snow:!!snow},home:{},battery2},d:{},cars:[],sol:{w:0},nat:{w:0,detail:''},hus:{w:1},animate:n%2===0,
+   fw:w=>w+' W',short:t=>t,pg:()=>'',E:x=>String(x),N:(v,k)=>Number(v).toFixed(k),balance:'',paused:false,mobile:false,variants:[]});
+  if(/NaN|undefined|Infinity/.test(s)) throw new Error(JSON.stringify([night,clouds,rain,snow,thunder,wind,battery2])); n++;}
+console.log(n);"""
+    r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr[-600:]
+    assert int(r.stdout) == 2 * 5 * 4 * 4 * 2 * 3 * 5

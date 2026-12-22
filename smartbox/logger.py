@@ -170,6 +170,8 @@ _SENSOR_LOG_COLUMNS = (
     # Prisets verkliga källa/datum (punkt 19): actual/partial/fallback:yesterday:ÅÅÅÅ-MM-DD.
     # Äldre rader har NULL = källa okänd (de skrevs före märkningen).
     ("price_source", "VARCHAR(40)"),
+    # Lokal utgåva: andra batteriet på samma mätare (extra_battery.py), + = laddar, och dess solceller.
+    ("extra_battery_w", "NUMERIC"), ("extra_pv_w", "NUMERIC"),
 )
 
 
@@ -490,6 +492,8 @@ def log_status(
             "solar_limit_pct": s.get("limit_pct"),       # SolarEdges exportgräns (%), för PI-autotuningen i learning.get_optimal_pi_params
             "battery_soc": s.get("battery_soc"),
             "battery_power_w": s.get("battery_power_w"),
+            "extra_battery_w": s.get("extra_battery_w"),
+            "extra_pv_w": s.get("extra_pv_w"),
             "battery_plan_id": s.get("battery_plan_id"),
             "battery_plan_rule": s.get("battery_plan_rule"),
             "inverter_status": inv_status,

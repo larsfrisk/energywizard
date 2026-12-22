@@ -187,7 +187,7 @@ def test_en_hel_omgång_mot_databasen(monkeypatch):
         c.execute(text("CREATE TABLE sensor_log (timestamp TIMESTAMPTZ PRIMARY KEY, indoor_temp NUMERIC, outdoor_temp NUMERIC, pump_duty TEXT, "
                        "compressor_power_w NUMERIC, compressor_power_kw NUMERIC, compressor_running SMALLINT, pv_power_w NUMERIC, net_power NUMERIC, "
                        "battery_power_w NUMERIC, battery_soc NUMERIC, ev_power_kw NUMERIC, ev_carport_power_kw NUMERIC, "
-                       "hotwater_valve SMALLINT, electric_used_kwh_1h NUMERIC, heat_produced_kwh_1h NUMERIC)"))
+                       "hotwater_valve SMALLINT, electric_used_kwh_1h NUMERIC, heat_produced_kwh_1h NUMERIC, extra_battery_w NUMERIC, extra_pv_w NUMERIC)"))
         c.execute(text("CREATE TABLE elpriser (time_start TIMESTAMPTZ, sek_per_kwh NUMERIC)"))
         c.execute(text("CREATE TABLE weather_forecast (timestamp TIMESTAMPTZ, temp NUMERIC)"))
         rnd, t, v, rows = random.Random(3), 21.0, [0.0] * 25, []
