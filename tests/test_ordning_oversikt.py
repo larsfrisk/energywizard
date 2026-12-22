@@ -1,4 +1,5 @@
 """Ordningen på korten i Översikt (webdashboard/static/wd2/ordning.js) och hur den sparas (api/ui-prefs)."""
+import asyncio
 import json
 import shutil
 import subprocess
@@ -45,9 +46,24 @@ def test_ordningen_ar_inkopplad():
     assert "EWOrdning.load()" in wd2 and "EWOrdning.apply()" in wd2 and 'id="tariffslot"' in app
 
 
+class _Klient:
+    """Anropar vägarna direkt. FastAPI:s TestClient kräver httpx, som inte finns i smartbox/requirements.txt."""
+    def __init__(self, mod):
+        self.mod, self.who = mod, {"s": ("owner", "lars")}
+
+    def get(self):
+        return asyncio.run(self.mod.api_ui_prefs(None))
+
+    def post(self, body):
+        class Req:
+            async def json(self):
+                return body
+        out = asyncio.run(self.mod.api_ui_prefs_save(Req()))
+        return 200 if isinstance(out, dict) else out.status_code
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    testclient = pytest.importorskip("fastapi.testclient")
     import importlib.util
     import ew_settings
     monkeypatch.setattr(ew_settings, "PATH", str(tmp_path / "energywizard.json"))
@@ -55,33 +71,29 @@ def client(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("webdash_ordning", ROOT / "webdashboard/app.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    who = {"s": ("owner", "lars")}
-    monkeypatch.setattr(mod.AUTH, "session", lambda request: who["s"])
-    monkeypatch.setattr(mod.AUTH, "guard", lambda *a, **k: None, raising=False)
-    c = testclient.TestClient(mod.app)
-    c.who = who
+    c = _Klient(mod)
+    monkeypatch.setattr(mod.AUTH, "session", lambda request: c.who["s"])
     return c
 
 
 def test_ordning_och_husbild_skriver_inte_over_varandra(client):
-    url = "/api/ui-prefs"
-    first = client.get(url).json()
+    first = client.get()
     assert first["overview_order"] is None and first["can_save"] is True
-    assert client.post(url, json={"house_variant": "e", "house_paused": True}).status_code == 200
-    assert client.post(url, json={"overview_order": ["hus", "lage"]}).status_code == 200
-    got = client.get(url).json()
+    assert client.post({"house_variant": "e", "house_paused": True}) == 200
+    assert client.post({"overview_order": ["hus", "lage"]}) == 200
+    got = client.get()
     assert (got["overview_order"], got["house_variant"], got["house_paused"]) == (["hus", "lage"], "e", True)
-    client.post(url, json={"house_variant": "f", "house_paused": False})
-    assert client.get(url).json()["overview_order"] == ["hus", "lage"]
+    client.post({"house_variant": "f", "house_paused": False})
+    assert client.get()["overview_order"] == ["hus", "lage"]
     client.who["s"] = ("family", "anna")                       # egen ordning per användare, bara ägaren sparar
-    other = client.get(url).json()
+    other = client.get()
     assert other["overview_order"] is None and other["can_save"] is False
     client.who["s"] = ("owner", "lars")
-    assert client.post(url, json={"overview_order": None}).status_code == 200
-    assert client.get(url).json()["overview_order"] is None
+    assert client.post({"overview_order": None}) == 200
+    assert client.get()["overview_order"] is None
 
 
 def test_ogiltig_ordning_avvisas(client):
     for bad in ([], "hus", ["hus", "hus"], [1], ["<script>"], ["hus"] * 41, [["hus"]]):
-        assert client.post("/api/ui-prefs", json={"overview_order": bad}).status_code == 400, bad
-    assert client.post("/api/ui-prefs", json={}).status_code == 400
+        assert client.post({"overview_order": bad}) == 400, bad
+    assert client.post({}) == 400
