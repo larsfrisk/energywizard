@@ -47,6 +47,7 @@ import core_api         # Core:s eget API (steg 6a), AV som standard: EW_CORE_AP
 import ha_publisher      # Publicerar härledda värden (priser, effektfördelning, COP, besparing) till HA
 import health            # Sensor-/länkövervakning (varnar när en sensor tystnat, sammanfattar HA-avbrott)
 import learning         # AI-modeller för temperatur och avsvalning
+import husbild           # Väder och "bilen hemma" till husbilden (lokal utgåva)
 import lokal_mpc_run     # Gemensam plan för värme, batteri och bil (lokal utgåva, skuggläge: styr inget)
 import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veckovis självvalidering)
 import house_config      # EnergyWizard Open: drivrutinsarkitektur (bil/laddare/värmepump/sol/spa)
@@ -1142,6 +1143,23 @@ spa_solar_boost_grace_counter = 0
 spa_should_heat_now = False
 
 _ramp = ramp_budget.RampBudget()   # #399: bil och husbatteri delar säkringens utrymme vid ökningar
+
+
+def _update_husbild(now, cfg_house, outdoor, overrides):
+    """Väderläget och om bilarna är hemma, till husbilden på Översikt. Fel här får aldrig störa styrningen."""
+    try:
+        import solar_snow
+        row = None
+        with logger.get_db() as conn, conn.cursor() as cur:
+            cur.execute("SELECT cloud_cover, wind_speed, temp, precipitation_category, snowfall_cm, thunder_probability "
+                        "FROM weather_forecast WHERE timestamp = %s", (now.replace(minute=0, second=0, microsecond=0),))
+            row = cur.fetchone()
+        husbild.tick(homeassistant.states_snapshot(fetch=False), (cfg_house or {}).get("evs") or [], forecast=row, outdoor=outdoor,
+                     elevation=energy_balance.sun_elevation(float(weather.LATITUDE), float(weather.LONGITUDE), now),
+                     snow_on_panels=HAS_SOLAR and solar_snow.covered(),
+                     write=lambda v: logger.set_override(husbild.DEVICE, v), read=lambda: (overrides or {}).get(husbild.DEVICE))
+    except Exception as e:
+        print(f"⚠️ Husbildens väder hoppades över: {type(e).__name__}")
 
 
 _lokal_mpc_evs = []      # bilarnas behov till den gemensamma planen (lokal_mpc_run.py)
@@ -4895,6 +4913,7 @@ while True:
                 house_consumption_w, solar_prod_w, avg_net, avg_hl1, avg_hl2, avg_hl3,
             )
             _run_weekly_mpc_backtest()
+            _update_husbild(now, house_cfg, (pump_data or {}).get("outdoor_temp"), all_overrides)
             try:
                 from database_engine import engine as _mpc_eng
                 lokal_mpc_run.tick(_mpc_eng, now, lambda: {

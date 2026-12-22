@@ -3561,12 +3561,15 @@ def _car_goals(sched, now):
 @app.get("/api/flow")
 async def api_flow():
     """Översiktens levande bild: vad som drar/ger el just nu, bara det huset har (read_services.py / live_flow.py)."""
+    import husbild
     import read_services
     with ENGINE.connect() as c:
         res = read_services.compute_flow(c, house_config_path=HOUSE_CONFIG_FILE, include_battery_plan=True, ts_slice=(0, 16))
+        scene = husbild.read(c)
     if isinstance(res, dict):
         return res
     out, row = res
+    out["husbild"] = scene
     out["battery_sign"] = _battery_sign_hint(row)
     return out
 

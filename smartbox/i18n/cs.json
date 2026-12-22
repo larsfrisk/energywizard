@@ -5352,5 +5352,6 @@
   "Läge": "Stav",
   "°C inne / MPC": "°C uvnitř / MPC",
   "COP-kurvan är lärd ur pumpens energilogg, # timmar.": "Křivka COP je naučena z energetického záznamu čerpadla, # hodin.",
-  "COP-kurvan är uppmätt på din pump förra vintern.": "Křivka COP byla změřena na vašem čerpadle minulou zimu."
+  "COP-kurvan är uppmätt på din pump förra vintern.": "Křivka COP byla změřena na vašem čerpadle minulou zimu.",
+  "Inte hemma · # %": "Není doma · # %"
 }

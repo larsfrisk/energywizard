@@ -2,6 +2,11 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.8 (2026-12-22)
+- Husbilden visar vädret just nu: moln, regn, snö, åska, måne och stjärnor, och utetemperaturen. SMHI i Home Assistant används först, annars annan väderentitet eller EW:s egen prognos.
+- Bilen syns bara när den är hemma. Annars står laddstolpen kvar med kabeln upphängd och texten "Inte hemma". Ingen position sparas.
+- Snö ritas på solpanelerna när EW bedömer att de är täckta.
+
 ## 2026.12.7 (2026-12-22)
 - Solcellerna räknas inte längre som okända när de står på 0 W i mörker, gryning, skymning eller under snö. Husets förbrukning och Övrigt visade därför 0 W på natten, och "sol okänd" stod i husbilden.
 

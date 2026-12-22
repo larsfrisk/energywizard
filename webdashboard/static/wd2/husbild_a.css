@@ -5,3 +5,22 @@
 .w2-housechoice.husa { gap:4px; margin-top:6px; justify-content:flex-end; }
 .w2-housechoice.husa button { min-height:32px; padding:0 11px; font-size:.78rem; border-radius:8px; }
 .husa-back { min-height:32px; padding:0 11px; font:inherit; font-size:.78rem; font-weight:600; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--txt); cursor:pointer; }
+
+.w2-house .cloud { fill:color-mix(in srgb, var(--mut) 16%, var(--card)); stroke:var(--mut); stroke-width:1.5; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.w2-house .cloud.dark { fill:color-mix(in srgb, var(--mut) 38%, var(--card)); }
+.w2-house .drift { animation:w2drift 20s ease-in-out infinite alternate; }
+.w2-house .drop { stroke:var(--primary); stroke-width:1.7; stroke-linecap:round; opacity:.6; animation:w2fall 1s linear infinite; }
+.w2-house .flake { fill:color-mix(in srgb, var(--primary) 40%, #fff); stroke:var(--mut); stroke-width:.5; animation:w2snow 6s linear infinite; }
+.w2-house .psnow { fill:#fff; stroke:var(--mut); stroke-width:1.2; stroke-linejoin:round; }
+.w2-house .moon { fill:#F2D27A; stroke:#B98E22; stroke-width:1.2; stroke-linejoin:round; }
+.w2-house .star { fill:#D9A92E; animation:w2twinkle 4s ease-in-out infinite; }
+.w2-house .bolt { fill:#F5B82E; stroke:#B97A0B; stroke-width:1.2; stroke-linejoin:round; animation:w2bolt 5s linear infinite; }
+.w2-house .cablebg { fill:none; stroke:var(--card); stroke-width:5.5; stroke-linecap:round; }
+.w2-house .plug { fill:var(--primary); stroke:var(--card); stroke-width:1.2; }
+.w2-house .hang { stroke-dasharray:none; }
+@keyframes w2drift { from { transform:translateX(-5px); } to { transform:translateX(7px); } }
+@keyframes w2fall { to { transform:translate(-14px, var(--h)); } }
+@keyframes w2snow { 25% { transform:translate(5px, calc(var(--h) * .25)); } 50% { transform:translate(0, calc(var(--h) * .5)); } 75% { transform:translate(-5px, calc(var(--h) * .75)); } to { transform:translate(0, var(--h)); } }
+@keyframes w2twinkle { 0%,100% { opacity:.9; } 50% { opacity:.35; } }
+@keyframes w2bolt { 0%,86%,100% { opacity:.85; } 90%,94% { opacity:.15; } }
+@media (prefers-reduced-motion: reduce) { .w2-house .drift, .w2-house .drop, .w2-house .flake, .w2-house .star, .w2-house .bolt { animation-play-state:paused; } }
