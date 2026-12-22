@@ -119,7 +119,7 @@ def test_varje_del_finns_pa_sin_sida():
     """En del som tappat sitt data-del eller id (till exempel när originalet ändrar en sida) försvinner annars tyst ur Konfigurera."""
     parts = _node("O.PARTS")
     static = ROOT / "webdashboard/static"
-    src = {f: (static / f).read_text(encoding="utf-8") for f in ("app.js", "news_systest.js", "wd2/wd2.js", "wd2/oversikt.js")}
+    src = {f: (static / f).read_text(encoding="utf-8") for f in ("app.js", "news_systest.js", "wd2/wd2.js", "wd2/oversikt.js", "wd2/tesla.js")}
     text = "\n".join(src.values())
     start = {m.group(1).lower(): m.start() for m in re.finditer(r"function render([A-Z]\w+)\(", src["app.js"])}
     groups = re.search(r"const SETTINGS_GROUPS = \[(.*?)\];", src["app.js"], re.S).group(1)

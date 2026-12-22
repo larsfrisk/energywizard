@@ -1,0 +1,53 @@
+/* Tesla-sidan (tesla.js), i översiktens stil. EnergyWizard Lokal. */
+.ts-dack { display:grid; grid-template-columns:minmax(0,1fr) 104px minmax(0,1fr); grid-template-rows:1fr 1fr; gap:18px; align-items:center; direction:ltr; }
+.ts-bil { grid-column:2; grid-row:1 / 3; width:104px; height:208px; }
+.ts-bil .hjul { fill:var(--txt); }
+.ts-bil .kaross { fill:var(--soft); stroke:var(--mut); stroke-width:1.6; }
+.ts-bil .glas { fill:var(--card); stroke:var(--mut); stroke-width:1.4; }
+.ts-bil .tak { fill:none; stroke:var(--mut); stroke-width:1.2; opacity:.6; }
+.ts-hjul { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.ts-hjul b { font-size:1.5rem; font-weight:700; line-height:1.25; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ts-hjul small { font-size:.85rem; font-weight:600; color:var(--mut); }
+.ts-hjul.lag b { color:var(--warn); }
+.ts-hjul.vf, .ts-hjul.vb { grid-column:1; align-items:flex-end; text-align:right; }
+.ts-hjul.hf, .ts-hjul.hb { grid-column:3; }
+.ts-hjul.vf, .ts-hjul.hf { grid-row:1; }
+.ts-hjul.vb, .ts-hjul.hb { grid-row:2; }
+.ts-linje { width:120px; max-width:100%; height:30px; margin-top:4px; }
+.ts-linje path { fill:none; stroke:var(--primary); stroke-width:1.8; stroke-linejoin:round; }
+.ts-linje circle { fill:var(--primary); }
+
+.ts-rad { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:42px; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.ts-rad > span:first-child { color:var(--mut); }
+.ts-rad > b { font-weight:650; text-align:end; }
+.ts-rad .setlink { margin:0 !important; }
+.ts-rad a { color:var(--deep); font-size:.92rem; font-weight:600; text-decoration:none; }
+.ts-rad a:hover { text-decoration:underline; }
+.ts-sist { margin:12px 0 -10px; }
+.ts-ensam { min-height:0; border-top:0; }
+.ts-knappar { flex-wrap:wrap; }
+.ts-niva { position:relative; height:14px; margin-bottom:14px; border-radius:5px; background:color-mix(in srgb, var(--mut) 14%, transparent); }
+.ts-niva i { display:block; height:100%; border-radius:5px; background:var(--e-bil); }
+.ts-niva em { position:absolute; top:-4px; width:2px; height:22px; background:var(--txt); }
+
+.ts-karta { height:300px; border-radius:10px; overflow:hidden; background:var(--soft); z-index:0; isolation:isolate; }
+.ts-karta[hidden] { display:none; }
+.ts-karta + .ts-rad { margin-top:8px; border-top:0; }
+#ts-karta .leaflet-control-attribution { background:var(--card); color:var(--mut); }
+#ts-karta .leaflet-control-attribution a { color:var(--mut); }
+#ts-karta .leaflet-bar a { width:36px; height:36px; line-height:36px; background:var(--card); color:var(--txt); border-color:var(--line); }
+:root[data-theme=dark] .ts-karta .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
+.ts-prick { border:3px solid #fff; border-radius:50%; background:var(--e-bil); box-shadow:0 0 0 14px color-mix(in srgb, var(--e-bil) 22%, transparent), 0 1px 4px rgba(0,0,0,.4); }
+
+#ts-km svg { display:block; max-width:100%; direction:ltr; }
+#ts-km text { font-size:12px; fill:var(--mut); font-variant-numeric:tabular-nums; }
+#ts-km rect { fill:var(--e-bil); }
+#ts-km .g { stroke:var(--line); }
+#ts-km .b { stroke:var(--mut); }
+
+html.w2m .ts-dack { grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr); gap:14px 10px; }
+html.w2m .ts-bil { width:78px; height:156px; }
+html.w2m .ts-linje { width:96px; }
+html.w2m .ts-hjul b { font-size:1.3rem; }
+html.w2m .ts-karta { height:240px; }
+html.w2m #ts-karta .leaflet-bar a { width:44px; height:44px; line-height:44px; }

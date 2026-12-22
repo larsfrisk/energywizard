@@ -184,6 +184,7 @@ PAGES = [
     {"id": "ekonomi", "name": "Ekonomi", "icon": "💰", "built": True, "group": "Hus"},
     {"id": "elforbrukning", "name": "Elförbrukning", "icon": "🔌", "built": True, "group": "Hus"},
     {"id": "elbil", "name": "Elbil", "icon": "⚡", "built": True, "group": "Utrustning"},
+    {"id": "tesla", "name": "Tesla", "icon": "🚗", "built": True, "group": "Utrustning"},
     {"id": "varmepump", "name": "Värmepump", "icon": "♨️", "built": True, "group": "Utrustning"},
     {"id": "solceller", "name": "Solceller", "icon": "☀️", "built": True, "group": "Utrustning"},
     {"id": "spabad", "name": "Spabad", "icon": "🛁", "built": True, "group": "Utrustning"},
@@ -2575,6 +2576,9 @@ def _hidden_pages(cfg: dict) -> set:
         hidden.add("spabad")
     if not present["ev"]:
         hidden.add("elbil")
+    import tesla_view
+    if not present["ev"] or not tesla_view.tesla_car(cfg):
+        hidden.add("tesla")
     if not present["heat_pump"]:
         hidden.add("varmepump")
     if not present["solar"] and not present["battery"]:  # Solceller-fliken visar även husbatteriet
@@ -4859,6 +4863,95 @@ async def tesla_access_state():
     return {"ok": True, "access": car.get("access") if car else None, "car": car.get("name") if car else None}
 
 
+_TESLA_ENTS: dict = {}
+
+
+def _tesla_entities(car: dict) -> list:
+    """Bilens entiteter i Home Assistant. Sparas i tio minuter: enheterna ändras sällan."""
+    import tesla_view
+    hit = _TESLA_ENTS.get(car["id"])
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    r = requests.post(f"{homeassistant._BASE}/template", headers=homeassistant._HEADERS, timeout=15, verify=homeassistant._VERIFY,
+                      json={"template": tesla_view.template(car)})
+    r.raise_for_status()
+    ents = tesla_view.pick_entities(json.loads(r.text))
+    if ents:                                                    # ett tomt svar, till exempel när HA startar, sparas inte
+        _TESLA_ENTS[car["id"]] = (time.time(), ents)
+    return ents
+
+
+def _tesla_car():
+    import tesla_view
+    return tesla_view.tesla_car(house_config.load_house_config(HOUSE_CONFIG_FILE))
+
+
+@app.get("/api/tesla")
+def api_tesla(request: Request):
+    """Tesla-sidan: bilens värden live ur Home Assistant (smartbox/tesla_view.py). Bara läsning, väcker inte bilen.
+    Var bilen är visas bara för ägaren."""
+    import tesla_view
+    try:
+        car = _tesla_car()
+        if not car:
+            return {"ok": False, "error": "Ingen Tesla i installationen"}
+        ents = _tesla_entities(car)
+        r = requests.get(f"{homeassistant._BASE}/states", headers=homeassistant._HEADERS, timeout=20, verify=homeassistant._VERIFY)
+        r.raise_for_status()
+        states = {s["entity_id"]: s for s in r.json() if s.get("entity_id")}
+    except Exception as e:
+        print(f"⚠️ Tesla-sidan: {type(e).__name__}", flush=True)
+        return {"ok": False, "error": "Kunde inte läsa Home Assistant"}
+    if not ents:
+        return {"ok": False, "error": "Hittade inte bilen i Teslas integration i Home Assistant"}
+    out = tesla_view.view(ents, states)
+    owner = AUTH.session(request)[0] == "owner"
+    if not owner:
+        out["place"] = None
+    target = ew_settings.get("tesla_tyre_bar")
+    return {"ok": True, "id": car["id"], "name": house_config.car_display_name(car), "owner": owner, **out,
+            "tyre_target": target, "tyre_low": tesla_view.low_wheels(out["tyres"], target)}
+
+
+@app.get("/api/tesla/history")
+def api_tesla_history():
+    """Däcktryck och körsträcka per dygn, 30 dagar, ur Home Assistants långtidsstatistik."""
+    from datetime import datetime, timedelta
+    import tesla_view
+    tz = installation_timezone()
+    today = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        car = _tesla_car()
+        ents = _tesla_entities(car) if car else []
+    except Exception:
+        ents = []
+    req = tesla_view.statistics_request(ents, (today - timedelta(days=29)).isoformat())
+    res = _ha_ws_result("recorder/statistics_during_period", req) if req["statistic_ids"] else None
+    if not isinstance(res, dict):
+        return {"ok": False, "error": "Kunde inte läsa historiken i Home Assistant"}
+    return {"ok": True, "today": today.date().isoformat(),
+            **tesla_view.shape_history(ents, res, lambda ms: datetime.fromtimestamp(ms / 1000, tz).date().isoformat())}
+
+
+@app.get("/api/tesla/tyres")
+def api_tesla_tyres_get():
+    return {"ok": True, "target": ew_settings.get("tesla_tyre_bar")}
+
+
+@app.post("/api/tesla/tyres")
+async def api_tesla_tyres(request: Request):
+    """Rekommenderat däcktryck från dekalen i dörrstolpen. Tomt tar bort det, och då varnar sidan inte."""
+    import tesla_view
+    if AUTH.session(request)[0] != "owner":
+        return JSONResponse({"detail": "Bara ägaren kan ändra däcktrycket"}, status_code=403)
+    try:
+        target = tesla_view.tyre_target((await request.json()).get("target"))
+    except ValueError:
+        return JSONResponse({"detail": "Trycket ska vara mellan 1,5 och 4,5 bar"}, status_code=400)
+    ew_settings.update(tesla_tyre_bar=target)
+    return {"ok": True, "target": target}
+
+
 def _install_guide(res: dict) -> dict:
     """Installationsguide A ur en skanning: checklista, kända fakta (ort/
     elområde från HA - frågas aldrig), rangordnade mätare med förvalt
@@ -6502,7 +6595,7 @@ def _index_html() -> str:
     """index.html med versionsmärkta app.js/style.css/wd2 (?v=innehållets hash). #167: Home Assistant-appen på iOS visade en
     sparad, gammal style.css trots Cache-Control: no-cache - ett nytt filnamn per version hämtas alltid på nytt."""
     import hashlib
-    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js", "wd2/ordning.css", "wd2/ordning.js", "wd2/oversikt.css", "wd2/oversikt.js", "wd2/flikar.css", "wd2/flikar.js",
+    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js", "wd2/ordning.css", "wd2/ordning.js", "wd2/oversikt.css", "wd2/oversikt.js", "wd2/flikar.css", "wd2/flikar.js", "wd2/tesla.css", "wd2/tesla.js",
               "verification.css", "verification.js")
     files = ("static/index.html", *(f"static/{name}" for name in assets))
     key = tuple(os.path.getmtime(f) for f in files)

@@ -38,6 +38,16 @@
       ["easee", "Easee", ["#easeehist"]],
       ["las", "Tesla – lås & luckor", ["#tesla-access"]],
     ],
+    tesla: [
+      ["lage", "Läget nu"],
+      ["dack", "Däcktryck"],
+      ["laddning", "Laddning"],
+      ["karta", "Var bilen är"],
+      ["klimat", "Klimat"],
+      ["las", "Lås och luckor"],
+      ["korning", "Körsträcka"],
+      ["programvara", "Programvara"],
+    ],
     varmepump: [
       ["temperatur", "Läget nu"],
       ["styrning", "Styr själv"],
