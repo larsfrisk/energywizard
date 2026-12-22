@@ -5334,5 +5334,21 @@
   "Köp inkl. avgifter": "Buy incl. fees",
   "Sälj inkl. nätnytta": "Sell incl. grid benefit",
   "Köp = elpris, moms, skatt och elnät minus uppskattat elstöd (# öre/kWh). Sälj = elpris och nätnytta.": "Buy = electricity price, VAT, tax and grid fee minus estimated support (# öre/kWh). Sell = electricity price and grid benefit.",
-  "Köp = elpris, moms, skatt och elnät. Sälj = elpris och nätnytta.": "Buy = electricity price, VAT, tax and grid fee. Sell = electricity price and grid benefit."
+  "Köp = elpris, moms, skatt och elnät. Sälj = elpris och nätnytta.": "Buy = electricity price, VAT, tax and grid fee. Sell = electricity price and grid benefit.",
+  "🧭 Lokal MPC – provkörning": "🧭 Local MPC – trial run",
+  "En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning och styr ingenting.": "One shared plan for heating, battery and car. It calculates alongside the current control and controls nothing.",
+  "Räkna i bakgrunden": "Calculate in the background",
+  "⚠️ Planen är gammal. Se loggen.": "⚠️ The plan is old. See the log.",
+  "Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.": "Grey area: prices are not published yet; the plan assumes the same prices as the day before.",
+  "Den första planen kommer inom en kvart.": "The first plan arrives within 15 minutes.",
+  "Hade den varit billigare?": "Would it have been cheaper?",
+  "Kostnad för el och batterislitage. Läge är värdet av skillnaden i batterinivå, innetemperatur och laddad bil.": "Cost of electricity and battery wear. State is the value of the difference in battery level, indoor temperature and car charge.",
+  "Värmen är inte med än: husmodellen behöver mer mätdata eller är för osäker.": "Heating is not included yet: the house model needs more data or is too uncertain.",
+  "Husmodellen träffar innetemperaturen med # °C fel # timmar framåt.": "The house model predicts the indoor temperature within # °C, # hours ahead.",
+  "Provkörningen är på.": "The trial run is on.",
+  "Provkörningen är av.": "The trial run is off.",
+  "antaget pris": "assumed price",
+  "Vinst": "Gain",
+  "Läge": "State",
+  "°C inne / MPC": "°C indoors / MPC"
 }

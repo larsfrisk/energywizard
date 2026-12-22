@@ -47,6 +47,7 @@ import core_api         # Core:s eget API (steg 6a), AV som standard: EW_CORE_AP
 import ha_publisher      # Publicerar härledda värden (priser, effektfördelning, COP, besparing) till HA
 import health            # Sensor-/länkövervakning (varnar när en sensor tystnat, sammanfattar HA-avbrott)
 import learning         # AI-modeller för temperatur och avsvalning
+import lokal_mpc_run     # Gemensam plan för värme, batteri och bil (lokal utgåva, skuggläge: styr inget)
 import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veckovis självvalidering)
 import house_config      # EnergyWizard Open: drivrutinsarkitektur (bil/laddare/värmepump/sol/spa)
 import ocpp_server       # Inbyggd OCPP 1.6J-server: laddboxen kopplar direkt hit, utan HA-integration
@@ -1141,6 +1142,9 @@ spa_solar_boost_grace_counter = 0
 spa_should_heat_now = False
 
 _ramp = ramp_budget.RampBudget()   # #399: bil och husbatteri delar säkringens utrymme vid ökningar
+
+
+_lokal_mpc_evs = []      # bilarnas behov till den gemensamma planen (lokal_mpc_run.py)
 
 
 def _plan_grid_limit_kw():
@@ -2732,6 +2736,11 @@ while True:
                     _ev_cfg = dict(cfg, capacity_tariff_limit_kw=_cap_plan["weighted_today_kw"],
                                    capacity_tariff_night_weight=_cap_plan["night_weight"])
                 ev_charge_plan = decisions.calculate_ev_charge_plan(now, ev_schedule, car_data_for_plan, _ev_cfg)
+                try:
+                    _lokal_mpc_evs[:] = lokal_mpc_run.ev_demands(now, ev_schedule, car_data_for_plan)
+                except Exception as _e:
+                    _lokal_mpc_evs.clear()
+                    print(f"⚠️ Lokal MPC: bilens behov kunde inte läsas ({type(_e).__name__})")
                 try:
                     _persist_ev_plan(ev_charge_plan)
                 except Exception as _e:
@@ -4876,6 +4885,18 @@ while True:
                 house_consumption_w, solar_prod_w, avg_net, avg_hl1, avg_hl2, avg_hl3,
             )
             _run_weekly_mpc_backtest()
+            try:
+                from database_engine import engine as _mpc_eng
+                lokal_mpc_run.tick(_mpc_eng, now, lambda: {
+                    "battery_cfg": dict(battery_learning.apply(battery_cfg, _battery["model"],
+                                                               _ew_settings.get(battery_power_test.SETTING_RESULT)))
+                    if HAS_BATTERY and battery_cfg.get("capacity_kwh") else None,
+                    "soc_pct": battery_state.get("soc_pct"), "indoor_c": indoor_temp,
+                    "outdoor_c": (pump_data or {}).get("outdoor_temp"), "indoor_min": cfg.get("indoor_min", 19.0),
+                    "indoor_max": cfg.get("indoor_max", 22.5), "has_solar": HAS_SOLAR,
+                    "evs": [dict(e) for e in _lokal_mpc_evs], "grid_limit_kw": _plan_grid_limit_kw()})
+            except Exception as _lme:
+                print(f"⚠️ Lokal MPC startade inte: {type(_lme).__name__}: {_lme}")
 
         time.sleep(10)
     except Exception as e:

@@ -726,6 +726,75 @@ async function mountTimeline(slotId) {
   timelineChart("timelinechart", d);
 }
 
+// ---------- Lokal MPC: gemensam plan för värme, batteri och bil (skuggläge, styr inget) ----------
+function lokalMpcChart(elId, plan) {
+  const el = document.getElementById(elId);
+  if (!el || !plan || !(plan.rows || []).length) return;
+  const chart = echarts.init(el, null, { renderer: "svg" });
+  const mut = "#93a0b8", rows = plan.rows, narrow = el.clientWidth < 560, n = rows.length;
+  const labels = rows.map((r) => r.t.slice(11, 16));
+  const ev = rows.map((r) => Object.values(r.ev_kw || {}).reduce((a, b) => a + b, 0));
+  const guess = rows.findIndex((r) => !r.known);
+  const L = narrow ? 34 : 46, R = narrow ? 38 : 50, fs = narrow ? 10 : 12;
+  const ax = (gridIndex, show) => ({ type: "category", data: labels, gridIndex, axisTick: { show: false }, axisLine: { onZero: false, lineStyle: { color: mut } },
+    axisLabel: { show, color: mut, fontSize: fs, interval: (i) => labels[i].endsWith(":00") && Number(labels[i].slice(0, 2)) % (narrow ? 6 : 3) === 0 } });
+  const val = (gridIndex, position, name, extra) => ({ type: "value", gridIndex, position, name, nameTextStyle: { color: mut, fontSize: fs, align: position === "left" ? "left" : "right" },
+    axisLabel: { color: mut, fontSize: fs }, splitLine: { show: position === "left", lineStyle: { color: "rgba(148,163,184,.12)" } }, ...extra });
+  const line = (name, color, data, i, more) => ({ name, type: "line", color, data, symbol: "none", xAxisIndex: i[0], yAxisIndex: i[1], lineStyle: { color, width: 2 }, ...more });
+  const bar = (name, color, data) => ({ name, type: "bar", stack: "kw", color, data, xAxisIndex: 1, yAxisIndex: 2, barCategoryGap: "0%", itemStyle: { color } });
+  const temps = rows.map((r) => r.temp_c).filter((v) => v != null);
+  const series = [
+    line("Köp", "#dc2626", rows.map((r) => r.buy), [0, 0], { step: "end",
+      markArea: guess >= 0 ? { silent: true, itemStyle: { color: "rgba(148,163,184,.14)" }, data: [[{ xAxis: guess }, { xAxis: n - 1 }]] } : undefined }),
+    ...(plan.has_heat ? [line("Inne", "#fb923c", rows.map((r) => r.temp_c), [0, 1])] : []),
+    ...(plan.has_heat ? [bar("Värme", "#fdba74", rows.map((r) => r.heat_kw))] : []),
+    ...(ev.some((v) => v > 0.05) ? [bar("Bil", "#22d3a0", ev)] : []),
+    ...(plan.has_battery ? [bar("Batteri", "#0e7490", rows.map((r) => r.battery_kw)), line("Batterinivå", "#22c55e", rows.map((r) => r.soc_pct), [1, 3])] : []),
+  ];
+  chart.setOption({
+    axisPointer: { link: [{ xAxisIndex: "all" }] },
+    legend: { data: series.map((s) => s.name), top: 0, left: "center", itemWidth: 14, itemHeight: 8, textStyle: { color: mut, fontSize: narrow ? 11 : 12 } },
+    grid: [{ left: L, right: R, top: narrow ? 66 : 48, height: "26%" }, { left: L, right: R, top: "60%", bottom: 28 }],
+    xAxis: [ax(0, false), ax(1, true)],
+    yAxis: [val(0, "left", `${moneyUnit()}/kWh`), val(0, "right", "°C", temps.length ? { min: Math.floor(Math.min(...temps) - 0.5), max: Math.ceil(Math.max(...temps) + 0.5), minInterval: 1 } : {}),
+            val(1, "left", "kW"), val(1, "right", "%", { min: 0, max: 100, interval: 50 })],
+    tooltip: { trigger: "axis", confine: true, formatter: (ps) => {
+      const i = ps[0].dataIndex, r = rows[i];
+      return [`<b>${labels[i]}</b>`, `${I18N.tr("Köp")} ${fmt(r.buy, 2, "")} ${moneyUnit()}/kWh${r.known ? "" : ` (${I18N.tr("antaget pris")})`}`,
+        r.tout != null ? `${I18N.tr("Ute")} ${fmt(r.tout, 1, "")} °C` : "", r.temp_c != null ? `${I18N.tr("Inne")} ${fmt(r.temp_c, 1, "")} °C` : "",
+        plan.has_heat ? `${I18N.tr("Värme")} ${fmt(r.heat_kw, 1, "")} kW` : "", ev[i] > 0.05 ? `${I18N.tr("Bil")} ${fmt(ev[i], 1, "")} kW` : "",
+        plan.has_battery ? `${I18N.tr("Batteri")} ${fmt(r.battery_kw, 1, "")} kW · ${fmt(r.soc_pct, 0, "")} %` : ""].filter(Boolean).join("<br>"); } },
+    series,
+  });
+  new ResizeObserver(() => chart.resize()).observe(el);
+}
+
+async function mountLokalMpc(slotId) {
+  const slot = document.getElementById(slotId);
+  if (!slot) return;
+  let d; try { d = await api("api/lokal-mpc"); } catch (e) { slot.innerHTML = ""; return; }
+  if (!d.ok) { slot.innerHTML = ""; return; }
+  const p = d.plan, t = d.total, kr = (v) => `${v > 0 ? "+" : ""}${fmt(v, 1, "")} ${moneyUnit()}`;
+  const model = p && p.model ? (p.model.ok ? `Husmodellen träffar innetemperaturen med ${fmt(p.model.error_c, 1, "")} °C fel ${p.model.window_h} timmar framåt.`
+    : "Värmen är inte med än: husmodellen behöver mer mätdata eller är för osäker.") : "";
+  const rows = d.days.map((x) => `<tr style="white-space:nowrap"><td>${esc(x.day.slice(5))}</td><td>${fmt(x.cost_a, 1, "")}</td><td>${fmt(x.cost_s, 1, "")}</td><td>${kr(x.state)}</td><td><b>${kr(x.saving)}</b></td><td>${x.temp_a == null ? "–" : `${fmt(x.temp_a, 1, "")} / ${fmt(x.temp_s, 1, "")}`}</td></tr>`).join("");
+  slot.innerHTML = `<div class="card"><h2>🧭 Lokal MPC – provkörning</h2>
+    <div class="note">En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning och styr ingenting.</div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="lokalmpcon"${d.enabled ? " checked" : ""}> Räkna i bakgrunden</label>
+    ${p && p.old && d.enabled ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>` : ""}
+    ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>`
+        : `<div class="note" style="margin-top:8px">Den första planen kommer inom en kvart.</div>`}
+    ${t ? `<h3 style="margin:14px 0 4px">Hade den varit billigare?</h3><div class="note">Kostnad för el och batterislitage. Läge är värdet av skillnaden i batterinivå, innetemperatur och laddad bil.</div>
+      <div style="overflow-x:auto"><table class="datatable" style="width:100%;margin-top:6px"><thead><tr><th>Dag</th><th>EW</th><th>MPC</th><th>Läge</th><th>Vinst</th><th>°C inne / MPC</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+  </div>`;
+  document.getElementById("lokalmpcon").onchange = async (e) => {
+    const on = e.target.checked;
+    try { await postJSON("api/lokal-mpc", { enabled: on }); toast(on ? "Provkörningen är på." : "Provkörningen är av."); }
+    catch (err) { e.target.checked = !on; toast(userErr(err)); }
+  };
+  if (p) lokalMpcChart("lokalmpcchart", p);
+}
+
 function rightNowCard() {
   return `<div id="flowslot" class="card" style="margin-bottom:16px">
     <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0">⚡ Just nu</h2><span class="note flow-time"></span></div>
@@ -975,6 +1044,7 @@ async function renderOversikt() {
       </div>
     </details>
     <div id="timelineslot"></div>
+    <div id="lokalmpcslot" style="margin-top:16px"></div>
     <div class="note" style="margin-top:10px">Senast mätt: ${esc(String(d.sthlm_time || "").slice(0, 16))}</div>`;
   mountFlow("flowslot");
   mountAutoFound();
@@ -1103,6 +1173,7 @@ async function renderOversikt() {
     }
   }
   mountTimeline("timelineslot");
+  mountLokalMpc("lokalmpcslot");
   portalCard(main);                                       // frivillig registrering för optimeringsmotorn (news_systest.js)
   shadowReportCard();                                     // skugglägesrapport efter 30/60 räknade dygn (news_systest.js)
 }

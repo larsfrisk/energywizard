@@ -5334,5 +5334,21 @@
   "Köp inkl. avgifter": "Nákup vč. poplatků",
   "Sälj inkl. nätnytta": "Prodej vč. síťového příspěvku",
   "Köp = elpris, moms, skatt och elnät minus uppskattat elstöd (# öre/kWh). Sälj = elpris och nätnytta.": "Nákup = cena elektřiny, DPH, daň a distribuce minus odhad podpory (# öre/kWh). Prodej = cena elektřiny a síťový příspěvek.",
-  "Köp = elpris, moms, skatt och elnät. Sälj = elpris och nätnytta.": "Nákup = cena elektřiny, DPH, daň a distribuce. Prodej = cena elektřiny a síťový příspěvek."
+  "Köp = elpris, moms, skatt och elnät. Sälj = elpris och nätnytta.": "Nákup = cena elektřiny, DPH, daň a distribuce. Prodej = cena elektřiny a síťový příspěvek.",
+  "🧭 Lokal MPC – provkörning": "🧭 Místní MPC – zkušební provoz",
+  "En gemensam plan för värme, batteri och bil. Den räknar bredvid dagens styrning och styr ingenting.": "Společný plán pro topení, baterii a auto. Počítá vedle současného řízení a nic neřídí.",
+  "Räkna i bakgrunden": "Počítat na pozadí",
+  "⚠️ Planen är gammal. Se loggen.": "⚠️ Plán je zastaralý. Viz protokol.",
+  "Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.": "Šedá oblast: ceny ještě nejsou zveřejněny, plán předpokládá stejné ceny jako předchozí den.",
+  "Den första planen kommer inom en kvart.": "První plán bude k dispozici do 15 minut.",
+  "Hade den varit billigare?": "Bylo by to levnější?",
+  "Kostnad för el och batterislitage. Läge är värdet av skillnaden i batterinivå, innetemperatur och laddad bil.": "Náklady na elektřinu a opotřebení baterie. Stav je hodnota rozdílu v nabití baterie, vnitřní teplotě a nabití auta.",
+  "Värmen är inte med än: husmodellen behöver mer mätdata eller är för osäker.": "Topení zatím není zahrnuto: model domu potřebuje více dat nebo je příliš nejistý.",
+  "Husmodellen träffar innetemperaturen med # °C fel # timmar framåt.": "Model domu odhaduje vnitřní teplotu s chybou # °C na # hodin dopředu.",
+  "Provkörningen är på.": "Zkušební provoz je zapnutý.",
+  "Provkörningen är av.": "Zkušební provoz je vypnutý.",
+  "antaget pris": "předpokládaná cena",
+  "Vinst": "Zisk",
+  "Läge": "Stav",
+  "°C inne / MPC": "°C uvnitř / MPC"
 }

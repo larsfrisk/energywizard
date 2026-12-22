@@ -3726,6 +3726,27 @@ def api_timeline():
         return timeline.load(c, cars=cars, has_spa=has_spa, has_heat=has_heat)
 
 
+@app.get("/api/lokal-mpc")
+def api_lokal_mpc():
+    """Den gemensamma planen för värme, batteri och bil och jämförelsen med dagens styrning (lokal_mpc_run.py, skuggläge)."""
+    import lokal_mpc_run
+    with ENGINE.connect() as c:
+        return lokal_mpc_run.payload(c)
+
+
+@app.post("/api/lokal-mpc")
+async def api_lokal_mpc_save(request: Request):
+    import lokal_mpc_run
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren"}, status_code=403)
+    body = await request.json()
+    if type(body.get("enabled")) is not bool:
+        return JSONResponse({"detail": "Ogiltigt värde"}, status_code=400)
+    ew_settings.update(**{lokal_mpc_run.SETTING: body["enabled"]})
+    return {"ok": True, "enabled": body["enabled"]}
+
+
 @app.get("/api/energyhistory")
 async def api_energyhistory(range: str = "24h"):
     """Historik-sidan: energisummor Idag/7 dagar/30 dagar + effekt över tid + senaste värden

@@ -2,6 +2,10 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.5 (2026-12-22)
+- Ny gemensam planerare (lokal MPC) för värme, batteri och bil. Den räknar helt i huset på elpriser, väderprognos, husets inlärda tröghet, huvudsäkring och bilens klar-tid.
+- Den körs som provkörning: den styr ingenting. Kortet Lokal MPC på Översikt visar planen och vad den hade kostat jämfört med dagens styrning, dag för dag.
+
 ## 2026.12.4 (2026-12-22)
 - Grafen Dygnet timme för timme visar vad en köpt kWh kostar (elpris, moms, skatt och elnät) och vad en såld kWh ger (elpris och nätnytta).
 - Uppskattat elstöd dras av från köpkostnaden när "Handla med uppskattat högkostnadsskydd" är påslaget. Avdraget är samma tal som batteriplanen använder.
