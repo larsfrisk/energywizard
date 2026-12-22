@@ -240,8 +240,11 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
         cold = [cold_factor(t) for t in heat["tout"]]
         loss = [loss_rate(m, v) for v in (heat.get("wind") or [None] * n)]
         temp = [var(0.0, -50.0, 60.0) for _ in range(n)]
-        short = var(MEAN_PENALTY * n * DT)
-        con([(t, 1.0 / n) for t in temp] + [(short, 1.0)], heat["target"], np.inf)
+        # Bortaläget (away_plan.comfort): tmin får vara en lista per kvart, och target_from är kvarten då snittmålet börjar gälla.
+        tmin = heat["tmin"] if isinstance(heat["tmin"], (list, tuple)) else [heat["tmin"]] * n
+        wanted = temp[heat.get("target_from") or 0:]
+        short = var(MEAN_PENALTY * len(wanted) * DT)
+        con([(t, 1.0 / len(wanted)) for t in wanted] + [(short, 1.0)], heat["target"], np.inf)
         # Värme som ligger kvar i huset i slutet sparar uppvärmning senare; 80 % eftersom en del hinner läcka ut.
         # Bara upp till målet: att värma huset över målet i slutet har inget värde i sig.
         end = var(-0.8 * mid * kwh_per_degree(m), -50.0, heat["target"])
@@ -262,7 +265,7 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
             else:
                 fixed += keep * heat["t0"]
             con(terms, fixed, fixed)
-            con([(temp[i], 1.0), (var(COMFORT_PENALTY * DT), 1.0)], heat["tmin"], np.inf)
+            con([(temp[i], 1.0), (var(COMFORT_PENALTY * DT), 1.0)], tmin[i], np.inf)
             con([(temp[i], 1.0), (var(COMFORT_PENALTY * DT), -1.0)], -np.inf, heat["tmax"])
             balance[i] += [(p[hour[i]], -1.0) for p in steps]
 

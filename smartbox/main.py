@@ -52,6 +52,7 @@ import husbild           # Väder och "bilen hemma" till husbilden (lokal utgåv
 import lokal_mpc_battery # Valet att låta MPC:n styra batteriet (lokal utgåva, av från början)
 import lokal_mpc_run     # Gemensam plan för värme, batteri och bil (lokal utgåva, skuggläge: styr inget)
 import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veckovis självvalidering)
+import away_plan         # Bortaläget i planerna: lägre förbrukning och svalare hus (lokal utgåva)
 import house_config      # EnergyWizard Open: drivrutinsarkitektur (bil/laddare/värmepump/sol/spa)
 import ocpp_server       # Inbyggd OCPP 1.6J-server: laddboxen kopplar direkt hit, utan HA-integration
 import smart_plugs
@@ -3272,6 +3273,14 @@ while True:
                 now, cfg, away_mode_enabled, away_return_date, indoor_temp, outdoor_temp, wind_speed
             )
             
+            _away_status = away_plan.status(now, cfg, away_mode_enabled, away_recovering, all_overrides, shadow.active(),
+                                            indoor_temp, (pump_data or {}).get("outdoor_temp"))
+            try:
+                from database_engine import engine as _aeng
+                away_plan.track(_aeng, now, away_mode_enabled)
+            except Exception as _ae:
+                print(f"⚠️ Bortalägets tider kunde inte sparas: {type(_ae).__name__}")
+
             dynamic_base_load_profile = learning.get_base_load_profile()
 
             # Varmvatten AI
@@ -3869,6 +3878,9 @@ while True:
                 _water_key = hot_water_reservations.identity(_water_reservation)
                 if _battery.get('water_key') != _water_key:
                     _battery.update(plan=None, plan_at=None, water_key=_water_key)
+                _away_key = _away_status and (_away_status["until"], _away_status["lowered"])
+                if _battery.get("away_key") != _away_key:      # Borta på, av eller ny hemkomst: ny plan direkt
+                    _battery.update(plan_at=None, away_key=_away_key)
                 if ((house_cfg.get("battery") or {}).get("shadow_plan") or {}).get("enabled") is True:
                     _battery_shadow_monitor.submit(house_cfg["battery"]["shadow_plan"],
                         battery_learning.apply(battery_cfg, _battery["model"]), battery_state, dynamic_base_load_profile,
@@ -3930,7 +3942,7 @@ while True:
                             try:
                                 from database_engine import engine as _peng
                                 _battery["plan"] = battery_plan.plan_from_db(_peng, now, battery_state.get("soc_pct"),
-                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"], _ew_settings.get(battery_power_test.SETTING_RESULT)), balance_request=_balance,
+                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"], _ew_settings.get(battery_power_test.SETTING_RESULT)), balance_request=_balance, away=_away_status,
                                                                                  grid_limit_kw=_plan_grid_limit_kw(),
                                                                                  **_capacity_peak_settings(now)),
                                                                              dynamic_base_load_profile, battery_driver.supported_intents(),
@@ -4973,7 +4985,7 @@ while True:
                     "outdoor_c": (pump_data or {}).get("outdoor_temp"), "indoor_min": cfg.get("indoor_min", 19.0),
                     "indoor_max": cfg.get("indoor_max", 22.5), "has_solar": HAS_SOLAR,
                     "evs": [dict(e) for e in _lokal_mpc_evs], "grid_limit_kw": _plan_grid_limit_kw(),
-                    "peak": _capacity_peak_settings(now)})
+                    "peak": _capacity_peak_settings(now), "away": _away_status})
             except Exception as _lme:
                 print(f"⚠️ Lokal MPC startade inte: {type(_lme).__name__}: {_lme}")
 

@@ -832,6 +832,7 @@ async function mountLokalMpc(slotId) {
     ${d.battery && d.battery.enabled ? `<div class="note" style="margin-top:6px">${lokalMpcBatteryWhy(d)}</div>` : ""}
     ${d.enabled ? "" : `<div class="note" style="margin-top:6px">Provkörningen är av.</div>`}
     ${setLink("styrning")}
+    ${p && p.away ? `<div class="note" style="margin-top:6px">Bortaläget är på, så planen räknar med lägre förbrukning.</div>` : ""}
     ${p && p.old && d.enabled ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>` : ""}
     ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>${p.model && p.model.ok && p.model.curve ? `<div class="note">${p.model.curve_n ? `COP-kurvan är lärd ur pumpens energilogg, ${p.model.curve_n} timmar.` : "COP-kurvan är uppmätt på din pump förra vintern."}</div>` : ""}${p.model && p.model.ok && p.model.wind_seen ? `<div class="note">${p.model.wind ? "Vinden räknas med: huset svalnar märkbart fortare när det blåser." : "Vinden är prövad men gör inte modellen bättre än, så den räknas inte med."}</div>` : ""}`
         : `<div class="note" style="margin-top:8px">Den första planen kommer inom en kvart.</div>`}

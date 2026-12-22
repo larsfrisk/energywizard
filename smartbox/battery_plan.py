@@ -835,6 +835,21 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         water_background = hot_water_reservations.off_profile(engine, now)
         slots = hot_water_reservations.apply(slots, hot_water, water_background, now.timestamp())
         forecast = [(t, slots[i]['load_kw'], solar) for i, (t, _, solar) in enumerate(forecast)]
+    # Bortaläget (away_plan.py): lägre grundlast och svalare hus fram till hemkomsten. Prognosen som sparas för plan-mot-utfall
+    # är den vanliga, eftersom bortatiden inte räknas med där.
+    _away_used = False
+    if settings.get("away") and not comparison:
+        import away_plan
+        try:
+            with engine.connect() as c:
+                _empty = away_plan.forecast(c, now, settings["away"], [s["t"] for s in slots], [s["solar_kw"] for s in slots])
+            if _empty:
+                _kw = away_plan.until_home(settings["away"], [s["t"] for s in slots], [(b + p) * load_mult for b, p in zip(*_empty)],
+                                           [s["load_kw"] for s in slots])
+                slots = [{**s, "load_kw": kw} for s, kw in zip(slots, _kw)]
+                _away_used = True
+        except Exception as e:
+            print(f"⚠️ Batteriplanen: förbrukningen i bortaläget kunde inte räknas ({type(e).__name__}: {e}). Den vanliga gäller.")
     # Gemensam flexlastprognos (#782): spabadets planerade värmekvartar läggs på lastprognosen
     # (profilen smetar annars ut dem över dygnet). Varmvatten bara när reservationen ovan inte
     # redan lagt boostfönstret - annars dubbelräknas det. Prognosen som sparas för
@@ -955,6 +970,8 @@ def plan_from_db(engine, now, soc_pct, settings, base_profile, supported, *, soc
         quality['hot_water'] = {'source': 'scheduled_boost_model',
                                'power_kw': hot_water['window']['power_kw'] if hot_water['window'] else 0,
                                'background_kw': hot_water['background_kw']}
+    if _away_used:
+        quality["load"] = {"source": "away", "coverage": 1.0}
     if tariff_model is not None:
         quality['tariff_model'] = {'source': 'explicit_comparison', **tariff_model}
     if support_credit:
