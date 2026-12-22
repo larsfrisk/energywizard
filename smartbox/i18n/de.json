@@ -5424,5 +5424,22 @@
   "Kompressor": "Kompressor",
   "Drift": "Betrieb",
   "Frekvens": "Frequenz",
-  "El in": "Strom rein"
+  "El in": "Strom rein",
+  "Hemkomst": "Rückkehr",
+  "När kommer du hem?": "Wann kommst du nach Hause?",
+  "Ställ in hemkomst": "Rückkehr einstellen",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Das Haus ist zu deiner Rückkehr warm. Der Start wird danach berechnet, wie schnell sich dein Haus erwärmt, und der Abwesenheitsmodus endet, wenn du zu Hause bist.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Ohne Datum bleibt der Abwesenheitsmodus an, bis du Zuhause wählst, und das Haus wird nicht im Voraus erwärmt.",
+  "Uppvärmningen börjar ungefär": "Das Aufheizen beginnt ungefähr",
+  "Uppvärmningen har börjat.": "Das Aufheizen hat begonnen.",
+  "Hemkomsten är sparad": "Rückkehr gespeichert",
+  "Hemkomsten är borttagen": "Rückkehr entfernt",
+  "Ogiltigt datum": "Ungültiges Datum",
+  "Hemkomsten måste ligga framåt i tiden": "Die Rückkehr muss in der Zukunft liegen",
+  "Hemkomsten får ligga högst ett år fram": "Die Rückkehr darf höchstens ein Jahr entfernt sein",
+  "Välj datum och tid": "Datum und Uhrzeit wählen",
+  "Datum": "Datum",
+  "Klockslag": "Uhrzeit",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Aufheizen vor der Rückkehr",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Das Aufheizen hat begonnen, damit das Haus bis #-#-# #:# warm ist. Der Abwesenheitsmodus endet dann."
 }

@@ -5424,5 +5424,22 @@
   "Kompressor": "מדחס",
   "Drift": "פעולה",
   "Frekvens": "תדר",
-  "El in": "הספק נכנס"
+  "El in": "הספק נכנס",
+  "Hemkomst": "חזרה הביתה",
+  "När kommer du hem?": "מתי תחזרו הביתה?",
+  "Ställ in hemkomst": "הגדרת מועד החזרה",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "הבית יהיה חם לקראת חזרתכם. מועד ההתחלה מחושב לפי הקצב שבו הבית מתחמם, ומצב ההיעדרות נכבה כשאתם בבית.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "בלי תאריך, מצב ההיעדרות נשאר פעיל עד שבוחרים בבית, והבית לא מתחמם מראש.",
+  "Uppvärmningen börjar ungefär": "החימום יתחיל בערך ב-",
+  "Uppvärmningen har börjat.": "החימום התחיל.",
+  "Hemkomsten är sparad": "מועד החזרה נשמר",
+  "Hemkomsten är borttagen": "מועד החזרה הוסר",
+  "Ogiltigt datum": "תאריך לא תקין",
+  "Hemkomsten måste ligga framåt i tiden": "מועד החזרה חייב להיות בעתיד",
+  "Hemkomsten får ligga högst ett år fram": "מועד החזרה יכול להיות עד שנה קדימה",
+  "Välj datum och tid": "בחרו תאריך ושעה",
+  "Datum": "תאריך",
+  "Klockslag": "שעה",
+  "🏠 Värmer upp inför hemkomsten": "🏠 מחמם לקראת החזרה",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "החימום התחיל כדי שהבית יהיה חם עד #-#-# #:#. מצב ההיעדרות ייכבה אז."
 }

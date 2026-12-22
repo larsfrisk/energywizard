@@ -5424,5 +5424,22 @@
   "Kompressor": "Þjappa",
   "Drift": "Rekstur",
   "Frekvens": "Tíðni",
-  "El in": "Rafmagn inn"
+  "El in": "Rafmagn inn",
+  "Hemkomst": "Heimkoma",
+  "När kommer du hem?": "Hvenær kemur þú heim?",
+  "Ställ in hemkomst": "Stilla heimkomu",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Húsið verður hlýtt við heimkomu. Upphafið er reiknað út frá því hve hratt húsið hitnar og fjarveruhamur slokknar þegar þú ert heima.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Án dagsetningar er fjarveruhamur á þar til þú velur Heima og húsið er ekki hitað upp fyrir fram.",
+  "Uppvärmningen börjar ungefär": "Upphitun hefst um það bil",
+  "Uppvärmningen har börjat.": "Upphitun er hafin.",
+  "Hemkomsten är sparad": "Heimkoma vistuð",
+  "Hemkomsten är borttagen": "Heimkoma fjarlægð",
+  "Ogiltigt datum": "Ógild dagsetning",
+  "Hemkomsten måste ligga framåt i tiden": "Heimkoman verður að vera í framtíðinni",
+  "Hemkomsten får ligga högst ett år fram": "Heimkoman má vera í mesta lagi ár fram í tímann",
+  "Välj datum och tid": "Veldu dagsetningu og tíma",
+  "Datum": "Dagsetning",
+  "Klockslag": "Tími",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Hitar upp fyrir heimkomu",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Upphitun er hafin svo húsið verði hlýtt #-#-# #:#. Þá slokknar á fjarveruham."
 }

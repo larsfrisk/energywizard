@@ -5498,5 +5498,22 @@
   "Kompressor": "Compressor",
   "Drift": "Mode",
   "Frekvens": "Frequency",
-  "El in": "Power in"
+  "El in": "Power in",
+  "Hemkomst": "Return home",
+  "När kommer du hem?": "When will you be home?",
+  "Ställ in hemkomst": "Set return date",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "The house will be warm for your return. The start is calculated from how quickly your house warms up, and away mode turns off when you are home.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Without a date, away mode stays on until you choose Home, and the house is not warmed up in advance.",
+  "Uppvärmningen börjar ungefär": "Warm-up starts around",
+  "Uppvärmningen har börjat.": "Warm-up has started.",
+  "Hemkomsten är sparad": "Return date saved",
+  "Hemkomsten är borttagen": "Return date removed",
+  "Ogiltigt datum": "Invalid date",
+  "Hemkomsten måste ligga framåt i tiden": "The return must be in the future",
+  "Hemkomsten får ligga högst ett år fram": "The return can be at most one year ahead",
+  "Välj datum och tid": "Choose a date and time",
+  "Datum": "Date",
+  "Klockslag": "Time",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Warming up for your return",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Warm-up has started so that the house is warm by #-#-# #:#. Away mode turns off then."
 }

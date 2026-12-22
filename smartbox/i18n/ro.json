@@ -5424,5 +5424,22 @@
   "Kompressor": "Compresor",
   "Drift": "Funcționare",
   "Frekvens": "Frecvență",
-  "El in": "Putere absorbită"
+  "El in": "Putere absorbită",
+  "Hemkomst": "Întoarcerea acasă",
+  "När kommer du hem?": "Când ajungi acasă?",
+  "Ställ in hemkomst": "Setează întoarcerea",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Casa va fi caldă la întoarcere. Pornirea se calculează după cât de repede se încălzește casa, iar modul plecat se oprește când ajungi acasă.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Fără dată, modul plecat rămâne activ până alegi Acasă, iar casa nu este încălzită din timp.",
+  "Uppvärmningen börjar ungefär": "Încălzirea începe în jurul",
+  "Uppvärmningen har börjat.": "Încălzirea a început.",
+  "Hemkomsten är sparad": "Întoarcerea a fost salvată",
+  "Hemkomsten är borttagen": "Întoarcerea a fost ștearsă",
+  "Ogiltigt datum": "Dată nevalidă",
+  "Hemkomsten måste ligga framåt i tiden": "Întoarcerea trebuie să fie în viitor",
+  "Hemkomsten får ligga högst ett år fram": "Întoarcerea poate fi cel mult peste un an",
+  "Välj datum och tid": "Alege data și ora",
+  "Datum": "Dată",
+  "Klockslag": "Ora",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Încălzire înainte de întoarcere",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Încălzirea a început, ca să fie casa caldă până la #-#-# #:#. Atunci modul plecat se oprește."
 }

@@ -5424,5 +5424,22 @@
   "Kompressor": "Máy nén",
   "Drift": "Vận hành",
   "Frekvens": "Tần số",
-  "El in": "Điện vào"
+  "El in": "Điện vào",
+  "Hemkomst": "Về nhà",
+  "När kommer du hem?": "Khi nào bạn về nhà?",
+  "Ställ in hemkomst": "Đặt ngày về nhà",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Nhà sẽ ấm khi bạn về. Thời điểm bắt đầu được tính theo tốc độ nhà bạn ấm lên, và chế độ vắng nhà sẽ tắt khi bạn ở nhà.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Nếu không có ngày, chế độ vắng nhà vẫn bật cho đến khi bạn chọn Ở nhà, và nhà không được làm ấm trước.",
+  "Uppvärmningen börjar ungefär": "Bắt đầu làm ấm vào khoảng",
+  "Uppvärmningen har börjat.": "Đã bắt đầu làm ấm.",
+  "Hemkomsten är sparad": "Đã lưu ngày về nhà",
+  "Hemkomsten är borttagen": "Đã xóa ngày về nhà",
+  "Ogiltigt datum": "Ngày không hợp lệ",
+  "Hemkomsten måste ligga framåt i tiden": "Ngày về nhà phải ở tương lai",
+  "Hemkomsten får ligga högst ett år fram": "Ngày về nhà tối đa là một năm tới",
+  "Välj datum och tid": "Chọn ngày và giờ",
+  "Datum": "Ngày",
+  "Klockslag": "Giờ",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Đang làm ấm trước khi về",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Đã bắt đầu làm ấm để nhà ấm vào #-#-# #:#. Khi đó chế độ vắng nhà sẽ tắt."
 }

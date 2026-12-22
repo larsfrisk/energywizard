@@ -5424,5 +5424,22 @@
   "Kompressor": "Compressor",
   "Drift": "Funcionamento",
   "Frekvens": "Frequência",
-  "El in": "Potência absorvida"
+  "El in": "Potência absorvida",
+  "Hemkomst": "Regresso a casa",
+  "När kommer du hem?": "Quando regressa a casa?",
+  "Ställ in hemkomst": "Definir regresso",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "A casa estará quente no seu regresso. O início é calculado pela rapidez com que a casa aquece, e o modo de ausência desliga-se quando está em casa.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Sem data, o modo de ausência fica ligado até escolher Casa, e a casa não é aquecida com antecedência.",
+  "Uppvärmningen börjar ungefär": "O aquecimento começa por volta de",
+  "Uppvärmningen har börjat.": "O aquecimento começou.",
+  "Hemkomsten är sparad": "Regresso guardado",
+  "Hemkomsten är borttagen": "Regresso removido",
+  "Ogiltigt datum": "Data inválida",
+  "Hemkomsten måste ligga framåt i tiden": "O regresso tem de ser no futuro",
+  "Hemkomsten får ligga högst ett år fram": "O regresso pode ser no máximo daqui a um ano",
+  "Välj datum och tid": "Escolha a data e a hora",
+  "Datum": "Data",
+  "Klockslag": "Hora",
+  "🏠 Värmer upp inför hemkomsten": "🏠 A aquecer para o regresso",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "O aquecimento começou para a casa estar quente até #-#-# #:#. O modo de ausência desliga-se nessa altura."
 }

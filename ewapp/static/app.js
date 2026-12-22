@@ -328,12 +328,17 @@ function awayNote(H) {
   if (H.away_why === "shadow") return "Skuggläge är på. Läget sparas, men börvärdena skickas inte.";
   return "Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Hemma följer planen igen.";
 }
+function awayReturnRow(H) {                            // hemkomst från bortaläget (smartbox/away_return.py)
+  const at = H.away_return ? H.away_return.replace("T", " ") : "", start = H.away_start ? H.away_start.replace("T", " ") : "";
+  return `<div class="tilelink" style="margin-top:10px">${at ? `<span>Hemkomst</span> <b data-noi18n>${esc(at)}</b> · ` : ""}<button class="link" data-a="awayreturn" style="padding:0;font-size:.82rem">${at ? "Ändra" : "Ställ in hemkomst"}</button></div>
+  <div class="note">${H.away_recovering ? "Uppvärmningen har börjat." : start ? `<span>Uppvärmningen börjar ungefär</span> <b data-noi18n>${esc(start)}</b>` : at ? "" : "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg."}</div>`;
+}
 function pageHus() {
   if (!H) return `<div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div>`;
   const h = H.heat, w = H.water, sp = H.spa, pw = H.power;
   const pct = pw.limit_kw && pw.total_w != null ? Math.min(100, (pw.total_w / 1000 / pw.limit_kw) * 100) : 0;
   return `<div class="page"><div class="grid2">
-  <section class="card tile wide"><h4>Hemma eller borta</h4><div class="note">${awayNote(H)}</div>${seg("away", H.away ? "away" : "home", [["home", "Hemma"], ["away", "Borta"]])}</section>
+  <section class="card tile wide"><h4>Hemma eller borta</h4><div class="note">${awayNote(H)}</div>${seg("away", H.away ? "away" : "home", [["home", "Hemma"], ["away", "Borta"]])}${H.away ? awayReturnRow(H) : ""}</section>
   <section class="card tile"><h4>Värme inne <button class="link" data-a="rooms" style="padding:0 0 0 6px;font-size:.8rem">alla rum</button></h4><div class="v">${f1(h.inside)}<small> °C</small></div><div class="note">Mål ${f1(h.target)}° · ute ${f1(h.outside, 0)}° · pump ${h.pump_w != null ? Math.round(h.pump_w) : "–"} W${h.until ? ` · Auto om ${hwLeft(h.until)}` : ""}</div>${auxNote(h.aux)}${seg("heat", h.mode, [["auto", "Auto"], ["on", "Varm"], ["off", "Sänkt"]])}</section>
   <section class="card tile"><h4>Varmvatten</h4><div class="v">${f1(w.temp, 0)}<small> °C</small></div><div class="note">COP ${f1(h.cop)}${w.until ? ` · Auto om ${hwLeft(w.until)}` : ""}</div>${seg("hotwater", w.mode, [["auto", "Auto"], ["on", "Till"], ["off", "Från"]])}</section>
   <section class="card tile wide"><h4>Spabad</h4><div class="v">${f1(sp.temp)}<small> °C</small></div><div class="note">Mål ${f1(sp.target)}° · ${esc(sp.heater || "")}${sp.error && !/^(none|ok|null|unknown|unavailable)$/i.test(String(sp.error).trim()) ? ` · ${esc(sp.error)}` : ""}${sp.eco_actual && !sp.eco_manual ? " · Eco på (automatisk)" : ""}${sp.force_heat_until ? ` · Auto om ${hwLeft(sp.force_heat_until)}` : sp.eco_until ? ` · Auto om ${hwLeft(sp.eco_until)}` : ""}</div>
@@ -1040,7 +1045,17 @@ function awaySheet() {
     <button class="mini" data-x="yes" style="width:100%;margin-top:10px">Sätt i Borta-läge</button>
     <button class="mini" data-x="no" style="width:100%;margin-top:8px">Avbryt</button>`);
   $("#sheet").onclick = async (e) => { const b = e.target.closest("[data-x]"); if (!b) { if (e.target.id === "sheet") closeSheet(); return; } closeSheet(); if (b.dataset.x === "no") return;
-    buzz(); try { const r = await api("home/away", { value: "away" }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } };
+    buzz(); try { const r = await api("home/away", { value: "away" }); toast(r.msg); H = await api("home"); render(); awayReturnSheet(); } catch (er) { toast(er.message); } };
+}
+function awayReturnSheet() {
+  const at = (H && H.away_return) || "", field = "font-size:16px;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt)";
+  sheet(`<h3>När kommer du hem?</h3><div class="note">Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.</div>
+    <div class="setrow"><span>Hemkomst</span><input id="ard" type="date" value="${esc(at.slice(0, 10))}" style="${field}"> <input id="art" class="hhmm" type="text" inputmode="numeric" maxlength="5" placeholder="TT:MM" autocomplete="off" value="${esc(at.slice(11, 16) || "16:00")}" style="${field};width:5.6em;text-align:center"></div>
+    <div class="seg"><button data-x="save">Spara</button>${at ? `<button data-x="clear">Ta bort</button>` : `<button data-x="no">Hoppa över</button>`}</div>`);
+  $("#sheet").onclick = async (e) => { const b = e.target.closest("[data-x]"); if (!b) { if (e.target.id === "sheet") closeSheet(); return; } if (b.dataset.x === "no") return closeSheet();
+    const day = $("#ard").value, time = normTid($("#art").value), clear = b.dataset.x === "clear";
+    if (!clear && (!day || !time)) return toast("Välj datum och tid");
+    buzz(); try { const r = await api("home/away_return", { value: clear ? null : `${day}T${time}` }); closeSheet(); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } };
 }
 function tripSheet(key) {                              // Resplan: engångsmål idag/imorgon (trip_plan.py)
   const c = S.cars.find((x) => x.key === key); if (!c) return;
@@ -1412,6 +1427,7 @@ document.addEventListener("click", async (e) => {
   if (a === "home" && b.dataset.k === "hotwater" && v === "on") return hotwaterSheet();     // #397: välj hur länge
   if (a === "home" && b.dataset.k === "away" && v === "away" && !(H && H.away)) return awaySheet();
   if (a === "home") { buzz(); try { const r = await api("home/" + b.dataset.k, { value: v }); toast(r.msg); H = await api("home"); render(); } catch (er) { toast(er.message); } return; }
+  if (a === "awayreturn") return awayReturnSheet();
   if (a === "spabath") { spaBathSheet(); return; }
   if (a === "sendlog") {                    // Lokal version: loggen skickas aldrig, den kopieras (2 dygn, sanerad)
     const host = b.closest("section, .card, .panel, div");

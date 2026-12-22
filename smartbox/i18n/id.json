@@ -5424,5 +5424,22 @@
   "Kompressor": "Kompresor",
   "Drift": "Operasi",
   "Frekvens": "Frekuensi",
-  "El in": "Daya masuk"
+  "El in": "Daya masuk",
+  "Hemkomst": "Kepulangan",
+  "När kommer du hem?": "Kapan Anda pulang?",
+  "Ställ in hemkomst": "Atur waktu pulang",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "Rumah akan hangat saat Anda pulang. Waktu mulai dihitung dari seberapa cepat rumah Anda menghangat, dan mode pergi dimatikan saat Anda di rumah.",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "Tanpa tanggal, mode pergi tetap aktif sampai Anda memilih Di rumah, dan rumah tidak dihangatkan lebih dulu.",
+  "Uppvärmningen börjar ungefär": "Pemanasan dimulai sekitar",
+  "Uppvärmningen har börjat.": "Pemanasan sudah dimulai.",
+  "Hemkomsten är sparad": "Waktu pulang disimpan",
+  "Hemkomsten är borttagen": "Waktu pulang dihapus",
+  "Ogiltigt datum": "Tanggal tidak valid",
+  "Hemkomsten måste ligga framåt i tiden": "Waktu pulang harus di masa depan",
+  "Hemkomsten får ligga högst ett år fram": "Waktu pulang paling lama satu tahun ke depan",
+  "Välj datum och tid": "Pilih tanggal dan waktu",
+  "Datum": "Tanggal",
+  "Klockslag": "Waktu",
+  "🏠 Värmer upp inför hemkomsten": "🏠 Menghangatkan sebelum pulang",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "Pemanasan sudah dimulai agar rumah hangat pada #-#-# #:#. Mode pergi dimatikan saat itu."
 }

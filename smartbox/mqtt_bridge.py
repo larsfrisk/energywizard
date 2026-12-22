@@ -320,10 +320,12 @@ def apply_away_mode(option: str, set_away, journal=None) -> bool:
 
 
 def set_away_enabled(on: bool) -> None:
-    """Skriver away_mode_enabled. Hemkomstdatumet lämnas: är det satt värmer motorn upp innan och slår av själv."""
+    """Skriver away_mode_enabled. Med ett hemkomstdatum värmer motorn upp innan och slår av själv. Hemma tar bort datumet,
+    och Borta tar bort ett som passerat, annars slogs bortaläget av direkt."""
     import logger
     with logger.get_db() as conn, conn.cursor() as cur:
-        cur.execute("UPDATE system_settings SET away_mode_enabled = %s WHERE id = 1", (bool(on),))
+        cur.execute("UPDATE system_settings SET away_mode_enabled = %s, away_return_date = CASE WHEN %s AND away_return_date > NOW() "
+                    "THEN away_return_date END WHERE id = 1", (bool(on), bool(on)))
         conn.commit()
 
 

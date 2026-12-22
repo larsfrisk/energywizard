@@ -5424,5 +5424,22 @@
   "Kompressor": "コンプレッサー",
   "Drift": "運転",
   "Frekvens": "周波数",
-  "El in": "消費電力"
+  "El in": "消費電力",
+  "Hemkomst": "帰宅",
+  "När kommer du hem?": "いつ帰宅しますか?",
+  "Ställ in hemkomst": "帰宅日時を設定",
+  "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av när du är hemma.": "帰宅時には家が暖まっています。開始時刻は家が暖まる速さから計算され、帰宅時に外出モードはオフになります。",
+  "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg.": "日付がない場合、在宅を選ぶまで外出モードが続き、家は事前に暖められません。",
+  "Uppvärmningen börjar ungefär": "暖め始める目安",
+  "Uppvärmningen har börjat.": "暖め始めました。",
+  "Hemkomsten är sparad": "帰宅日時を保存しました",
+  "Hemkomsten är borttagen": "帰宅日時を削除しました",
+  "Ogiltigt datum": "無効な日付",
+  "Hemkomsten måste ligga framåt i tiden": "帰宅日時は未来にしてください",
+  "Hemkomsten får ligga högst ett år fram": "帰宅日時は1年以内にしてください",
+  "Välj datum och tid": "日付と時刻を選んでください",
+  "Datum": "日付",
+  "Klockslag": "時刻",
+  "🏠 Värmer upp inför hemkomsten": "🏠 帰宅に向けて暖めています",
+  "Uppvärmningen har börjat, så att huset är varmt till #-#-# #:#. Bortaläget stängs av då.": "#-#-# #:# までに家が暖まるよう、暖め始めました。その時に外出モードはオフになります。"
 }
