@@ -3759,15 +3759,18 @@ def api_lokal_mpc():
 
 @app.post("/api/lokal-mpc")
 async def api_lokal_mpc_save(request: Request):
+    import lokal_mpc_battery
     import lokal_mpc_run
     role, _ = AUTH.session(request)
     if role != "owner":
         return JSONResponse({"detail": "Bara ägaren"}, status_code=403)
     body = await request.json()
-    if type(body.get("enabled")) is not bool:
+    keys = {"enabled": lokal_mpc_run.SETTING, "battery": lokal_mpc_battery.SETTING}      # battery: låt MPC:n styra batteriet
+    upd = {keys[k]: v for k, v in body.items() if k in keys}
+    if not upd or any(type(v) is not bool for v in upd.values()):
         return JSONResponse({"detail": "Ogiltigt värde"}, status_code=400)
-    ew_settings.update(**{lokal_mpc_run.SETTING: body["enabled"]})
-    return {"ok": True, "enabled": body["enabled"]}
+    ew_settings.update(**upd)
+    return {"ok": True, "enabled": lokal_mpc_run.enabled(), "battery": lokal_mpc_battery.wanted()}
 
 
 @app.get("/api/energyhistory")

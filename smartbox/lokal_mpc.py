@@ -41,6 +41,7 @@ COMFORT_PENALTY = 8.0         # kr per °C och timme utanför komfortbandet
 MEAN_PENALTY = 4.0            # kr per °C och timme när snittemperaturen inte når målet
 EV_MISS_PENALTY = 25.0        # kr per kWh som saknas vid klar-tiden
 FUSE_PENALTY = 50.0           # kr per kWh över huvudsäkringens gräns
+PEAK_PENALTY = 5.0            # kr per kWh över effekttariffens gräns (samma som batteriplanen, battery_plan.py)
 SOLVE_LIMIT_S = 20.0
 
 
@@ -168,12 +169,14 @@ def kwh_per_degree(model):
     return 1.0 / max(0.05, sum(model["g"]) * model["curve"][0])
 
 
-def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw=None, first_quarter=0):
+def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw=None, peak_limits_kw=None, first_quarter=0):
     """Räknar ut planen. Alla listor är per kvart, lika långa. first_quarter: vilken kvart i timmen (0-3) listan börjar på.
 
     heat: {'model', 't0', 'tout': [..], 'wind': [m/s ..] (får saknas), 'history': värmen (kW) de senaste 6 h per kvart, äldst först,
            'max_kw', 'tmin', 'tmax', 'target'}
-    battery: {'soc_kwh', 'min_kwh', 'max_kwh', 'charge_kw', 'discharge_kw', 'eff_c', 'eff_d', 'wear', 'allow_export'}
+    battery: {'soc_kwh', 'min_kwh', 'max_kwh', 'charge_kw', 'discharge_kw', 'eff_c', 'eff_d', 'wear', 'allow_export',
+              'no_discharge': [bool ..] kvartar då batteriet inte får laddas ur (får saknas)}
+    peak_limits_kw: effekttariffens gräns per kvart, None där ingen gäller. En mjuk gräns, som i batteriplanen.
     evs: [{'id', 'kwh', 'deadline': antal kvartar, 'min_kw', 'max_kw'}]
     """
     import numpy as np
@@ -203,13 +206,17 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
     if grid_limit_kw:
         for i in range(n):
             con([(imp[i], 1.0), (var(FUSE_PENALTY * DT), -1.0)], -np.inf, grid_limit_kw)
+    for i, limit in enumerate(peak_limits_kw or ()):
+        if limit is not None:
+            con([(imp[i], 1.0), (var(PEAK_PENALTY * DT), -1.0)], -np.inf, limit)
 
     mid = sorted(buy)[n // 2]
     ch = dis = soc = None
     if battery:
         b = battery
         ch = [var(0.0, 0.0, b["charge_kw"]) for _ in range(n)]
-        dis = [var(DT * b["wear"], 0.0, b["discharge_kw"]) for _ in range(n)]
+        locked = b.get("no_discharge") or [False] * n
+        dis = [var(DT * b["wear"], 0.0, 0.0 if locked[i] else b["discharge_kw"]) for i in range(n)]
         # Energi som är kvar i slutet är värd det den ersätter senare, annars töms batteriet mot horisonten.
         left = max(0.0, b["eff_d"] * (mid - b["wear"]))
         low, high = min(b["min_kwh"], b["soc_kwh"]), max(b["max_kwh"], b["soc_kwh"])
