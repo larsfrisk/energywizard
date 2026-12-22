@@ -5392,5 +5392,19 @@
   "Hittills hade MPC blivit # kr dyrare än EW.": "Dosud by byl MPC o # kr dražší než EW.",
   "laddar med # kW enligt batteriprovet": "nabíjení výkonem # kW podle testu baterie",
   "laddar ur med # kW enligt batteriprovet": "vybíjení výkonem # kW podle testu baterie",
-  "Följ rumsgivarna (justera börvärdet efter inneklimatet)": "Řídit se pokojovými čidly (upravovat žádanou hodnotu podle vnitřního klimatu)"
+  "Följ rumsgivarna (justera börvärdet efter inneklimatet)": "Řídit se pokojovými čidly (upravovat žádanou hodnotu podle vnitřního klimatu)",
+  "Konfigurera": "Nastavit",
+  "Konfigurera översikten": "Nastavit přehled",
+  "Ordning på översikten": "Pořadí v přehledu",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "Přetáhněte za tečky, nebo stiskněte − pro dřívější a + pro pozdější pozici.",
+  "Larm visas alltid överst.": "Výstrahy se vždy zobrazují nahoře.",
+  "Läget nu": "Aktuální stav",
+  "Nyckeltal": "Klíčové údaje",
+  "Tariff just nu": "Aktuální tarif",
+  "Lokal MPC": "Lokální MPC",
+  "Planklockan följer med bredvid": "Hodiny plánu zůstávají vedle",
+  "Flytta tidigare": "Posunout dříve",
+  "Flytta senare": "Posunout později",
+  "Återställ": "Obnovit výchozí",
+  "Ordningen kunde inte sparas": "Pořadí se nepodařilo uložit"
 }

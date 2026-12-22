@@ -2,6 +2,10 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.12 (2026-12-22)
+- Översikt: välj själv ordningen på korten. Tryck på Konfigurera i menyraden (på mobilen under ⋯) och dra korten, eller flytta dem med − och +. Ordningen sparas per användare. Larm visas alltid överst.
+- Varningen om omvänt tecken på batteriets effekt visas nu intill husbilden, och kortet Just nu syns inte längre när det är tomt.
+
 ## 2026.12.11 (2026-12-22)
 - Alla inställningar ligger samlade under Inställningar, i nio sektioner: Utrustning, Styrning, Värme och varmvatten, Batteri, Bil, Sol, Elpris och nät, Notiser och rapporter samt Appen. Sidorna där de låg förut länkar till rätt sektion.
 - Lokal MPC: tabellen visar resultatet i klartext, belopp med enhet och två decimaler, och förklarar varje kolumn.

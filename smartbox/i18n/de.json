@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "Netzbetreiber ändern",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "Ihr Netzbetreiber ist noch nicht in der Datenbank. Tragen Sie die Entgelte unten manuell ein, so wie sie auf Ihrer Stromrechnung stehen.",
   "Sparat - nätbolag och avgifter bekräftade": "Gespeichert - Netzbetreiber und Entgelte bestätigt",
-  "Okänt nätbolag eller säkring": "Unbekannter Netzbetreiber oder Sicherung"
+  "Okänt nätbolag eller säkring": "Unbekannter Netzbetreiber oder Sicherung",
+  "Konfigurera": "Konfigurieren",
+  "Konfigurera översikten": "Übersicht konfigurieren",
+  "Ordning på översikten": "Reihenfolge der Übersicht",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "Ziehen Sie an den Punkten, oder drücken Sie − für weiter vorn und + für weiter hinten.",
+  "Larm visas alltid överst.": "Warnungen werden immer ganz oben angezeigt.",
+  "Läget nu": "Aktueller Stand",
+  "Nyckeltal": "Kennzahlen",
+  "Tariff just nu": "Aktueller Tarif",
+  "Lokal MPC": "Lokales MPC",
+  "Planklockan följer med bredvid": "Die Planuhr bleibt daneben",
+  "Flytta tidigare": "Nach vorn verschieben",
+  "Flytta senare": "Nach hinten verschieben",
+  "Återställ": "Zurücksetzen",
+  "Ordningen kunde inte sparas": "Die Reihenfolge konnte nicht gespeichert werden"
 }

@@ -1,0 +1,28 @@
+/* Ordningen på korten i Översikt (ordning.js). */
+#w2top.w2-ordered > * { margin-top:0 !important; margin-bottom:16px !important; }
+#w2top.w2-ordered .card, #w2top.w2-ordered .w2-kpi { animation:none; } /* annars tonas alla kort in på nytt vid varje flytt */
+#w2top.w2-ordered > * { scroll-margin-top:80px; } /* under den fasta menyraden */
+#w2top.w2-ordered > :empty { margin-bottom:0 !important; }
+html.w2m #w2-orderbtn, #w2-orderbtn[hidden], html.w2m .w2-sub-mobile[hidden] { display:none !important; }
+html.w2m #w2-ordermenu { color:var(--txt); font-size:.95rem; font-weight:650; padding:0 12px; gap:12px; }
+.w2-ordpanel { position:fixed; z-index:45; inset-block:0; inset-inline-end:0; width:min(400px, 100vw); box-sizing:border-box; padding:20px; display:flex; flex-direction:column; background:var(--bg); border-inline-start:1px solid var(--line); box-shadow:0 0 36px rgba(15,50,90,.18); outline:0; }
+.w2-ordpanel h2 { margin:0 0 6px; font-size:1.2rem; }
+.w2-orddim { display:none; }
+.w2-ordlist { list-style:none; margin:14px 0 0; padding:0 2px; flex:1 1 auto; min-height:0; overflow-y:auto; overflow-x:hidden; }
+.w2-ordrow { display:flex; align-items:center; min-height:54px; box-sizing:border-box; margin-bottom:8px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+.w2-ordrow.drag { position:relative; z-index:1; border-color:var(--primary); box-shadow:0 10px 24px rgba(15,50,90,.28); }
+.w2-ordgrip { flex:none; align-self:stretch; width:44px; display:grid; place-items:center; color:var(--mut); cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+.w2-ordrow.drag .w2-ordgrip { cursor:grabbing; }
+.w2-ordname { flex:1; min-width:0; padding:6px 0; font-weight:650; font-size:.95rem; line-height:1.25; overflow-wrap:anywhere; }
+.w2-ordname small { display:block; margin-top:2px; font-weight:400; font-size:.78rem; color:var(--mut); }
+html.w2m .w2-ordname small { display:none; } /* planklockan visas inte på mobil */
+.w2-ordrow button { flex:none; width:44px; height:44px; padding:0; border:0; background:none; color:var(--txt); font:inherit; font-size:1.5rem; line-height:1; cursor:pointer; touch-action:manipulation; }
+.w2-ordrow button:disabled { opacity:.25; cursor:default; }
+.w2-ordrow b { flex:none; min-width:26px; height:26px; display:grid; place-items:center; border-radius:13px; background:var(--deep); color:var(--card); font-size:.82rem; font-variant-numeric:tabular-nums; }
+.w2-ordfoot { flex:none; display:flex; gap:10px; padding-top:12px; }
+.w2-ordfoot button { flex:1; min-height:46px; justify-content:center; font-weight:700; }
+.w2-ordfoot .w2-ordok { background:var(--primary); border-color:var(--primary); color:#fff; }
+html.w2m .w2-orddim { display:block; position:fixed; inset:0; z-index:44; background:rgba(0,0,0,.5); }
+html.w2m .w2-ordpanel { inset:44px 0 0 0; width:auto; border:0; border-radius:20px 20px 0 0; padding:16px 14px calc(14px + env(safe-area-inset-bottom)); }
+/* "Just nu" ligger intill husbilden men har bara innehåll när det finns en varning; annars syntes ett tomt kort. */
+#flowslot:not(:has(.flow-notes > :not(.flow-why))) { display:none; }

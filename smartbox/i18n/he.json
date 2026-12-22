@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "שנו מפעיל רשת",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "מפעיל הרשת שלכם עדיין לא במסד הנתונים. מלאו את התעריפים ידנית למטה, כפי שהם מופיעים בחשבון החשמל.",
   "Sparat - nätbolag och avgifter bekräftade": "נשמר - מפעיל הרשת והתעריפים אושרו",
-  "Okänt nätbolag eller säkring": "מפעיל רשת או נתיך לא ידוע"
+  "Okänt nätbolag eller säkring": "מפעיל רשת או נתיך לא ידוע",
+  "Konfigurera": "הגדרה",
+  "Konfigurera översikten": "הגדרת הסקירה",
+  "Ordning på översikten": "הסדר בסקירה",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "גררו את הנקודות, או לחצו − להקדמה ו-+ לדחייה.",
+  "Larm visas alltid överst.": "התראות מוצגות תמיד למעלה.",
+  "Läget nu": "המצב כעת",
+  "Nyckeltal": "נתוני מפתח",
+  "Tariff just nu": "התעריף כעת",
+  "Lokal MPC": "MPC מקומי",
+  "Planklockan följer med bredvid": "שעון התוכנית נשאר לצידו",
+  "Flytta tidigare": "הזזה מוקדם יותר",
+  "Flytta senare": "הזזה מאוחר יותר",
+  "Återställ": "איפוס",
+  "Ordningen kunde inte sparas": "לא ניתן היה לשמור את הסדר"
 }

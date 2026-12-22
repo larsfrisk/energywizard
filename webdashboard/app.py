@@ -2633,7 +2633,19 @@ async def api_ui_prefs(request: Request):
     prefs = ew_settings.get("ui_prefs") or {}
     mine = prefs.get(_ui_pref_key(request)) or {}
     variant = mine.get("house_variant") if mine.get("house_variant") in HOUSE_VARIANTS else "f"
-    return {"ok": True, "house_variant": variant, "house_paused": bool(mine.get("house_paused"))}
+    # overview_order: kortens ordning på Översikt (wd2/ordning.js), None = standard. Bara ägaren får spara (webauth.guard).
+    return {"ok": True, "house_variant": variant, "house_paused": bool(mine.get("house_paused")),
+            "overview_order": mine.get("overview_order"), "can_save": AUTH.session(request)[0] == "owner"}
+
+
+def _overview_order(value):
+    """Kortens nycklar i ordning, eller None för standard. Vilka kort som finns vet webbläsaren (wd2/ordning.js)."""
+    if value is None:
+        return None
+    if not isinstance(value, list) or not 0 < len(value) <= 40 or len({str(k) for k in value}) != len(value) \
+            or not all(isinstance(k, str) and re.fullmatch(r"[a-z]{2,20}", k) for k in value):
+        raise ValueError("overview_order")
+    return value
 
 
 @app.post("/api/ui-prefs")
@@ -2642,13 +2654,21 @@ async def api_ui_prefs_save(request: Request):
     if not role:
         return JSONResponse({"detail": "Logga in först"}, status_code=401)
     body = await request.json()
-    variant = body.get("house_variant")
-    if variant not in HOUSE_VARIANTS:
-        return JSONResponse({"detail": "house_variant ska vara e eller f"}, status_code=400)
     prefs = dict(ew_settings.get("ui_prefs") or {})
-    prefs[_ui_pref_key(request)] = {"house_variant": variant, "house_paused": bool(body.get("house_paused"))}
+    mine = dict(prefs.get(_ui_pref_key(request)) or {})       # husbilden och ordningen sparas var för sig
+    if "overview_order" in body:
+        try:
+            mine["overview_order"] = _overview_order(body["overview_order"])
+        except ValueError:
+            return JSONResponse({"detail": "Ordningen kunde inte sparas"}, status_code=400)
+    if "house_variant" in body or "overview_order" not in body:
+        if body.get("house_variant") not in HOUSE_VARIANTS:
+            return JSONResponse({"detail": "house_variant ska vara e eller f"}, status_code=400)
+        mine.update(house_variant=body["house_variant"], house_paused=bool(body.get("house_paused")))
+    prefs[_ui_pref_key(request)] = mine
     ew_settings.update(ui_prefs=prefs)
-    return {"ok": True, "house_variant": variant, "house_paused": bool(body.get("house_paused"))}
+    return {"ok": True, "house_variant": mine.get("house_variant", "f"), "house_paused": bool(mine.get("house_paused")),
+            "overview_order": mine.get("overview_order")}
 
 
 @app.get("/api/ping")
@@ -6463,7 +6483,7 @@ def _index_html() -> str:
     """index.html med versionsmärkta app.js/style.css/wd2 (?v=innehållets hash). #167: Home Assistant-appen på iOS visade en
     sparad, gammal style.css trots Cache-Control: no-cache - ett nytt filnamn per version hämtas alltid på nytt."""
     import hashlib
-    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js",
+    assets = ("app.js", "charts.js", "news_systest.js", "style.css", "wd2/wd2.css", "wd2/wd2.js", "wd2/ordning.css", "wd2/ordning.js",
               "verification.css", "verification.js")
     files = ("static/index.html", *(f"static/{name}" for name in assets))
     key = tuple(os.path.getmtime(f) for f in files)

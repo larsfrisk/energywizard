@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "Ubah operator jaringan",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "Operator jaringan Anda belum ada di database. Isi biaya secara manual di bawah, seperti pada tagihan listrik Anda.",
   "Sparat - nätbolag och avgifter bekräftade": "Tersimpan - operator jaringan dan biaya terkonfirmasi",
-  "Okänt nätbolag eller säkring": "Operator jaringan atau sekring tidak dikenal"
+  "Okänt nätbolag eller säkring": "Operator jaringan atau sekring tidak dikenal",
+  "Konfigurera": "Atur",
+  "Konfigurera översikten": "Atur ikhtisar",
+  "Ordning på översikten": "Urutan ikhtisar",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "Seret titik-titiknya, atau tekan − untuk lebih awal dan + untuk lebih akhir.",
+  "Larm visas alltid överst.": "Peringatan selalu ditampilkan paling atas.",
+  "Läget nu": "Status sekarang",
+  "Nyckeltal": "Angka utama",
+  "Tariff just nu": "Tarif saat ini",
+  "Lokal MPC": "MPC lokal",
+  "Planklockan följer med bredvid": "Jam rencana tetap di sampingnya",
+  "Flytta tidigare": "Pindahkan lebih awal",
+  "Flytta senare": "Pindahkan lebih akhir",
+  "Återställ": "Atur ulang",
+  "Ordningen kunde inte sparas": "Urutan tidak dapat disimpan"
 }

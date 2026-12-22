@@ -5329,5 +5329,19 @@
   "Ändra nätbolag": "Cambia gestore di rete",
   "Ditt nätbolag finns inte i databasen ännu. Fyll i avgifterna manuellt nedan, så som de står på elräkningen.": "Il tuo gestore di rete non è ancora nella banca dati. Inserisci le tariffe manualmente qui sotto, come sulla bolletta.",
   "Sparat - nätbolag och avgifter bekräftade": "Salvato - gestore e tariffe confermati",
-  "Okänt nätbolag eller säkring": "Gestore di rete o fusibile sconosciuto"
+  "Okänt nätbolag eller säkring": "Gestore di rete o fusibile sconosciuto",
+  "Konfigurera": "Configura",
+  "Konfigurera översikten": "Configura la panoramica",
+  "Ordning på översikten": "Ordine della panoramica",
+  "Dra i prickarna, eller tryck − för tidigare och + för senare.": "Trascina i puntini, oppure premi − per anticipare e + per posticipare.",
+  "Larm visas alltid överst.": "Gli avvisi sono sempre mostrati in alto.",
+  "Läget nu": "Situazione attuale",
+  "Nyckeltal": "Dati principali",
+  "Tariff just nu": "Tariffa attuale",
+  "Lokal MPC": "MPC locale",
+  "Planklockan följer med bredvid": "L'orologio del piano resta accanto",
+  "Flytta tidigare": "Sposta prima",
+  "Flytta senare": "Sposta dopo",
+  "Återställ": "Ripristina",
+  "Ordningen kunde inte sparas": "Impossibile salvare l'ordine"
 }

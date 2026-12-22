@@ -85,6 +85,7 @@
     const head = groups.length > 1;
     const nav = $("sidebar");
     nav.innerHTML = `<button type="button" class="w2-sub-mobile w2-sub-btn w2-houseid w2-houseid-empty" id="w2-houseid" title="Husets ID — tryck för att kopiera (används vid ärenden)"><span></span></button>`
+      + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-ordermenu" hidden>${ico("sliders")}<span>Konfigurera översikten</span></button>`   // ordning.js
       + groups.map((g) => (head ? `<div class="navgroup">${E(g.name)}</div>` : "") + g.pages.map((p) => navItem(p, currentPage)).join("")).join("")
       + `<div class="sub"><a class="w2-sub-mobile" href="mobile/">${ico("phone")}<span>Mobilappen</span></a>`
       + `<button type="button" class="w2-sub-mobile w2-sub-btn" id="w2-themebtn">${ico("moon")}<span>Växla tema</span></button>`
@@ -95,6 +96,8 @@
     const wt = $("w2-themebtn"); if (wt) wt.onclick = () => toggleTheme();
     const wl = $("w2-logoutbtn"); if (wl) wl.onclick = () => $("logoutbtn").click();
     const wh = $("w2-houseid"); if (wh) wh.onclick = copyHouseId;
+    const wo = $("w2-ordermenu"); if (wo) wo.onclick = () => { closeMobileMenu(); EWOrdning.open($("w2-morebtn")); };
+    if (window.EWOrdning) EWOrdning.sync();
     syncHouseId();
     renderBnav();
   };
@@ -171,6 +174,14 @@
   moreBtn.onclick = () => { syncHouseId(); $("sidebar").classList.toggle("open"); $("sidebarbackdrop").classList.toggle("open"); };
   const topbar = document.querySelector(".topbar");
   if (topbar) topbar.appendChild(moreBtn);
+  const orderBtn = document.createElement("button");   // ordning.js; på mobil ligger valet i ⋯-menyn
+  orderBtn.type = "button";
+  orderBtn.id = "w2-orderbtn";
+  orderBtn.className = "icobtn";
+  orderBtn.hidden = true;
+  orderBtn.innerHTML = ico("sliders") + "<span>Konfigurera</span>";
+  orderBtn.onclick = () => EWOrdning.open(orderBtn);
+  if (topbar) topbar.insertBefore(orderBtn, $("themebtn"));
   const hdrTemps = document.createElement("div");
   hdrTemps.id = "w2-temps";
   hdrTemps.className = "w2-hdr-temps";
@@ -259,10 +270,11 @@
   const classicOversikt = window.renderOversikt;
   window.renderOversikt = async function () {
     const gen = showOversiktSkeleton();
+    const orderP = window.EWOrdning ? withTimeout(EWOrdning.load(), 8000) : null;
     const dataP = fetchEnhanceData();
     try {
       await classicOversikt();
-      const built = await enhanceOversikt(dataP).catch(() => false);
+      const built = await enhanceOversikt(dataP, orderP).catch(() => false);
       // wd2-huvudet kunde inte byggas (t.ex. overview timeout) men klassiska vyn
       // finns: visa den som uttalad fallback i stället för att dölja beslutskortet.
       if (!built && gen === w2SkelGen && currentPage === "oversikt" && !$("w2top")) {
@@ -287,11 +299,12 @@
     }
   };
 
-  async function enhanceOversikt(dataP) {
+  async function enhanceOversikt(dataP, orderP) {
     const main = $("main");
     const dh = main.querySelector(".dhead");
     if (!dh || currentPage !== "oversikt" || $("w2top")) return false;
     const [d, sav, jour, cons, flow, pc, plan] = await (dataP || fetchEnhanceData());
+    await orderP;
     // Dubbelkörning (t.ex. hash + klick samtidigt): första körningen har redan bytt ut kortet,
     // andra ska inte bygga ett andra huvud eller flytta slotar ur dokumentet.
     if (!d || !d.ok || currentPage !== "oversikt" || !dh.isConnected || $("w2top")) return false;
@@ -341,6 +354,7 @@
     }));
     document.querySelectorAll(".card .dhead").forEach((x) => x.closest(".card") && x.closest(".card").remove());
     bindHouse();
+    if (window.EWOrdning) { EWOrdning.apply(); EWOrdning.sync(); }   // medan skelettet täcker sidan, så att korten inte hoppar
     // Samma dragbara planklocka som Plan-sidan (EWPlanClock, api/planclock):
     // klocka + prisstaplar + Körs/Härnäst. Ingen ny plan räknas här.
     const clockEl = $("w2clock");
