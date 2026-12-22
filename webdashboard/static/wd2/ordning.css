@@ -33,7 +33,7 @@ html.w2m .w2-ordpanel { inset:44px 0 0 0; width:auto; border:0; border-radius:20
 .w2-ordrow.off .w2-ordname, .w2-ordrow.off b { opacity:.5; }
 .w2-ordrow.off { border-style:dashed; }
 .w2-ordrow [data-eye] { display:grid; place-items:center; }
-.w2-ordcount { display:inline-flex; gap:4px; margin-inline-start:2px; padding:1px 8px; border-radius:10px; background:var(--deep); color:var(--card); font-size:.74rem; font-weight:650; }
+.w2-ordcount { display:inline-flex; align-items:center; gap:4px; margin-inline-start:2px; padding:1px 8px; border-radius:10px; background:var(--deep); color:var(--card); font-size:.74rem; font-weight:650; }
 .w2-doldvarn { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; border-color:var(--warn, #f59e0b); }
 .w2-doldvarn button { flex:none; }
 html.w2m .w2-ordrow .w2-ordgrip { width:36px; }

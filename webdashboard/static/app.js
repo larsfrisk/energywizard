@@ -5546,7 +5546,7 @@ function wireSettingsNav(mounts, first) {
   };
   buttons.forEach((b) => { b.onclick = () => show(b.dataset.set, true); });
   if (pick) pick.onchange = () => show(pick.value, true);
-  show(first || (window.EWOrdning && EWOrdning.first("installningar")) || (buttons[0] ? buttons[0].dataset.set : ""), false);
+  show(first || (typeof window !== "undefined" && window.EWOrdning && EWOrdning.first("installningar")) || (buttons[0] ? buttons[0].dataset.set : ""), false);
 }
 
 // Lampmeny (#889): premium vid registrering. Oregistrerad ser förklaring + befintliga grupper,
