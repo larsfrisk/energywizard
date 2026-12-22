@@ -1,0 +1,3 @@
+- **Borta stänger av varmvattnet på riktigt (Nibe S1155/S1255).** Tidigare sa sidan att varmvattnet var av, men pumpen fortsatte värma det. Nu sänks pumpens starttemperaturer för varmvatten medan du är borta, och pumpens egna värden sparas och skrivs tillbaka efteråt.
+- Vattnet värms igen 6 timmar före hemkomst, eller direkt när du väljer Hemma. Har du varit borta mer än två dygn, eller har vattnet svalnat under 45 °C, värms det först till 60 °C mot legionella. Pumpens egen periodiska höjning rörs inte.
+- Beslutsraden säger bara att varmvattnet är av när pumpen har bekräftat det. Går det inte att slå på igen inom en timme får du en notis.

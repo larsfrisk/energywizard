@@ -1,0 +1,181 @@
+"""Varmvattnet i bortaläget: stängs av i pumpen, värms till hemkomsten och pumpens egna värden kommer tillbaka."""
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+import away_hot_water as awh
+import nibe_water_profiles
+from test_heatpump_nibe_local import PRODUCT, binding, driver, heater, point  # noqa: F401  (heater är en fixture)
+
+OWN = {58: 530, 59: 480, 60: 450, 62: 550, 63: 510, 64: 480}
+DAY = 86400
+
+
+@pytest.fixture
+def pump(heater):
+    heater.points = {str(100 + r): point(100 + r, r, raw, writable=True) for r, raw in OWN.items()}
+    return heater
+
+
+def house(**hp):
+    return {"heat_pump": {"enabled": True, "driver": "nibe_local", "control_enabled": True,
+                          "connection": {"expected_product": PRODUCT}, **hp}}
+
+
+def profiles(**hp):
+    return nibe_water_profiles.build(house(**hp))
+
+
+def values(pump):
+    return {p["metadata"]["modbusRegisterID"]: p["value"]["integerValue"] for p in pump.points.values()}
+
+
+def step(ctl, drv, now, off=True, **kw):
+    args = dict(away=off, want_off=off, allowed=True, shadow=False, water_temp=50.0)
+    return ctl.tick(drv, now=now, **{**args, **kw})
+
+
+@pytest.fixture
+def ctl(tmp_path):
+    return awh.AwayHotWater(str(tmp_path / "away.json"))
+
+
+def test_av_och_tillbaka_efter_kort_resa(pump, ctl):
+    d = profiles()
+    assert "avstängt" in step(ctl, d, 0) and ctl.report == "off"
+    assert values(pump) == {**OWN, 58: 50, 59: 50, 60: 50}
+    n = len(pump.requests)
+    assert step(ctl, d, 60) is None and len(pump.requests) == n      # bekräftat: ingen mer trafik
+    assert "återställda" in step(ctl, d, 3600, off=False)
+    assert values(pump) == OWN and ctl.state == {} and ctl.report is None
+
+
+def test_lång_resa_värmer_till_60_innan_värdena_återställs(pump, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    step(ctl, d, 5 * DAY, off=False, water_temp=30.0)
+    assert values(pump) == {58: 550, 59: 550, 60: 550, 62: 600, 63: 600, 64: 600} and ctl.report == "warming"
+    assert step(ctl, d, 5 * DAY + 3600, off=False, water_temp=55.0) is None
+    step(ctl, d, 5 * DAY + 7200, off=False, water_temp=60.5)
+    assert values(pump) == OWN and ctl.state == {}
+
+
+def test_når_aldrig_60_lämnar_ändå_tillbaka_pumpen(pump, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    step(ctl, d, 5 * DAY, off=False, water_temp=30.0)
+    line = step(ctl, d, 5 * DAY + awh.HYGIENE_MAX_S, off=False, water_temp=56.0)
+    assert "nådde inte" in line and values(pump) == OWN
+
+
+def test_omstart_tappar_inte_pumpens_egna_värden(pump, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    again = awh.AwayHotWater(ctl.path)
+    step(again, profiles(), 100, off=False)
+    assert values(pump) == OWN
+
+
+def test_ändring_i_pumpen_under_tiden_får_stå_kvar(pump, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    pump.points["159"]["value"]["integerValue"] = 500
+    step(ctl, d, 5 * DAY, off=False, water_temp=30.0)
+    assert values(pump) == {**OWN, 59: 500}
+
+
+def test_borta_igen_under_uppvärmningen_behåller_originalen(pump, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    step(ctl, d, 5 * DAY, off=False, water_temp=30.0)
+    step(ctl, d, 5 * DAY + 600)
+    assert ctl.report == "off" and values(pump)[59] == 50
+    step(ctl, d, 5 * DAY + 1200, off=False)
+    assert values(pump) == OWN
+
+
+def test_obekräftad_skrivning_säger_inte_av_och_spärrar_inte_rumsvärmen(pump, ctl):
+    pump.points["206"] = point(206, 206, 200, writable=True)
+    room, d = driver(control_enabled=True, points={"room_target": binding(206)}), profiles()
+    pump.apply = False
+    assert "bekräftade inte" in step(ctl, d, 0) and ctl.report == "on"
+    assert step(ctl, d, 60) is None                                  # väntar fem minuter
+    pump.apply = True
+    assert room.set_room_temp(15.0) is True
+    step(ctl, d, 400)
+    assert ctl.report == "off"
+    step(ctl, d, 500, off=False)
+    assert values(pump) == {**OWN, 206: 150}
+
+
+def test_larm_när_vattnet_inte_går_att_slå_på(pump, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    pump.apply = False
+    alarms = 0
+    for t in range(1000, 1000 + 3 * 3600, 60):
+        step(ctl, d, t, off=False)
+        alarms += ctl.alarm(t)
+    assert alarms == 1
+
+
+def test_skuggläge_och_manuellt_skriver_inget(pump, ctl):
+    d = profiles()
+    step(ctl, d, 0, shadow=True)
+    step(ctl, d, 0, allowed=False)
+    assert not pump.writes and ctl.state == {}
+
+
+def test_manuellt_under_resan_lämnar_tillbaka_pumpen(pump, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    step(ctl, d, 5 * DAY, allowed=False, water_temp=30.0)
+    assert values(pump) == OWN
+
+
+@pytest.mark.parametrize("change", ["read_only", "unit", "missing"])
+def test_avvikande_register_rörs_inte(pump, ctl, change):
+    if change == "read_only":
+        pump.points["160"]["metadata"]["isWritable"] = False
+    elif change == "unit":
+        pump.points["160"]["metadata"]["unit"] = ""
+    else:
+        del pump.points["160"]
+    step(ctl, profiles(), 0)
+    assert not pump.writes and ctl.report == "on"
+
+
+@pytest.mark.parametrize("hp", [
+    {"points": {"water_stop": binding(63)}}, {"control_enabled": False}, {"enabled": False}, {"driver": "myuplink"},
+    {"connection": {"expected_product": "NIBE S735"}}, {"connection": {}}])
+def test_andra_installationer_berörs_inte(pump, ctl, hp):
+    assert profiles(**hp) is None
+    step(ctl, None, 0)
+    assert ctl.report is None and not pump.requests
+
+
+def test_trasig_sparfil_skriver_inget(pump, ctl):
+    with open(ctl.path, "w") as f:
+        f.write("{trasig")
+    assert "går inte att läsa" in step(ctl, profiles(), 0)
+    assert not pump.writes
+
+
+def test_när_vattnet_ska_vara_av():
+    now = datetime(2026, 12, 28, 12, tzinfo=timezone.utc)
+    assert awh.wanted(True, None, now)
+    assert awh.wanted(True, now + timedelta(hours=7), now)
+    assert not awh.wanted(True, now + timedelta(hours=5), now)
+    assert not awh.wanted(True, None, now, override="on")
+    assert not awh.wanted(False, None, now)
+
+
+def test_beslutsraden_säger_bara_av_när_det_stämmer():
+    row = "✈️ Prio 5.5 (BORTA): Bortaläge aktivt. Huset frostskyddas (15°C). Spabad i dvala, varmvatten AV."
+    assert awh.explain([row], "off") == [row] and awh.explain([row], None) == [row]
+    out = awh.explain([row, "annat"], "on")
+    assert "varmvatten AV" not in out[0] and out[1] == "annat" and "inte avstängt" in out[2]
+    assert awh.explain(["annat"], "warming") == ["annat"]
+    import decision_summary
+    items = decision_summary.summarize(out, {})["items"]
+    assert any("inte avstängt" in str(i) for i in items)

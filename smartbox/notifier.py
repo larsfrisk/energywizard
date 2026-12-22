@@ -443,6 +443,16 @@ def notify_away_recovery_started(start_time, target_time):
     )
 
 
+def notify_away_hot_water_stuck():
+    """Varmvattnet gick inte att slå på igen efter bortaläget."""
+    send_emil(
+        "🚿 Varmvattnet är fortfarande avstängt",
+        "EnergyWizard kunde inte slå på varmvattnet i värmepumpen efter bortaläget. Försöken fortsätter. "
+        "Du kan höja starttemperaturen för varmvatten på pumpen.",
+        key="varmepump"
+    )
+
+
 def alert_indoor_temp_sensor_offline():
     """Notis när innetemperatursensorerna från Home Assistant slutar fungera."""
     send_emil(

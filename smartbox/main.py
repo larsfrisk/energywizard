@@ -47,6 +47,8 @@ import core_api         # Core:s eget API (steg 6a), AV som standard: EW_CORE_AP
 import ha_publisher      # Publicerar härledda värden (priser, effektfördelning, COP, besparing) till HA
 import health            # Sensor-/länkövervakning (varnar när en sensor tystnat, sammanfattar HA-avbrott)
 import learning         # AI-modeller för temperatur och avsvalning
+import away_hot_water    # Varmvattnet i bortaläget: stängs av i pumpen och värms till hemkomsten (lokal utgåva)
+import nibe_water_profiles # Pumpens start- och stopptemperaturer för varmvatten, bara för bortaläget (lokal utgåva)
 import extra_battery     # Ett andra batteri som bara läses, t.ex. SAJ hos CheckWatt (lokal utgåva)
 import husbild           # Väder och "bilen hemma" till husbilden (lokal utgåva)
 import away_return       # Hemkomst från bortaläget: när uppvärmningen ska börja (lokal utgåva)
@@ -711,6 +713,8 @@ _space_heat = nibe_space_heating.Control(
     save=lambda command: _ew_settings.update(nibe_space_heating_last_command=command),
 )
 _hot_water_status = hot_water_status.Publisher()
+_away_hot_water = away_hot_water.AwayHotWater()
+_water_profiles = _build_or_null("Varmvattnet i bortaläget", nibe_water_profiles.build, lambda: None)
 _smart_plug_status = smart_plug_status.Publisher()
 _battery_shadow_monitor = battery_shadow.Monitor()
 last_sent_spa_target     = None
@@ -3805,6 +3809,7 @@ while True:
             gpm_actions = _planner.evaluate(gpm_engine, gpm_state)      # local: samma som gpm_engine.evaluate; shadow: dessutom jämförelse mot planerarens egen process
             _core_api_publish(gpm_actions) if _core_api else None       # Core-API (steg 6a/6b): beslutet och planen
             gpm_actions["log"] = legionella_text.explain(gpm_actions["log"], days_since_leg, leg_max_days, leg_temp, shadow.active(), never=last_leg is None)   # #583
+            gpm_actions["log"] = away_hot_water.explain(gpm_actions["log"], _away_hot_water.report)   # "varmvatten AV" bara när pumpen bekräftat
             for _eh_line in electric_heat.plan((house_cfg or {}).get("electric_heat"), gpm_actions.get("pump_mode"),
                                               homeassistant.get_power_w):
                 gpm_actions["log"].append(_eh_line)   # #431: börvärde och uppmätt effekt, ingen skrivning till elementet
@@ -4771,6 +4776,24 @@ while True:
                         _hot_water_status.submit(_hot_water_runtime, time.time())
                     except Exception:
                         pass  # Status expires; publication cannot change control.
+
+            # Bortaläget: stäng av varmvattnet i pumpen, och värm det igen före hemkomst (away_hot_water.py)
+            if not system_test.active():
+                try:
+                    _back_at = away_return_date
+                    if _back_at is not None and _back_at.tzinfo is None:
+                        _back_at = _back_at.replace(tzinfo=_local_tz())
+                    _away_line = _away_hot_water.tick(
+                        _water_profiles, now=time.time(), shadow=shadow.active(), water_temp=water_temp,
+                        away=bool(away_mode_enabled),
+                        want_off=away_hot_water.wanted(away_mode_enabled, _back_at, now, all_overrides.get("hotwater", "auto")),
+                        allowed=ov_smart_mode != "manual" and not control_owners.hotwater_off())
+                    if _away_line:
+                        print(_away_line)
+                    if _away_hot_water.alarm(time.time()):
+                        notifier.notify_away_hot_water_stuck()
+                except Exception as _awe:
+                    print(f"⚠️ Varmvattnet i bortaläget: {type(_awe).__name__}")
 
             # 🔧 KVARTS-TASK – Exekvera modbus & tyngre uppgifter
             # ============================================================
