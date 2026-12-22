@@ -1,3 +1,0 @@
-- **Tesla har fått en egen sida.** Den ligger under Elbil i menyn och visar däcktryck med 30 dagars historik, laddning, var bilen är på en karta, klimat, lås och luckor, körsträcka per dag och programvara. Lås och luckor har flyttat dit från Elbil. Delarna går att ordna och dölja med Konfigurera.
-- **Varning för lågt däcktryck.** Fyll i rekommenderat tryck från dekalen i dörrstolpen under Inställningar, Bil. Sidan varnar när ett däck ligger minst 0,3 bar under.
-- **Kartan hämtas från OpenStreetMap** när sidan öppnas, och de ser då ungefär vilket område som visas. Dölj kartan med Konfigurera om du inte vill det, då hämtas den inte. Bara ägaren ser var bilen är.

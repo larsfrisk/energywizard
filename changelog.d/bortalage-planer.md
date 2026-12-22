@@ -1,3 +1,0 @@
-- **Planerna räknar med att du är borta.** När Borta är på räknar batteriplanen och lokal MPC med husets grundlast i stället för vanlig förbrukning, och med att värmepumpen vilar medan huset svalnar till 15 °C. Är en hemkomst satt räknas uppvärmningen med, och därefter vanlig förbrukning.
-- Efter ungefär ett dygn borta används den uppmätta grundlasten i stället för en uppskattning.
-- Bortadygn lärs inte in som vanlig förbrukning, så planerna stämmer när du är hemma igen. MPC-jämförelsen i loggen visar hur många kvartar som var med Borta på.

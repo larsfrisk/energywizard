@@ -1,4 +1,0 @@
-- **Hemkomst i bortaläget.** Nytt datumfält: välj Borta och ange datum och tid, så värms huset upp i förväg och bortaläget stängs av vid den tiden. Finns under Värmepump på webben och på Hus i appen.
-- Starten räknas ut med den husmodell som lokal MPC lärt av dina mätvärden, med marginal, så att en trög golvplatta får tid på sig. Sidan visar ungefär när uppvärmningen börjar.
-- Under uppvärmningen höjs börvärdet i takt med innetemperaturen i stället för att hoppa flera grader på en gång. När uppvärmningen har börjat fortsätter den till hemkomsten.
-- Ett gammalt hemkomstdatum tas bort när du väljer Hemma eller när det har passerat.
