@@ -2,6 +2,23 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.18 (2026-12-23)
+- **Hemkomst i bortaläget.** Nytt datumfält: välj Borta och ange datum och tid, så värms huset upp i förväg och bortaläget stängs av vid den tiden. Finns under Värmepump på webben och på Hus i appen.
+- Starten räknas ut med den husmodell som lokal MPC lärt av dina mätvärden, med marginal, så att en trög golvplatta får tid på sig. Sidan visar ungefär när uppvärmningen börjar.
+- Under uppvärmningen höjs börvärdet i takt med innetemperaturen i stället för att hoppa flera grader på en gång. När uppvärmningen har börjat fortsätter den till hemkomsten.
+- Ett gammalt hemkomstdatum tas bort när du väljer Hemma eller när det har passerat.
+- **Planerna räknar med att du är borta.** När Borta är på räknar batteriplanen och lokal MPC med husets grundlast i stället för vanlig förbrukning, och med att värmepumpen vilar medan huset svalnar till 15 °C. Är en hemkomst satt räknas uppvärmningen med, och därefter vanlig förbrukning.
+- Efter ungefär ett dygn borta används den uppmätta grundlasten i stället för en uppskattning.
+- Bortadygn lärs inte in som vanlig förbrukning, så planerna stämmer när du är hemma igen. MPC-jämförelsen i loggen visar hur många kvartar som var med Borta på.
+- **Borta stänger av varmvattnet på riktigt (Nibe S1155/S1255).** Tidigare sa sidan att varmvattnet var av, men pumpen fortsatte värma det. Nu sänks pumpens starttemperaturer för varmvatten medan du är borta, och pumpens egna värden sparas och skrivs tillbaka efteråt.
+- Vattnet värms igen 6 timmar före hemkomst, eller direkt när du väljer Hemma. Har du varit borta mer än två dygn, eller har vattnet svalnat under 45 °C, värms det först till 60 °C mot legionella. Pumpens egen periodiska höjning rörs inte.
+- Beslutsraden säger bara att varmvattnet är av när pumpen har bekräftat det. Går det inte att slå på igen inom en timme får du en notis.
+- **Tesla har fått en egen sida.** Den ligger under Elbil i menyn och visar däcktryck med 30 dagars historik, laddning, var bilen är på en karta, klimat, lås och luckor, körsträcka per dag och programvara. Lås och luckor har flyttat dit från Elbil. Delarna går att ordna och dölja med Konfigurera.
+- **Varning för lågt däcktryck.** Fyll i rekommenderat tryck från dekalen i dörrstolpen under Inställningar, Bil. Sidan varnar när ett däck ligger minst 0,3 bar under.
+- **Kartan hämtas från OpenStreetMap** när sidan öppnas, och de ser då ungefär vilket område som visas. Dölj kartan med Konfigurera om du inte vill det, då hämtas den inte. Bara ägaren ser var bilen är.
+- **MPC provar att styra värmepumpen via framledningen, i skuggläge.** Varje kvart räknar den fram en effekt, en framledning och ett börvärde, med hög COP som mål. Inget skickas till pumpen, den styrs precis som förut.
+- MPC-kortet visar förslaget bredvid det pumpen gjorde, och COP, el, kostnad och innetemperatur dag för dag för båda. Samma siffror skrivs i loggen. Provet pausar när pumpen har bortalägets låga börvärde.
+
 ## 2026.12.17 (2026-12-22)
 - Batteriet hålls igen efter ett batteriprov. Förut trodde EnergyWizard att hållet fortfarande gällde när provet var klart, och batteriet laddade ur mot huset tills planen bytte läge.
 - Hållet, alltså laddning med 0 W, förnyas nu även när batteriet nått laddtaket och när effekttaket eller säkringen begränsar. Förut släppte växelriktaren det efter några minuter.

@@ -32,7 +32,7 @@ Rena funktioner testas i tests/test_battery_learning.py; learn_from_db() läser 
 
 from local_sql import local_sql
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 
 MIN_SEGMENTS = 3            # minst så många laddnings- resp. urladdningspass innan verkningsgrad/kapacitet används
 MIN_SEGMENT_SOC = 5.0       # ett pass räknas om laddnivån ändrats minst så här många procent
@@ -525,7 +525,11 @@ def learn_from_db(engine, configured, days=21, *, as_of=None):
     guard = " AND timestamp <= :cutoff" if as_of is not None else ""
     forecast_guard = " AND f.made_at <= :cutoff AND f.t_slot + interval '15 minutes' <= :cutoff" if as_of is not None else ""
     args = {"d": int(days), **({"cutoff": as_of} if as_of is not None else {})}
+    import away_plan
     with engine.connect() as c:
+        # Tid med Borta på är inte vanlig förbrukning. Fönstret förlängs lika mycket, så att varje timme i veckan får sina dagar.
+        away = away_plan.periods(c)
+        args_load = {**args, "load_days": 28 + round(away_plan.days_away(away, as_of or datetime.now(timezone.utc), 60))}
         rows = c.execute(text(f"""SELECT extract(epoch FROM timestamp), battery_soc, battery_power_w, net_power, price
                                  FROM sensor_log WHERE timestamp > now() - make_interval(days => :d)
                                    AND battery_soc IS NOT NULL {guard} ORDER BY timestamp"""), args).fetchall()
@@ -539,8 +543,8 @@ def learn_from_db(engine, configured, days=21, *, as_of=None):
                                            avg(GREATEST(0, COALESCE(house_consumption_w, net_power + COALESCE(pv_power_w, 0)
                                                 - COALESCE(battery_power_w, 0))) / 1000.0
                                                - COALESCE(ev_power_kw, 0) - COALESCE(ev_carport_power_kw, 0)) AS kw
-                                    FROM sensor_log WHERE timestamp > now() - interval '28 days' {guard} GROUP BY 1) t""")
-                                 ), args).fetchall()
+                                    FROM sensor_log WHERE timestamp > now() - make_interval(days => :load_days) {guard}{away_plan.home_sql(away)} GROUP BY 1) t""")
+                                 ), args_load).fetchall()
         y = c.execute(text(local_sql(f"""SELECT extract(epoch FROM timestamp), net_power, battery_power_w, price FROM sensor_log
                               WHERE timestamp >= (date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) - interval '1 day') AT TIME ZONE __EW_TIMEZONE__
                                 AND timestamp < date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__
@@ -565,7 +569,7 @@ def learn_from_db(engine, configured, days=21, *, as_of=None):
                                - COALESCE(ev_power_kw, 0) - COALESCE(ev_carport_power_kw, 0)) AS load_kw,
                            avg(pv_power_w) / 1000.0 AS solar_kw
                     FROM sensor_log WHERE timestamp > now() - interval '14 days' {guard} GROUP BY 1) a ON a.q = f.t_slot
-                WHERE f.t_slot > now() - interval '14 days' AND f.t_slot < now() - interval '15 minutes' {forecast_guard}"""), args).fetchall()
+                WHERE f.t_slot > now() - interval '14 days' AND f.t_slot < now() - interval '15 minutes' {forecast_guard}{away_plan.home_sql(away, "f.t_slot")}"""), args).fetchall()
     except Exception:                      # tabellen finns först när en plan sparats
         pairs = []
     for kind, i in (("load", 0), ("solar", 1)):

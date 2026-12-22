@@ -47,11 +47,15 @@ import core_api         # Core:s eget API (steg 6a), AV som standard: EW_CORE_AP
 import ha_publisher      # Publicerar härledda värden (priser, effektfördelning, COP, besparing) till HA
 import health            # Sensor-/länkövervakning (varnar när en sensor tystnat, sammanfattar HA-avbrott)
 import learning         # AI-modeller för temperatur och avsvalning
+import away_hot_water    # Varmvattnet i bortaläget: stängs av i pumpen och värms till hemkomsten (lokal utgåva)
+import nibe_water_profiles # Pumpens start- och stopptemperaturer för varmvatten, bara för bortaläget (lokal utgåva)
 import extra_battery     # Ett andra batteri som bara läses, t.ex. SAJ hos CheckWatt (lokal utgåva)
 import husbild           # Väder och "bilen hemma" till husbilden (lokal utgåva)
+import away_return       # Hemkomst från bortaläget: när uppvärmningen ska börja (lokal utgåva)
 import lokal_mpc_battery # Valet att låta MPC:n styra batteriet (lokal utgåva, av från början)
 import lokal_mpc_run     # Gemensam plan för värme, batteri och bil (lokal utgåva, skuggläge: styr inget)
 import mpc               # Prediktiv förvärmnings-planerare (skuggläge + veckovis självvalidering)
+import away_plan         # Bortaläget i planerna: lägre förbrukning och svalare hus (lokal utgåva)
 import house_config      # EnergyWizard Open: drivrutinsarkitektur (bil/laddare/värmepump/sol/spa)
 import ocpp_server       # Inbyggd OCPP 1.6J-server: laddboxen kopplar direkt hit, utan HA-integration
 import smart_plugs
@@ -709,6 +713,8 @@ _space_heat = nibe_space_heating.Control(
     save=lambda command: _ew_settings.update(nibe_space_heating_last_command=command),
 )
 _hot_water_status = hot_water_status.Publisher()
+_away_hot_water = away_hot_water.AwayHotWater()
+_water_profiles = _build_or_null("Varmvattnet i bortaläget", nibe_water_profiles.build, lambda: None)
 _smart_plug_status = smart_plug_status.Publisher()
 _battery_shadow_monitor = battery_shadow.Monitor()
 last_sent_spa_target     = None
@@ -1124,6 +1130,7 @@ last_pump_offline_notify_time = None
 last_anomaly_notify_time = None
 last_spa_schedule_eval_time = None
 last_away_recovery_notified = None
+_process_started = time.monotonic()
 ha_temp_alert_sent = False
 last_solar_modbus_error_notified = False
 last_house_neg_warn = None
@@ -1785,58 +1792,63 @@ def _run_sponsor_notice(now):
         print(f"⚠️ Sponsornotisen hoppades över: {_se}")
 
 
-def _evaluate_away_recovery(now, cfg, away_mode_enabled, away_return_date, indoor_temp, outdoor_temp, wind_speed):
-    """Beräknar om huset ska börja återhämta värmen inför hemkomst från bortaläge, eller stänga av bortaläget."""
+def _away_outdoor(now, outdoor_temp):
+    """Utetemperaturen att räkna uppvärmningen med: prognosens snitt två dygn framåt, dock aldrig varmare än nu."""
+    try:
+        temps = [w[2] for w in (weather.get_weather_at(now + timedelta(hours=h)) for h in range(0, 48, 6)) if w and w[2] is not None]
+    except Exception:
+        temps = []
+    known = [t for t in (outdoor_temp, sum(temps) / len(temps) if temps else None) if t is not None]
+    return min(known) if known else None
+
+
+def _evaluate_away_recovery(now, cfg, away_mode_enabled, away_return_date, indoor_temp, outdoor_temp, wind_speed, overrides=None):
+    """Beräknar om huset ska börja återhämta värmen inför hemkomst från bortaläge, eller stänga av bortaläget.
+    En start som gjorts gäller till hemkomsten: annars krymper den beräknade tiden när huset blir varmare, och värmen
+    skulle slås av igen."""
     global last_away_recovery_notified
     away_recovering = False
     if away_mode_enabled and away_return_date:
         if away_return_date.tzinfo is None:
             away_return_date = away_return_date.replace(tzinfo=_local_tz())
+        overrides = overrides or {}
+        this_return = away_return.key(away_return_date)
 
         if now < away_return_date:
-            indoor_target = cfg.get("temp_cheap", 21.0)
-            current_indoor = indoor_temp if indoor_temp else 15.0
-            delta_t = max(0.0, indoor_target - current_indoor)
+            if overrides.get(away_return.STARTED) == this_return:
+                return True, away_mode_enabled
+            learned = lokal_mpc_run._learned
+            hours = away_return.heatup_hours(indoor_temp, cfg.get("temp_cheap", 21.0), _away_outdoor(now, outdoor_temp),
+                                             learned.get("model"), learned.get("max_kw"), wind_speed)
+            t_start = away_return_date - timedelta(hours=hours)
+            # Husmodellen lärs strax efter uppstart. Vänta in den, så att en omstart inte startar värmen dygn för tidigt.
+            if (learned.get("at") is None and lokal_mpc_run.enabled()
+                    and time.monotonic() - _process_started < 1800):
+                return False, away_mode_enabled
 
-            heating_model = learning.get_house_heating_model()
-            if heating_model is not None:
-                heating_rate = learning.predict_house_heating_rate(
-                    outdoor_temp or 0.0, wind_speed or 2.0, current_indoor, heating_model
-                )
-            else:
-                heating_rate = 0.3
-            t_heat_house = delta_t / heating_rate if heating_rate > 0 else 0
-
-            if heating_model is None and wind_speed and wind_speed > 7.0:
-                t_heat_house *= 1.15
-
-            total_recovery_hours = t_heat_house + 1.0
-            t_start = away_return_date - timedelta(hours=total_recovery_hours)
-
-            t_start_price = (nordpool.forecast_price_at(t_start)[0] or 0.5)
-            best_early_start = t_start
-            best_early_price = t_start_price
-
-            for offset in range(1, 7):
-                check_time = t_start - timedelta(hours=offset)
-                if check_time < now:
-                    break
-                p = nordpool.forecast_price_at(check_time)[0]
-                if p is not None and p < best_early_price:
-                    best_early_price, best_early_start = p, check_time
-
-            if best_early_price <= t_start_price * 0.75:
-                t_start = best_early_start
+            t_start_price = nordpool.forecast_price_at(t_start)[0]
+            if t_start_price is not None and t_start_price > 0:
+                early = [(p, t) for t in (t_start - timedelta(hours=h) for h in range(1, 7)) if t >= now
+                         for p in [nordpool.forecast_price_at(t)[0]] if p is not None]
+                if early and min(early)[0] <= t_start_price * 0.75:
+                    t_start = min(early)[1]
 
             if now >= t_start:
                 away_recovering = True
-                if last_away_recovery_notified != away_return_date.date():
-                    notifier.notify_away_recovery_started(t_start, away_return_date)
-                    last_away_recovery_notified = away_return_date.date()
+                logger.set_override(away_return.STARTED, this_return)
+                overrides[away_return.STARTED] = this_return
+                t_start = now
+                if last_away_recovery_notified != this_return:
+                    notifier.notify_away_recovery_started(now.astimezone(_local_tz()), away_return_date.astimezone(_local_tz()))
+                    last_away_recovery_notified = this_return
+            _note = f"{this_return}|{t_start.replace(minute=0, second=0, microsecond=0).isoformat()}"
+            if overrides.get(away_return.START_AT) != _note:
+                logger.set_override(away_return.START_AT, _note)
+                overrides[away_return.START_AT] = _note
         else:
             try:
                 with logger.get_db() as conn_main, conn_main.cursor() as cur_main:
-                    cur_main.execute("UPDATE system_settings SET away_mode_enabled = FALSE WHERE id = 1")
+                    cur_main.execute("UPDATE system_settings SET away_mode_enabled = FALSE, away_return_date = NULL WHERE id = 1")
                     conn_main.commit()
 
                 lights_str = cfg.get("away_lights_on_return", "")
@@ -3269,9 +3281,17 @@ while True:
             
             # --- BORTALÄGE ---
             away_recovering, away_mode_enabled = _evaluate_away_recovery(
-                now, cfg, away_mode_enabled, away_return_date, indoor_temp, outdoor_temp, wind_speed
+                now, cfg, away_mode_enabled, away_return_date, indoor_temp, outdoor_temp, wind_speed, all_overrides
             )
             
+            _away_status = away_plan.status(now, cfg, away_mode_enabled, away_recovering, all_overrides, shadow.active(),
+                                            indoor_temp, (pump_data or {}).get("outdoor_temp"))
+            try:
+                from database_engine import engine as _aeng
+                away_plan.track(_aeng, now, away_mode_enabled)
+            except Exception as _ae:
+                print(f"⚠️ Bortalägets tider kunde inte sparas: {type(_ae).__name__}")
+
             dynamic_base_load_profile = learning.get_base_load_profile()
 
             # Varmvatten AI
@@ -3733,6 +3753,7 @@ while True:
                 'solar_order': _ew_settings.get("solar_order"),           # #430: ordningen för solöverskottet
                 'spa_should_heat_now': spa_should_heat_now, 'away_mode_active': away_mode_enabled,
                 'hw_probability': max_hw_prob, 'away_recovering': away_recovering,
+                'away_recovery_sp': away_return.setpoint(indoor_temp, cfg.get("temp_cheap", 22.0)) if away_recovering else None,
                 'hw_profile': hw_profile, 'hw_ml': _ew_settings.get('hw_ml'),      # ML-styrt varmvatten (hw_ml.py)
                 'temp_cheap': cfg.get("temp_cheap", 22.0), 'temp_expensive': cfg.get("temp_expensive", 20.0),
                 'support_rate': support_rate,   # kr/kWh, elstöd (#606). Saknas: komfortavvägningen är som förut.
@@ -3788,6 +3809,7 @@ while True:
             gpm_actions = _planner.evaluate(gpm_engine, gpm_state)      # local: samma som gpm_engine.evaluate; shadow: dessutom jämförelse mot planerarens egen process
             _core_api_publish(gpm_actions) if _core_api else None       # Core-API (steg 6a/6b): beslutet och planen
             gpm_actions["log"] = legionella_text.explain(gpm_actions["log"], days_since_leg, leg_max_days, leg_temp, shadow.active(), never=last_leg is None)   # #583
+            gpm_actions["log"] = away_hot_water.explain(gpm_actions["log"], _away_hot_water.report)   # "varmvatten AV" bara när pumpen bekräftat
             for _eh_line in electric_heat.plan((house_cfg or {}).get("electric_heat"), gpm_actions.get("pump_mode"),
                                               homeassistant.get_power_w):
                 gpm_actions["log"].append(_eh_line)   # #431: börvärde och uppmätt effekt, ingen skrivning till elementet
@@ -3869,6 +3891,9 @@ while True:
                 _water_key = hot_water_reservations.identity(_water_reservation)
                 if _battery.get('water_key') != _water_key:
                     _battery.update(plan=None, plan_at=None, water_key=_water_key)
+                _away_key = _away_status and (_away_status["until"], _away_status["lowered"])
+                if _battery.get("away_key") != _away_key:      # Borta på, av eller ny hemkomst: ny plan direkt
+                    _battery.update(plan_at=None, away_key=_away_key)
                 if ((house_cfg.get("battery") or {}).get("shadow_plan") or {}).get("enabled") is True:
                     _battery_shadow_monitor.submit(house_cfg["battery"]["shadow_plan"],
                         battery_learning.apply(battery_cfg, _battery["model"]), battery_state, dynamic_base_load_profile,
@@ -3930,7 +3955,7 @@ while True:
                             try:
                                 from database_engine import engine as _peng
                                 _battery["plan"] = battery_plan.plan_from_db(_peng, now, battery_state.get("soc_pct"),
-                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"], _ew_settings.get(battery_power_test.SETTING_RESULT)), balance_request=_balance,
+                                                                             dict(battery_learning.apply(battery_cfg, _battery["model"], _ew_settings.get(battery_power_test.SETTING_RESULT)), balance_request=_balance, away=_away_status,
                                                                                  grid_limit_kw=_plan_grid_limit_kw(),
                                                                                  **_capacity_peak_settings(now)),
                                                                              dynamic_base_load_profile, battery_driver.supported_intents(),
@@ -4752,6 +4777,24 @@ while True:
                     except Exception:
                         pass  # Status expires; publication cannot change control.
 
+            # Bortaläget: stäng av varmvattnet i pumpen, och värm det igen före hemkomst (away_hot_water.py)
+            if not system_test.active():
+                try:
+                    _back_at = away_return_date
+                    if _back_at is not None and _back_at.tzinfo is None:
+                        _back_at = _back_at.replace(tzinfo=_local_tz())
+                    _away_line = _away_hot_water.tick(
+                        _water_profiles, now=time.time(), shadow=shadow.active(), water_temp=water_temp,
+                        away=bool(away_mode_enabled),
+                        want_off=away_hot_water.wanted(away_mode_enabled, _back_at, now, all_overrides.get("hotwater", "auto")),
+                        allowed=ov_smart_mode != "manual" and not control_owners.hotwater_off())
+                    if _away_line:
+                        print(_away_line)
+                    if _away_hot_water.alarm(time.time()):
+                        notifier.notify_away_hot_water_stuck()
+                except Exception as _awe:
+                    print(f"⚠️ Varmvattnet i bortaläget: {type(_awe).__name__}")
+
             # 🔧 KVARTS-TASK – Exekvera modbus & tyngre uppgifter
             # ============================================================
             _summary = decision_summary.summarize(gpm_actions["log"], gpm_actions,
@@ -4973,7 +5016,7 @@ while True:
                     "outdoor_c": (pump_data or {}).get("outdoor_temp"), "indoor_min": cfg.get("indoor_min", 19.0),
                     "indoor_max": cfg.get("indoor_max", 22.5), "has_solar": HAS_SOLAR,
                     "evs": [dict(e) for e in _lokal_mpc_evs], "grid_limit_kw": _plan_grid_limit_kw(),
-                    "peak": _capacity_peak_settings(now)})
+                    "peak": _capacity_peak_settings(now), "away": _away_status})
             except Exception as _lme:
                 print(f"⚠️ Lokal MPC startade inte: {type(_lme).__name__}: {_lme}")
 

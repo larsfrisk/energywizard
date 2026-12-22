@@ -174,6 +174,8 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
 
     heat: {'model', 't0', 'tout': [..], 'wind': [m/s ..] (får saknas), 'history': värmen (kW) de senaste 6 h per kvart, äldst först,
            'max_kw', 'tmin', 'tmax', 'target'}
+          Valfritt: 'min_kw' (pumpen är av eller går minst så här hårt), 'start_cost' (kr per start), 'running' (går den nu?),
+          'keep_end' (huset ska hålla målet även när planen slutar, i stället för att svalna mot horisonten).
     battery: {'soc_kwh', 'min_kwh', 'max_kwh', 'charge_kw', 'discharge_kw', 'eff_c', 'eff_d', 'wear', 'allow_export',
               'no_discharge': [bool ..] kvartar då batteriet inte får laddas ur (får saknas)}
     peak_limits_kw: effekttariffens gräns per kvart, None där ingen gäller. En mjuk gräns, som i batteriplanen.
@@ -237,15 +239,27 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
         n_h = hour[-1] + 1
         # Ett steg i COP-kurvan i taget. Första steget ger mest värme per kWh, så uträkningen fyller det först av sig själv.
         steps = [[var(0.0, 0.0, size) for _ in range(n_h)] for size in steps_kw(heat["max_kw"])]
+        if heat.get("min_kw"):
+            on = [var(0.0, 0.0, 1.0, 1) for _ in range(n_h)]
+            for h in range(n_h):
+                con([(p[h], 1.0) for p in steps] + [(on[h], -heat["max_kw"])], -np.inf, 0.0)
+                con([(p[h], 1.0) for p in steps] + [(on[h], -heat["min_kw"])], 0.0, np.inf)
+                was = [(on[h - 1], -1.0)] if h else []
+                con([(on[h], 1.0), (var(heat.get("start_cost", 0.0)), -1.0)] + was, -np.inf, 0.0 if h else float(bool(heat.get("running"))))
         cold = [cold_factor(t) for t in heat["tout"]]
         loss = [loss_rate(m, v) for v in (heat.get("wind") or [None] * n)]
         temp = [var(0.0, -50.0, 60.0) for _ in range(n)]
-        short = var(MEAN_PENALTY * n * DT)
-        con([(t, 1.0 / n) for t in temp] + [(short, 1.0)], heat["target"], np.inf)
+        # Bortaläget (away_plan.comfort): tmin får vara en lista per kvart, och target_from är kvarten då snittmålet börjar gälla.
+        tmin = heat["tmin"] if isinstance(heat["tmin"], (list, tuple)) else [heat["tmin"]] * n
+        wanted = temp[heat.get("target_from") or 0:]
+        short = var(MEAN_PENALTY * len(wanted) * DT)
+        con([(t, 1.0 / len(wanted)) for t in wanted] + [(short, 1.0)], heat["target"], np.inf)
         # Värme som ligger kvar i huset i slutet sparar uppvärmning senare; 80 % eftersom en del hinner läcka ut.
         # Bara upp till målet: att värma huset över målet i slutet har inget värde i sig.
         end = var(-0.8 * mid * kwh_per_degree(m), -50.0, heat["target"])
         con([(temp[-1], 1.0), (end, -1.0)], 0.0, np.inf)
+        if heat.get("keep_end"):
+            con([(temp[-1], 1.0), (var(MEAN_PENALTY * 24), 1.0)], heat["target"], np.inf)
         # Värme som redan är på väg ut ur golvet efter horisonten räknas inte; den syns i nästa plan.
         for i in range(n):
             fixed = DT * (loss[i] * heat["tout"][i] + m["s"] * pv[i] + m["d"])
@@ -262,7 +276,7 @@ def solve(buy, sell, load, pv, *, heat=None, battery=None, evs=(), grid_limit_kw
             else:
                 fixed += keep * heat["t0"]
             con(terms, fixed, fixed)
-            con([(temp[i], 1.0), (var(COMFORT_PENALTY * DT), 1.0)], heat["tmin"], np.inf)
+            con([(temp[i], 1.0), (var(COMFORT_PENALTY * DT), 1.0)], tmin[i], np.inf)
             con([(temp[i], 1.0), (var(COMFORT_PENALTY * DT), -1.0)], -np.inf, heat["tmax"])
             balance[i] += [(p[hour[i]], -1.0) for p in steps]
 

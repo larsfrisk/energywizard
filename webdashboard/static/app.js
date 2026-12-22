@@ -817,6 +817,24 @@ function lokalMpcBatteryWhy(d) {
     no_soc: "Batteriets laddnivå saknas just nu." }[bat.why] || "EW:s batteriplan gäller tills MPC har en färsk plan.";
 }
 
+// Provet att styra pumpen via framledningen (lokal_mpc_heat.py). Förslaget visas bredvid det pumpen gjorde, det når aldrig pumpen.
+function lokalMpcHeat(h) {
+  if (!h) return "";
+  const t = h.total, f = (v, d = 1) => (v == null ? "–" : fmt(v, d, "")), pair = (a, b, d) => `${f(a, d)} / ${f(b, d)}`;
+  const col = ["COP EW / MPC", "El EW / MPC (kWh)", `Elkostnad EW / MPC (${moneyUnit()})`, "°C inne / MPC"];
+  const rows = h.days.map((x) => `<tr><td class="month">${esc(x.day.slice(5))}</td><td data-label="${col[0]}"><b>${pair(x.cop_a, x.cop_s, 2)}</b></td><td data-label="${col[1]}">${pair(x.el_a, x.el_s)}</td><td data-label="${col[2]}">${pair(x.cost_a, x.cost_s, 2)}</td><td data-label="${col[3]}">${pair(x.temp_a, x.temp_s)}</td></tr>`).join("");
+  const now = h.now, p = h.pump;
+  return `<h3 style="margin:18px 0 4px">Värmen via framledningen</h3>
+    <div class="note">MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.</div>
+    ${h.old ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>`
+      : `<div style="margin-top:6px;font-weight:600">${now.ahead_fwd_c == null ? `Förslag nu: pumpen vilar, börvärde ${f(now.setpoint_c)} °C.` : `Förslag nu: börvärde ${f(now.setpoint_c)} °C, framledning ${f(now.ahead_fwd_c)} °C.`}</div>
+        ${p.sp != null && p.fwd != null ? `<div class="note">${`Pumpen senaste kvarten: börvärde ${f(p.sp)} °C, framledning ${f(p.fwd)} °C.`}</div>` : ""}`}
+    ${t ? `<table class="datatable yeartable" style="margin-top:8px"><thead><tr><th>Dag</th>${col.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+      <div class="note" style="margin-top:8px">${t.saved >= 0 ? `Hittills hade MPC dragit ${f(t.saved)} kWh mindre el, med innetemperaturen inräknad.` : `Hittills hade MPC dragit ${f(-t.saved)} kWh mer el, med innetemperaturen inräknad.`}</div>
+      ${t.fwd_error_c == null ? "" : `<div class="note">${`Framledningen som räknas fram ur pumpens effekt har i snitt ${f(t.fwd_error_c)} °C fel.`}</div>`}
+      <div class="note">COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.</div>` : ""}`;
+}
+
 async function mountLokalMpc(slotId) {
   const slot = document.getElementById(slotId);
   if (!slot) return;
@@ -832,6 +850,7 @@ async function mountLokalMpc(slotId) {
     ${d.battery && d.battery.enabled ? `<div class="note" style="margin-top:6px">${lokalMpcBatteryWhy(d)}</div>` : ""}
     ${d.enabled ? "" : `<div class="note" style="margin-top:6px">Provkörningen är av.</div>`}
     ${setLink("styrning")}
+    ${p && p.away ? `<div class="note" style="margin-top:6px">Bortaläget är på, så planen räknar med lägre förbrukning.</div>` : ""}
     ${p && p.old && d.enabled ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>` : ""}
     ${p ? `<div id="lokalmpcchart" style="height:380px;margin-top:10px"></div><div class="note">Grått fält: priserna är inte släppta än, planen antar samma priser som dygnet före.</div><div class="note">${model}</div>${p.model && p.model.ok && p.model.curve ? `<div class="note">${p.model.curve_n ? `COP-kurvan är lärd ur pumpens energilogg, ${p.model.curve_n} timmar.` : "COP-kurvan är uppmätt på din pump förra vintern."}</div>` : ""}${p.model && p.model.ok && p.model.wind_seen ? `<div class="note">${p.model.wind ? "Vinden räknas med: huset svalnar märkbart fortare när det blåser." : "Vinden är prövad men gör inte modellen bättre än, så den räknas inte med."}</div>` : ""}`
         : `<div class="note" style="margin-top:8px">Den första planen kommer inom en kvart.</div>`}
@@ -842,6 +861,7 @@ async function mountLokalMpc(slotId) {
         <div><b>MPC</b>: <span>vad den hade kostat om MPC hade styrt.</span></div>
         <div><b>Lagrad energi</b>: <span>värdet av den energi MPC hade haft mer eller mindre kvar i batteriet, huset och bilen.</span></div>
         <div><b>Skillnad</b>: <span>EW minus MPC plus lagrad energi. Plus betyder att MPC är billigare, minus att EW är billigare.</span></div></div>` : ""}
+    ${lokalMpcHeat(d.heat)}
   </div>`;
   if (p) lokalMpcChart("lokalmpcchart", p);
 }
@@ -1499,6 +1519,7 @@ async function mountCarSettings() {
         ${heatCard(c)}
       </div>`;
       }).join("")}</div>`;
+  EWTesla.mountSettings(box);
   const rowOf = (car, day) => ({ time: document.querySelector(`.sch-t[data-car="${car}"][data-day="${day}"]`).value,
     soc: parseInt(document.querySelector(`.sch-s[data-car="${car}"][data-day="${day}"]`).value, 10),
     enabled: document.querySelector(`.sch-en[data-car="${car}"][data-day="${day}"]`).checked });
@@ -1564,6 +1585,9 @@ function evCostTiles(P) {
     <div class="note" style="margin-top:8px">Från nätet till full köpkostnad, från solen till vad den annars hade sålts för. Alla bilar tillsammans.</div>`;
 }
 
+// Tesla-sidan ligger i wd2/tesla.js.
+function renderTesla() { return EWTesla.render(); }
+
 async function renderElbil() {
   const d = await loadPage("api/car", (d) => `
     ${evAnswer(d)}
@@ -1597,7 +1621,7 @@ async function renderElbil() {
       ${[d.current_a, d.dynamic_limit_a, d.current_target_limit].some((v) => v != null) ? `<div class="note" style="margin-top:10px">Laddström: ${fmt(d.current_a, 0, " A")} · Dynamisk gräns: ${fmt(d.dynamic_limit_a, 0, " A")} · Målgräns just nu: ${fmt(d.current_target_limit, 0, " A")}</div>` : ""}</div>
     <div id="chargermeter"></div>
     <div id="easeehist"></div>
-    <div id="tesla-access"></div>`);
+    ${PAGES.some((p) => p.id === "tesla") ? "" : `<div id="tesla-access"></div>`}`);
   if (!d) return;
   renderChargerMeter();
   if (d.plan && d.plan.length) evPlanChart("evplanchart", d);
@@ -1634,7 +1658,7 @@ async function teslaAccess(what) {
   try {
     const d = await api("api/tesla/access", { method: "POST", body: JSON.stringify({ what }) });
     toast(d.msg || "Klart");
-    loadTeslaAccess();
+    if (currentPage === "tesla") EWTesla.refresh(); else loadTeslaAccess();
   } catch (e) {
     if (e.message !== "secure") { toast("⚠️ " + userErr(e)); return; }
     const pw = prompt("För din säkerhet krävs lösenordet igen för att låsa upp bilen eller öppna luckor:");
@@ -4552,6 +4576,33 @@ async function mountHeatSettings() {
   };
 }
 
+// Hemkomst från bortaläget: datum och tid, och när uppvärmningen börjar (smartbox/away_return.py).
+function awayReturnHtml(d) {
+  const at = d.away_return || "";
+  const status = d.away_recovering ? `<div class="note">Uppvärmningen har börjat.</div>`
+    : d.away_start ? `<div class="note"><span>Uppvärmningen börjar ungefär</span> <b data-noi18n>${esc(d.away_start.replace("T", " "))}</b></div>` : "";
+  return `<div id="awayreturn" style="padding:0 0 12px">
+    <div class="fl-val" style="border-top:0;min-height:0"><span>När kommer du hem?</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input id="awaydate" type="date" value="${esc(at.slice(0, 10))}" aria-label="Datum" style="width:auto">
+        <input id="awaytime" class="hhmm" type="text" inputmode="numeric" maxlength="5" placeholder="TT:MM" autocomplete="off" value="${esc(at.slice(11, 16) || "16:00")}" aria-label="Klockslag" style="width:5.6em">
+        <button type="button" class="icobtn" id="awaysave">Spara</button>${at ? `<button type="button" class="icobtn" id="awayclear">Ta bort</button>` : ""}
+      </div></div>
+    ${status}
+    <div class="note">${at ? "Huset är varmt till hemkomsten. Starten räknas ut efter hur snabbt ditt hus blir varmt, och bortaläget stängs av vid den tid du anger." : "Utan datum är bortaläget på tills du väljer Hemma, och huset värms inte upp i förväg."}</div>
+  </div>`;
+}
+function bindAwayReturn() {
+  const save = document.getElementById("awaysave"), clear = document.getElementById("awayclear");
+  const send = (value) => postAction("api/home-action/away_return", { value }).then(renderVarmepump).catch(() => {});
+  if (save) save.onclick = () => {
+    const day = document.getElementById("awaydate").value, time = normTid(document.getElementById("awaytime").value);
+    if (!day || !time) { toast("Välj datum och tid"); return; }
+    send(`${day}T${time}`);
+  };
+  if (clear) clear.onclick = () => send(null);
+}
+
 async function renderVarmepump() {
   const main = document.getElementById("main");
   main.innerHTML = `<div class="placeholder">Laddar…</div>`;
@@ -4571,6 +4622,7 @@ async function renderVarmepump() {
       ${pick("varme", "Rumsvärme", seg("heatseg", d.heat_mode, modes))}
       ${pick("vatten", "Varmvatten", seg("hotwaterseg", d.hotwater_mode, modes))}
       ${pick("ovr", "Hemma eller borta", seg("awayseg", d.away ? "away" : "home", [["home", "Hemma"], ["away", "Borta"]]))}
+      ${d.away ? awayReturnHtml(d) : ""}
       ${d.away_why === "manual" ? `<div class="note">Pumpen står i manuellt driftläge. Frostskyddet skickas inte till pumpen förrän det är av.</div>` : d.away_why === "shadow" ? `<div class="note">Skuggläge är på. Läget sparas, men börvärdena skickas inte.</div>` : ""}
       ${EWFlik.mer("Så fungerar lägena", `<div class="note">Auto = EnergyWizard styr efter elpriset (normalläget). Tvinga PÅ/AV gäller i högst 6 timmar, sedan går det tillbaka till Auto av sig självt.</div>
         <div class="note" style="margin-top:6px">Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Hemma följer planen igen.</div>`)}
@@ -4587,6 +4639,7 @@ async function renderVarmepump() {
     ${EWFlik.lankar(setLink("varme"))}`;
   document.querySelectorAll("#heatseg button").forEach(b => b.onclick = () => postAction("api/home-action/heat", { value: b.dataset.m }).then(renderVarmepump));
   document.querySelectorAll("#awayseg button").forEach(b => b.onclick = () => postAction("api/home-action/away", { value: b.dataset.m }).then(renderVarmepump));
+  bindAwayReturn();
   document.querySelectorAll("#hotwaterseg button").forEach(b => b.onclick = () => postAction("api/home-action/hotwater", { value: b.dataset.m }).then(renderVarmepump));
   loadPumpModes();
   mountTemperaturesOnPump();
@@ -6786,6 +6839,7 @@ async function renderInstallningar() {
     <div class="card" style="margin-bottom:16px" id="lokalcard">
       <div style="font-size:1.1rem;font-weight:700">🔒 Lokal version</div>
       <div class="note" style="margin-top:4px;line-height:1.5">All planering och styrning sker här i huset. Molnplaneraren, telemetrin, felrapporterna och supportåtkomsten är borttagna. Det som hämtas från nätet är elpriser och väderprognos, och det du själv kopplat in.</div>
+      ${PAGES.some((p) => p.id === "tesla") ? `<div class="note" style="margin-top:4px">Kartan på Tesla-sidan hämtas från OpenStreetMap, som då ser ungefär vilket område som visas.</div>` : ""}
     </div>
     <div class="card" style="margin-bottom:16px">
       <div style="font-size:1.1rem;font-weight:700">🌍 Språk / Language</div>
@@ -7995,6 +8049,8 @@ function openPage(id, opts) {
     renderInstallningar();
   } else if (id === "elbil") {
     renderElbil();
+  } else if (id === "tesla") {
+    renderTesla();
   } else if (id === "solceller") {
     renderSolceller();
   } else if (id === "ekonomi") {

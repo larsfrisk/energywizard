@@ -437,11 +437,19 @@ def notify_spa_solar_boost_stop(temp: float):
 
 def notify_away_recovery_started(start_time, target_time):
     """Notis när återgång från bortaläge startar."""
-    start_str = start_time.strftime("%H:%M")
-    target_str = target_time.strftime("%H:%M")
     send_emil(
-        "🏠 Återgång till komfortläge",
-        f"EnergyWizard: Återgång till komfortläge startad. Beräknad starttid fastställd till {start_str} baserat på ΔT och vindförhållanden vid Torsvik. Måltemperatur nås kl. {target_str}. Spabadet förblir i viloläge."
+        "🏠 Värmer upp inför hemkomsten",
+        f"Uppvärmningen har börjat, så att huset är varmt till {target_time:%Y-%m-%d %H:%M}. Bortaläget stängs av då."
+    )
+
+
+def notify_away_hot_water_stuck():
+    """Varmvattnet gick inte att slå på igen efter bortaläget."""
+    send_emil(
+        "🚿 Varmvattnet är fortfarande avstängt",
+        "EnergyWizard kunde inte slå på varmvattnet i värmepumpen efter bortaläget. Försöken fortsätter. "
+        "Du kan höja starttemperaturen för varmvatten på pumpen.",
+        key="varmepump"
     )
 
 
