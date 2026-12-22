@@ -120,7 +120,7 @@ if (!ecoHtml.includes("Sparat genom tajmning") || !ecoHtml.includes("+40,00 kr")
 if (ecoHtml.includes("100") || /elstöd/i.test(ecoHtml)) throw new Error(ecoHtml);
 `;
 
-const web = fs.readFileSync("webdashboard/static/app.js", "utf8").replace(/\nboot\(\);\s*$/, "");
+const web = fs.readFileSync("webdashboard/static/wd2/flikar.js", "utf8") + "\nvar EWFlik = window.EWFlik;\n" + fs.readFileSync("webdashboard/static/app.js", "utf8").replace(/\nboot\(\);\s*$/, "");
 vm.runInContext(web + webTail, context());
 const app = fs.readFileSync("ewapp/static/app.js", "utf8").replace(/\nsetTimeout\(maybeStyleNotice[\s\S]*$/, "\n");
 vm.runInContext(app + appTail, context());

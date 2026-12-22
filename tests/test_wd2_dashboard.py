@@ -115,5 +115,5 @@ def test_oversikt_svaret_forst_ar_inkopplad():
     assert "EWOversikt.html(view)" in js and "EWOversikt.bind(wrap, view)" in js
     assert 'okT("api/planclock", 8000)' in js and 'okT("api/plan", 8000)' in js and "EWPlanClock.mount(clock, c.pc" in ov
     # Det som flyttades från översikten finns på Ekonomi och Historik, och i den klassiska reserven
-    assert app.count('mountSavings("savingsslot")') == 2 and app.count('mountTimeline("timelineslot")') == 2
+    assert app.count('mountSavings("savingsslot")') == 1 and app.count('mountBenefit("savingsslot")') == 1 and app.count('mountTimeline("timelineslot")') == 2
     assert "window.mountClassicOversikt()" in js and "window.mountClassicOversikt = " in app

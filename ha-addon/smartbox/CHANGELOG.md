@@ -2,6 +2,18 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.16 (2026-12-22)
+- Översiktens stil finns nu på Ekonomi, Elförbrukning, Elbil, Värmepump, Solceller, Lampor, Prognos och Historik. Det viktigaste står överst, till exempel när bilen laddas nästa gång. Långa förklaringar och formulär är hopfällda.
+- Bil, värme, sol, batteri och varmvatten har samma färg överallt. Laddplanen visar elpriset, med kvartarna då bilen laddar i bilens färg.
+- Lampor: varje grupp är ett kort med strömbrytare och schemat i klartext. Du ändrar lampor och schema i kortet. Konfigurera finns nu även på Lampor.
+- Ekonomi: kostnad och besparing per dag delar diagram, välj med knappen. Månadsrapporterna ligger sist på Historik.
+
+## 2026.12.15 (2026-12-22)
+- Konfigurera kan dölja delar. Tryck på ögat, så försvinner delen från sidan men ligger kvar i Konfigurera så att du kan visa den igen. Knappen visar hur många som är dolda.
+- Konfigurera finns nu på alla sidor med mer än en del, inte bara Översikt. Varje sida har sin egen ordning och sina egna dolda delar. Under Inställningar gäller valen sektionerna.
+- Varningar försvinner inte med en dold del. Har den en varning visas en rad överst på sidan med en knapp för att visa delen igen.
+- En ordning du sparat för översikten följer med.
+
 ## 2026.12.14 (2026-12-22)
 - Ny översikt: läget och priset överst, sedan huset med Härnäst bredvid, planen och fyra siffror. Planen visas en gång, som tidslinje eller klocka. Dra längs tidslinjen för att se pris och plan för en viss kvart.
 - På mobilen visas huset större, och elnät, sol, bilar och spabad står som text under.
