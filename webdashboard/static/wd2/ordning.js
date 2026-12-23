@@ -45,7 +45,7 @@
       ["karta", "Var bilen är"],
       ["klimat", "Klimat"],
       ["las", "Lås och luckor"],
-      ["korning", "Körsträcka"],
+      ["korning", "Körsträcka och laddning"],
       ["programvara", "Programvara"],
     ],
     varmepump: [

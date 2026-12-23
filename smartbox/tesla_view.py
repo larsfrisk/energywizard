@@ -7,13 +7,15 @@ exempel elbolaget, så enheterna paras ihop på namnet. En Powerwall eller en bi
 Ett värde som saknas är None. Det gissas aldrig och blir aldrig noll."""
 import json
 import math
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 DOMAINS = ("tesla_fleet", "teslemetry", "tessie", "tesla_custom")
 MISSING = (None, "", "unknown", "unavailable", "none")
 WHEELS = {"vf": "front_left", "hf": "front_right", "vb": "rear_left", "hb": "rear_right"}
 TYRE_MIN, TYRE_MAX = 1.5, 4.5      # rimligt rekommenderat tryck, bar
 LOW_BAR = 0.3                      # så mycket under det rekommenderade varnar sidan (ungefär 10 %)
+DC_KW = 22                         # bilens egen laddare ger högst 22 kW. Högre effekt än så är snabbladdning (DC)
+USE_DAYS, USE_MIN_KM = 7, 100      # förbrukningen är ett snitt, och visas inte för nästan stillastående veckor
 _BAR = {"bar": 1.0, "psi": 0.0689476, "kPa": 0.01, "Pa": 0.00001, "mbar": 0.001, "hPa": 0.001}
 _KM = {"km": 1.0, "m": 0.001, "mi": 1.609344}
 
@@ -201,12 +203,12 @@ def low_wheels(tyres, target) -> list:
 
 def statistics_request(entities, start_iso: str) -> dict:
     e = match(entities)
-    return {"start_time": start_iso, "statistic_ids": sorted(e[k] for k in e if k.startswith("tyre_") or k == "odometer"),
-            "period": "day", "types": ["mean", "change"], "units": {"pressure": "bar", "distance": "km"}}
+    return {"start_time": start_iso, "statistic_ids": sorted(e[k] for k in e if k.startswith("tyre_")),
+            "period": "day", "types": ["mean"], "units": {"pressure": "bar"}}
 
 
 def shape_history(entities, result, day_of) -> dict:
-    """Dygnsmedel per hjul och körda km per dygn. day_of gör om statistikens starttid (ms) till ett datum.
+    """Dygnsmedel per hjul. day_of gör om statistikens starttid (ms) till ett datum.
 
     En dag utan rad i statistiken saknas i svaret. Den blir inte noll."""
     e, result = match(entities), result if isinstance(result, dict) else {}
@@ -218,5 +220,86 @@ def shape_history(entities, result, day_of) -> dict:
             if r.get("start") is not None and isinstance(v, (int, float)) and math.isfinite(v):
                 out.append({"d": day_of(r["start"]), "v": round(float(v), 3)})
         return out
-    return {"tyres": {k: rows(f"tyre_{k}", "mean") for k in WHEELS},
-            "km": [{**r, "v": round(max(0.0, r["v"]), 1)} for r in rows("odometer", "change")]}
+    return {"tyres": {k: rows(f"tyre_{k}", "mean") for k in WHEELS}}
+
+
+def trip_request(entities, start_iso: str, end_iso: str) -> dict:
+    """Körsträckans diagram: allt per timme, eftersom AC och DC bara syns på effekten timme för timme."""
+    e = match(entities)
+    return {"start_time": start_iso, "end_time": end_iso, "statistic_ids": sorted(e[k] for k in ("odometer", "added", "charge_kw", "soc") if k in e),
+            "period": "hour", "types": ["mean", "min", "max", "change"], "units": {"distance": "km", "energy": "kWh", "power": "kW"}}
+
+
+def first_request(entities) -> dict:
+    e = match(entities)
+    return {"start_time": "2010-01-01T00:00:00+00:00", "statistic_ids": [e[k] for k in ("odometer",) if k in e], "period": "month", "types": ["change"]}
+
+
+def _hours(entities, result) -> dict:
+    """{nyckel: {starttid i ms: raden}}"""
+    e, result = match(entities), result if isinstance(result, dict) else {}
+    return {k: {r["start"]: r for r in result.get(e.get(k)) or [] if r.get("start") is not None} for k in ("odometer", "added", "charge_kw", "soc")}
+
+
+def _val(row, field):
+    v = (row or {}).get(field)
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+def kwh_per_percent(hours: dict):
+    """Batteriets kWh per procent, mätt på timmar då bilen laddade hela tiden. None när underlaget är för litet."""
+    kwh = pct = 0.0
+    for at, r in hours["added"].items():
+        low, high = (_val(hours["soc"].get(at), k) for k in ("min", "max"))
+        add = _val(r, "change")
+        if add and add > 0 and (_val(hours["charge_kw"].get(at), "min") or 0) > 0 and low is not None and high is not None:
+            kwh, pct = kwh + add, pct + high - low
+    return kwh / pct if pct >= 10 and 0.2 <= kwh / pct <= 2 else None
+
+
+def shape_trip(entities, result, day_of, first: str, last: str, battery_kwh=None) -> list:
+    """Ett dygn per rad: km, laddad energi (ac, dc och okand när effekten saknas) och förbrukning i kWh per 100 km.
+
+    Hela timmen räknas som DC om effekten någon gång gick över DC_KW. Förbrukningen är laddat plus det batteriet
+    sjunkit, delat med sträckan, över USE_DAYS dygn. Fattas ett mätvärde blir den None."""
+    h = _hours(entities, result)
+    km, charge, level = {}, {}, {}
+    for at, r in h["odometer"].items():
+        v = _val(r, "change")
+        if v is not None:
+            km[day_of(at)] = km.get(day_of(at), 0.0) + max(0.0, v)
+    for at, r in h["added"].items():
+        v, top = _val(r, "change"), _val(h["charge_kw"].get(at), "max")
+        if v is not None:                        # små minusvärden kommer när kupén värms från batteriet
+            day = charge.setdefault(day_of(at), {"ac": 0.0, "dc": 0.0, "okand": 0.0})
+            day["okand" if top is None else "dc" if top > DC_KW else "ac"] += max(0.0, v)
+    for at in sorted(h["soc"]):
+        v = _val(h["soc"][at], "mean")
+        if v is not None:
+            level.setdefault(day_of(at), []).append(v)
+    per = kwh_per_percent(h) or (battery_kwh / 100 if battery_kwh else None)
+
+    def midnight(day):
+        """Laddnivån när dygnet börjar: snittet av timmen före och timmen efter."""
+        near = [x for x in ((level.get(_shift(day, -1)) or [None])[-1], (level.get(day) or [None])[0]) if x is not None]
+        return sum(near) / len(near) if near else None
+
+    def use(day):
+        days = [_shift(day, -i) for i in range(USE_DAYS)]
+        if per is None or any(d not in km or d not in charge for d in days):
+            return None
+        a, b, dist = midnight(days[-1]), midnight(_shift(day, 1)), sum(km[d] for d in days)
+        if a is None or b is None or dist < USE_MIN_KM:
+            return None
+        v = (sum(sum(charge[d].values()) for d in days) + (a - b) * per) / dist * 100
+        return round(v, 1) if v > 0 else None
+    out, day = [], first
+    while day <= last:
+        c = charge.get(day) or {}
+        out.append({"d": day, "km": _round(km.get(day), 1), **{k: _round(c.get(k), 1) for k in ("ac", "dc", "okand")}, "use": use(day)})
+        day = _shift(day, 1)
+    return out
+
+
+def _shift(day: str, n: int) -> str:
+    return (date.fromisoformat(day) + timedelta(days=n)).isoformat()
