@@ -1,0 +1,1 @@
+- **Planen visar bortaläget.** När Borta är på visar planklockan, planen i text och dygnsgrafen att huset hålls vid 15 °C, i stället för värme efter elpriset. Har du satt en hemkomst syns uppvärmningen inför den, och därefter gäller elpriset igen.

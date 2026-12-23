@@ -203,6 +203,33 @@ def heat_items(prices, now, strategy_fn, cheap_hours_count=8, current_mode=None,
     return items
 
 
+def away_items(items, away, now):
+    """Värmeperioderna när Borta är på (away_plan.load): frostskydd fram till uppvärmningen, uppvärmning till hemkomsten och
+    därefter perioderna efter elpriset. Räcker lika långt fram som prisperioderna."""
+    if not away or not items:
+        return items
+    now = _local(now)
+    plan_end = max(datetime.fromisoformat(i["end"]) for i in items)
+    home = min(away["until"] or plan_end, plan_end)
+    warm = min(away["heat_from"] or home, home)
+    out = []
+
+    def add(mode, start, end, title):
+        start = max(start, now)
+        if start < end:
+            out.append({"kind": "heat", "mode": mode, "start": start.isoformat(), "end": end.isoformat(),
+                        "when": _span(start, end, now), "title": title, "detail": "", "active": start <= now})
+
+    add("AWAY", now, warm, "🏠 Borta: huset frostskyddas till 15 °C")
+    add("CHEAP", warm, home, "🏠 Värmer upp inför hemkomsten")
+    for i in items:
+        start, end = datetime.fromisoformat(i["start"]), datetime.fromisoformat(i["end"])
+        if end > home:
+            start = max(start, home)
+            out.append({**i, "start": start.isoformat(), "when": _span(start, end, now), "active": start <= now < end})
+    return out
+
+
 _BAT = {"charge": "🔋 Batteriet laddar", "discharge": "🔋 Batteriet laddar ur", "hold": "🔋 Batteriet sparas",
         "idle": "🔋 Batteriet vilar", "export": "🔋 Batteriet laddar ur och säljer"}
 EXPORT_KW = 0.1        # planerat nätflöde under -0,1 kW medan batteriet laddar ur = säljer överskottet (Anders på Discord)
@@ -283,7 +310,7 @@ def hot_water_items(status, now):
              "detail": "Planerat tidsfönster för varmvatten."}]
 
 
-def build_brief(now, prices, ev_rows, strategy_fn, cheap_hours_count=8, current_mode=None, battery_rows=None, currency="SEK", symbol="kr", *, hot_water=None, heat=True, car_names=None):
+def build_brief(now, prices, ev_rows, strategy_fn, cheap_hours_count=8, current_mode=None, battery_rows=None, currency="SEK", symbol="kr", *, hot_water=None, heat=True, car_names=None, away=None):
     """{'headline': str, 'items': [...], 'note': str}. items sorterade på starttid, de som
     pågår nu markerade active=True.
 
@@ -291,6 +318,8 @@ def build_brief(now, prices, ev_rows, strategy_fn, cheap_hours_count=8, current_
     bara ur elpriset och skulle beskriva något som inte händer, så de och noten om värmepumpen utelämnas."""
     now = _local(now)
     heat_rows = heat_items(prices, now, strategy_fn, cheap_hours_count, current_mode, currency, symbol) if heat else []
+    by_price = heat and (not away or away["until"] is not None)      # Borta utan hemkomst: elpriset styr inte värmen
+    heat_rows = away_items(heat_rows, away, now)
     items = ev_items(ev_rows, prices, now, currency, symbol, car_names=car_names) + heat_rows \
         + battery_items(battery_rows, now, currency, symbol) + hot_water_items(hot_water, now)
     items = [i for i in items if datetime.fromisoformat(i["start"]) < now + HORIZON]
@@ -318,5 +347,5 @@ def build_brief(now, prices, ev_rows, strategy_fn, cheap_hours_count=8, current_
         "headline_parts": parts,  # Separate labels/times/titles for DOM translation.
         "items": items,
         "note": ("Värmepumpens perioder är grundläget enligt elpriset. Vid kyla flyttas gränsen uppåt, "
-                 "och komfortgolv, varmvatten och effektvakten går alltid före.") if heat else "",
+                 "och komfortgolv, varmvatten och effektvakten går alltid före.") if by_price else "",
     }

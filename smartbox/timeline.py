@@ -133,7 +133,7 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
           car_names=None, has_spa=True, has_heat=True, battery_soc_plan=None, flex_plan=None):
     """now: tz-medveten. past: {timme: {'price','solar_kw','compressor','spa','ev': {car: kW},
     'battery_soc': %}}. future_prices/future_solar_kw: {timme: värde}.
-    heat_modes: {timme: 'CHEAP'|'EXPENSIVE'|'COMFORT'}. ev_plan: {timme: {car: kWh}}.
+    heat_modes: {timme: 'CHEAP'|'EXPENSIVE'|'COMFORT', i bortaläget 'AWAY'|'RETURN'}. ev_plan: {timme: {car: kWh}}.
     battery_soc_plan: {timme: planerad laddnivå %}.
     flex_plan (#782): {timme: {'spa_share': andel av timmen, 'spa_kwh': kWh,
     'hot_water_share': andel, 'hot_water_kwh': kWh}} ur flexlastprognosen.
@@ -181,10 +181,12 @@ def build(now, past, future_prices, future_solar_kw, heat_modes, ev_plan, car_id
             price.append(future_prices.get(h))
             solar.append(future_solar_kw.get(h))
             m = heat_modes.get(h)
-            hp.append({"CHEAP": 1.0, "COMFORT": 0.6, "EXPENSIVE": 0.15}.get(m))
+            hp.append({"CHEAP": 1.0, "COMFORT": 0.6, "EXPENSIVE": 0.15, "AWAY": 0.0, "RETURN": 1.0}.get(m))
             hp_text.append({"CHEAP": "Planerat: billigt – laddar huset med värme",
                             "COMFORT": "Planerat: jämn komfort",
-                            "EXPENSIVE": "Planerat: sänkt – dyr el"}.get(m, "Ingen plan"))
+                            "EXPENSIVE": "Planerat: sänkt – dyr el",
+                            "AWAY": "Borta: huset frostskyddas till 15 °C",
+                            "RETURN": "Värmer upp inför hemkomsten"}.get(m, "Ingen plan"))
             hp_marks.append(None)     # tillsats framåt planeras inte här - ingen markering gissas
             flex = flex_plan.get(h) or {}
             if flex.get("spa_share") is not None:
@@ -333,6 +335,9 @@ def load(conn, now=None, cars=None, has_spa=None, has_heat=None):
             while s < e:
                 heat_modes.setdefault(s, it["mode"])
                 s += timedelta(hours=1)
+        import away_plan
+        away = away_plan.load(conn, now)
+        heat_modes = {h: away_plan.heat_mode(away, h, m) for h, m in heat_modes.items()}
     except Exception:
         pass
 
