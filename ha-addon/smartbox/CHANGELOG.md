@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.21 (2026-12-23)
+- Loggen säger inte länger "Kallt inne! Tvingar värme" när bortaläget är på. Bortaläget bestämde redan börvärdet, så styrningen är densamma, men raderna sa emot varandra.
+
 ## 2026.12.20 (2026-12-23)
 - **Tesla-sidan visar laddning bredvid körsträckan.** Diagrammet har en stapel för laddad energi per dag, uppdelad på AC och DC, och en linje för förbrukningen i kWh per 100 km. Linjen är ett snitt över 7 dagar, räknad på laddad energi och batteriets nivå, så värme och annan förbrukning när bilen står still ingår.
 - **Bläddra bakåt.** Pilarna flyttar diagrammet 30 dagar i taget, så långt tillbaka som Home Assistant har mätvärden. Peka eller tryck på en dag för att se siffrorna.

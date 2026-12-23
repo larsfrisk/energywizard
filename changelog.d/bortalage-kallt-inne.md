@@ -1,1 +1,0 @@
-- Loggen säger inte länger "Kallt inne! Tvingar värme" när bortaläget är på. Bortaläget bestämde redan börvärdet, så styrningen är densamma, men raderna sa emot varandra.
