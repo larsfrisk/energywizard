@@ -4940,7 +4940,7 @@ def api_tesla(request: Request):
 
 @app.get("/api/tesla/history")
 def api_tesla_history():
-    """Däcktryck och körsträcka per dygn, 30 dagar, ur Home Assistants långtidsstatistik."""
+    """Däcktryck per dygn, 30 dagar, ur Home Assistants långtidsstatistik."""
     from datetime import datetime, timedelta
     import tesla_view
     tz = installation_timezone()
@@ -4956,6 +4956,41 @@ def api_tesla_history():
         return {"ok": False, "error": "Kunde inte läsa historiken i Home Assistant"}
     return {"ok": True, "today": today.date().isoformat(),
             **tesla_view.shape_history(ents, res, lambda ms: datetime.fromtimestamp(ms / 1000, tz).date().isoformat())}
+
+
+@app.get("/api/tesla/trips")
+def api_tesla_trips(end: str = ""):
+    """Körsträcka, laddning (AC och DC) och förbrukning per dygn, 30 dagar till och med end (tomt = i dag)."""
+    from datetime import date, datetime, timedelta
+    import tesla_view
+    tz = installation_timezone()
+    today = datetime.now(tz).date()
+    try:
+        last = min(date.fromisoformat(end), today) if end else today
+        start = last - timedelta(days=29)
+        midnight = lambda d: datetime(d.year, d.month, d.day, tzinfo=tz).isoformat()
+        # Snittet första dagen behöver veckan före, och laddnivån vid midnatt timmen före den.
+        since, until = midnight(start - timedelta(days=tesla_view.USE_DAYS)), midnight(last + timedelta(days=2))
+    except (ValueError, OverflowError):
+        return JSONResponse({"error": "Ogiltigt datum"}, status_code=400)
+    try:
+        car = _tesla_car()
+        ents = _tesla_entities(car) if car else []
+    except Exception:
+        car, ents = None, []
+    req = tesla_view.trip_request(ents, since, until)
+    res = _ha_ws_result("recorder/statistics_during_period", req) if req["statistic_ids"] else None
+    if not isinstance(res, dict):
+        return {"ok": False, "error": "Kunde inte läsa historiken i Home Assistant"}
+    day_of = lambda ms: datetime.fromtimestamp(ms / 1000, tz).date().isoformat()
+    old = _ha_ws_result("recorder/statistics_during_period", tesla_view.first_request(ents))
+    months = [r["start"] for rows in (old.values() if isinstance(old, dict) else []) for r in rows or [] if r.get("start") is not None]
+    try:
+        size = float(car.get("battery_kwh") or 0) or None
+    except (TypeError, ValueError):
+        size = None
+    return {"ok": True, "today": today.isoformat(), "older": bool(months) and day_of(min(months)) < start.isoformat(),
+            "days": tesla_view.shape_trip(ents, res, day_of, start.isoformat(), last.isoformat(), size)}
 
 
 @app.get("/api/tesla/tyres")

@@ -2,6 +2,7 @@
 import json
 import shutil
 import subprocess
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -84,12 +85,70 @@ def test_varning_for_lagt_tryck():
 def test_historiken_fyller_inte_i_dagar_som_saknas():
     ents = [P + "front_left", "sensor.bil_odometer"]
     req = t.statistics_request(ents, "2026-11-23T00:00:00+01:00")
-    assert req["statistic_ids"] == ["sensor.bil_odometer", P + "front_left"] and req["units"] == {"pressure": "bar", "distance": "km"}
-    h = t.shape_history(ents, {P + "front_left": [{"start": 1, "mean": 2.6543}, {"start": 3, "mean": None}],
-                               "sensor.bil_odometer": [{"start": 1, "change": 65.94}, {"start": 3, "change": -2}]}, lambda ms: f"d{ms}")
+    assert req["statistic_ids"] == [P + "front_left"] and req["units"] == {"pressure": "bar"}
+    h = t.shape_history(ents, {P + "front_left": [{"start": 1, "mean": 2.6543}, {"start": 3, "mean": None}]}, lambda ms: f"d{ms}")
     assert h["tyres"]["vf"] == [{"d": "d1", "v": 2.654}] and h["tyres"]["hb"] == []
-    assert h["km"] == [{"d": "d1", "v": 65.9}, {"d": "d3", "v": 0.0}]
-    assert t.shape_history(ents, None, str)["km"] == []
+    assert t.shape_history(ents, None, str)["tyres"]["vf"] == []
+
+
+CAR = ["sensor.bil_odometer", "sensor.bil_charge_energy_added", "sensor.bil_charger_power", "sensor.bil_battery_level"]
+
+
+def _day(ms):
+    return (datetime(2026, 12, 1) + timedelta(hours=ms)).date().isoformat()
+
+
+def _resa(dagar=8, km=50.0, laddat=10.0, **byt):
+    """Timvärden från 1 december: km kl 12, laddning kl 2 med 10 kW, laddnivån alltid 60 %."""
+    r = {e: [] for e in CAR}
+    for at in range(24 * dagar):
+        r[CAR[0]].append({"start": at, "change": km if at % 24 == 12 else 0.0})
+        r[CAR[1]].append({"start": at, "change": laddat if at % 24 == 2 else 0.0})
+        r[CAR[2]].append({"start": at, "min": 0, "max": 10 if at % 24 == 2 else 0})
+        r[CAR[3]].append({"start": at, "mean": 60.0, "min": 60, "max": 60})
+    for (e, at), rad in byt.pop("rader", {}).items():
+        r[e] = [x for x in r[e] if x["start"] != at] + ([{"start": at, **rad}] if rad else [])
+    return r
+
+
+def _trip(r, kwh=75):
+    return t.shape_trip(CAR, r, _day, "2026-12-01", "2026-12-08", kwh)
+
+
+def test_ac_och_dc_skiljs_pa_effekten_timme_for_timme():
+    req = t.trip_request(CAR, "a", "b")
+    assert req["period"] == "hour" and req["statistic_ids"] == sorted(CAR) and req["units"]["energy"] == "kWh"
+    r = _resa(rader={(CAR[1], 15): {"change": 40.0}, (CAR[2], 15): {"min": 0, "max": 161}, (CAR[1], 16): {"change": -0.4},
+                     (CAR[1], 39): {"change": 5.0}, (CAR[2], 39): None})
+    d = _trip(r)
+    assert d[0] | {"use": 0} == {"d": "2026-12-01", "km": 50.0, "ac": 10.0, "dc": 40.0, "okand": 0.0, "use": 0}   # -0,4 drar inte ifrån
+    assert (d[1]["ac"], d[1]["dc"], d[1]["okand"]) == (10.0, 0.0, 5.0)                                              # ingen effekt: typen gissas inte
+    assert [x["d"] for x in d] == [f"2026-12-0{i}" for i in range(1, 9)]
+
+
+def test_forbrukningen_raknar_med_batteriets_niva():
+    d = _trip(_resa())
+    assert [x["use"] for x in d[:6]] == [None] * 6 and d[6]["use"] == 20.0 and d[7]["use"] == 20.0       # 70 kWh på 350 km
+    lagre = _resa()
+    for x in lagre[CAR[3]]:
+        if x["start"] >= 24 * 7:
+            x["mean"] = 40.0                                                                          # batteriet sjönk 20 % = 15 kWh
+    assert _trip(lagre)[7]["use"] == round((70 + 15) / 350 * 100, 1)
+    assert _trip(_resa(km=10.0))[7]["use"] is None                                                    # under 100 km på en vecka
+    assert _trip(_resa(), None)[7]["use"] is None                                                     # okänt batteri
+    saknas = _resa()
+    saknas[CAR[0]] = [x for x in saknas[CAR[0]] if not 72 <= x["start"] < 96]
+    d = _trip(saknas)
+    assert d[3]["km"] is None and d[3]["ac"] == 10.0 and d[7]["use"] is None                          # en dag utan mätare är inte noll km
+    tom = _trip(None)
+    assert len(tom) == 8 and all(x["km"] is None and x["ac"] is None and x["use"] is None for x in tom)
+
+
+def test_batteriets_storlek_mats_pa_laddningen():
+    r = _resa(rader={(CAR[1], h): {"change": 3.1} for h in (3, 4, 5)} | {(CAR[2], h): {"min": 4, "max": 4} for h in (3, 4, 5)}
+              | {(CAR[3], h): {"mean": 60, "min": 50 + 5 * i, "max": 55 + 5 * i} for i, h in enumerate((3, 4, 5))})
+    assert round(t.kwh_per_percent(t._hours(CAR, r)), 3) == 0.62
+    assert t.kwh_per_percent(t._hours(CAR, _resa())) is None
 
 
 @pytest.fixture
@@ -124,6 +183,25 @@ def test_platsen_visas_bara_for_agaren(webb, monkeypatch):
         monkeypatch.setattr(webb.AUTH, "session", lambda r, role=role: (role, "x"))
         d = webb.api_tesla(None)
         assert d["ok"] and d["tyres"]["vf"] == 2.63 and (d["place"] is not None) == (role == "owner"), role
+
+
+def test_resan_bladdrar_bakat_och_vagrar_skrap(webb, monkeypatch):
+    fragor = []
+    monkeypatch.setattr(webb, "installation_timezone", lambda: timezone.utc)
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc).timestamp() * 1000
+
+    def ws(typ, fraga):
+        fragor.append(fraga)
+        return {"sensor.bil_odometer": [{"start": start, "change": 12.0}]}
+    monkeypatch.setattr(webb, "_ha_ws_result", ws)
+    d = webb.api_tesla_trips("2026-02-10")
+    assert d["ok"] and d["older"] is True and len(d["days"]) == 30 and (d["days"][0]["d"], d["days"][-1]["d"]) == ("2026-01-12", "2026-02-10")
+    assert fragor[0]["start_time"].startswith("2026-01-05T00:00") and fragor[0]["end_time"].startswith("2026-02-12T00:00")
+    assert webb.api_tesla_trips("2026-01-20")["older"] is False                             # här börjar mätvärdena
+    assert webb.api_tesla_trips("9999-01-01")["days"][-1]["d"] == webb.api_tesla_trips("")["today"]
+    assert webb.api_tesla_trips("skräp").status_code == 400 and webb.api_tesla_trips("0001-01-02").status_code == 400
+    monkeypatch.setattr(webb, "_ha_ws_result", lambda *a: None)
+    assert webb.api_tesla_trips("")["ok"] is False
 
 
 def test_rekommenderat_tryck_sparas_bara_av_agaren(webb, monkeypatch):
@@ -196,8 +274,15 @@ assert.equal(T.when('skräp', now), '');
 assert.equal(text(T.where({ home: true, km: 0 })), 'Hemma');
 assert.equal(text(T.where({ home: false, zone: null, km: 12.3 })), 'Borta, 12 km hemifrån');
 assert.match(text(T.where(null)), /saknas/);
-const days = T.kmDays({ today: '2026-12-22', km: [{ d: '2026-12-22', v: 66 }, { d: '2026-11-23', v: 5 }, { d: '2026-11-22', v: 9 }] });
-assert.equal(days.length, 30); assert.equal(days[0].d, '2026-11-23'); assert.equal(days[29].v, 66); assert.equal(days[1].v, null);
+assert.deepEqual([3, 41, 650, 2100, 9000].map(T.kmStep), [5, 20, 200, 1000, 3000]);
+const p = (a, b) => T.period([{ d: a }, { d: b }], '2026-12-23');
+assert.equal(p('2026-11-23', '2026-12-22'), '23 nov. – 22 dec.'); assert.equal(p('2025-12-10', '2026-01-08'), '10 dec. 2025 – 8 jan.'); assert.equal(p('2025-06-10', '2025-07-09'), '10 juni – 9 juli 2025');
+const dag = { d: '2026-11-29', km: 650.1, ac: 10.9, dc: 155.7, okand: 0, use: 24 };
+assert.equal(text(T.tipHtml(dag)), '29 nov.Körsträcka650 kmDC-laddning155,7 kWhAC-laddning10,9 kWhSnitt 7 dagar24 kWh/100 km');
+assert.match(text(T.tipHtml({ d: '2026-11-29', km: null, ac: null, dc: null, okand: null, use: null })), /Inga mätvärden/);
+const el = { clientWidth: 330 }; T.drawTrip(el, [dag, { d: '2026-11-30', km: 0, ac: 0, dc: 0, okand: 0, use: null }, { d: '2026-12-01', km: null, ac: null, dc: null, okand: null, use: null }]);
+assert.equal((el.innerHTML.match(/<path class="(km|ac|dc|okand)"/g) || []).length, 3); assert.doesNotMatch(el.innerHTML, /NaN|Infinity|undefined/);
+T.drawTrip(el, [{ d: '2026-12-01', km: null, ac: null, dc: null, okand: null, use: null }]); assert.doesNotMatch(el.innerHTML, /NaN|Infinity|undefined/);
 const d = { owner: true, tyres: { vf: 2.62, hf: 2.6, vb: 2.6, hb: 2.6, at: null }, tyre_low: [], tyre_target: null };
 assert.match(T.tyres(d, null), /data-setlink="bil"/); assert.doesNotMatch(T.tyres(d, null), /⚠️/);
 assert.match(text(T.tyres({ ...d, tyre_low: ['vb'], tyre_target: { front: 2.9, rear: 2.9 } }, null)), /Vänster bak⚠️ 2,60[\s\S]*Lågt däcktryck[\s\S]*2,90 bar/);

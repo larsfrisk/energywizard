@@ -2,6 +2,10 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.20 (2026-12-23)
+- **Tesla-sidan visar laddning bredvid körsträckan.** Diagrammet har en stapel för laddad energi per dag, uppdelad på AC och DC, och en linje för förbrukningen i kWh per 100 km. Linjen är ett snitt över 7 dagar, räknad på laddad energi och batteriets nivå, så värme och annan förbrukning när bilen står still ingår.
+- **Bläddra bakåt.** Pilarna flyttar diagrammet 30 dagar i taget, så långt tillbaka som Home Assistant har mätvärden. Peka eller tryck på en dag för att se siffrorna.
+
 ## 2026.12.19 (2026-12-23)
 - MPC-kortet jämför tre sätt att värma med det pumpen gjorde: lägsta kostnad, mellanläge och hög COP. Du ser kostnad, el, COP och innetemperatur för vart och ett, och alla räknas med samma värme kvar i huset. Inget skickas till pumpen.
 - Elstödets regler går att ändra under Inställningar, Elpris, om stödet förlängs eller får nya villkor. Ändringen gäller överallt där EnergyWizard räknar med stödet, även i batteriplanen. Utan egna värden är allt som förut.

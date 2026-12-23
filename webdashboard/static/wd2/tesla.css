@@ -39,9 +39,38 @@
 :root[data-theme=dark] .ts-karta .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
 .ts-prick { border:3px solid #fff; border-radius:50%; background:var(--e-bil); box-shadow:0 0 0 14px color-mix(in srgb, var(--e-bil) 22%, transparent), 0 1px 4px rgba(0,0,0,.4); }
 
+:root { --ts-dc:#C2571A; --ts-ac:#0E7F86; }
+:root[data-theme=dark] { --ts-dc:#E8895A; --ts-ac:#0FA39A; }
+.ts-steg { display:flex; align-items:center; gap:6px; font-size:.92rem; font-weight:600; white-space:nowrap; direction:ltr; }
+.ts-steg button { width:36px; height:36px; padding:0; border:1px solid var(--line); border-radius:9px; background:var(--card); color:var(--txt); font-size:1.3rem; line-height:1; cursor:pointer; }
+.ts-steg button:disabled { opacity:.35; cursor:default; }
+html.w2m .ts-steg button { width:44px; height:44px; }
+.ts-nycklar { display:flex; flex-wrap:wrap; gap:6px 18px; margin:14px 0; color:var(--mut); font-size:.88rem; }
+.ts-nyckel { display:inline-flex; align-items:center; gap:7px; }
+.ts-nyckel i { flex:none; width:11px; height:11px; border-radius:3px; }
+.ts-nyckel i.km { background:var(--e-bil); }
+.ts-nyckel i.ac { background:var(--ts-ac); }
+.ts-nyckel i.dc { background:var(--ts-dc); }
+.ts-nyckel i.okand { background:var(--mut); }
+.ts-nyckel i.use { width:16px; height:3px; background:var(--txt); }
+.ts-ruta { position:absolute; top:26px; min-width:200px; max-width:100%; box-sizing:border-box; padding:10px 12px; display:grid; gap:4px; border:1px solid var(--line); border-radius:10px; background:var(--card); box-shadow:0 4px 16px rgba(0,0,0,.18); font-size:.86rem; pointer-events:none; }
+.ts-ruta[hidden] { display:none; }
+.ts-ruta div { display:flex; justify-content:space-between; gap:14px; color:var(--mut); }
+.ts-ruta b { color:var(--txt); white-space:nowrap; font-variant-numeric:tabular-nums; }
+#ts-km { position:relative; direction:ltr; }
 #ts-km svg { display:block; max-width:100%; direction:ltr; }
 #ts-km text { font-size:12px; fill:var(--mut); font-variant-numeric:tabular-nums; }
-#ts-km rect { fill:var(--e-bil); }
+#ts-km text.e { font-weight:600; }
+#ts-km text.v { fill:var(--txt); font-weight:700; paint-order:stroke; stroke:var(--card); stroke-width:4px; }
+#ts-km path.km { fill:var(--e-bil); }
+#ts-km path.ac { fill:var(--ts-ac); }
+#ts-km path.dc { fill:var(--ts-dc); }
+#ts-km path.okand { fill:var(--mut); }
+#ts-km .kant, #ts-km .use { fill:none; stroke:var(--txt); stroke-width:2; stroke-linejoin:round; }
+#ts-km .kant { stroke:var(--card); stroke-width:6; }
+#ts-km .punkt { fill:var(--txt); stroke:var(--card); stroke-width:2; }
+#ts-km .dag { fill:transparent; }
+#ts-km .dag.vald { fill:var(--mut); fill-opacity:.13; }
 #ts-km .g { stroke:var(--line); }
 #ts-km .b { stroke:var(--mut); }
 
@@ -51,3 +80,4 @@ html.w2m .ts-linje { width:96px; }
 html.w2m .ts-hjul b { font-size:1.3rem; }
 html.w2m .ts-karta { height:240px; }
 html.w2m #ts-karta .leaflet-bar a { width:44px; height:44px; line-height:44px; }
+html.w2m .ts-ruta { position:static; margin-top:10px; box-shadow:none; }

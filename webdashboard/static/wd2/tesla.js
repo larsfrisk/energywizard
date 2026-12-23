@@ -138,40 +138,107 @@
     seen.observe(el);
   }
 
-  // Körda km per dygn. En dag utan mätvärde får ingen stapel, precis som en dag utan körning.
-  function kmDays(hist) {
-    const by = Object.fromEntries((hist.km || []).map((r) => [r.d, r.v])), end = Date.parse(hist.today + "T12:00:00Z");
-    return Array.from({ length: 30 }, (_, i) => { const d = new Date(end - (29 - i) * 864e5).toISOString().slice(0, 10); return { d, v: by[d] == null ? null : by[d] }; });
+  // Körsträcka och laddning i samma yta: km till vänster, kWh till höger och förbrukningen som linje med egen skala.
+  // De två skalorna har alltid fyra steg, så att de delar stödlinjer. En dag utan mätvärde får ingen stapel.
+  const LADDAT = [["ac", "AC-laddning"], ["dc", "DC-laddning"], ["okand", "Laddning, okänd typ"]];
+  const sum = (days, k) => days.reduce((a, r) => a + (r[k] || 0), 0);
+  const charged = (r) => LADDAT.reduce((a, [k]) => a + (r[k] || 0), 0);
+  const nr = (v) => Math.round(v).toLocaleString(lang() === "en" ? "en-GB" : lang());
+  function kmStep(max) { return [5, 10, 20, 50, 100, 200, 500].find((s) => max / s <= 4) || Math.ceil(max / 4000) * 1000; }
+  function dayName(d) { return new Intl.DateTimeFormat(lang(), { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(d + "T12:00:00Z")); }
+  function period(days, today) {
+    const f = days[0].d, l = days[days.length - 1].d, year = (d) => today && d.slice(0, 4) !== today.slice(0, 4) ? ` ${d.slice(0, 4)}` : "";
+    return `${dayName(f)}${f.slice(0, 4) !== l.slice(0, 4) ? year(f) : ""} – ${dayName(l)}${year(l)}`;
   }
-  function kmStep(max) { return [5, 10, 20, 50, 100, 200, 500].find((s) => max / s <= 4) || 1000; }
+  // Ett tal på linjen: högsta och senaste. Resten står i rutan när man pekar på en dag.
+  function drawTrip(el, days) {
+    const W = Math.max(280, el.clientWidth), H = 290, x0 = 40, x1 = W - 40, y0 = H - 28, h = 220, n = days.length, w = (x1 - x0) / n, b = (w * .8 - 2) / 2;
+    const top = (k) => 4 * kmStep(Math.max(...days.map(k), 1)), kmTop = top((r) => r.km || 0), eTop = top(charged), uTop = Math.max(...days.map((r) => r.use || 0), 1) * 1.25;
+    const x = (i) => x0 + (i + .5) * w, lab = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+    const bar = (cls, left, y, tall, round) => { const r = round && b >= 6 ? Math.min(3, tall) : 0; return tall <= 0 ? "" : `<path class="${cls}" d="M${left.toFixed(1)} ${y.toFixed(1)}v${(r - tall).toFixed(1)}q0 ${-r} ${r} ${-r}h${(b - 2 * r).toFixed(1)}q${r} 0 ${r} ${r}v${(tall - r).toFixed(1)}z"/>`; };
+    let s = `<text class="e" x="0" y="14">km</text><text class="e" x="${W}" y="14" text-anchor="end">kWh</text>`;
+    for (let i = 1; i <= 4; i++) { const y = y0 - i * h / 4; s += `<line class="g" x1="${x0}" x2="${x1}" y1="${y}" y2="${y}"/><text x="${x0 - 8}" y="${y + 4}" text-anchor="end">${kmTop * i / 4}</text><text x="${x1 + 8}" y="${y + 4}">${eTop * i / 4}</text>`; }
+    days.forEach((r, i) => {
+      s += bar("km", x(i) - b - 1, y0, (r.km || 0) / kmTop * h, true);
+      const parts = LADDAT.map(([k]) => [k, (r[k] || 0) / eTop * h]).filter((p) => p[1] > 0);
+      let y = y0;
+      parts.forEach(([k, tall], j) => { const gap = j && tall > 3 ? 2 : 0; s += bar(k, x(i) + 1, y - gap, tall - gap, j === parts.length - 1); y -= tall; });
+      if (i === n - 1) s += `<text x="${x1}" y="${H - 5}" text-anchor="end">${lab(r.d)}</text>`;
+      else if (i % 7 === 0 && i < n - 3) s += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${lab(r.d)}</text>`;
+    });
+    s += `<line class="b" x1="${x0}" x2="${x1}" y1="${y0}" y2="${y0}"/>`;
+    const u = (v) => y0 - v / uTop * h, known = days.map((r, i) => [r.use, i]).filter((q) => q[0] != null);
+    if (known.length) {
+      const path = known.map(([v, i], j) => `${j && known[j - 1][1] === i - 1 ? "L" : "M"}${x(i).toFixed(1)} ${u(v).toFixed(1)}`).join("");
+      s += `<path class="kant" d="${path}"/><path class="use" d="${path}"/>`;
+      const last = known[known.length - 1], high = known.reduce((a, q) => q[0] > a[0] ? q : a);
+      for (const q of high === last ? [last] : [high, last]) {
+        const under = q === last && high !== last && u(q[0]) + 24 < y0;
+        s += `<circle class="punkt" cx="${x(q[1])}" cy="${u(q[0])}" r="4"/>`;
+        if (q === high || last[1] - high[1] > 1) s += `<text class="v" x="${x(q[1])}" y="${u(q[0]) + (under ? 22 : -10)}" text-anchor="middle">${fmt(q[0], 0, "")}</text>`;
+      }
+    }
+    s += days.map((r, i) => `<rect class="dag" data-i="${i}" x="${(x0 + i * w).toFixed(1)}" y="${y0 - h}" width="${w.toFixed(1)}" height="${h + 28}"/>`).join("");
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-noi18n>${s}</svg><div class="ts-ruta" hidden></div>`;
+    el._geo = { x0, w, W, n };
+  }
+  function tipHtml(r) {
+    const line = (cls, name, v, dec, unit) => v == null ? "" : `<div><span class="ts-nyckel">${cls ? `<i class="${cls}"></i>` : ""}<span>${name}</span></span>${`<b data-noi18n>${fmt(v, dec, unit)}</b>`}</div>`;
+    return `<b data-noi18n>${dayName(r.d)}</b>${line("km", "Körsträcka", r.km, 0, " km")}${LADDAT.slice().reverse().map(([k, name]) => r[k] ? line(k, name, r[k], 1, " kWh") : "").join("")}${
+      r.ac != null && !charged(r) ? line("", "Laddat", 0, 0, " kWh") : ""}${line("use", "Snitt 7 dagar", r.use, 0, " kWh/100 km")}${r.km == null && r.ac == null ? `<div><span>Inga mätvärden</span></div>` : ""}`;
+  }
+  function showDay(el, i) {
+    const box = el.querySelector(".ts-ruta"), g = el._geo, r = trip && trip.ok && trip.days[i];
+    el.querySelectorAll(".dag.vald").forEach((x) => x.classList.remove("vald"));
+    if (!box || !r) { if (box) box.hidden = true; return; }
+    el.querySelector(`.dag[data-i="${i}"]`).classList.add("vald");
+    box.innerHTML = tipHtml(r);
+    box.hidden = false;
+    const left = g.x0 + (i + 1) * g.w + 8, wide = box.offsetWidth;                       // höger om dagen, annars vänster (på mobilen ligger rutan under diagrammet)
+    box.style.left = `${Math.max(0, Math.min(g.W - wide, left + wide <= g.W ? left : g.x0 + i * g.w - wide - 8))}px`;
+  }
   function drawKm() {
     const el = $("ts-km");
-    if (!el || !hist || !hist.ok) return;
-    const days = kmDays(hist), W = Math.max(280, el.clientWidth), H = 150, x0 = 40, y0 = H - 24, max = Math.max(...days.map((r) => r.v || 0), 10), step = kmStep(max);
-    const w = (W - x0) / 30, y = (v) => y0 - v / (max * 1.06) * (y0 - 8), lab = (d) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
-    let s = "";
-    for (let v = step; v <= max; v += step) s += `<line class="g" x1="${x0}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="${x0 - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-    days.forEach((r, i) => {
-      const x = x0 + i * w, g = w > 20 ? 3 : 1;
-      if (r.v) s += `<rect x="${(x + g).toFixed(1)}" y="${y(r.v).toFixed(1)}" width="${(w - 2 * g).toFixed(1)}" height="${(y0 - y(r.v)).toFixed(1)}" rx="${Math.min(2, (y0 - y(r.v)) / 2).toFixed(1)}"><title>${lab(r.d)}: ${fmt(r.v, 0, " km")}</title></rect>`;
-      if (i === 29) s += `<text x="${W}" y="${H - 6}" text-anchor="end">${lab(r.d)}</text>`;
-      else if (i % 7 === 0 && i < 28) s += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${lab(r.d)}</text>`;
-    });
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" data-noi18n><line class="b" x1="${x0}" x2="${W}" y1="${y0}" y2="${y0}"/>${s}</svg>`;
+    if (!el || !trip || !trip.ok) return;
+    const key = `${el.clientWidth}|${lang()}|${JSON.stringify(trip.days)}`;
+    if (el._key === key && el.firstChild) return;                                        // en öppen ruta ligger kvar när sidan uppdateras
+    el._key = key;
+    drawTrip(el, trip.days);
   }
   function driving(d) {
-    const days = hist && hist.ok ? kmDays(hist) : [], known = days.filter((r) => r.v != null);
-    const kmTal = (v) => `<span data-noi18n>${Math.round(v).toLocaleString("sv-SE")} km</span>`;
-    return head("Körsträcka, senaste 30 dagarna", known.length ? `<span class="fl-under">km per dag</span>` : "")
-      + big([[known.length ? kmTal(known.reduce((a, r) => a + r.v, 0)) : null, "30 dagar"], [days.length && days[29].v != null ? kmTal(days[29].v) : null, "i dag"], [d.odometer_km == null ? null : kmTal(d.odometer_km), "mätarställning"]])
-      + (known.length ? `<div id="ts-km"></div>` : `<div class="note">${hist ? "Körsträckan per dag kunde inte läsas från Home Assistant." : "Laddar…"}</div>`);
+    const odo = d.odometer_km == null ? null : `<span data-noi18n>${nr(d.odometer_km)} km</span>`;
+    if (!trip || !trip.ok) return head("Körsträcka och laddning") + big([[odo, "mätarställning"]]) + `<div class="note">${trip ? "Körsträckan per dag kunde inte läsas från Home Assistant." : "Laddar…"}</div>`;
+    const days = trip.days, has = (k) => days.some((r) => r[k] != null), kwh = days.reduce((a, r) => a + charged(r), 0), known = sum(days, "ac") + sum(days, "dc");
+    const step = (to, label, sign, off) => `<button type="button" data-ts-steg="${to}" aria-label="${label}" title="${label}"${off ? " disabled" : ""}><span aria-hidden="true" data-noi18n>${sign}</span></button>`;
+    const nav = `<div class="ts-steg">${step(-1, "Tidigare", "‹", !trip.older)}<span data-noi18n aria-live="polite">${period(days, trip.today)}</span>${step(1, "Senare", "›", days[days.length - 1].d >= trip.today)}</div>`;
+    const key = (cls, name) => `<span class="ts-nyckel"><i class="${cls}"></i><span>${name}</span></span>`;
+    return head("Körsträcka och laddning", nav)
+      + big([[has("km") ? `<span data-noi18n>${nr(sum(days, "km"))} km</span>` : null, "körsträcka"], [has("ac") ? `<span data-noi18n>${nr(kwh)} kWh</span>` : null, "laddat"],
+        [known > 0 && !sum(days, "okand") ? `<span data-noi18n>${fmt(sum(days, "dc") / known * 100, 0, " %")}</span>` : null, "med DC"], [days[days.length - 1].d >= trip.today ? odo : null, "mätarställning"]])
+      + (has("km") || has("ac") ? `<div class="ts-nycklar">${key("km", "Körsträcka")}${LADDAT.filter(([k]) => k === "okand" ? sum(days, k) > 0 : has(k)).map(([k, name]) => key(k, name)).join("")}${has("use") ? key("use", "Förbrukning, snitt 7 dagar, kWh per 100 km") : ""}</div><div id="ts-km"></div>`
+        : `<div class="note">Inga mätvärden för de här dagarna.</div>`);
+  }
+  // Bläddrar 30 dagar. Den gamla perioden ligger kvar tills den nya har kommit, och bara det senaste trycket gäller.
+  let ask = 0;
+  async function loadTrips(end) {
+    const n = run, my = ++ask;
+    const t = await api("api/tesla/trips" + (end ? `?end=${end}` : "")).catch(() => ({ ok: false }));
+    if (!here(n) || my !== ask) return;
+    if (end && !t.ok) { toast("⚠️ " + "Kunde inte läsa historiken i Home Assistant"); return; }
+    trip = t;
+    paint(last);
+  }
+  function step(dir) {
+    if (!trip || !trip.ok) return;
+    const l = trip.days[trip.days.length - 1].d, end = new Date(Date.parse(l + "T12:00:00Z") + dir * 30 * 864e5).toISOString().slice(0, 10);
+    return loadTrips(end >= trip.today ? "" : end);
   }
   function software(d) {
     const s = d.software;
     return `<div class="ts-rad ts-ensam"><span>Programvara</span><b><span data-noi18n>${esc(s.installed)}</span>, ${s.update ? word("uppdatering finns") : word("uppdaterad")}</b></div>`;
   }
 
-  let last = null, hist = null, access = null, timer = 0, run = 0;
+  let last = null, hist = null, trip = null, access = null, timer = 0, run = 0;
   const PARTS = {
     lage: ["fl-svar", () => true, (d) => answer(d)], dack: ["fl-halv", (d) => d.tyres, (d) => tyres(d, hist)], laddning: ["fl-halv", (d) => d.charge.state || d.soc != null, (d) => charging(d)],
     karta: ["", (d) => d.owner, null], klimat: ["fl-halv", (d) => d.climate.on != null || d.climate.inside != null, (d) => climate(d)], las: ["fl-halv", (d) => d.locks.locked != null, (d) => locks(d, access)],
@@ -204,7 +271,7 @@
   async function render() {
     const n = ++run;
     clearInterval(timer);
-    hist = null; access = null;
+    hist = null; trip = null; access = null;
     // Delarna byggs med data-del="lage", data-del="dack", data-del="laddning", data-del="karta", data-del="klimat", data-del="las", data-del="korning" och data-del="programvara".
     const d = await loadPage("api/tesla", (x) => Object.entries(PARTS).filter(([, p]) => p[1](x)).map(([key, [cls]]) => `<section class="card fl ${cls}" data-del="${key}">${
       key === "karta" ? `${head("Var bilen är")}<div id="ts-karta" class="ts-karta"></div><div class="ts-rad ts-sist" id="ts-var"></div>` : ""}</section>`).join(""));
@@ -215,10 +282,17 @@
     if (km) new ResizeObserver(() => drawKm()).observe(km);
     api("api/tesla/access-state").then((a) => { if (here(n)) { access = a.access; paint(last); } }).catch(() => {});
     api("api/tesla/history").catch(() => ({ ok: false })).then((h) => { if (here(n)) { hist = h; paint(last); } });
+    loadTrips("");
     timer = setInterval(() => { if (!here(n)) clearInterval(timer); else if (!document.hidden) refresh(); }, 60000);
   }
 
+  // Mus: rutan följer pekaren. Finger: ett tryck visar dagen, ett tryck utanför stänger.
+  const overDay = (e) => { const el = $("ts-km"), t = e.target && e.target.closest ? e.target.closest("#ts-km .dag") : null; if (el && el._geo) showDay(el, t ? Number(t.dataset.i) : -1); };
+  document.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") overDay(e); });
   document.addEventListener("click", (e) => {
+    overDay(e);
+    const s = e.target && e.target.closest ? e.target.closest("[data-ts-steg]") : null;
+    if (s) { step(Number(s.dataset.tsSteg)); return; }
     const b = e.target && e.target.closest ? e.target.closest("[data-ts-ladda], [data-ts-las]") : null;
     if (!b || !last) return;
     if (b.dataset.tsLas) { teslaAccess(b.dataset.tsLas); return; }
@@ -242,5 +316,5 @@
     };
   }
 
-  window.EWTesla = { render, refresh, mountSettings, answer, tyres, locks, where, when, kmDays, kmStep };
+  window.EWTesla = { render, refresh, mountSettings, answer, tyres, locks, where, when, kmStep, period, tipHtml, drawTrip };
 })();
