@@ -817,6 +817,19 @@ function lokalMpcBatteryWhy(d) {
     no_soc: "Batteriets laddnivå saknas just nu." }[bat.why] || "EW:s batteriplan gäller tills MPC har en färsk plan.";
 }
 
+// Alternativen för värmen sida vid sida: EW i dag, lägsta kostnad, mellanläge och hög COP. Alla med samma värme kvar i huset.
+function lokalMpcAlternatives(a) {
+  if (!a) return "";
+  const f = (v, d) => (v == null ? "–" : fmt(v, d, ""));
+  const col = [`Kostnad (${moneyUnit()})`, "El (kWh)", "COP", "°C inne (lägst)"];
+  const names = [["ew", "EW i dag"], ["kostnad", "Lägsta kostnad"], ["mellan", "Mellanläge"], ["cop", "Hög COP"]];
+  const rows = names.map(([k, name]) => `<tr><td class="month">${name}</td><td data-label="${col[0]}"><b>${f(a[k].kr, 2)}</b></td><td data-label="${col[1]}">${f(a[k].el, 1)}</td><td data-label="${col[2]}">${f(a[k].cop, 2)}</td><td data-label="${col[3]}">${f(a[k].temp, 1)} (${f(a[k].temp_min, 1)})</td></tr>`).join("");
+  return `<h4 style="margin:14px 0 4px">Vilket sätt att värma är billigast?</h4>
+    <div class="note">${`Räknat på ${fmt(a.quarters / 4, 0, "")} timmar.`}</div>
+    <table class="datatable yeartable"><thead><tr><th>Alternativ</th>${col.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+    <div class="note" style="margin-top:8px">Kostnaden räknas med samma värme kvar i huset för alla, och med elstödet uppskattat ur månadens snittpris hittills.</div>`;
+}
+
 // Provet att styra pumpen via framledningen (lokal_mpc_heat.py). Förslaget visas bredvid det pumpen gjorde, det når aldrig pumpen.
 function lokalMpcHeat(h) {
   if (!h) return "";
@@ -825,11 +838,12 @@ function lokalMpcHeat(h) {
   const rows = h.days.map((x) => `<tr><td class="month">${esc(x.day.slice(5))}</td><td data-label="${col[0]}"><b>${pair(x.cop_a, x.cop_s, 2)}</b></td><td data-label="${col[1]}">${pair(x.el_a, x.el_s)}</td><td data-label="${col[2]}">${pair(x.cost_a, x.cost_s, 2)}</td><td data-label="${col[3]}">${pair(x.temp_a, x.temp_s)}</td></tr>`).join("");
   const now = h.now, p = h.pump;
   return `<h3 style="margin:18px 0 4px">Värmen via framledningen</h3>
-    <div class="note">MPC räknar varje kvart fram ett börvärde åt pumpen, med hög COP som mål. Det skickas inte till pumpen, som styrs som förut.</div>
+    <div class="note">MPC räknar varje kvart fram ett börvärde åt pumpen. Det skickas inte till pumpen, som styrs som förut.</div>
     ${h.old ? `<div class="note" style="margin-top:6px">⚠️ Planen är gammal. Se loggen.</div>`
       : `<div style="margin-top:6px;font-weight:600">${now.ahead_fwd_c == null ? `Förslag nu: pumpen vilar, börvärde ${f(now.setpoint_c)} °C.` : `Förslag nu: börvärde ${f(now.setpoint_c)} °C, framledning ${f(now.ahead_fwd_c)} °C.`}</div>
         ${p.sp != null && p.fwd != null ? `<div class="note">${`Pumpen senaste kvarten: börvärde ${f(p.sp)} °C, framledning ${f(p.fwd)} °C.`}</div>` : ""}`}
-    ${t ? `<table class="datatable yeartable" style="margin-top:8px"><thead><tr><th>Dag</th>${col.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
+    ${lokalMpcAlternatives(h.alternatives)}
+    ${t ? `<h4 style="margin:14px 0 4px">Mellanläget dag för dag</h4><table class="datatable yeartable"><thead><tr><th>Dag</th>${col.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
       <div class="note" style="margin-top:8px">${t.saved >= 0 ? `Hittills hade MPC dragit ${f(t.saved)} kWh mindre el, med innetemperaturen inräknad.` : `Hittills hade MPC dragit ${f(-t.saved)} kWh mer el, med innetemperaturen inräknad.`}</div>
       ${t.fwd_error_c == null ? "" : `<div class="note">${`Framledningen som räknas fram ur pumpens effekt har i snitt ${f(t.fwd_error_c)} °C fel.`}</div>`}
       <div class="note">COP räknas för båda med samma inlärda kurva. Den är alltså jämförbar, men inte uppmätt.</div>` : ""}`;
@@ -3880,6 +3894,32 @@ async function mountSensorSettings() {
   };
 }
 
+// Elstödets regler (electricity_support.rule). Månadens snittpris hämtas av motorn, det här är bara villkoren.
+async function mountSupportRule() {
+  const card = document.getElementById("supportrulecard"), body = document.getElementById("supportrulebody");
+  if (!card) return;
+  let d; try { d = await api("api/support-rule"); } catch (e) { return; }
+  if (!d.ok || !d.show) return;
+  card.hidden = false;
+  const own = d.own, std = d.standard, dec = (v) => String(v).replace(".", ",");
+  const field = (id, label, val, ph, type = "text") => `<label style="display:flex;flex-direction:column;gap:4px;flex:1 1 170px;min-width:0"><span class="note">${label}</span><input id="${id}" type="${type}" ${type === "text" ? 'inputmode="decimal"' : ""} value="${esc(val)}" placeholder="${esc(ph)}" style="width:100%"></label>`;
+  body.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:12px">
+      ${field("srgräns", "Gräns för månadens snittpris (kr/kWh)", own.threshold == null ? "" : dec(own.threshold), dec(std.threshold))}
+      ${field("srandel", "Andel som täcks (%)", own.share == null ? "" : dec(Math.round(own.share * 1000) / 10), dec(std.share * 100))}
+      ${field("srtak", "Högst antal kWh per månad", own.cap_kwh == null ? "" : dec(own.cap_kwh), dec(std.cap_kwh))}
+      ${field("srsist", "Sista månaden med stöd", own.last_month || std.last_month, std.last_month, "month")}</div>
+    <button class="btn" id="srspara" type="button" style="margin-top:12px">Spara</button>`;
+  document.getElementById("srspara").onclick = async () => {
+    const num = (id, k = 1) => { const v = document.getElementById(id).value.trim().replace(",", "."); return v === "" ? null : Number(v) / k; };
+    const last = document.getElementById("srsist").value;
+    try {
+      await postJSON("api/support-rule", { threshold: num("srgräns"), share: num("srandel", 100), cap_kwh: num("srtak"), last_month: last && last !== std.last_month ? last : null });
+      toast("Sparat");
+    } catch (err) { toast(userErr(err)); return; }
+    mountSupportRule();
+  };
+}
+
 async function mountPriceSettings() {
   let d, schedules = [];
   try { d = await api("api/price-settings"); } catch (e) { return; }
@@ -6816,6 +6856,11 @@ async function renderInstallningar() {
       <div class="note" style="margin-top:4px">Gör spotpriset till din verkliga kostnad. Nätavgift, energiskatt och påslag står på elräkningen.</div>
       <div id="pricebody" style="margin-top:10px"></div>
     </div>
+    <div class="card" style="margin-bottom:16px" id="supportrulecard" hidden>
+      <div style="font-size:1.1rem;font-weight:700">Elstöd</div>
+      <div class="note" style="margin-top:4px">Reglerna EnergyWizard räknar med. Ändra dem om stödet förlängs eller får nya villkor. Tomt fält ger de beslutade reglerna.</div>
+      <div id="supportrulebody" style="margin-top:10px"></div>
+    </div>
     <div id="setpower"><div class="card"><div class="note">Laddar…</div></div></div>
   `) + settingsGroupHtml("notiser", `
     <div class="card" style="margin-bottom:16px" id="phonecard" hidden>
@@ -6860,6 +6905,7 @@ async function renderInstallningar() {
   const wanted = pendingAnchor === "notifycard" ? "notiser" : settingsSectionFromHash(location.hash);
   wireSettingsNav({ varme: mountHeatSettings, batteri: mountArbitragePreview, bil: mountCarSettings, sol: mountSolarSettings, elpris: mountPowerSettings, notiser: mountReportMail }, wanted);
   mountLokalMpcSetting();
+  mountSupportRule();
   mountConfiguredCars();
   mountOcpp();
   document.getElementById("scanbtn").onclick = runDiscovery;

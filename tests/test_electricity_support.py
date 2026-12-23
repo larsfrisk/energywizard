@@ -276,3 +276,43 @@ def test_grid_import_counts_each_measured_minute_once(db):
             assert support.grid_import(conn, start, end) == pytest.approx((0.1, 0.6))
     finally:
         engine.dispose()
+
+
+def test_reglerna_går_att_ändra_när_stödet_förlängs(monkeypatch):
+    import ew_settings
+    own = {}
+    monkeypatch.setattr(ew_settings, "load", lambda: {support.SETTING: own})
+    january, se3 = datetime(2027, 1, 10, 12, tzinfo=support.STOCKHOLM), {"country": "SE", "area": "SE3"}
+    assert support.eligible_area(se3, january) is None and support.rate_from_average(2.0) == pytest.approx(0.45)
+    own.update(last_month="2027-01", threshold=1.0, share=0.8, cap_kwh=2000)
+    assert support.eligible_area(se3, january) == "SE3" and support.month_eligible(se3, "2027-01") and not support.month_eligible(se3, "2027-02")
+    assert not support.month_eligible(se3, "2026-10")               # oktober gällde bara elområde 4
+    assert support.rate_from_average(2.0) == pytest.approx(0.8) and support.estimate_kr(2.0, 3000) == pytest.approx(1600)
+    assert support.marginal_rate(se3, january, 2.0, 2500) == 0
+    own.update(last_month="2027-13", threshold=-1, share=float("nan"), cap_kwh=True)
+    assert support.rule() == {"threshold": 1.5, "share": 0.9, "cap_kwh": 5000, "last_month": "2026-12"}
+
+
+def test_bara_ägaren_ändrar_elstödets_regler(tmp_path, monkeypatch):
+    import asyncio
+    import importlib.util
+    from pathlib import Path
+    import ew_settings
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.setattr(ew_settings, "PATH", str(tmp_path / "energywizard.json"))
+    monkeypatch.chdir(root / "webdashboard")
+    spec = importlib.util.spec_from_file_location("webdash_support", root / "webdashboard/app.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    who = {"s": ("viewer", "gäst")}
+    monkeypatch.setattr(mod.AUTH, "session", lambda request: who["s"])
+
+    def post(body):
+        out = asyncio.run(mod.api_support_rule_save(SimpleNamespace(json=lambda: asyncio.sleep(0, body))))
+        return out if isinstance(out, dict) else out.status_code
+    assert post({"share": 0.8}) == 403
+    who["s"] = ("owner", "ägaren")
+    for bad in ([], {"share": 90}, {"last_month": "januari"}, {"annat": 1}, {"threshold": "1,5"}):
+        assert post(bad) == 400 and mod.api_support_rule()["own"] == {}
+    assert post({"last_month": "2027-02", "share": None})["own"] == {"last_month": "2027-02"} == mod.api_support_rule()["own"]
+    assert post({"last_month": None}) == {"ok": True, "own": {}} and support.rule()["last_month"] == "2026-12"

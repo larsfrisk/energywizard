@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, time, timedelta, timezone
 from functools import lru_cache
 import math
+import re
 from time import monotonic
 from zoneinfo import ZoneInfo
 
@@ -17,17 +18,42 @@ STOCKHOLM = ZoneInfo("Europe/Stockholm")
 THRESHOLD = 1.50
 COVERED_SHARE = 0.90
 IMPORT_CAP_KWH = 5000
+LAST_MONTH = "2026-12"        # förordningen den 17 december 2026: oktober (bara SE4), november och december
+SETTING = "elstod_rule"       # ägarens ändringar av reglerna, om stödet förlängs eller görs om
 AREAS = ("SE1", "SE2", "SE3", "SE4")
 
 
+def valid_rule(raw):
+    """Ändrade regler ur inställningarna, bara de värden som är rimliga: threshold (kr/kWh), share (0-1), cap_kwh per månad och
+    last_month (YYYY-MM)."""
+    out = {}
+    for key, low, high in (("threshold", 0.0, 20.0), ("share", 0.0, 1.0), ("cap_kwh", 0.0, 100000.0)):
+        value = raw.get(key) if isinstance(raw, dict) else None
+        if type(value) in (int, float) and math.isfinite(value) and low <= value <= high:
+            out[key] = float(value)
+    last = raw.get("last_month") if isinstance(raw, dict) else None
+    if isinstance(last, str) and re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", last):
+        out["last_month"] = last
+    return out
+
+
+def rule():
+    """Reglerna som gäller: de beslutade, med ägarens ändringar ovanpå."""
+    import ew_settings
+    return {"threshold": THRESHOLD, "share": COVERED_SHARE, "cap_kwh": IMPORT_CAP_KWH, "last_month": LAST_MONTH,
+            **valid_rule(ew_settings.load().get(SETTING))}
+
+
+def _covered(area, month):
+    """month: YYYY-MM. Oktober 2026 gällde bara elområde 4, därefter alla."""
+    return month <= rule()["last_month"] and (month >= "2026-11" or (month == "2026-10" and area == "SE4"))
+
+
 def eligible_area(settings, now):
-    month = now.astimezone(STOCKHOLM).date().replace(day=1)
     area = settings["area"]
     if settings["country"] != "SE" or area not in AREAS:
         return None
-    if (month == date(2026, 10, 1) and area == "SE4") or month in (date(2026, 11, 1), date(2026, 12, 1)):
-        return area
-    return None
+    return area if _covered(area, now.astimezone(STOCKHOLM).strftime("%Y-%m")) else None
 
 
 def month_to_date(now):
@@ -126,7 +152,8 @@ def rate_kr_per_kwh(avg):
         return None
     if not math.isfinite(avg):
         return None
-    return max(0.0, avg - THRESHOLD) * COVERED_SHARE
+    r = rule()
+    return max(0.0, avg - r["threshold"]) * r["share"]
 
 
 def marginal_rate(settings, moment, avg, imported_kwh):
@@ -145,7 +172,7 @@ def marginal_rate(settings, moment, avg, imported_kwh):
         else:
             if not math.isfinite(imported_kwh):
                 imported_kwh = None
-    if imported_kwh is not None and imported_kwh >= IMPORT_CAP_KWH:
+    if imported_kwh is not None and imported_kwh >= rule()["cap_kwh"]:
         return 0.0
     return rate
 
@@ -239,7 +266,7 @@ def discount_kr_per_kwh(conn, now):
 def estimate_kr(avg, imported_kwh):
     if avg is None or imported_kwh is None:
         return None
-    return round(max(0, avg - THRESHOLD) * COVERED_SHARE * min(imported_kwh, IMPORT_CAP_KWH), 2)
+    return round(rate_kr_per_kwh(avg) * min(imported_kwh, rule()["cap_kwh"]), 2)
 
 
 def rate_from_average(avg):
@@ -253,7 +280,8 @@ def rate_from_average(avg):
         return None
     if not math.isfinite(avg):
         return None
-    return max(0.0, avg - THRESHOLD) * COVERED_SHARE
+    r = rule()
+    return max(0.0, avg - r["threshold"]) * r["share"]
 
 
 def comfort_setpoint(comfort_c, saving_c, price, rate):
@@ -317,9 +345,7 @@ def month_eligible(settings, month):
     area = settings.get("area")
     if settings.get("country") != "SE" or area not in AREAS or len(month) != 7:
         return False
-    if month == "2026-10":
-        return area == "SE4"
-    return month in ("2026-11", "2026-12")
+    return _covered(area, month)
 
 
 def month_window(month, now):
@@ -344,7 +370,7 @@ def foregone_support_kr(own_kwh, bought_kwh, rate_kr):
         return None
     if not all(math.isfinite(v) for v in (own, bought, rate)):
         return None
-    displaced = min(max(0.0, own), max(0.0, IMPORT_CAP_KWH - max(0.0, bought)))
+    displaced = min(max(0.0, own), max(0.0, rule()["cap_kwh"] - max(0.0, bought)))
     return round(-displaced * max(0.0, rate), 2)
 
 
@@ -426,5 +452,5 @@ def rates_for(months, settings, now, budget_s=4.0):
     out = {}
     for month, (start, end) in windows.items():
         avg = None if end <= start else _average_from(loaded, start, end)
-        out[month] = None if avg is None else max(0.0, avg - THRESHOLD) * COVERED_SHARE
+        out[month] = rate_from_average(avg)
     return out

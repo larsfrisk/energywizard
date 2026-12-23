@@ -3770,6 +3770,30 @@ def api_timeline():
         return timeline.load(c, cars=cars, has_spa=has_spa, has_heat=has_heat)
 
 
+@app.get("/api/support-rule")
+def api_support_rule():
+    """Elstödets regler: de beslutade och ägarens egna ändringar."""
+    import electricity_support as es
+    import nordpool
+    return {"ok": True, "show": nordpool.cost_settings()["country"] == "SE", "own": es.valid_rule(ew_settings.load().get(es.SETTING)),
+            "standard": {"threshold": es.THRESHOLD, "share": es.COVERED_SHARE, "cap_kwh": es.IMPORT_CAP_KWH, "last_month": es.LAST_MONTH}}
+
+
+@app.post("/api/support-rule")
+async def api_support_rule_save(request: Request):
+    import electricity_support as es
+    role, _ = AUTH.session(request)
+    if role != "owner":
+        return JSONResponse({"detail": "Bara ägaren"}, status_code=403)
+    body = await request.json()
+    given = {k: v for k, v in body.items() if v is not None} if isinstance(body, dict) else {None: None}
+    own = es.valid_rule(given)
+    if set(own) != set(given):
+        return JSONResponse({"detail": "Ogiltigt värde"}, status_code=400)
+    ew_settings.update(**{es.SETTING: own or None})
+    return {"ok": True, "own": own}
+
+
 @app.get("/api/lokal-mpc")
 def api_lokal_mpc():
     """Den gemensamma planen för värme, batteri och bil och jämförelsen med dagens styrning (lokal_mpc_run.py, skuggläge)."""

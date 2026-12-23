@@ -4,9 +4,14 @@ Ingenting här styr något. Modulen räknar varje kvart vilket börvärde MPC:n 
 faktiskt gjorde och skriver båda i loggen. Inget i motorn läser förslaget. Att låta det styra kräver en egen bro, som för
 batteriet (lokal_mpc_battery.py), och ägarens ja.
 
-MÅLET ÄR HÖG COP. Planen är en egen, skild från skuggplanen i lokal_mpc_run.py som söker lägsta kostnad. Elpriset får bara räknas
-till PRICE_WEIGHT av sin verkliga variation. Pumpen går därför hellre länge på låg effekt, där COP är högst, än kort och hårt i
-billiga timmar. Priset avgör mellan timmar där COP är lika bra. Pumpen är av eller går med minst MIN_KW, och varje start kostar.
+TRE ALTERNATIV JÄMFÖRS, vart och ett med sitt eget hus: lägsta kostnad, hög COP och ett mellanläge. Det enda som skiljer dem är hur
+mycket av elprisets variation planen får se (PRICE_WEIGHT). Med 0 går pumpen länge på låg effekt, där COP är högst, och priset spelar
+ingen roll. Med 1 söker planen lägsta kostnad. Priset är elpris, skatt och elnät minus uppskattat elstöd. Elstödet är lika stort
+för varje kWh i månaden, så det flyttar bara gränsen för när en billig timme är värd sämre COP. I alla tre är pumpen av eller går
+med minst MIN_KW, och varje start kostar. Planerna är skilda från skuggplanen i lokal_mpc_run.py.
+
+Jämförelsen görs med samma värme i huset: det som ett alternativ har mindre kvar i huset än pumpen räknas som el det måste köpa
+senare, till periodens snittpris och med COP på kurvans andra steg. Det som är mer räknas försiktigt, med COP på det första.
 
 FRÅN EFFEKT TILL BÖRVÄRDE, i tre steg:
     värme       = COP-kurvan(eleffekt)                              lokal_mpc.heat_kw
@@ -30,7 +35,7 @@ Q = timedelta(minutes=15)
 LAGS_Q = [h * 4 for h in mpc.LAGS_H]
 NEED_Q = max(LAGS_Q)
 RESTART = timedelta(hours=1)
-PRICE_WEIGHT = 0.5            # på ett simulerat hus nästan lika hög COP som med 0, till klart lägre elkostnad
+PRICE_WEIGHT = {"mellan": 0.5, "kostnad": 1.0, "cop": 0.0}         # mellanläget visas som förslaget på kortet
 MIN_KW = 0.4                  # lägsta uppmätta effekt på husets S1255-12 (20 Hz)
 START_KWH = 0.5               # en start räknas som så här mycket el
 MAX_SUPPLY_C = 40.0           # pumpens inställda högsta framledning
@@ -39,13 +44,14 @@ SETPOINT_C = (15.0, 25.0)     # det intervall pumpen provats med
 LEAD_START_Q, LEAD_RUN_Q = 3, 1        # gradminuterna tar 40-50 minuter från vila; i gång svarar pumpen inom en kvart
 LEARN_DAYS = 21
 AWAY_C = 15.5                 # så lågt börvärde betyder bortaläge: huset ska svalna, och det finns inget att jämföra med
-PLAN_ID = 2                   # rad i lokal_mpc_plan
+PLAN_ID = {"mellan": 2, "kostnad": 3, "cop": 4}                    # rad i lokal_mpc_plan
+TABLE = {"mellan": "lokal_mpc_varme", "kostnad": "lokal_mpc_varme_kostnad", "cop": "lokal_mpc_varme_cop"}
 # Uppmätt 11-22 dec 2026. Gäller tills loggarna räcker.
 EMITTER = {"flow": 0.93, "flow_n": 0, "ret": [1.5, 0.7, 0.4, 0.3], "ret_n": 0,
            "base": 38.2, "gain": 4.7, "cold": 0.5, "set_n": 0, "set_error_c": None}
 _learned = {"at": None}
 
-DDL = """CREATE TABLE IF NOT EXISTS lokal_mpc_varme (
+DDL = """CREATE TABLE IF NOT EXISTS {} (
     t TIMESTAMPTZ PRIMARY KEY, buy REAL, room REAL, dt_shadow REAL, stored REAL, tout REAL, el_a REAL, el_s REAL, q_a REAL, q_s REAL,
     fwd_a REAL, ret_a REAL, sp_a REAL, fwd_s REAL, sp_s REAL, fwd_check REAL, followed BOOLEAN)"""
 
@@ -183,10 +189,10 @@ def setpoint_c(fwd, room, tout, em):
     return round(min(max(v, SETPOINT_C[0]), SETPOINT_C[1]), 1)
 
 
-def make(buy, sell, load, pv, heat, running, em, first_quarter):
-    """Planen med hög COP som mål, och börvärdet att ge pumpen nu."""
+def make(buy, sell, load, pv, heat, running, em, first_quarter, weight=PRICE_WEIGHT["mellan"]):
+    """Planen, och börvärdet att ge pumpen nu. weight: hur mycket av prisets variation planen ser, 0 är bara COP och 1 lägsta kostnad."""
     mean = sum(buy) / len(buy)
-    flat = lambda prices: [mean + PRICE_WEIGHT * (p - mean) for p in prices]
+    flat = lambda prices: [mean + weight * (p - mean) for p in prices]
     heat = {**heat, "min_kw": min(MIN_KW, heat["max_kw"]), "start_cost": START_KWH * max(0.1, mean), "running": running, "keep_end": True}
     rows = mpc.solve(flat(buy), flat(sell), load, pv, heat=heat, first_quarter=first_quarter)
     curve = heat["model"]["curve"]
@@ -220,7 +226,14 @@ def settle(prev, plan, real, model, em, buy, history):
             "fwd_check": supply_c(q_a, real["ret"], em) if whole else None, "followed": plan is not None}
 
 
-def summarize(rows):
+def on_the_way(diffs, model):
+    """Värmen (kWh) som ännu är på väg genom golvet. diffs: skillnaden i värme (kW) per kvart de senaste sex timmarna, den nyaste sist."""
+    g, total = model["g"], sum(model["g"])
+    later = lambda age: sum(v for v, lag in zip(g, LAGS_Q) if lag > age) / total
+    return mpc.DT * sum(d * later(age) for age, d in enumerate(reversed(diffs)))
+
+
+def summarize(rows, curve=mpc.MEASURED_CURVE):
     """COP, el och innetemperatur för pumpen (a) och förslaget (s). saved räknar med värmen som skiljer husen åt i slutet."""
     if not rows:
         return None
@@ -235,55 +248,122 @@ def summarize(rows):
     cop_a, cop_s = (q / el if el > 0.05 else None for q, el in ((q_a, el_a), (q_s, el_s)))
     temps = [(r["room"], r["room"] + r["dt_shadow"]) for r in rows if r["room"] is not None]
     miss = [r["fwd_a"] - r["fwd_check"] for r in rows if r["fwd_a"] is not None and r["fwd_check"] is not None]
+    # Samma värme i huset som pumpen: det som fattas köps till periodens snittpris.
+    price = mean([r["buy"] for r in rows])
+    even = sum(r["el_s"] * r["buy"] for r in rows) * mpc.DT - price * kept / curve[1 if kept < 0 else 0]
     starts = lambda k: sum(1 for x, y in zip(rows, rows[1:]) if x[k] <= 0.05 < y[k])
     return {"quarters": len(rows), "followed": sum(1 for r in rows if r["followed"]), "el_a": r2(el_a, 1), "el_s": r2(el_s, 1),
             "cop_a": r2(cop_a), "cop_s": r2(cop_s), "saved": r2(el_a - el_s + kept / (cop_s or cop_a or 4.0), 1),
             "cost_a": r2(sum(r["el_a"] * r["buy"] for r in rows) * mpc.DT), "cost_s": r2(sum(r["el_s"] * r["buy"] for r in rows) * mpc.DT),
+            "even_s": r2(even), "kept": r2(kept, 1),
             "temp_a": r2(mean([t[0] for t in temps]), 1), "temp_s": r2(mean([t[1] for t in temps]), 1),
-            "temp_s_min": r2(min(t[1] for t in temps), 1) if temps else None, "starts_a": starts("el_a"), "starts_s": starts("el_s"),
+            "temp_s_min": r2(min(t[1] for t in temps), 1) if temps else None, "temp_a_min": r2(min(t[0] for t in temps), 1) if temps else None, "starts_a": starts("el_a"), "starts_s": starts("el_s"),
             "fwd_error_c": r2(mean([abs(v) for v in miss]), 1), "fwd_n": len(miss)}
 
 
-def _rows(conn, a, b):
-    return [dict(r) for r in conn.execute(text("SELECT * FROM lokal_mpc_varme WHERE t >= :a AND t < :b ORDER BY t"), {"a": a, "b": b}).mappings()]
+def _rows(conn, a, b, alt="mellan"):
+    return [dict(r) for r in conn.execute(text(f"SELECT * FROM {TABLE[alt]} WHERE t >= :a AND t < :b ORDER BY t"), {"a": a, "b": b}).mappings()]
 
 
-def compare(conn, now, tz):
-    """Dag för dag, äldst först, och för hela perioden (högst 30 dygn)."""
-    rows = _rows(conn, now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=30), now)
-    days, last = {}, None
+def _month_ago(now):
+    return now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=30)
+
+
+def _follow(rows):
+    """Var varje rad börjar: värmen som skilde husen åt i raden före, och om skuggan börjat om efter ett avbrott."""
+    last = None
     for r in rows:
         r["start_stored"] = last["stored"] if last else 0.0
         r["restart"] = bool(last) and r["t"] - last["t"] > RESTART
-        days.setdefault(r["t"].astimezone(tz).date().isoformat(), []).append(r)
         last = r
+    return rows
+
+
+def compare(conn, now, tz):
+    """Dag för dag, äldst först, och för hela perioden (högst 30 dygn). Gäller mellanläget."""
+    rows, days = _follow(_rows(conn, _month_ago(now), now)), {}
+    for r in rows:
+        days.setdefault(r["t"].astimezone(tz).date().isoformat(), []).append(r)
     return [{"day": d, **summarize(v)} for d, v in sorted(days.items())], summarize(rows)
 
 
-def log_days(conn, now, tz):
-    days, total = compare(conn, now.replace(hour=0, minute=0, second=0, microsecond=0), tz)
+def compare_alternatives(conn, now, curve=mpc.MEASURED_CURVE):
+    """{'quarters', 'ew': {...}, 'kostnad': {...}, 'mellan': {...}, 'cop': {...}} för de kvartar alla alternativ har, högst 30 dygn. None utan data.
+    kr är elkostnaden med samma värme kvar i huset."""
+    got = {}
+    for alt, table in TABLE.items():
+        if conn.execute(text("SELECT to_regclass(:t)"), {"t": table}).scalar() is None:
+            return None
+        got[alt] = {r["t"]: r for r in _follow(_rows(conn, _month_ago(now), now, alt))}
+    common = sorted(set.intersection(*(set(v) for v in got.values())))
+    if not common:
+        return None
+    out = {"quarters": len(common), "from": common[0].isoformat()}
+    for alt, rows in got.items():
+        s = summarize([rows[t] for t in common], curve)
+        out[alt] = {"kr": s["even_s"], "el": s["el_s"], "cop": s["cop_s"], "temp": s["temp_s"], "temp_min": s["temp_s_min"], "starts": s["starts_s"]}
+        out["ew"] = {"kr": s["cost_a"], "el": s["el_a"], "cop": s["cop_a"], "temp": s["temp_a"], "temp_min": s["temp_a_min"], "starts": s["starts_a"]}
+    return out
+
+
+def log_days(conn, now, tz, curve):
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    days, total = compare(conn, midnight, tz)
+    alts = compare_alternatives(conn, midnight, curve)
+    if alts:
+        names = (("ew", "EW i dag"), ("kostnad", "lägsta kostnad"), ("mellan", "mellanläge"), ("cop", "hög COP"))
+        print(f"🧭 Lokal MPC, alternativ för värmen, {alts['quarters']} kvartar, med samma värme kvar i huset: " + ". ".join(
+            f"{name} {a['kr']} kr, {a['el']} kWh, COP {a['cop']}, inne {a['temp']} °C (lägst {a['temp_min']}), {a['starts']} starter"
+            for name, a in ((n, alts[k]) for k, n in names)) + ".")
     for name, s in [(d["day"], d) for d in days[-1:]] + ([(f"totalt {len(days)} dygn", total)] if total else []):
         print(f"🧭 Lokal MPC, framledning, {name} (pumpen / förslaget): COP {s['cop_a']} / {s['cop_s']}, el {s['el_a']} / {s['el_s']} kWh, "
               f"sparad el {s['saved']:+.1f} kWh, elkostnad {s['cost_a']} / {s['cost_s']} kr, inne {s['temp_a']} / {s['temp_s']} °C (lägst {s['temp_s_min']}), "
               f"starter {s['starts_a']} / {s['starts_s']}. Omräkningen till framledning: medelfel {s['fwd_error_c']} °C på {s['fwd_n']} kvartar.")
 
 
-def _load(conn):
-    r = conn.execute(text("SELECT plan FROM lokal_mpc_plan WHERE id = :i"), {"i": PLAN_ID}).fetchone()
+def _load(conn, alt="mellan"):
+    r = conn.execute(text("SELECT plan FROM lokal_mpc_plan WHERE id = :i"), {"i": PLAN_ID[alt]}).fetchone()
     return json.loads(r[0]) if r else None
 
 
 def run(engine, now, tz, curve, load, pv, heat, first_quarter):
-    """En omgång efter skuggplanen. curve: priserna ur lokal_mpc_run.prices(). heat: skuggplanens värmedel. Egen innetemperatur och
-    historik ersätter skuggplanens. now: lokal tid."""
-    q0 = curve[0][0]
-    prev, model = q0 - Q, heat["model"]
+    """En omgång efter skuggplanen, för alla alternativ. curve: priserna ur lokal_mpc_run.prices(). heat: skuggplanens värmedel. Egen
+    innetemperatur och historik ersätter skuggplanens. now: lokal tid. Returnerar planerna, eller None i bortaläge."""
+    q0, model = curve[0][0], heat["model"]
     with engine.begin() as c:
-        c.execute(text(DDL))
+        for table in TABLE.values():
+            c.execute(text(DDL.format(table)))
     with engine.connect() as c:
         em = learn(c, now, model["curve"])
-        by = quarters(c, q0 - Q * (NEED_Q + 1), q0)
-        done, old = _rows(c, q0 - Q * (NEED_Q + 1), q0), _load(c)
+        by = quarters(c, q0 - Q * (NEED_Q * 2 + 1), q0)
+        c.rollback()
+    real = by.get(int(q0.timestamp()) // 900 - 1)
+    if real and real["sp"] is not None and real["sp"] <= AWAY_C:
+        print("🧭 Lokal MPC, framledning: pausad, pumpens börvärde är satt för bortaläge.")
+        return None
+    plans = {}
+    for alt in TABLE:
+        try:
+            plans[alt] = _run_one(engine, alt, now, tz, curve, load, pv, heat, first_quarter, em, by, real)
+        except Exception as e:                         # ett alternativ som fastnar får inte stoppa de andra
+            print(f"⚠️ Lokal MPC, framledning, {alt}: ingen uträkning den här kvarten ({type(e).__name__}: {e})")
+    if "mellan" in plans:
+        plan = plans["mellan"]
+        ahead, pump = plan["now"], plan["pump"]
+        what = "vila" if ahead["ahead_fwd_c"] is None else f"{ahead['ahead_kw']:.1f} kW, framledning {ahead['ahead_fwd_c']:.1f} °C"
+        print(f"🧭 Lokal MPC, framledning (provkörning, styr inget): {what}, börvärde {ahead['setpoint_c']:.1f} °C. "
+              f"Pumpen senaste kvarten: {pump['kw']} kW, framledning {pump['fwd']} °C, börvärde {pump['sp']} °C.")
+    if any(p["new_day"] for p in plans.values()):
+        with engine.connect() as c:
+            log_days(c, now, tz, model["curve"])
+    return plans
+
+
+def _run_one(engine, alt, now, tz, curve, load, pv, heat, first_quarter, em, by, real):
+    q0 = curve[0][0]
+    prev, model, new_day = q0 - Q, heat["model"], False
+    with engine.connect() as c:
+        done, old = _rows(c, q0 - Q * (NEED_Q * 2 + 1), q0, alt), _load(c, alt)
         c.rollback()
     if done and q0 - done[-1]["t"] > RESTART:
         done = []                                      # efter ett avbrott börjar skuggan om från det verkliga huset
@@ -291,42 +371,33 @@ def run(engine, now, tz, curve, load, pv, heat, first_quarter):
     mine = {int(r["t"].timestamp()) // 900: r for r in done}
     q_a = lambda k: _heat(by[k], model["curve"]) if k in by else 0.0
     q_s = lambda k: mine[k]["q_s"] if k in mine else q_a(k)
-    real = by.get(key - 1)
-    if real and real["sp"] is not None and real["sp"] <= AWAY_C:
-        print("🧭 Lokal MPC, framledning: pausad, pumpens börvärde är satt för bortaläge.")
-        return None
     if key - 1 not in mine and real and mpc._finite(real["kw"], real["room"], real["tout"]):
         plan = old["now"] if old and datetime.fromisoformat(old["t"]) == prev and old.get("now") else None
         row = settle(done[-1] if done else None, plan, real, model, em, old["buy"] if plan else curve[0][1],
                      [(q_s(key - 1 - lag), q_a(key - 1 - lag)) for lag in LAGS_Q[1:]])
+        row["stored"] += on_the_way([q_s(k) - q_a(k) for k in range(key - NEED_Q, key - 1)] + [row["q_s"] - row["q_a"]], model)
         new_day = bool(done) and done[-1]["t"].astimezone(tz).date() < prev.astimezone(tz).date()
         with engine.begin() as c:
-            c.execute(text(f"INSERT INTO lokal_mpc_varme (t, {', '.join(row)}) VALUES (:t, {', '.join(':' + k for k in row)}) ON CONFLICT (t) DO NOTHING"),
+            c.execute(text(f"INSERT INTO {TABLE[alt]} (t, {', '.join(row)}) VALUES (:t, {', '.join(':' + k for k in row)}) ON CONFLICT (t) DO NOTHING"),
                       {"t": prev, **row})
-            c.execute(text("DELETE FROM lokal_mpc_varme WHERE t < :a"), {"a": q0 - timedelta(days=400)})
+            c.execute(text(f"DELETE FROM {TABLE[alt]} WHERE t < :a"), {"a": q0 - timedelta(days=400)})
         done.append({"t": prev, **row})
         mine[key - 1] = done[-1]
-        if new_day:
-            with engine.connect() as c:
-                log_days(c, now, tz)
     last = done[-1] if done else None
     room = real["room"] if real and real["room"] is not None else heat["t0"]
     running = (last["el_s"] if last else (real or {}).get("kw") or 0.0) > 0.05
     rows, ahead = make([p[1] for p in curve], [p[2] for p in curve], load, pv,
                        {**heat, "t0": room + (last["dt_shadow"] if last else 0.0), "history": [q_s(k) for k in range(key - NEED_Q, key)]},
-                       running, em, first_quarter)
+                       running, em, first_quarter, PRICE_WEIGHT[alt])
     pump = {k: None if not real or real[k] is None else round(real[k], 1) for k in ("kw", "fwd", "ret", "sp", "room")}
     # heat_kw är kvarten som börjar nu, ahead det pumpen skulle ha fått som börvärde nu för att hinna dit i tid.
-    plan = {"made_at": now.isoformat(), "t": q0.isoformat(), "buy": curve[0][1], "pump": pump, "emitter": em,
+    plan = {"made_at": now.isoformat(), "t": q0.isoformat(), "buy": curve[0][1], "pump": pump, "emitter": em, "curve": list(model["curve"]),
             "now": {"heat_kw": rows[0]["heat_kw"], "fwd_c": rows[0]["fwd_c"], "setpoint_c": ahead["setpoint_c"], "ahead_kw": ahead["kw"], "ahead_fwd_c": ahead["fwd_c"]}}
     with engine.begin() as c:
         c.execute(text("INSERT INTO lokal_mpc_plan (id, made_at, plan) VALUES (:i, :m, :p) "
                        "ON CONFLICT (id) DO UPDATE SET made_at = EXCLUDED.made_at, plan = EXCLUDED.plan"),
-                  {"i": PLAN_ID, "m": now, "p": json.dumps(plan)})
-    what = "vila" if ahead["fwd_c"] is None else f"{ahead['kw']:.1f} kW, framledning {ahead['fwd_c']:.1f} °C"
-    print(f"🧭 Lokal MPC, framledning (provkörning, styr inget): {what}, börvärde {ahead['setpoint_c']:.1f} °C. "
-          f"Pumpen senaste kvarten: {pump['kw']} kW, framledning {pump['fwd']} °C, börvärde {pump['sp']} °C.")
-    return plan
+                  {"i": PLAN_ID[alt], "m": now, "p": json.dumps(plan)})
+    return {**plan, "new_day": new_day}
 
 
 def payload(conn, now, tz):
@@ -338,4 +409,5 @@ def payload(conn, now, tz):
         return None
     days, total = compare(conn, now, tz)
     return {"now": plan["now"], "pump": plan["pump"], "old": now - datetime.fromisoformat(plan["made_at"]) > timedelta(minutes=45),
-            "days": days[::-1][:14], "total": total}
+            "days": days[::-1][:14], "total": total,
+            "alternatives": compare_alternatives(conn, now, plan.get("curve") or mpc.MEASURED_CURVE)}

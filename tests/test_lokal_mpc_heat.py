@@ -116,6 +116,25 @@ def test_varmvatten_och_för_lite_data_lär_ingenting():
     assert h.fit_flow(by, CURVE) is None and all(h.wanted_supply(by, k) is None for k in by)
 
 
+def test_vikten_väljer_mellan_pris_och_cop():
+    kr, el, cop = {}, {}, {}
+    for alt, w in h.PRICE_WEIGHT.items():
+        rows, _ = h.make(BUY, SELL, [0.8] * 144, [0.0] * 144, heat(-8.0), True, EM, 0, w)
+        kr[alt] = sum(r["heat_kw"] * b for r, b in zip(rows, BUY)) / 4
+        el[alt], cop[alt] = sum(r["heat_kw"] for r in rows) / 4, _cop(rows, -8.0)
+    assert kr["kostnad"] <= kr["mellan"] + 0.2 and kr["mellan"] < kr["cop"]
+    assert cop["cop"] >= cop["mellan"] - 0.01 and cop["mellan"] >= cop["kostnad"] - 0.01
+
+
+def test_samma_värme_kvar_i_huset_i_kostnaden():
+    """Ett alternativ som lämnar huset kallare får betala för värmen som fattas, även den som är på väg ut ur golvet."""
+    assert h.on_the_way([0.0] * 23 + [4.0], MODEL) == pytest.approx(4.0 / 4 * (0.0216 + 0.019) / 0.0493)
+    assert h.on_the_way([4.0] + [0.0] * 23, MODEL) == pytest.approx(4.0 / 4 * 0.019 / 0.0493)
+    row = {"el_a": 1.0, "el_s": 0.5, "q_a": 5.0, "q_s": 2.5, "buy": 2.0, "room": 21.0, "dt_shadow": 0.0, "fwd_a": None, "fwd_check": None, "followed": True}
+    s = h.summarize([{**row, "stored": -0.625 * (i + 1), "start_stored": 0.0} for i in range(4)], CURVE)
+    assert s["cost_a"] == 2.0 and s["cost_s"] == 1.0 and s["even_s"] == pytest.approx(1.0 + 2.0 * 2.5 / 2.84, abs=0.01)
+
+
 def _real(**kw):
     return {"kw": 1.8, "tout": 0.0, "room": 21.0, "hot": 0.0, "steady": 1.0, "fwd": 39.0, "ret": 31.5, "sp": 21.0, **kw}
 
@@ -184,7 +203,9 @@ def test_omgångar_mot_databasen(monkeypatch, capsys):
         for i in range(4):
             t = q0 + h.Q * i
             curve = [(t + h.Q * j, b, s) for j, (b, s) in enumerate(zip(BUY, SELL))]
-            plan = h.run(eng, t + timedelta(minutes=2), TZ, curve, [0.8] * 144, [0.0] * 144, heat(), (3 + i) % 4)
+            plans = h.run(eng, t + timedelta(minutes=2), TZ, curve, [0.8] * 144, [0.0] * 144, heat(), (3 + i) % 4)
+        plan = plans["mellan"]
+        assert set(plans) == {"mellan", "kostnad", "cop"}
         assert plan["emitter"]["flow"] == pytest.approx(1.1, abs=0.03) and plan["emitter"]["gain"] == pytest.approx(6.0, abs=0.6)
         assert h.SETPOINT_C[0] <= plan["now"]["setpoint_c"] <= h.SETPOINT_C[1]
         with eng.connect() as c:
@@ -192,10 +213,15 @@ def test_omgångar_mot_databasen(monkeypatch, capsys):
             assert [r[0] for r in c.execute(text("SELECT followed FROM lokal_mpc_varme ORDER BY t"))] == [False, True, True, True]
             assert d["total"]["quarters"] == 4 and [x["day"] for x in d["days"]] == ["2026-12-23", "2026-12-22"] and not d["old"]
             assert h.payload(c, t + timedelta(hours=2), TZ)["old"]
+            a = d["alternatives"]
+            assert a["quarters"] == 4 and a["ew"]["el"] == d["total"]["el_a"] and a["mellan"]["el"] == d["total"]["el_s"]
+            c.execute(text("DELETE FROM lokal_mpc_varme_cop WHERE t = (SELECT min(t) FROM lokal_mpc_varme_cop)"))
+            assert h.compare_alternatives(c, t)["quarters"] == 3      # bara kvartar som alla har
+            c.rollback()
         said = capsys.readouterr().out
-        assert said.count("styr inget") == 4 and "framledning, 2026-12-22 (pumpen / förslaget): COP" in said
+        assert said.count("styr inget") == 4 and "framledning, 2026-12-22 (pumpen / förslaget): COP" in said and "hög COP" in said
         again = h.run(eng, t + timedelta(minutes=3), TZ, curve, [0.8] * 144, [0.0] * 144, heat(), 2)      # omstart i samma kvart
-        assert again["now"] == plan["now"]
+        assert again["mellan"]["now"] == plan["now"]
     finally:
         with base.begin() as c:
             c.execute(text("DROP SCHEMA lokal_mpc_heat_test CASCADE"))

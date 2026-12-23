@@ -2,6 +2,10 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.19 (2026-12-23)
+- MPC-kortet jämför tre sätt att värma med det pumpen gjorde: lägsta kostnad, mellanläge och hög COP. Du ser kostnad, el, COP och innetemperatur för vart och ett, och alla räknas med samma värme kvar i huset. Inget skickas till pumpen.
+- Elstödets regler går att ändra under Inställningar, Elpris, om stödet förlängs eller får nya villkor. Ändringen gäller överallt där EnergyWizard räknar med stödet, även i batteriplanen. Utan egna värden är allt som förut.
+
 ## 2026.12.18 (2026-12-23)
 - **Hemkomst i bortaläget.** Nytt datumfält: välj Borta och ange datum och tid, så värms huset upp i förväg och bortaläget stängs av vid den tiden. Finns under Värmepump på webben och på Hus i appen.
 - Starten räknas ut med den husmodell som lokal MPC lärt av dina mätvärden, med marginal, så att en trög golvplatta får tid på sig. Sidan visar ungefär när uppvärmningen börjar.

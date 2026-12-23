@@ -819,7 +819,7 @@ def support_estimate(conn, settings, now, since=None, average=None, only_current
             pending = True
         else:
             counted = True
-            kwh_sum += min(max(imported, 0.0), es.IMPORT_CAP_KWH)
+            kwh_sum += min(max(imported, 0.0), es.rule()["cap_kwh"])
     known = [v for v in by.values() if v is not None]
     current = now.astimezone(es.STOCKHOLM).strftime("%Y-%m")
     return {

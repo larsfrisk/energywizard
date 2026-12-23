@@ -2,14 +2,14 @@
 import math
 
 from battery_efficiency import resolve
-from electricity_support import COVERED_SHARE, IMPORT_CAP_KWH, THRESHOLD
+from electricity_support import rate_from_average, rule
 
 
 def estimated_credit(average, imported_kwh):
     if average is None or imported_kwh is None:
         return None
-    eligible_kwh = min(1, max(0, IMPORT_CAP_KWH - imported_kwh))
-    return max(0, average - THRESHOLD) * COVERED_SHARE * eligible_kwh
+    eligible_kwh = min(1, max(0, rule()["cap_kwh"] - imported_kwh))
+    return rate_from_average(average) * eligible_kwh
 
 
 def best_pair(slots, settings, credit=None, credit_before=None):
