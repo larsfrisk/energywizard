@@ -33,3 +33,25 @@ def test_gpm_tvingar_inte_varme_forran_kylan_bekraftats():
     assert not any("Kallt inne" in l for l in _cold_actions(False)["log"])
     assert any("Kallt inne" in l for l in _cold_actions(True)["log"])
     assert any("Kallt inne" in l for l in _cold_actions(None)["log"])     # utan nyckeln: som förut (återuppspelning)
+
+
+@pytest.mark.no_planner_input_guard
+@pytest.mark.parametrize("temp", [16.0, 14.0])
+def test_bortalaget_ger_ingen_kallhusraddning(temp):
+    """2026-12-23: loggen sa "Tvingar värme oavsett elpris" och "Huset frostskyddas (15°C)" i samma varv."""
+    st = {"now": datetime(2026, 12, 23, 15, 30), "car_ids": [], "indoor_temp": temp, "indoor_min": 19.0,
+          "outdoor_avg_5d": 2.0, "price": 3.6, "indoor_cold_confirmed": True, "heat_ramp_minutes": 30,
+          "pump_setpoint": 15.0}
+    g = GlobalPriorityManager()
+    borta = g.evaluate({**st, "away_mode_active": True})
+    assert borta["pump_mode"] == "EXPENSIVE" and borta["pump_target_temp"] == 15.0
+    assert any("Bortaläge aktivt" in l for l in borta["log"])
+    assert not any("Kallt inne" in l for l in borta["log"])
+    assert g.fb_ramp_sp is None                                  # räddningens ramp får inte klättra under bortaläget
+
+    hemfard = GlobalPriorityManager().evaluate({**st, "away_mode_active": True, "away_recovering": True, "away_recovery_sp": 17.0})
+    assert hemfard["pump_mode"] == "CHEAP" and hemfard["pump_target_temp"] == 17.0
+    assert not any("Kallt inne" in l for l in hemfard["log"])
+
+    hemma = GlobalPriorityManager().evaluate(st)
+    assert hemma["pump_mode"] == "CHEAP" and any("Kallt inne" in l for l in hemma["log"])

@@ -1283,11 +1283,13 @@ class GlobalPriorityManager:
             # Bara när kylan hållit i sig (main.py: 30 min i följd, sustained.py) - inte för en vädring.
             # Saknas nyckeln (tester, återuppspelning) gäller det gamla beteendet.
             elif indoor_temp < indoor_min and state.get('indoor_cold_confirmed', True):
-                actions["pump_mode"] = "CHEAP"
-                rescue_sp, rescue_why = self._cold_rescue_setpoint(state, now)
-                actions["pump_target_temp"] = rescue_sp
-                heat_override = "kallhus-räddningen"
-                actions["log"].append(f"🏠 Prio 5 (HUS): Kallt inne! ({indoor_temp:.1f}°C < {indoor_min}°C). Tvingar värme oavsett elpris{rescue_why}.")
+                # Bortaläget (Prio 5.5) bestämmer börvärdet själv: ingen räddning, ingen ramp och ingen loggrad som säger emot.
+                if not state.get('away_mode_active'):
+                    actions["pump_mode"] = "CHEAP"
+                    rescue_sp, rescue_why = self._cold_rescue_setpoint(state, now)
+                    actions["pump_target_temp"] = rescue_sp
+                    heat_override = "kallhus-räddningen"
+                    actions["log"].append(f"🏠 Prio 5 (HUS): Kallt inne! ({indoor_temp:.1f}°C < {indoor_min}°C). Tvingar värme oavsett elpris{rescue_why}.")
                 
             # NYTT: Solöverskott driver värmen oavsett timpris!
             elif avg_net < -1500 and actions["pump_mode"] == "EXPENSIVE" and (
