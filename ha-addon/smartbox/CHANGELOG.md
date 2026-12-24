@@ -2,6 +2,10 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.22 (2026-12-24)
+- **Planen visar bortaläget.** När Borta är på visar planklockan, planen i text och dygnsgrafen att huset hålls vid 15 °C, i stället för värme efter elpriset. Har du satt en hemkomst syns uppvärmningen inför den, och därefter gäller elpriset igen.
+- På julafton syns tomten med släden även i mobilens husbild. Förut hamnade den utanför bilden.
+
 ## 2026.12.21 (2026-12-23)
 - Loggen säger inte länger "Kallt inne! Tvingar värme" när bortaläget är på. Bortaläget bestämde redan börvärdet, så styrningen är densamma, men raderna sa emot varandra.
 
