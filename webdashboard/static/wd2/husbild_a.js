@@ -37,7 +37,7 @@
     return { back, front, moon: !!wx.night };
   }
 
-  function draw({ scene, d, cars, sol, nat, hus, pump, hw, spa, bat, animate, fw, short, pg, E, N }) {
+  function draw({ scene, d, cars, sol, nat, hus, pump, hw, spa, bat, animate, fw, short, pg, E, N, near }) {
     const W = 640, stackN = cars.length + (spa ? 1 : 0), H = 392 + Math.ceil(Math.max(0, stackN - 1) / 3) * 110;
     const sell = nat && nat.w != null && nat.w < -50;
     const wx = scene && scene.wx, home = (scene && scene.home) || {}, wt = sky(wx, animate);
@@ -153,7 +153,8 @@
         })() : ""}
         <text class="th" x="${cx + 62}" y="${gy + 22}" text-anchor="middle">${E(short(n.label, 16))}</text><text class="ts" x="${cx + 62}" y="${gy + 41}" text-anchor="middle">${E(short(n.detail || "–", 22))}</text></g>`;
     });
-    if (xmas) s += `<g class="w2sleigh"><g transform="translate(${W - 250} 14)">
+    // Mobilens beskurna bild (near) visar inte himlen högst upp: där åker släden mindre, i det fria hörnet ovanför högra taket.
+    if (xmas) s += `<g class="w2sleigh"><g transform="${near ? "translate(378 84) scale(.68)" : `translate(${W - 250} 14)`}">
       <g fill="none" stroke="#BA7517" stroke-width="2" stroke-linecap="round">${[92, 140].map((x, i) => `<g transform="translate(${x} ${8 - i * 8})"><ellipse cx="20" cy="20" rx="14" ry="7" fill="#EF9F27" fill-opacity=".35"/><path d="M30 17L36 8M10 25L2 31M14 26L8 33M30 25L38 30M26 26L33 32"/><ellipse cx="39" cy="7" rx="5" ry="3.5" fill="#EF9F27" fill-opacity=".35"/><path d="M38 4L36 -4M36 0L33 -3M41 4L43 -4M43 0L46 -3" stroke-width="1.5"/></g>`).join("")}</g>
       <circle cx="184" cy="7" r="2.5" fill="#E24B4A"/><circle cx="136" cy="15" r="2.5" fill="#E24B4A"/>
       <path d="M62 32L96 32M96 32L136 28" stroke="var(--mut)" stroke-width="1" fill="none" opacity=".6"/>
@@ -178,7 +179,7 @@
       c.spa && item(c.spa, c.spa.label, String(c.spa.detail || "–").split(" · ")[0], c.spa.active && c.spa.w ? fw(c.spa.w) : ""),
       b2 && item({}, b2.label, b2.soc == null ? "–" : `${b2.soc} %`, b2.w == null ? "" : b2.w > 30 ? "Laddning pågår" : b2.w < -30 ? "Laddar ur" : "vilar"),
     ];
-    return draw({ ...c, cars: [], spa: null, scene: { ...c.scene, battery2: null } }).replace(/viewBox="[^"]*"/, 'viewBox="172 74 336 260"') + `<div class="w2-utanfor">${rows.filter(Boolean).join("")}</div>`;
+    return draw({ ...c, near: true, cars: [], spa: null, scene: { ...c.scene, battery2: null } }).replace(/viewBox="[^"]*"/, 'viewBox="172 74 336 260"') + `<div class="w2-utanfor">${rows.filter(Boolean).join("")}</div>`;
   }
 
   // c: det houseSvg() i wd2.js redan räknat fram.
