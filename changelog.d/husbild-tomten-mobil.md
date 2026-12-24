@@ -1,0 +1,1 @@
+- På julafton syns tomten med släden även i mobilens husbild. Förut hamnade den utanför bilden.

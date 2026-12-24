@@ -1,5 +1,6 @@
 """Väder och "bilen hemma" i husbilden (lokal utgåva)."""
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -102,3 +103,21 @@ console.log(n);"""
     r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-600:]
     assert int(r.stdout) == 2 * 5 * 4 * 4 * 2 * 3 * 5
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js krävs")
+def test_tomten_syns_på_julafton_även_i_mobilens_beskurna_bild():
+    js = (ROOT / "webdashboard/static/wd2/husbild_a.js").read_text(encoding="utf-8")
+    code = "global.window={};global.localStorage={getItem:()=>null,setItem(){}};const D=Date;let now;global.Date=class extends D{constructor(...a){super(...(a.length?a:[now]))}static now(){return D.parse(now)}};" + js + """
+const c=(mobile,at)=>{now=at;return window.EWHusA.render({scene:{},d:{},cars:[],sol:{w:0},nat:{w:0,detail:''},hus:{w:1},animate:true,mobile,
+fw:w=>w+' W',short:t=>t,pg:()=>'',E:x=>String(x),N:(v,n)=>Number(v).toFixed(n),balance:'',variants:[]});};
+console.log(JSON.stringify([c(true,'2026-12-24T08:00:00Z'),c(false,'2026-12-24T08:00:00Z'),c(true,'2026-12-24T23:30:00Z')]));"""
+    r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    phone, desktop, christmas_day = json.loads(r.stdout)
+    x0, y0, w, h = map(float, re.search(r'viewBox="([^"]+)"', phone).group(1).split())
+    x, y, k = map(float, re.search(r'w2sleigh"><g transform="translate\((\S+) (\S+)\) scale\((\S+)\)"', phone).groups())
+    # Släden är 0..186 bred och -4..48 hög, och glider 26 åt vänster och 6 upp och ner (w2glide).
+    assert x0 <= x - 26 and x + 186 * k <= x0 + w and y0 <= y - 4 * k - 6 and y + 48 * k + 6 <= y0 + h
+    assert 'w2sleigh"><g transform="translate(390 14)"' in desktop
+    assert "w2sleigh" not in christmas_day                                             # 00.30 svensk tid den 25
