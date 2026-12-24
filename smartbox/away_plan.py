@@ -50,6 +50,37 @@ def status(now, cfg, away_on, recovering, overrides, shadow_on, indoor_c, outdoo
             "indoor_c": indoor_c, "outdoor_c": outdoor_c}
 
 
+def load(conn, now):
+    """Läget ur databasen, för vyerna som visar planen (klockan, planen i text, dygnsgrafen). None när Borta är av eller när
+    motorn ändå inte sänker pumpen (manuellt pumpläge, skuggläge): då visas värmen efter elpriset som vanligt."""
+    try:
+        cfg = conn.execute(text("SELECT * FROM system_settings WHERE id = 1")).mappings().first()
+        if not cfg or not cfg.get("away_mode_enabled"):
+            return None
+        overrides = {}
+        if conn.execute(text("SELECT to_regclass('overrides')")).scalar() is not None:
+            overrides = {r[0]: r[1] for r in conn.execute(text("SELECT device, mode FROM overrides"))}
+        import away_return
+        import shadow
+        until = cfg.get("away_return_date")
+        if until is not None and until.tzinfo is None:
+            until = until.replace(tzinfo=now.tzinfo)
+        recovering = until is not None and overrides.get(away_return.STARTED) == away_return.key(until)
+        found = status(now, {**cfg, "away_return_date": until}, True, recovering, overrides, shadow.active(), None, None)
+        return found if found["lowered"] else None
+    except Exception as e:
+        conn.rollback()
+        print(f"⚠️ Bortaläget kunde inte läsas till planvyerna ({type(e).__name__}: {e}).")
+        return None
+
+
+def heat_mode(st, t, mode):
+    """Värmeläget vid t som vyerna ska visa. mode: läget efter elpriset, som gäller när Borta är av och efter hemkomsten."""
+    if not st or (st["until"] is not None and t >= st["until"]):
+        return mode
+    return "AWAY" if st["heat_from"] is None or t < st["heat_from"] else "RETURN"
+
+
 # ---------- när Borta varit på ----------
 
 def track(engine, now, away_on):

@@ -42,7 +42,7 @@ def _slots(planclock):
         t = _epoch(s.get("t"))
         if t is None:
             continue
-        rows.append([t, _num(s.get("price"), 3), _num(s.get("spot"), 3), _MODE.get(s.get("heat"), ""), _int_or_none(s.get("soc"))])
+        rows.append([t, _num(s.get("price"), 3), _num(s.get("spot"), 3), _MODE.get(s.get("price_mode", s.get("heat")), ""), _int_or_none(s.get("soc"))])
     return rows
 
 

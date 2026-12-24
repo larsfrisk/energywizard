@@ -85,7 +85,7 @@ def _slots(planclock):
         ev = s.get("ev") or {}
         ev_kw = sum(v for v in (_num(x, 2) for x in (ev.values() if isinstance(ev, dict) else [])) if v) if ev else 0
         sun = _num(s.get("sun_w"), 0)
-        rows.append([t, _num(s.get("price")), _num(s.get("spot")), _MODE.get(s.get("heat"), ""),
+        rows.append([t, _num(s.get("price")), _num(s.get("spot")), _MODE.get(s.get("price_mode", s.get("heat")), ""),
                      None if sun is None else int(sun), round(ev_kw, 2) if ev_kw else 0, _num(s.get("bat_kw"), 2)])
     return rows
 

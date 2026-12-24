@@ -11,6 +11,7 @@ import math
 import os
 import zoneinfo
 
+import away_plan
 import plan_brief
 
 SWE = zoneinfo.ZoneInfo("Europe/Stockholm")
@@ -44,10 +45,12 @@ def _daylight(ts, latitude, longitude):
     return elevation_sine > math.sin(math.radians(-0.833))
 
 
-def build(now, prices, ev_rows=(), bat_rows=(), heat_modes=None, solar_w=None, full_cost=None, location=None, load_intervals=()):
+def build(now, prices, ev_rows=(), bat_rows=(), heat_modes=None, solar_w=None, full_cost=None, location=None, load_intervals=(), away=None):
     """Ren funktion (testas utan databas).
     prices: [(t, spot)] per kvart eller timme. ev_rows: [(bil, t_slot, kw)]. bat_rows: [(t_slot, action, soc, spot, kw)].
     heat_modes: {timme: 'CHEAP'|'COMFORT'|'EXPENSIVE'}. solar_w: {timme: W}. full_cost(spot, t) -> totalpris.
+    away: bortaläget (away_plan.load). heat blir då AWAY, och CHEAP under uppvärmningen före hemkomsten. price_mode är
+    alltid läget efter elpriset.
     location: (latitude, longitude), masks solar display in fully dark quarters only."""
     q0 = _q(now)
     end = q0 + timedelta(hours=24)
@@ -92,6 +95,8 @@ def build(now, prices, ev_rows=(), bat_rows=(), heat_modes=None, solar_w=None, f
             break                                            # inga priser längre fram - klockan slutar där planen slutar
         hour = t.replace(minute=0)
         b = bat.get(t) or {}
+        by_price = heat_modes.get(hour)
+        heat = away_plan.heat_mode(away, t, by_price)
         sun = solar_w.get(hour)
         if sun is not None and location is not None:
             # Hourly/learned forecasts can contain stale positive readings at night.
@@ -105,7 +110,7 @@ def build(now, prices, ev_rows=(), bat_rows=(), heat_modes=None, solar_w=None, f
             "bat": b.get("action"), "bat_kw": b.get("kw"), "soc": b.get("soc"),
             "bat_balance": b.get("balance", False),
             "ev": ev.get(t) or {},
-            "heat": heat_modes.get(hour),
+            "heat": "CHEAP" if heat == "RETURN" else heat, "price_mode": by_price,
             "hw": any(k == "hw" and st <= t < en for k, st, en in loads),
             "spa": any(k == "spa" and st <= t < en for k, st, en in loads),
             "disk": any(k == "disk" and st <= t < en for k, st, en in loads),
@@ -139,8 +144,9 @@ def load(conn, now=None, cars=None):
         conn.rollback()
         ev_rows = []
     bat_rows = plan_brief.load_battery_rows(conn)
-    heat_modes = {}
+    heat_modes, away = {}, None
     if _has_heat_pump():                  # ingen värmepump: inga "Värmer på huset"/"Värmen sänkt" i klockan
+        away = away_plan.load(conn, now)
         try:
             cheap = conn.execute(text("SELECT cheap_hours_count FROM system_settings WHERE id = 1")).scalar() or 8
             mode_now = conn.execute(text("SELECT active_mode FROM sensor_log WHERE active_mode IS NOT NULL "
@@ -178,7 +184,7 @@ def load(conn, now=None, cars=None):
     except Exception:
         conn.rollback()
     out = build(now, [(r[0], r[1]) for r in prices], [tuple(r) for r in ev_rows], [tuple(r) for r in bat_rows],
-                heat_modes, solar, nordpool.full_buy_cost, location=location, load_intervals=intervals)
+                heat_modes, solar, nordpool.full_buy_cost, location=location, load_intervals=intervals, away=away)
     out["cars"] = cars or []
     try:
         out["has_battery"] = bool(bat_rows)

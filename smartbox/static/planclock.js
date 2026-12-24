@@ -16,13 +16,13 @@
   const T = {
     sv: { next12: "Hela planen · totalpris", now: "Nu", today: "Idag", tomorrow: "Imorgon", until: "till", discharge: "Laddar ur", export: "Laddar ur · säljer", charge: "Laddar", hold: "Sparas",
           idle: "Vilar", auto: "Självförbrukning", balance: "Balansering", charges: "laddar", sun: "Sol", nothing: "Inget planerat",
-          heat: { CHEAP: "Värmer på huset", EXPENSIVE: "Värmen sänkt" }, drag: "Dra visaren för att se planen",
+          heat: { CHEAP: "Värmer på huset", EXPENSIVE: "Värmen sänkt", AWAY: "Borta" }, drag: "Dra visaren för att se planen",
           pump: "Värmepump", hw: "Varmvatten", spa: "Spabad", disk: "Disk", play: "Spela upp dygnet", pause: "Pausa",
           runs: "Körs", next: "Härnäst", cheapWhy: "Billigt – därför körs det nu", dearWhy: "Dyrt – därför vilar det mesta", midWhy: "Mellanpris",
           legend: ["Laddar ur", "Laddar", "Bil", "Solprognos"], legExport: "Laddar ur · säljer", cheap: "Billigt", dear: "Dyrt" },
     en: { next12: "Whole plan · total price", now: "Now", today: "Today", tomorrow: "Tomorrow", until: "until", discharge: "Discharging", export: "Discharging · selling", charge: "Charging", hold: "Holding",
           idle: "Idle", auto: "Self-consumption", balance: "Balancing", charges: "charges", sun: "Sun", nothing: "Nothing planned",
-          heat: { CHEAP: "Pre-heating", EXPENSIVE: "Heat lowered" }, drag: "Drag the hand to explore the plan",
+          heat: { CHEAP: "Pre-heating", EXPENSIVE: "Heat lowered", AWAY: "Away" }, drag: "Drag the hand to explore the plan",
           pump: "Heat pump", hw: "Hot water", spa: "Spa", disk: "Dishwasher", play: "Play the day", pause: "Pause",
           runs: "Running", next: "Next", cheapWhy: "Cheap – that is why it runs now", dearWhy: "Expensive – most things rest", midWhy: "Mid price",
           legend: ["Discharging", "Charging", "Car", "Sun forecast"], legExport: "Discharging · selling", cheap: "Cheap", dear: "Expensive" },
@@ -218,7 +218,7 @@
       }
       Object.entries(s.ev || {}).filter(([, kw]) => kw > 0.05).forEach(([car, kw]) =>
         acts.push(`<span style="color:${carCol(car)}">${esc(carName(car))} ${esc(L.charges)} · ${kw.toFixed(1)} kW</span>`));
-      if (s.heat && L.heat[s.heat]) acts.push(`<span style="opacity:.8">${esc(L.heat[s.heat])}</span>`);
+      if (s.heat && L.heat[s.heat]) acts.push(`<span style="opacity:.8">${esc(L.heat[s.heat])}${s.heat === "AWAY" ? " · 15 °C" : ""}</span>`);
       if (s.hw) acts.push(`<span style="color:${COL.hw}">${esc(L.hw)}</span>`);
       if (s.spa) acts.push(`<span style="color:${COL.spa}">${esc(L.spa)}</span>`);
       if (s.disk) acts.push(`<span style="color:${COL.disk}">${esc(L.disk)}</span>`);

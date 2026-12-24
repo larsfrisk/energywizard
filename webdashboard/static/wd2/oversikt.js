@@ -80,8 +80,9 @@
       const kw = (s) => (s.ev || {})[c.id];
       add(c.name, "bil", runs(S, (s) => kw(s) > 0.05).map((r) => [r[1], r[2], ["", `${num(kwh(r, kw), 0)} kWh`], true]));
     });
-    if (S.some((s) => s.heat === "CHEAP" || s.heat === "EXPENSIVE")) add(T("Värme"), "varme", runs(S, (s) => (["CHEAP", "EXPENSIVE"].includes(s.heat) ? s.heat : ""))
-      .map((r) => [r[1], r[2], [T(r[0] === "CHEAP" ? "Värmer på" : "Värmen sänkt"), ""], r[0] === "CHEAP"]));
+    const HEAT = { CHEAP: "Värmer på", EXPENSIVE: "Värmen sänkt", AWAY: "Borta" };
+    if (S.some((s) => HEAT[s.heat])) add(T("Värme"), "varme", runs(S, (s) => (HEAT[s.heat] ? s.heat : ""))
+      .map((r) => [r[1], r[2], [T(HEAT[r[0]]), r[0] === "AWAY" ? "15 °C" : ""], r[0] === "CHEAP"]));
     [["hw", "Varmvatten", "vatten"], ["spa", "Spabad", "vatten"], ["disk", "Disk", "vatten"]].forEach(([k, name, cls]) => {
       if (S.some((s) => s[k])) add(T(name), cls, runs(S, (s) => !!s[k]).map((r) => [r[1], r[2], ["", ""], true]));
     });
