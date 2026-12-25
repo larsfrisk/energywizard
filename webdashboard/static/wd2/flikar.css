@@ -47,6 +47,17 @@ main .seg:not(.fl-fri) button.on, main .seg:not(.fl-fri) button[aria-pressed=tru
 .fl-tva-tal { display:flex; flex-wrap:wrap; gap:8px 36px; margin-bottom:14px; }
 .fl-tva-tal b { display:block; font-size:1.4rem; font-weight:700; line-height:1.25; font-variant-numeric:tabular-nums; }
 
+/* En rad per uppgift: namn och värde, varifrån det kommer under. Batteriets nivå med reserven ljusare och laddtaket som streck */
+.fl-fakta { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:2px 16px; padding:10px 0; border-top:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.fl-fakta b { text-align:end; white-space:nowrap; }
+.fl-fakta small { grid-column:1 / -1; color:var(--mut); font-size:.88rem; }
+.fl-fakta:last-child { padding-bottom:0; }
+.fl-batteri { position:relative; height:14px; margin:4px 0 8px; border-radius:5px; background:color-mix(in srgb, var(--mut) 14%, transparent); direction:ltr; }
+.fl-batteri i { position:absolute; inset:0 auto 0 0; border-radius:5px; background:var(--e-bat); }
+.fl-batteri .reserv { border-radius:5px 0 0 5px; background:color-mix(in srgb, var(--e-bat) 45%, var(--card)); }
+.fl-batteri u { position:absolute; top:-4px; bottom:-4px; width:2px; margin-left:-1px; background:var(--txt); }
+.fl-batteri-text { display:flex; justify-content:space-between; gap:12px; margin-bottom:14px; }
+
 .fl-mer { border-top:1px solid var(--line); }
 .fl-mer > summary { display:flex; align-items:center; gap:8px; min-height:46px; font-size:.92rem; font-weight:600; cursor:pointer; list-style:none; }
 .fl-mer > summary::-webkit-details-marker { display:none; }

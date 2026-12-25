@@ -3879,6 +3879,48 @@ def _consumption_history():
     return [row for row in history if isinstance(row, dict)]
 
 
+@app.get("/api/battery-model")
+async def api_battery_model():
+    """Elförbrukning-sidan: husbatteriet så som dygnsplanen räknar med det (smartbox/battery_model_view.py).
+    available=False när EnergyWizard inte planerar batteriet eller kapaciteten är okänd."""
+    import battery_learning
+    import battery_limits
+    import battery_model_view
+    import control_owners
+    import lokal_mpc_battery
+    import lokal_mpc_run
+    import nordpool
+    from datetime import datetime, timezone
+    try:
+        bs = house_config.battery_settings(house_config.load_house_config(HOUSE_CONFIG_FILE))
+    except Exception:
+        bs = {}
+    control = bs.get("control", "av")
+    if control != "av":
+        control = control_owners.battery_mode() or control
+    if control != "styr" or not bs.get("plan") or not bs.get("capacity_kwh"):
+        return {"ok": True, "available": False}
+    st = ew_settings.load()
+    with ENGINE.connect() as c:
+        row = _latest_row(c) or {}
+        saved = battery_learning.saving_yesterday(c)
+        try:                                            # #927: växelriktarens egen lägsta nivå, som motorn läst den
+            floor = json.loads(_overrides(c, ("battery_floor_status",)).get("battery_floor_status") or "null") or {}
+        except ValueError:
+            floor = {}
+    limits = battery_limits.resolve(bs, st, device_min_soc=floor.get("device_min_soc")
+                                    if floor.get("device_min_soc_source") == "driver" else None)
+    price = _n(row.get("price"))
+    age = _battery_soc_age_min(row)
+    fresh = age is not None and age <= 10
+    out = battery_model_view.view(
+        limits, st, _n(row.get("battery_soc")),
+        nordpool.full_buy_cost(price, datetime.now(timezone.utc)) if price is not None and fresh else None,
+        margin=not (lokal_mpc_run.enabled() and lokal_mpc_battery.wanted()))
+    return {"ok": True, "available": True, **out, "saved_yesterday": saved,
+            "soc_stale_at": None if fresh else (str(row.get("sthlm_time") or "")[:16] or None)}
+
+
 @app.get("/api/consumption-year")
 async def api_consumption_year(request: Request, year: int = 0):
     """Årets förbrukning (#603): köpt och använd el per månad, fördelning, kostnad per del och ett spann för hela året.

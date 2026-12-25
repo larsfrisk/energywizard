@@ -28,6 +28,7 @@
       ["siffror", "Husets elförbrukning just nu"],
       ["uppdelning", "Vad drar strömmen"],
       ["faser", "Faser och effektvakt"],
+      ["batteri", "Husbatteriet i planen", ["#batterymodel"]],
       ["aret", "Årets förbrukning", ["#yearuse"]],
     ],
     elbil: [

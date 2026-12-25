@@ -2524,6 +2524,35 @@ async function mountPowerSettings() {
   mountCapacityTariff("captariffslot");
 }
 
+// Husbatteriet så som dygnsplanen räknar med det (api/battery-model). Varje värde säger varifrån det kommer.
+function batteryModelHtml(d) {
+  const kwh = (v) => fmt(v, 1, " kWh"), kr = (v) => fmt(v, 2, ""), tal = (html) => `<span data-noi18n>${html}</span>`;
+  const rad = (namn, varde, ...under) => `<div class="fl-fakta"><span>${namn}</span><b data-noi18n>${varde}</b>${under.some(Boolean) ? `<small>${under.filter(Boolean).map((x) => `<span>${x}</span>`).join(" ")}</small>` : ""}</div>`;
+  const kalla = (x) => x.source === "learned" ? "Uppmätt ur batteriets historik." : x.source === "test" ? "Från batteriprovet." : "Från husfilen.";
+  const s = d.storage, y = d.saved_yesterday, minus = (t) => t.replace("-", "−"), pos = (p) => Math.max(0, Math.min(100, p));
+  return `<div class="card">
+    <div class="fl-huvud"><h2>Husbatteriet i planen</h2>${EWFlik.ico("bat")}</div>
+    <div class="fl-tva-tal">${d.stored_kwh == null ? "" : EWFlik.tal(fmt(d.stored_kwh, 1, ""), "kWh", `<span>i batteriet nu</span>, ${tal(fmt(d.soc, 0, " %"))}`)
+      + EWFlik.tal(fmt(d.available_kwh, 1, ""), "kWh", "kan huset få ut ner till reserven")}${EWFlik.tal(fmt(d.efficiency * 100, 0, ""), "%", "verkningsgrad, in och ut")}</div>
+    <div class="fl-batteri">${d.soc == null ? "" : `<i style="width:${pos(d.soc)}%"></i><i class="reserv" style="width:${pos(Math.min(d.soc, d.floor_soc))}%"></i>`}<u style="left:${pos(d.ceiling_soc)}%"></u></div>
+    <div class="fl-batteri-text fl-under"><div><span>Reserv</span> ${tal(`${fmt(d.floor_soc, 0, " %")} · ${kwh(d.floor_kwh)}`)}</div><div><span>Laddtak</span> ${tal(`${fmt(d.ceiling_soc, 0, " %")} · ${kwh(d.ceiling_kwh)}`)}</div></div>
+    ${d.soc_stale_at && d.soc != null ? `<div class="note" style="margin-bottom:10px">⚠️ <span>Laddnivån är gammal, senast läst</span> ${tal(esc(d.soc_stale_at))}</div>` : ""}
+    ${rad("Rymmer", kwh(d.capacity_kwh), d.capacity_source === "learned" ? "Uppmätt ur batteriets historik." : "Från husfilen.", d.capacity_source === "learned" && `I husfilen står ${kwh(d.configured_kwh)}.`)}
+    ${rad("Laddar med högst", fmt(d.charge.kw, 1, " kW"), kalla(d.charge), d.plan_charge_kw != null && `Planen räknar med ${fmt(d.plan_charge_kw, 1, " kW")} för att ha marginal.`)}
+    ${rad("Laddar ur med högst", fmt(d.discharge.kw, 1, " kW"), kalla(d.discharge))}
+    ${s ? rad("Vad lagrad el kostar", `+${kr(s.loss + s.wear)} ${esc(moneyUnit())}/kWh`, `El köpt nu för ${kr(s.buy)} per kWh kostar ${kr(s.out)} när den kommer ut.`, `Förluster ${kr(s.loss)} och slitage ${kr(s.wear)}.`) : ""}
+    ${y == null ? "" : rad("Batteriet igår", `${minus(fmt(y, 0, ""))} ${esc(moneyUnit())}`, "Uppmätt mot samma dygn utan batteri.", y < 0 && "Laddat men inte använt syns som minus.")}
+    ${d.efficiency_source === "learned" ? "" : `<div class="note" style="margin-top:8px">Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.</div>`}
+  </div>`;
+}
+async function mountBatteryModel() {
+  const slot = document.getElementById("batterymodel");
+  if (!slot) return;
+  let d;
+  try { d = await api("api/battery-model"); } catch (e) { slot.innerHTML = `<div class="card"><h2>Husbatteriet i planen</h2><div class="note">${esc(userErr(e))}</div></div>`; return; }
+  slot.innerHTML = d && d.ok && d.available ? batteryModelHtml(d) : "";
+}
+
 async function renderElforbrukning() {
   const d = await loadPage("api/consumption", (d) => {
     const b = d.breakdown;
@@ -2553,10 +2582,12 @@ async function renderElforbrukning() {
       <div class="note" style="margin-top:8px">${fuse ? `huvudsäkring ${fmt(fuse, 0, " A")}, full stapel = 150 %` : "huvudsäkringens storlek är inte vald än"}</div>
       <div class="note" style="margin-top:8px"><span>Effektvakt</span> ${d.peak_shaving_active ? badge("warn", "griper in") : badge("on", "normal läge")}${d.predicted_base_load_kw == null ? "" : ` · <span>Prognos baslast</span> <span data-noi18n>${fmt(d.predicted_base_load_kw, 2, " kW")}</span>`}</div>
     </div>
+    <div id="batterymodel"></div>
     <div id="yearuse"></div>
     ${EWFlik.lankar(setLink("elpris"))}`;
   });
   if (d) {
+    mountBatteryModel();
     mountYearUse();
   }
 }
