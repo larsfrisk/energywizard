@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.23 (2026-12-25)
+- **Husbatteriet i planen på Elförbrukning.** Ny del som visar vad EnergyWizard räknar med för batteriet: energi i batteriet, verkningsgrad, kapacitet, effekter, reserv och laddtak, vad lagrad el kostar och hur batteriet gick igår. Varje värde säger varifrån det kommer.
+
 ## 2026.12.22 (2026-12-24)
 - **Planen visar bortaläget.** När Borta är på visar planklockan, planen i text och dygnsgrafen att huset hålls vid 15 °C, i stället för värme efter elpriset. Har du satt en hemkomst syns uppvärmningen inför den, och därefter gäller elpriset igen.
 - På julafton syns tomten med släden även i mobilens husbild. Förut hamnade den utanför bilden.

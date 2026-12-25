@@ -1,1 +1,0 @@
-- **Husbatteriet i planen på Elförbrukning.** Ny del som visar vad EnergyWizard räknar med för batteriet: energi i batteriet, verkningsgrad, kapacitet, effekter, reserv och laddtak, vad lagrad el kostar och hur batteriet gick igår. Varje värde säger varifrån det kommer.
