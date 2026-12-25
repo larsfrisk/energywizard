@@ -102,7 +102,7 @@ def test_skarpt_hus_far_ok_mejl_utan_loggbegaran_och_ingen_uppfoljning(tmp_path)
 def test_skugglage_foljs_upp_1_och_7_dygn_och_smtp_fel_forsoks_igen(tmp_path):
     mod = _mod(tmp_path, "tc_new_install_3")
     sent = []
-    now = datetime.datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+    now = datetime.datetime.now(UTC)        # _ingest stämplar med riktig klocka: ett fast datum slutar gälla när det passerats
     h = "cc" * 8
     _ingest(mod, h, ["country:SE", "area:SE4", "heatpump:thermia", "meter:ha",
                      "mode:shadow"],
