@@ -516,10 +516,30 @@ def describe(model, power_test=None, settings=None, now=None):
 
 # ---------------------------------------------------------------- databas (main.py)
 
+def saving_yesterday(conn, as_of=None):
+    """Gårdagens uppmätta besparing (realized_saving) i husets valuta, eller None utan mätdata."""
+    from sqlalchemy import text
+    import nordpool
+    guard = " AND timestamp <= :cutoff" if as_of is not None else ""
+    y = conn.execute(text(local_sql(f"""SELECT extract(epoch FROM timestamp), net_power, battery_power_w, price FROM sensor_log
+                          WHERE timestamp >= (date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) - interval '1 day') AT TIME ZONE __EW_TIMEZONE__
+                            AND timestamp < date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__
+                          {guard} ORDER BY timestamp""")), {"cutoff": as_of} if as_of is not None else {}).fetchall()
+    f = lambda v: float(v) if v is not None else None
+    rows = []
+    for i, (ts, net, bat, price) in enumerate(y):
+        dt = (float(y[i + 1][0]) - float(ts)) if i + 1 < len(y) else 60.0
+        rows.append((dt, f(net), f(bat), f(price)))
+    if not any(None not in r for r in rows):
+        return None
+    # Igårs rader hör till samma dygn: nätnyttan räknas med det dygnets värde, inte dagens (#965).
+    day = datetime.fromtimestamp(float(y[0][0]), nordpool.price_timezone())
+    return realized_saving(rows, nordpool.full_buy_cost, lambda spot: nordpool.full_sell_income(spot, day))
+
+
 def learn_from_db(engine, configured, days=21, *, as_of=None):
     """Läser historiken och lär. Returnerar {'learned', 'use', 'saving_yesterday_kr'}."""
     from sqlalchemy import text
-    import nordpool
     if as_of is not None and (not isinstance(as_of, datetime) or as_of.utcoffset() is None):
         raise ValueError("History cutoff requires an offset-aware datetime")
     guard = " AND timestamp <= :cutoff" if as_of is not None else ""
@@ -545,10 +565,7 @@ def learn_from_db(engine, configured, days=21, *, as_of=None):
                                                - COALESCE(ev_power_kw, 0) - COALESCE(ev_carport_power_kw, 0)) AS kw
                                     FROM sensor_log WHERE timestamp > now() - make_interval(days => :load_days) {guard}{away_plan.home_sql(away)} GROUP BY 1) t""")
                                  ), args_load).fetchall()
-        y = c.execute(text(local_sql(f"""SELECT extract(epoch FROM timestamp), net_power, battery_power_w, price FROM sensor_log
-                              WHERE timestamp >= (date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) - interval '1 day') AT TIME ZONE __EW_TIMEZONE__
-                                AND timestamp < date_trunc('day', now() AT TIME ZONE __EW_TIMEZONE__) AT TIME ZONE __EW_TIMEZONE__
-                              {guard} ORDER BY timestamp""")), args).fetchall()
+        saved = saving_yesterday(c, as_of)
     f = lambda v: float(v) if v is not None else None
     samples = [(float(ts), f(soc), f(p), f(net)) for ts, soc, p, net, _ in rows]
     model = learn(samples, [(h, f(fc), f(a)) for h, fc, a in solar], configured)
@@ -556,10 +573,6 @@ def learn_from_db(engine, configured, days=21, *, as_of=None):
     model["learned"]["load_profile_hours"] = len(prof)
     if len(prof) >= 24:                     # minst ett dygns timmar täckta
         model["use"]["load_profile"] = prof
-    yrows = []
-    for i, (ts, net, bat, price) in enumerate(y):
-        dt = (float(y[i + 1][0]) - float(ts)) if i + 1 < len(y) else 60.0
-        yrows.append((dt, f(net), f(bat), f(price)))
     try:
         with engine.connect() as c:
             pairs = c.execute(text(f"""SELECT f.load_kw, f.solar_kw, a.load_kw, a.solar_kw FROM battery_plan_forecast f JOIN (
@@ -577,8 +590,5 @@ def learn_from_db(engine, configured, days=21, *, as_of=None):
         model["learned"][f"{kind}_outcome_ratio"], model["learned"][f"{kind}_outcome_n"] = ratio, n
         if use_v is not None:
             model["use"][f"{kind}_bias"] = use_v
-    # Igårs rader hör till samma dygn: nätnyttan räknas med det dygnets värde, inte dagens (#965).
-    _yday = datetime.fromtimestamp(float(y[0][0]), nordpool.price_timezone()) if y else None
-    model["saving_yesterday_kr"] = realized_saving(
-        yrows, nordpool.full_buy_cost, lambda spot: nordpool.full_sell_income(spot, _yday)) if yrows else None
+    model["saving_yesterday_kr"] = saved
     return model
