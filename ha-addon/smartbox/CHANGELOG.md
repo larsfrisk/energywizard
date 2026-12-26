@@ -2,6 +2,12 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.24 (2026-12-26)
+- **Databasen släpper anslutningar som fastnat.** En anslutning som lämnats öppen mitt i ett arbete stängs efter två minuter. Förut kunde sådana ta alla platser, så att styrningen föll med databasfel. Rättningen kommer från originalet (1.2.429).
+- **Planklockan förklarar rätt.** Texten i mitten följer nu vad som faktiskt körs. Förut kunde det stå "Billigt – därför körs det nu" fast värmen var sänkt. Rättningen kommer från originalet (1.2.406).
+- **Rätt besked när pumpens börvärde ändras (Nibe).** Pumpen kan visa det gamla värdet strax efter en ändring. EnergyWizard frågar nu igen under några sekunder innan loggen säger att pumpen inte svarar. Går målet tillbaka till ett tidigare värde skickas det alltid.
+- **Notisen "Kallt inomhus!" följer bortaläget.** När Borta är på hålls huset vid 15 °C, och då kommer notisen först under 14 °C. Förut kom den under 18 °C även i Borta. Hemma gäller 18 °C som förut.
+
 ## 2026.12.23 (2026-12-25)
 - **Husbatteriet i planen på Elförbrukning.** Ny del som visar vad EnergyWizard räknar med för batteriet: energi i batteriet, verkningsgrad, kapacitet, effekter, reserv och laddtak, vad lagrad el kostar och hur batteriet gick igår. Varje värde säger varifrån det kommer.
 

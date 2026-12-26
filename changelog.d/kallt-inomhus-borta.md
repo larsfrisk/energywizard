@@ -1,1 +1,0 @@
-- **Notisen "Kallt inomhus!" följer bortaläget.** När Borta är på hålls huset vid 15 °C, och då kommer notisen först under 14 °C. Förut kom den under 18 °C även i Borta. Hemma gäller 18 °C som förut.
