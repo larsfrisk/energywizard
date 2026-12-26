@@ -740,7 +740,6 @@ last_spa_reached     = True
 last_ev_status       = {}          # bil -> laddboxens senaste status (för "laddningen startade"-aviseringen)
 last_appliance_running = {}   # hushållsmaskin -> körde den förra varvet (appliances i installationen)
 # Säkerhetslarm för kallt inne (auto-värme kan vara avstängd i manuellt pumpläge)
-INDOOR_COLD_ALERT_C  = 18.0
 indoor_cold_alerted  = False
 # Kallt inne räknas först efter 30 min i följd (sustained.py): ingen notis eller tvångsvärme för en vädring
 import sustained
@@ -4667,12 +4666,13 @@ while True:
             # --- SÄKERHETSLARM: Kallt inomhus (slår INTE på värmen) ---
             # Viktigt när pumpen står i manuellt läge, då GPM:s automatiska kylskydd är ur spel.
             if indoor_temp is not None:
-                _cold_confirmed = _cold_alert_watch.update(indoor_temp < INDOOR_COLD_ALERT_C, now)
+                _cold_floor = away_plan.cold_alert_floor(away_mode_enabled)
+                _cold_confirmed = _cold_alert_watch.update(indoor_temp < _cold_floor, now)
                 if _cold_confirmed and not indoor_cold_alerted:
                     pump_is_manual = all_overrides.get("pump_smart_mode") == "manual"
-                    notifier.alert_indoor_cold(indoor_temp, INDOOR_COLD_ALERT_C, pump_is_manual)
+                    notifier.alert_indoor_cold(indoor_temp, _cold_floor, pump_is_manual)
                     indoor_cold_alerted = True
-                elif indoor_temp >= INDOOR_COLD_ALERT_C + 1.0:
+                elif indoor_temp >= _cold_floor + 1.0:
                     indoor_cold_alerted = False  # Återställ när vi stigit tydligt över golvet
 
             # Badtillfällen (spa_bath_learn.py): "i bruk"-sensorn, eller ett snabbt temperaturfall (se nedan). Loggen används för att

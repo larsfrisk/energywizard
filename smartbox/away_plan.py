@@ -17,6 +17,8 @@ from sqlalchemy import text
 import lokal_mpc as mpc
 
 AWAY_C = 15.0                          # börvärdet i bortaläge (gpm.py, prio 5.5)
+COLD_ALERT_HOME_C = 18.0               # "Kallt inomhus!" när någon är hemma
+COLD_ALERT_AWAY_MARGIN = 1.0           # så långt under AWAY_C innan det larmas i Borta: pumpen pendlar kring börvärdet
 BASE_HOURS = 24                        # så många uppmätta bortatimmar innan de ersätter uppskattningen
 SETTLE = timedelta(hours=3)            # de första timmarna räknas inte: disk, tvätt och packning
 HEATUP = timedelta(hours=24)           # uppvärmningens längd när motorn inte räknat ut någon start
@@ -25,6 +27,11 @@ START_AT = "away_recovery_start"       # overrides: "hemkomst|start", skrivs av 
 DDL = "CREATE TABLE IF NOT EXISTS away_periods (started_at TIMESTAMPTZ PRIMARY KEY, ended_at TIMESTAMPTZ)"
 _tracked = None                        # det som senast sparades
 _habits = {"at": None}
+
+
+def cold_alert_floor(away_on):
+    """Gränsen för notisen "Kallt inomhus!". I Borta ska huset svalna till AWAY_C, så då larmas det först under den."""
+    return AWAY_C - COLD_ALERT_AWAY_MARGIN if away_on else COLD_ALERT_HOME_C
 
 
 def status(now, cfg, away_on, recovering, overrides, shadow_on, indoor_c, outdoor_c):
