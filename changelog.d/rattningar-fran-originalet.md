@@ -1,2 +1,3 @@
 - **Databasen släpper anslutningar som fastnat.** En anslutning som lämnats öppen mitt i ett arbete stängs efter två minuter. Förut kunde sådana ta alla platser, så att styrningen föll med databasfel. Rättningen kommer från originalet (1.2.429).
 - **Planklockan förklarar rätt.** Texten i mitten följer nu vad som faktiskt körs. Förut kunde det stå "Billigt – därför körs det nu" fast värmen var sänkt. Rättningen kommer från originalet (1.2.406).
+- **Rätt besked när pumpens börvärde ändras (Nibe).** Pumpen kan visa det gamla värdet strax efter en ändring. EnergyWizard frågar nu igen under några sekunder innan loggen säger att pumpen inte svarar. Går målet tillbaka till ett tidigare värde skickas det alltid.

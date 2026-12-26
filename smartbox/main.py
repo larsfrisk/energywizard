@@ -48,6 +48,7 @@ import ha_publisher      # Publicerar härledda värden (priser, effektfördelni
 import health            # Sensor-/länkövervakning (varnar när en sensor tystnat, sammanfattar HA-avbrott)
 import learning         # AI-modeller för temperatur och avsvalning
 import away_hot_water    # Varmvattnet i bortaläget: stängs av i pumpen och värms till hemkomsten (lokal utgåva)
+import pump_confirm      # Rumsbörvärdet frågas om innan det räknas som misslyckat (lokal utgåva)
 import nibe_water_profiles # Pumpens start- och stopptemperaturer för varmvatten, bara för bortaläget (lokal utgåva)
 import extra_battery     # Ett andra batteri som bara läses, t.ex. SAJ hos CheckWatt (lokal utgåva)
 import husbild           # Väder och "bilen hemma" till husbilden (lokal utgåva)
@@ -4453,13 +4454,16 @@ while True:
                               f"{_rng[0]:.0f}-{_rng[1]:.0f} °C - skriver {effective_chosen_temp/10.0:.1f} °C.")
                     # Drivrutinerna tar °C (HeatPumpDriver.set_room_temp); effective_chosen_temp är i tiondelar (issue #151:
                     # NIBE/myUplink/climate fick 200 °C i stället för 20,0). Thermia räknar om till tiondelar själv.
-                    _pump_ok = heat_pump_driver.set_room_temp(effective_chosen_temp / 10.0)
+                    _pump_ok = pump_confirm.set_room_temp(heat_pump_driver, effective_chosen_temp / 10.0)
                     _pump_write_guard.record(effective_chosen_temp, bool(_pump_ok), time.time(),
                                              simulated=_pump_simulated)
                     if _pump_ok and not _pump_simulated:
                         last_sent_temp = effective_chosen_temp
                         print(f"🔧 Sätter pumpens måltemp till {effective_chosen_temp/10.0}°C...")
                     elif not _pump_ok and not _pump_simulated:
+                        # Pumpen kan ha tagit värdet ändå: minns inte ett äldre värde som skickat, då skulle ett mål som går
+                        # tillbaka till det aldrig skickas.
+                        last_sent_temp = None
                         print(f"⚠️ Kunde inte sätta pumpens måltemp till {effective_chosen_temp/10.0}°C "
                               f"(pumpen svarar inte) - försöker igen om {pump_write_guard.RETRY_S/60:.0f} min.")
             else:

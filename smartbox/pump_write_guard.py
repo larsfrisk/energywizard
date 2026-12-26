@@ -73,3 +73,6 @@ class PumpWriteGuard:
         else:
             self._failed_target = target
             self._failed_at = now
+            # Pumpen kan ha tagit det nya värdet ändå: ett äldre skickat värde får skickas igen direkt.
+            self._sent_target = None
+            self._sent_at = None
