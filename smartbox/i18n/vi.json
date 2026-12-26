@@ -5590,5 +5590,12 @@
   "Batteriet igår": "Pin hôm qua",
   "Uppmätt mot samma dygn utan batteri.": "Đo so với cùng ngày nếu không có pin.",
   "Laddat men inte använt syns som minus.": "Điện đã sạc nhưng chưa dùng hiển thị là số âm.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Hiệu suất chưa được đo. Kế hoạch dùng giá trị trong tệp cấu hình nhà."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Hiệu suất chưa được đo. Kế hoạch dùng giá trị trong tệp cấu hình nhà.",
+  "Billigt – därför värmer värmepumpen på huset": "Rẻ – đó là lý do máy bơm nhiệt đang sưởi ấm nhà",
+  "Dyrt – därför sänks värmen från värmepumpen": "Đắt – đó là lý do hệ thống sưởi của máy bơm nhiệt bị giảm",
+  "Billigt jämfört med resten av dygnet – därför körs": "Rẻ so với phần còn lại của ngày – đó là lý do cái này chạy:",
+  "Billigt jämfört med resten av dygnet": "Rẻ so với phần còn lại của ngày",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "Đắt so với phần còn lại của ngày – cái này vẫn chạy:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "Đắt so với phần còn lại của ngày – hầu hết mọi thứ đang nghỉ",
+  "Mellanpris jämfört med resten av dygnet": "Giá trung bình so với phần còn lại của ngày"
 }

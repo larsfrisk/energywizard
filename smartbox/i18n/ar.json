@@ -5590,5 +5590,12 @@
   "Batteriet igår": "البطارية أمس",
   "Uppmätt mot samma dygn utan batteri.": "مقاس مقارنة باليوم نفسه من دون بطارية.",
   "Laddat men inte använt syns som minus.": "الطاقة المشحونة وغير المستخدمة بعد تظهر بالسالب.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "لم تُقَس الكفاءة بعد. تستخدم الخطة القيمة الواردة في ملف المنزل."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "لم تُقَس الكفاءة بعد. تستخدم الخطة القيمة الواردة في ملف المنزل.",
+  "Billigt – därför värmer värmepumpen på huset": "رخيص – لهذا السبب تضخ المضخة الحرارية التدفئة في المنزل",
+  "Dyrt – därför sänks värmen från värmepumpen": "غالٍ – لهذا السبب يتم خفض تدفئة المضخة الحرارية",
+  "Billigt jämfört med resten av dygnet – därför körs": "رخيص مقارنة ببقية اليوم – لهذا السبب يعمل:",
+  "Billigt jämfört med resten av dygnet": "رخيص مقارنة ببقية اليوم",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "غالٍ مقارنة ببقية اليوم – ومع ذلك يعمل:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "غالٍ مقارنة ببقية اليوم – معظم الأشياء في راحة",
+  "Mellanpris jämfört med resten av dygnet": "سعر متوسط مقارنة ببقية اليوم"
 }

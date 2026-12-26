@@ -5664,5 +5664,12 @@
   "Batteriet igår": "Baterie včera",
   "Uppmätt mot samma dygn utan batteri.": "Naměřeno proti stejnému dni bez baterie.",
   "Laddat men inte använt syns som minus.": "Nabitá, ale nevyužitá energie se ukazuje jako minus.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Účinnost zatím nebyla změřena. Plán používá hodnotu ze souboru domu."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Účinnost zatím nebyla změřena. Plán používá hodnotu ze souboru domu.",
+  "Billigt – därför värmer värmepumpen på huset": "Levné – proto tepelné čerpadlo vytápí dům",
+  "Dyrt – därför sänks värmen från värmepumpen": "Drahé – proto je vytápění z tepelného čerpadla snížené",
+  "Billigt jämfört med resten av dygnet – därför körs": "Levné oproti zbytku dne – proto běží:",
+  "Billigt jämfört med resten av dygnet": "Levné oproti zbytku dne",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "Drahé oproti zbytku dne – přesto běží:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "Drahé oproti zbytku dne – většina věcí odpočívá",
+  "Mellanpris jämfört med resten av dygnet": "Střední cena oproti zbytku dne"
 }

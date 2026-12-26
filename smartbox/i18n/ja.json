@@ -5590,5 +5590,12 @@
   "Batteriet igår": "昨日の蓄電池",
   "Uppmätt mot samma dygn utan batteri.": "電池がない場合の同じ日と比べた実測値。",
   "Laddat men inte använt syns som minus.": "充電してまだ使っていない分はマイナスになります。",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "効率はまだ測定されていません。計画では住宅設定ファイルの値を使います。"
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "効率はまだ測定されていません。計画では住宅設定ファイルの値を使います。",
+  "Billigt – därför värmer värmepumpen på huset": "安い – そのためヒートポンプが家を暖めています",
+  "Dyrt – därför sänks värmen från värmepumpen": "高い – そのためヒートポンプの暖房が下げられています",
+  "Billigt jämfört med resten av dygnet – därför körs": "1日の残りと比べて安い – そのためこれが動いています:",
+  "Billigt jämfört med resten av dygnet": "1日の残りと比べて安い",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "1日の残りと比べて高い – それでもこれが動いています:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "1日の残りと比べて高い – ほとんどのものは休んでいます",
+  "Mellanpris jämfört med resten av dygnet": "1日の残りと比べて中間の価格"
 }

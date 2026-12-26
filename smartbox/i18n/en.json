@@ -5664,5 +5664,12 @@
   "Batteriet igår": "The battery yesterday",
   "Uppmätt mot samma dygn utan batteri.": "Measured against the same day without a battery.",
   "Laddat men inte använt syns som minus.": "Energy charged but not yet used shows as a minus.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "The efficiency has not been measured yet. The plan uses the value in the house file."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "The efficiency has not been measured yet. The plan uses the value in the house file.",
+  "Billigt – därför värmer värmepumpen på huset": "Cheap – that is why the heat pump is heating the house",
+  "Dyrt – därför sänks värmen från värmepumpen": "Expensive – that is why the heat pump heating is lowered",
+  "Billigt jämfört med resten av dygnet – därför körs": "Cheap compared with the rest of the day – that is why this runs:",
+  "Billigt jämfört med resten av dygnet": "Cheap compared with the rest of the day",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "Expensive compared with the rest of the day – this still runs:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "Expensive compared with the rest of the day – most things rest",
+  "Mellanpris jämfört med resten av dygnet": "Mid price compared with the rest of the day"
 }
