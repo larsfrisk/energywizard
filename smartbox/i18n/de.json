@@ -5590,5 +5590,12 @@
   "Batteriet igår": "Die Batterie gestern",
   "Uppmätt mot samma dygn utan batteri.": "Gemessen gegenüber demselben Tag ohne Batterie.",
   "Laddat men inte använt syns som minus.": "Geladene, aber noch nicht genutzte Energie erscheint als Minus.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Der Wirkungsgrad wurde noch nicht gemessen. Der Plan verwendet den Wert aus der Hausdatei."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Der Wirkungsgrad wurde noch nicht gemessen. Der Plan verwendet den Wert aus der Hausdatei.",
+  "Billigt – därför värmer värmepumpen på huset": "Billig – deshalb heizt die Wärmepumpe das Haus",
+  "Dyrt – därför sänks värmen från värmepumpen": "Teuer – deshalb wird die Heizung der Wärmepumpe abgesenkt",
+  "Billigt jämfört med resten av dygnet – därför körs": "Billig im Vergleich zum Rest des Tages – deshalb läuft:",
+  "Billigt jämfört med resten av dygnet": "Billig im Vergleich zum Rest des Tages",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "Teuer im Vergleich zum Rest des Tages – läuft trotzdem:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "Teuer im Vergleich zum Rest des Tages – das meiste ruht",
+  "Mellanpris jämfört med resten av dygnet": "Mittelpreis im Vergleich zum Rest des Tages"
 }

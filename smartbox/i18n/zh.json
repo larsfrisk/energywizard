@@ -5590,5 +5590,12 @@
   "Batteriet igår": "昨天的電池",
   "Uppmätt mot samma dygn utan batteri.": "與同一天沒有電池的情況相比的實測值。",
   "Laddat men inte använt syns som minus.": "已充入但尚未使用的電會顯示為負數。",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "效率尚未測得。計畫使用住家設定檔的數值。"
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "效率尚未測得。計畫使用住家設定檔的數值。",
+  "Billigt – därför värmer värmepumpen på huset": "便宜 – 因此熱泵正在為房子供暖",
+  "Dyrt – därför sänks värmen från värmepumpen": "昂貴 – 因此熱泵供暖已降低",
+  "Billigt jämfört med resten av dygnet – därför körs": "與一天其餘時間相比便宜 – 因此正在運行:",
+  "Billigt jämfört med resten av dygnet": "與一天其餘時間相比便宜",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "與一天其餘時間相比昂貴 – 仍然正在運行:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "與一天其餘時間相比昂貴 – 大多數設備都在休息",
+  "Mellanpris jämfört med resten av dygnet": "與一天其餘時間相比中等價格"
 }

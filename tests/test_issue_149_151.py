@@ -27,6 +27,7 @@ def test_utegivare_kanns_igen():
 
 def test_rumsborvardet_skickas_i_grader():
     src = (Path(__file__).resolve().parent.parent / "smartbox" / "main.py").read_text(encoding="utf-8")
-    calls = re.findall(r"heat_pump_driver\.set_room_temp\(([^)]*)\)", src)
+    calls = re.findall(r"set_room_temp\(heat_pump_driver, ([^)]*)\)", src)      # genom pump_confirm (lokal utgåva)
+    assert "heat_pump_driver.set_room_temp(" not in src
     # #978: det klampade värdet (effective_chosen_temp, tiondelar) skickas i °C.
     assert calls == ["effective_chosen_temp / 10.0"]

@@ -5590,5 +5590,12 @@
   "Batteriet igår": "הסוללה אתמול",
   "Uppmätt mot samma dygn utan batteri.": "נמדד מול אותה יממה ללא סוללה.",
   "Laddat men inte använt syns som minus.": "אנרגיה שנטענה ועדיין לא נוצלה מוצגת כמינוס.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "הנצילות עדיין לא נמדדה. התוכנית משתמשת בערך מקובץ הבית."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "הנצילות עדיין לא נמדדה. התוכנית משתמשת בערך מקובץ הבית.",
+  "Billigt – därför värmer värmepumpen på huset": "זול – זו הסיבה שמשאבת החום מחממת את הבית",
+  "Dyrt – därför sänks värmen från värmepumpen": "יקר – זו הסיבה שהחימום ממשאבת החום מופחת",
+  "Billigt jämfört med resten av dygnet – därför körs": "זול בהשוואה לשאר היום – זו הסיבה שזה פועל:",
+  "Billigt jämfört med resten av dygnet": "זול בהשוואה לשאר היום",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "יקר בהשוואה לשאר היום – זה עדיין פועל:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "יקר בהשוואה לשאר היום – רוב הדברים במנוחה",
+  "Mellanpris jämfört med resten av dygnet": "מחיר בינוני בהשוואה לשאר היום"
 }

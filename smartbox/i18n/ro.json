@@ -5590,5 +5590,12 @@
   "Batteriet igår": "Bateria ieri",
   "Uppmätt mot samma dygn utan batteri.": "Măsurat față de aceeași zi fără baterie.",
   "Laddat men inte använt syns som minus.": "Energia încărcată, dar încă nefolosită apare cu minus.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Randamentul nu a fost încă măsurat. Planul folosește valoarea din fișierul casei."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Randamentul nu a fost încă măsurat. Planul folosește valoarea din fișierul casei.",
+  "Billigt – därför värmer värmepumpen på huset": "Ieftin – de aceea pompa de căldură încălzește casa",
+  "Dyrt – därför sänks värmen från värmepumpen": "Scump – de aceea încălzirea pompei de căldură este redusă",
+  "Billigt jämfört med resten av dygnet – därför körs": "Ieftin față de restul zilei – de aceea funcționează:",
+  "Billigt jämfört med resten av dygnet": "Ieftin față de restul zilei",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "Scump față de restul zilei – totuși funcționează:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "Scump față de restul zilei – majoritatea lucrurilor sunt în repaus",
+  "Mellanpris jämfört med resten av dygnet": "Preț mediu față de restul zilei"
 }

@@ -5590,5 +5590,12 @@
   "Batteriet igår": "Baterai kemarin",
   "Uppmätt mot samma dygn utan batteri.": "Diukur terhadap hari yang sama tanpa baterai.",
   "Laddat men inte använt syns som minus.": "Energi yang sudah diisi tetapi belum dipakai tampil sebagai minus.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Efisiensi belum diukur. Rencana memakai nilai dari berkas rumah."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Efisiensi belum diukur. Rencana memakai nilai dari berkas rumah.",
+  "Billigt – därför värmer värmepumpen på huset": "Murah – itulah sebabnya pompa panas memanaskan rumah",
+  "Dyrt – därför sänks värmen från värmepumpen": "Mahal – itulah sebabnya pemanasan pompa panas diturunkan",
+  "Billigt jämfört med resten av dygnet – därför körs": "Murah dibandingkan sisa hari – itulah sebabnya ini berjalan:",
+  "Billigt jämfört med resten av dygnet": "Murah dibandingkan sisa hari",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "Mahal dibandingkan sisa hari – ini tetap berjalan:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "Mahal dibandingkan sisa hari – sebagian besar beristirahat",
+  "Mellanpris jämfört med resten av dygnet": "Harga menengah dibandingkan sisa hari"
 }

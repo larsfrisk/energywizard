@@ -5590,5 +5590,12 @@
   "Batteriet igår": "Rafhlaðan í gær",
   "Uppmätt mot samma dygn utan batteri.": "Mælt miðað við sama dag án rafhlöðu.",
   "Laddat men inte använt syns som minus.": "Orka sem er hlaðin en ónotuð birtist sem mínus.",
-  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Nýtnin hefur ekki verið mæld enn. Áætlunin notar gildið úr húsaskránni."
+  "Verkningsgraden är inte uppmätt än. Planen använder husfilens värde.": "Nýtnin hefur ekki verið mæld enn. Áætlunin notar gildið úr húsaskránni.",
+  "Billigt – därför värmer värmepumpen på huset": "Ódýrt – þess vegna hitar varmadælan húsið",
+  "Dyrt – därför sänks värmen från värmepumpen": "Dýrt – þess vegna er hitun varmadælunnar lækkuð",
+  "Billigt jämfört med resten av dygnet – därför körs": "Ódýrt miðað við restina af deginum – þess vegna keyrir:",
+  "Billigt jämfört med resten av dygnet": "Ódýrt miðað við restina af deginum",
+  "Dyrt jämfört med resten av dygnet – ändå körs": "Dýrt miðað við restina af deginum – keyrir samt:",
+  "Dyrt jämfört med resten av dygnet – det mesta vilar": "Dýrt miðað við restina af deginum – flestt hvílir",
+  "Mellanpris jämfört med resten av dygnet": "Miðverð miðað við restina af deginum"
 }
