@@ -1,1 +1,0 @@
-- **Såld solel skiljs från el som batteriet säljer.** Kortet Solelen hittills den här månaden, återbetalningen och posten Såld solel räknade all export som solel, även el från batteriet. Nu räknas högst det solcellerna ger just då som såld solel. Resten visas som Sålt från batteriet och ingår inte i solcellernas nytta. Tidigare månader rättas en gång om mätvärdena finns kvar.
