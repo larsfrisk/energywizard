@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "太陽が、家が使用したものの# %を与えました",
   "Solen gav # % av det huset använde.": "太陽が、使用した家の# %を与えられた。",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "太陽は、家が使用したものの# %を与えました。 使用の# %は、電力を購入することなく覆われていました",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "電力メーターには期間の # % のデータがないため、購入と販売はゼロではなく不明と表示されます。",
   "Solexporten begränsas/släpps": "太陽輸出限定/解放",
   "Soligt": "アラスカ",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "晴れた日は予想され、日は窓を通した家を熱しますので、# °Cを節約して下さい。",
@@ -5597,5 +5598,7 @@
   "Billigt jämfört med resten av dygnet": "1日の残りと比べて安い",
   "Dyrt jämfört med resten av dygnet – ändå körs": "1日の残りと比べて高い – それでもこれが動いています:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "1日の残りと比べて高い – ほとんどのものは休んでいます",
-  "Mellanpris jämfört med resten av dygnet": "1日の残りと比べて中間の価格"
+  "Mellanpris jämfört med resten av dygnet": "1日の残りと比べて中間の価格",
+  "Sålt från batteriet": "バッテリーからの売電",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "バッテリーから売った電気は別に計算され、太陽光パネルの利益には含まれません。"
 }

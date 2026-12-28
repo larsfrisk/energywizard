@@ -75,3 +75,22 @@ def test_tillbaka_till_tidigare_varde_skickas():
     g.record(199, True, 0.0)
     g.record(198, False, 120.0)
     assert g.should_attempt(199, 180.0, has_pump=True) is True
+
+
+def test_forlorad_skrivning_sparrar_inte_nasta_varde(heater):
+    d = room(heater, lag=0, apply=False)                    # skrivningen går förlorad och landar aldrig
+    assert pump_confirm.set_room_temp(d, 19.6, sleep=lambda s: None) is False
+    heater.apply = True                                     # pumpen svarar igen
+    assert pump_confirm.set_room_temp(d, 20.4, sleep=lambda s: None) is True
+    assert [w[0]["integerValue"] for w in heater.writes] == [196, 204]
+
+
+def test_obekraftad_start_av_extra_varmvatten_slapps_inte(heater):
+    d = room(heater, lag=0)
+    d._bindings["hot_water_boost"] = {"variable_id": 1}
+    d._pending = ({"variable_id": 1}, 1)
+    pump_confirm._forget(d)
+    assert d._pending == ({"variable_id": 1}, 1)
+    d._pending = ({"variable_id": 2}, 1)                    # en annan skrivning, till exempel driftläget
+    pump_confirm._forget(d)
+    assert d._pending is None

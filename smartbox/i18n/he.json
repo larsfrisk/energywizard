@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "השמש נתנה #0% ממה שהבית השתמש",
   "Solen gav # % av det huset använde.": "השמש נתנה #% ממה שהבית השתמש בו.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "השמש נתנה #0% ממה שהבית השתמש בו. #% מהשימוש היה מכוסה ללא קניית חשמל.",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "למונה החשמל אין נתונים עבור # % מהתקופה, ולכן קנייה ומכירה מוצגות כלא ידועות במקום אפס.",
   "Solexporten begränsas/släpps": "יצוא השמש מוגבל / שחרור",
   "Soligt": "סאני סאני",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "מזג האוויר סאני צפוי והשמש מחממת את הבית דרך החלונות, כך שחסינה # ° C פחות.",
@@ -5597,5 +5598,7 @@
   "Billigt jämfört med resten av dygnet": "זול בהשוואה לשאר היום",
   "Dyrt jämfört med resten av dygnet – ändå körs": "יקר בהשוואה לשאר היום – זה עדיין פועל:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "יקר בהשוואה לשאר היום – רוב הדברים במנוחה",
-  "Mellanpris jämfört med resten av dygnet": "מחיר בינוני בהשוואה לשאר היום"
+  "Mellanpris jämfört med resten av dygnet": "מחיר בינוני בהשוואה לשאר היום",
+  "Sålt från batteriet": "נמכר מהסוללה",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "חשמל שנמכר מהסוללה נספר בנפרד ואינו נכלל בתועלת של הפאנלים הסולאריים."
 }

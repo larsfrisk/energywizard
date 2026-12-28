@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "The sun gave # % of what the house used",
   "Solen gav # % av det huset använde.": "The sun gave # % of what the house used.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "The sun gave # % of what the house used. # % of the use was covered without buying power",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "The electricity meter has no data for # % of the period, so bought and sold are shown as unknown instead of zero.",
   "Solexporten begränsas/släpps": "Solar export limited/released",
   "Soligt": "Sunny",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Sunny weather is expected and the sun heats the house through the windows, so storing # °C less.",
@@ -5671,5 +5672,7 @@
   "Billigt jämfört med resten av dygnet": "Cheap compared with the rest of the day",
   "Dyrt jämfört med resten av dygnet – ändå körs": "Expensive compared with the rest of the day – this still runs:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "Expensive compared with the rest of the day – most things rest",
-  "Mellanpris jämfört med resten av dygnet": "Mid price compared with the rest of the day"
+  "Mellanpris jämfört med resten av dygnet": "Mid price compared with the rest of the day",
+  "Sålt från batteriet": "Sold from the battery",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "Electricity sold from the battery is counted separately and is not part of the solar panels' benefit."
 }

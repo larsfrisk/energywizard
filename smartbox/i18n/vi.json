@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "Mặt trời cho # % của những gì ngôi nhà sử dụng",
   "Solen gav # % av det huset använde.": "Mặt trời đã cho # % của những gì ngôi nhà sử dụng.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "Mặt trời đã cho # % của những gì ngôi nhà sử dụng. # % của sử dụng đã được bao phủ mà không mua điện",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "Đồng hồ điện thiếu dữ liệu cho # % của kỳ, nên mua và bán được hiển thị là chưa biết thay vì bằng không.",
   "Solexporten begränsas/släpps": "Xuất ra mặt trời có hạn/ khoan",
   "Soligt": "Sunny",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Thời tiết Sunny được dự đoán và mặt trời làm nóng nhà qua cửa sổ, vì vậy dự trữ # °C ít hơn.",
@@ -5597,5 +5598,7 @@
   "Billigt jämfört med resten av dygnet": "Rẻ so với phần còn lại của ngày",
   "Dyrt jämfört med resten av dygnet – ändå körs": "Đắt so với phần còn lại của ngày – cái này vẫn chạy:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "Đắt so với phần còn lại của ngày – hầu hết mọi thứ đang nghỉ",
-  "Mellanpris jämfört med resten av dygnet": "Giá trung bình so với phần còn lại của ngày"
+  "Mellanpris jämfört med resten av dygnet": "Giá trung bình so với phần còn lại của ngày",
+  "Sålt från batteriet": "Bán từ pin lưu trữ",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "Điện bán từ pin lưu trữ được tính riêng và không nằm trong lợi ích của tấm pin mặt trời."
 }

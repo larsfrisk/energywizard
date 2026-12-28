@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "Die Sonne gab # % von dem, was das Haus benutzte",
   "Solen gav # % av det huset använde.": "Die Sonne gab # % von dem, was das Haus benutzte.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "Die Sonne gab # % von dem, was das Haus benutzte. # % der Nutzung wurde ohne Kaufkraft abgedeckt",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "Der Stromzähler hat für # % des Zeitraums keine Daten, daher werden Kauf und Verkauf als unbekannt statt als null angezeigt.",
   "Solexporten begränsas/släpps": "Solare Ausfuhren beschränkt/freigegeben",
   "Soligt": "Sonstige",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Sonniges Wetter wird erwartet und die Sonne erhitzt das Haus durch die Fenster, so dass # °C weniger gespeichert werden.",
@@ -5597,5 +5598,7 @@
   "Billigt jämfört med resten av dygnet": "Billig im Vergleich zum Rest des Tages",
   "Dyrt jämfört med resten av dygnet – ändå körs": "Teuer im Vergleich zum Rest des Tages – läuft trotzdem:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "Teuer im Vergleich zum Rest des Tages – das meiste ruht",
-  "Mellanpris jämfört med resten av dygnet": "Mittelpreis im Vergleich zum Rest des Tages"
+  "Mellanpris jämfört med resten av dygnet": "Mittelpreis im Vergleich zum Rest des Tages",
+  "Sålt från batteriet": "Aus der Batterie verkauft",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "Aus der Batterie verkaufter Strom wird getrennt gezählt und gehört nicht zum Nutzen der Solaranlage."
 }

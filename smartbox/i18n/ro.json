@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "Soarele a dat # % din ceea ce a folosit casa",
   "Solen gav # % av det huset använde.": "Soarele a dat # % din ceea ce a folosit casa.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "Soarele a dat # % din ceea ce a folosit casa. # % din utilizarea a fost acoperit fără putere de cumpărare",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "Contorul electric nu are date pentru # % din perioadă, așa că cumpăratul și vândutul sunt afișate ca necunoscute în loc de zero.",
   "Solexporten begränsas/släpps": "Exportul solar limitat/eliberat",
   "Soligt": "Sunny.",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Vremea însorită este de așteptat și soarele încălzește casa prin ferestre, astfel încât stocarea # °C mai puțin.",
@@ -5597,5 +5598,7 @@
   "Billigt jämfört med resten av dygnet": "Ieftin față de restul zilei",
   "Dyrt jämfört med resten av dygnet – ändå körs": "Scump față de restul zilei – totuși funcționează:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "Scump față de restul zilei – majoritatea lucrurilor sunt în repaus",
-  "Mellanpris jämfört med resten av dygnet": "Preț mediu față de restul zilei"
+  "Mellanpris jämfört med resten av dygnet": "Preț mediu față de restul zilei",
+  "Sålt från batteriet": "Vândut din baterie",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "Electricitatea vândută din baterie este calculată separat și nu face parte din beneficiul panourilor solare."
 }

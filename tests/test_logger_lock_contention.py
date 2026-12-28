@@ -152,6 +152,31 @@ def test_minutlogg_last_upptaget_ar_varning(fake_db, capsys):
     assert "⚠️" in out and "❌" not in out
 
 
+def test_sparad_minut_loggas_bara_efter_start_och_fel(fake_db, capsys, monkeypatch):
+    """Raden varje minut dränkte loggen (Lars 2026-12-28). Minuten sparas ändå, och ett fel syns."""
+    monkeypatch.setattr(logger, "_minute_saved", False)
+
+    def minute(handler):
+        fake_db["handler"] = handler
+        logger.log_status(price=1.0, indoor=20, water=40, target_room=21, water_mode=0,
+                          forward=30, retur=25, calc_forward=30, outdoor=5,
+                          avg_l1=0, avg_l2=0, avg_l3=0, avg_tot=0, consumed_kwh=0, total_kwh=0,
+                          cloud_cover=0, wind_speed=0, net_power=100, wind_dir=0,
+                          solar_forecast_w=0, pump={})
+        return capsys.readouterr().out
+
+    def locked(sql, params):
+        if sql.startswith("INSERT INTO sensor_log"):
+            raise lock_error()
+
+    ok = lambda sql, params: None
+    assert "1-minutslogg sparad" in minute(ok)          # efter start
+    assert "1-minutslogg sparad" not in minute(ok)      # normal drift
+    assert sum(q.startswith("INSERT INTO sensor_log") for q in fake_db["executed"]) == 2
+    assert "⚠️" in minute(locked)
+    assert "1-minutslogg sparad" in minute(ok)          # fungerar igen
+
+
 # --- #789: log_load_breakdown --------------------------------------------------
 
 def test_load_breakdown_befintlig_tabell_ger_ingen_ddl(fake_db):

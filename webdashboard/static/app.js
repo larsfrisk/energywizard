@@ -1143,14 +1143,32 @@ async function renderOversikt() {
     slot.innerHTML = html;
     return true;
   };
-  api("api/control-alerts").then((r) => {                // en enhet som inte gör som den blir tillsagd syns i sin plats
-    if (!r || !r.alerts || !r.alerts.length) return;
+  // En status som inte gick att läsa under en omstart får inte stå kvar när servern svarar igen: läsningen görs om med
+  // växande paus, och svaret ersätter eller tar bort varningen (från originalet 1.2.431). Utloggad är inget tillfälligt fel.
+  const setBanner = (id, html) => {
+    const slot = document.getElementById(id);
+    if (!slot || !slot.isConnected) return false;
+    slot.dataset.filled = html ? "1" : "";
+    slot.innerHTML = html || "";
+    return true;
+  };
+  const retryStatus = (id, attempt, load) => {
+    if (attempt >= 8) return;
+    setTimeout(() => {
+      const slot = document.getElementById(id);
+      if (slot && slot.isConnected) load(attempt + 1);
+    }, Math.min(60000, 3000 * 2 ** attempt));
+  };
+  const loadControlAlerts = (attempt = 0) => api("api/control-alerts").then((r) => {                // en enhet som inte gör som den blir tillsagd syns i sin plats
+    if (!r || !r.alerts || !r.alerts.length) { setBanner("alertslot", ""); return; }
     const hasFault = r.alerts.some((a) => a.level !== "info");
-    if (fillBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#1D6FB8" : "#ef4444"}">
+    if (setBanner("alertslot", `<div id="ctrlalerts">${r.alerts.map((a) => `<div class="card" style="margin-bottom:16px;border:1.5px solid ${a.level === "info" ? "#1D6FB8" : "#ef4444"}">
       <b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : sendLogBtn()}</div>`).join("")}${hasFault ? haSupportCardHtml(r.alerts) : ""}</div>`) && hasFault) mountHaSupportCard();
   }).catch((e) => {
-    fillBanner("alertslot", `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)"><b>⚠️ Kontrollvarningar kunde inte läsas</b><div class="note" style="margin-top:4px">${esc(userErr(e))} - det betyder inte att allt är bra, bara att läget är okänt just nu.</div></div>`);
+    setBanner("alertslot", `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)"><b>⚠️ Kontrollvarningar kunde inte läsas</b><div class="note" style="margin-top:4px">${esc(userErr(e))} - det betyder inte att allt är bra, bara att läget är okänt just nu.</div></div>`);
+    if (!e || e.message !== "not authed") retryStatus("alertslot", attempt, loadControlAlerts);
   });
+  loadControlAlerts();
   api("api/update-status").then((u) => {                // en nyare version finns: säg det i sin plats (update_check.py)
     const st = u && u.status;
     if (!st || !st.outdated || !st.latest) return;
@@ -1161,13 +1179,13 @@ async function renderOversikt() {
     fillBanner("updslot", `<div class="card" id="updbanner" style="margin-bottom:16px;border-color:var(--warn)">
       ⬆️ <b>${lead}</b> <a href="${esc(st.changelog)}" target="_blank" rel="noopener">Vad är nytt</a></div>`);
   }).catch(() => {});
-  api("api/shadow").then((sh) => {                       // skuggläget syns i sin plats överst, så ingen tror att huset styrs
+  const loadShadow = (attempt = 0) => api("api/shadow").then((sh) => {                       // skuggläget syns i sin plats överst, så ingen tror att huset styrs
     // #1121: även när huset styrs skarpt ska en obekräftad overifierad
     // värmepump synas här - den simuleras bara tills ägaren bekräftar.
     const pumpShadowed = sh && Array.isArray(sh.shadowed_controls) && sh.shadowed_controls.includes("heat_pump");
-    if (!sh || (!sh.active && !pumpShadowed)) return;
+    if (!sh || (!sh.active && !pumpShadowed)) { setBanner("shadowslot", ""); return; }
     const actBtn = !sh.active || sh.forced_by_env ? "" : `<button type="button" class="icobtn" id="shadowactivate" style="font-weight:700">⚡ Slå på skarp styrning</button>`;
-    if (!fillBanner("shadowslot", `<div class="card" id="shadowbanner" style="margin-bottom:16px;border-color:var(--warn)">
+    if (!setBanner("shadowslot", `<div class="card" id="shadowbanner" style="margin-bottom:16px;border-color:var(--warn)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div>🕶️ <b>${sh.active ? "Skuggläge:" : "Värmepumpen i skuggläge:"}</b> <span>${esc(I18N.tr(sh.active ? shadowScopeText(sh) : shadowedControlsText(sh)))}</span>
           ${sh.active && pumpShadowed ? `<span class="note">${esc(I18N.tr(shadowedControlsText(sh)))}</span>` : ""}
@@ -1181,8 +1199,10 @@ async function renderOversikt() {
     if (btn) btn.onclick = () => { if (window.openVerification) window.openVerification(); };
   }).catch((e) => {
     // Punkt 17: skuggvarningen får inte försvinna tyst vid API-fel.
-    fillBanner("shadowslot", `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)"><b>⚠️ Skuggläget kunde inte läsas</b><div class="note" style="margin-top:4px">${esc(userErr(e))} - utgå inte från att skarp styrning är på eller av förrän servern svarar.</div></div>`);
+    setBanner("shadowslot", `<div class="card" style="margin-bottom:16px;border-color:var(--warn,#f59e0b)"><b>⚠️ Skuggläget kunde inte läsas</b><div class="note" style="margin-top:4px">${esc(userErr(e))} - utgå inte från att skarp styrning är på eller av förrän servern svarar.</div></div>`);
+    if (!e || e.message !== "not authed") retryStatus("shadowslot", attempt, loadShadow);
   });
+  loadShadow();
   if (localStorage.getItem("ew_android_promo_dismissed") !== "1" && !/EnergyWizardAndroid\//.test(navigator.userAgent)) {
     if (fillBanner("androidpromoslot", `<div class="card" id="androidpromobanner" style="margin-bottom:16px;border-color:var(--primary,#1D6FB8)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -1851,9 +1871,9 @@ async function mountSolarPlant() {
 // Den pågående månaden: vad huset använde själv och vad som såldes.
 function solarMonthHtml(m) {
   if (!m) return "";
-  const max = Math.max(m.own_kwh || 0, m.sold_kwh || 0, 0.1);
-  const row = (name, kwh, kr) => EWFlik.rad("sol", name, 100 * (kwh || 0) / max, fmt(kwh, 0, " kWh"), kr == null ? "" : fmt(kr, 0, " " + moneyUnit()));
-  return `<div class="card"><h2>Solelen hittills den här månaden</h2>${row("Egenanvänt", m.own_kwh, m.saving_kr)}${row("Sålt", m.sold_kwh, m.income_kr)}</div>`;
+  const batt = m.battery_sold_kwh || 0, max = Math.max(m.own_kwh || 0, m.sold_kwh || 0, batt, 0.1);
+  const row = (name, kwh, kr, icon = "sol") => EWFlik.rad(icon, name, 100 * (kwh || 0) / max, fmt(kwh, 0, " kWh"), kr == null ? "" : fmt(kr, 0, " " + moneyUnit()));
+  return `<div class="card"><h2>Solelen hittills den här månaden</h2>${row("Egenanvänt", m.own_kwh, m.saving_kr)}${row("Såld solel", m.sold_kwh, m.income_kr)}${batt >= 0.5 ? row("Sålt från batteriet", batt, m.battery_income_kr, "bat") : ""}</div>`;
 }
 async function renderSolarPayback() {
   const box = document.getElementById("solarpayback"); if (!box) return;
@@ -1878,6 +1898,8 @@ async function renderSolarPayback() {
     const row = (title, benefit, parts) => `<div style="padding:7px 0;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px"><span>${title}</span><b data-noi18n>${SPB_KR(benefit)}</b></div>
       <div class="note" style="margin-top:2px;line-height:1.5">${parts.join(" · ")}</div></div>`;
     const src = (m) => `<span>${m.source === "history" ? "Inskriven" : "Uppmätt"}</span>` + (m.open ? ` <span>(pågår)</span>` : "") + (m.scaled ? ` <span>lucka uppskalad</span>` : "");
+    const battPart = (x) => (x.battery_sold_kwh || 0) >= 0.5 ? [kv("Sålt från batteriet", SPB_N(x.battery_sold_kwh) + " kWh")] : [];
+    const battNote = (d.months || []).some((m) => (m.battery_sold_kwh || 0) >= 0.5) ? `<div class="note" style="margin-top:8px">El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.</div>` : "";
     const supportPart = (x) => x.support_kr == null ? [] : [kv("Elstöd", SPB_KR(x.support_kr))];
     const supportNote = (d.months || []).some((m) => Object.prototype.hasOwnProperty.call(m, "support_kr"))
       ? `<div class="note" style="margin-top:8px;line-height:1.5"><span>Elstöd är en uppskattning för månader där det kan gälla.</span> <span>Egenanvänd el som ryms under taket på 5 000 kWh köpt el får inget stöd, så den raden dras av från nyttan.</span> <span>Stödet betalas ut separat och timpriserna för styrningen ändras inte.</span>${d.support_pending ? " <span>Spotpriserna saknades för minst en sådan månad, och den är räknad utan elstöd.</span>" : ""}</div>` : "";
@@ -1892,14 +1914,15 @@ async function renderSolarPayback() {
       <div id="spbchart" style="height:240px;margin-top:12px"></div>
       <h3 style="margin:14px 0 6px;font-size:1rem">Per år</h3>
       ${sm.years.map((y) => row(`<b data-noi18n>${esc(y.year)}</b>${y.months < 12 ? ` <small><span data-noi18n>(${y.months}</span> <span>månader</span><span data-noi18n>)</span></small>` : ""}`, y.benefit_kr,
-        [kv("Producerat", SPB_N(y.produced_kwh) + " kWh"), kv("Sålt", SPB_N(y.sold_kwh) + " kWh"), kv("Egenanvänt", SPB_N(y.own_kwh) + " kWh" + (y.own_pct != null ? ` (${SPB_N(y.own_pct)} %)` : "")),
+        [kv("Producerat", SPB_N(y.produced_kwh) + " kWh"), kv("Såld solel", SPB_N(y.sold_kwh) + " kWh"), ...battPart(y), kv("Egenanvänt", SPB_N(y.own_kwh) + " kWh" + (y.own_pct != null ? ` (${SPB_N(y.own_pct)} %)` : "")),
           kv("Besparing", SPB_KR(y.saving_kr)), kv("Intäkt", SPB_KR(y.income_kr)), kv("Skattereduktion", SPB_KR(y.tax_credit_kr)), ...supportPart(y)])).join("")}
       <details style="margin-top:12px"><summary>Månad för månad</summary><div style="max-height:460px;overflow-y:auto">
         ${d.months.slice().reverse().map((m) => row(`<b data-noi18n>${esc(m.month)}</b> <small>${src(m)}</small>`, m.benefit_kr,
-          [kv("Producerat", SPB_N(m.produced_kwh) + " kWh"), kv("Sålt", SPB_N(m.sold_kwh) + " kWh"), kv("Egenanvänt", SPB_N(m.own_kwh) + " kWh"),
+          [kv("Producerat", SPB_N(m.produced_kwh) + " kWh"), kv("Såld solel", SPB_N(m.sold_kwh) + " kWh"), ...battPart(m), kv("Egenanvänt", SPB_N(m.own_kwh) + " kWh"),
             kv("Besparing", SPB_KR(m.saving_kr)), kv("Intäkt", SPB_KR(m.income_kr)), kv("Skattereduktion", SPB_KR(m.tax_credit_kr)), ...supportPart(m)])).join("")}</div></details>
       ${cal}
       <div class="note" style="margin-top:8px;line-height:1.5">Nytta = besparing på egenanvänd el + intäkt för såld el (med nätnytta) + skattereduktion. När elstöd visas ingår den raden också. Fasta avgifter och effektavgift räknas inte, eftersom du betalar dem med eller utan solceller. Egenanvänd el är producerat minus sålt. Egna mätvärden värderas minut för minut med dina elpris- och avgiftsinställningar, så håll dem aktuella. Färdiga månader sparas och ändras inte när du ändrar inställningarna.</div>
+      ${battNote}
       ${supportNote}
       ${form}`;
     const el = document.getElementById("spbchart");

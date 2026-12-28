@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "The sun gave # % of what the house used",
   "Solen gav # % av det huset använde.": "The sun gave # % of what the house used.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "The sun gave # % of what the house used. # % of the use was covered without buying power",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "لا توجد لدى عداد الكهرباء بيانات عن # % من الفترة، لذا يظهر الشراء والبيع كمجهولين بدلاً من صفر.",
   "Solexporten begränsas/släpps": "الصادرات الشمسية المحدودة/المحررة",
   "Soligt": "(سوني)",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Sunny weather is expected and the sun heats the house through the windows, so storing # °C less.",
@@ -5597,5 +5598,7 @@
   "Billigt jämfört med resten av dygnet": "رخيص مقارنة ببقية اليوم",
   "Dyrt jämfört med resten av dygnet – ändå körs": "غالٍ مقارنة ببقية اليوم – ومع ذلك يعمل:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "غالٍ مقارنة ببقية اليوم – معظم الأشياء في راحة",
-  "Mellanpris jämfört med resten av dygnet": "سعر متوسط مقارنة ببقية اليوم"
+  "Mellanpris jämfört med resten av dygnet": "سعر متوسط مقارنة ببقية اليوم",
+  "Sålt från batteriet": "مباع من البطارية",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "تُحسب الكهرباء المباعة من البطارية على حدة ولا تدخل في فائدة الألواح الشمسية."
 }

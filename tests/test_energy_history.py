@@ -90,3 +90,24 @@ def test_history_without_rows_is_valid_json(history_conn):
     json.dumps(payload, allow_nan=False)
     assert all(v is None for v in payload["totals"].values())
     assert payload["series"]["t"] == [] and payload["latest"] is None
+
+
+def test_saknad_matardata_visas_som_okand(history_conn):
+    import energy_history as eh
+
+    now = datetime(2026, 11, 12, 10, 10, tzinfo=SWE)
+    history_conn.execute(text("""INSERT INTO sensor_log
+        SELECT timestamptz '2026-11-12 10:00:00+01' + n * interval '1 minute',
+               CASE WHEN n < 6 THEN 1000 END, 0, 900, 0, 50 FROM generate_series(0, 9) n"""))
+    t = eh.totals(history_conn, "today", now)
+    assert t["bought_kwh"] is None and t["sold_kwh"] is None
+    assert t["used_kwh"] is not None                        # husets förbrukning var känd hela tiden
+    assert "saknar data för 40 %" in t["summary"]
+    history_conn.execute(text("UPDATE sensor_log SET net_power = 1000"))
+    t = eh.totals(history_conn, "today", now)
+    assert t["bought_kwh"] == 0.2 and "saknar data" not in (t["summary"] or "")
+
+
+def test_sammanfattning_nar_forbrukningen_ar_okand():
+    assert "okänt i stället för noll" in summarize({"used_kwh": None, "meter_coverage_pct": 40})
+    assert summarize({"used_kwh": None, "meter_coverage_pct": 100}) is None

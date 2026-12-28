@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "太陽給了# 房子用過的%",
   "Solen gav # % av det huset använde.": "太陽給了#%的房子用。",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "太陽給#%的房屋用量。 #%的用量沒有購買力就覆蓋了",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "電錶缺少該期間 # % 的資料，因此買入和賣出顯示為未知而非零。",
   "Solexporten begränsas/släpps": "太陽能出口有限/釋放",
   "Soligt": "陽光",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "太陽天氣預計會透過窗戶給房子加熱,因此儲存# °C的溫度會減少.",
@@ -5597,5 +5598,7 @@
   "Billigt jämfört med resten av dygnet": "與一天其餘時間相比便宜",
   "Dyrt jämfört med resten av dygnet – ändå körs": "與一天其餘時間相比昂貴 – 仍然正在運行:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "與一天其餘時間相比昂貴 – 大多數設備都在休息",
-  "Mellanpris jämfört med resten av dygnet": "與一天其餘時間相比中等價格"
+  "Mellanpris jämfört med resten av dygnet": "與一天其餘時間相比中等價格",
+  "Sålt från batteriet": "從電池售出",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "從電池售出的電力另外計算，不計入太陽能板的效益。"
 }
