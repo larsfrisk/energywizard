@@ -70,7 +70,9 @@ def test_solmanaden_visar_inget_utan_matdata():
 run(cut('function solarMonthHtml', 'async function renderSolarPayback').replace('moneyUnit()', '"kr"').replace('moneyUnit()', '"kr"'));
 ctx.moneyUnit = () => 'kr';
 assert.equal(run('solarMonthHtml(undefined)'), '');
-assert.match(run('solarMonthHtml({ own_kwh: 24, sold_kwh: 6, saving_kr: 37, income_kr: null })'), /Egenanvänt[\s\S]*24 kWh[\s\S]*37 kr[\s\S]*Sålt[\s\S]*6 kWh/);
+assert.match(run('solarMonthHtml({ own_kwh: 24, sold_kwh: 6, saving_kr: 37, income_kr: null })'), /Egenanvänt[\s\S]*24 kWh[\s\S]*37 kr[\s\S]*Såld solel[\s\S]*6 kWh/);
+assert.doesNotMatch(run('solarMonthHtml({ own_kwh: 24, sold_kwh: 6, battery_sold_kwh: 0.2 })'), /batteriet/);
+assert.match(run('solarMonthHtml({ own_kwh: 12, sold_kwh: 15, income_kr: 40, battery_sold_kwh: 35, battery_income_kr: 120 })'), /Såld solel[\s\S]*15 kWh[\s\S]*40 kr[\s\S]*--e-bat[\s\S]*Sålt från batteriet[\s\S]*35 kWh[\s\S]*120 kr/);
 """)
 
 

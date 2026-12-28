@@ -5598,5 +5598,7 @@
   "Billigt jämfört med resten av dygnet": "رخيص مقارنة ببقية اليوم",
   "Dyrt jämfört med resten av dygnet – ändå körs": "غالٍ مقارنة ببقية اليوم – ومع ذلك يعمل:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "غالٍ مقارنة ببقية اليوم – معظم الأشياء في راحة",
-  "Mellanpris jämfört med resten av dygnet": "سعر متوسط مقارنة ببقية اليوم"
+  "Mellanpris jämfört med resten av dygnet": "سعر متوسط مقارنة ببقية اليوم",
+  "Sålt från batteriet": "مباع من البطارية",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "تُحسب الكهرباء المباعة من البطارية على حدة ولا تدخل في فائدة الألواح الشمسية."
 }
