@@ -5671,5 +5671,7 @@
   "Billigt jämfört med resten av dygnet": "Cheap compared with the rest of the day",
   "Dyrt jämfört med resten av dygnet – ändå körs": "Expensive compared with the rest of the day – this still runs:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "Expensive compared with the rest of the day – most things rest",
-  "Mellanpris jämfört med resten av dygnet": "Mid price compared with the rest of the day"
+  "Mellanpris jämfört med resten av dygnet": "Mid price compared with the rest of the day",
+  "Sålt från batteriet": "Sold from the battery",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "Electricity sold from the battery is counted separately and is not part of the solar panels' benefit."
 }

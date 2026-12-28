@@ -5597,5 +5597,7 @@
   "Billigt jämfört med resten av dygnet": "זול בהשוואה לשאר היום",
   "Dyrt jämfört med resten av dygnet – ändå körs": "יקר בהשוואה לשאר היום – זה עדיין פועל:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "יקר בהשוואה לשאר היום – רוב הדברים במנוחה",
-  "Mellanpris jämfört med resten av dygnet": "מחיר בינוני בהשוואה לשאר היום"
+  "Mellanpris jämfört med resten av dygnet": "מחיר בינוני בהשוואה לשאר היום",
+  "Sålt från batteriet": "נמכר מהסוללה",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "חשמל שנמכר מהסוללה נספר בנפרד ואינו נכלל בתועלת של הפאנלים הסולאריים."
 }

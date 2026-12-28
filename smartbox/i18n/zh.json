@@ -5597,5 +5597,7 @@
   "Billigt jämfört med resten av dygnet": "與一天其餘時間相比便宜",
   "Dyrt jämfört med resten av dygnet – ändå körs": "與一天其餘時間相比昂貴 – 仍然正在運行:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "與一天其餘時間相比昂貴 – 大多數設備都在休息",
-  "Mellanpris jämfört med resten av dygnet": "與一天其餘時間相比中等價格"
+  "Mellanpris jämfört med resten av dygnet": "與一天其餘時間相比中等價格",
+  "Sålt från batteriet": "從電池售出",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "從電池售出的電力另外計算，不計入太陽能板的效益。"
 }

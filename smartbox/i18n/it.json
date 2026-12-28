@@ -5597,5 +5597,7 @@
   "Billigt jämfört med resten av dygnet": "Economico rispetto al resto della giornata",
   "Dyrt jämfört med resten av dygnet – ändå körs": "Costoso rispetto al resto della giornata – questo è comunque in funzione:",
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "Costoso rispetto al resto della giornata – la maggior parte delle cose è a riposo",
-  "Mellanpris jämfört med resten av dygnet": "Prezzo medio rispetto al resto della giornata"
+  "Mellanpris jämfört med resten av dygnet": "Prezzo medio rispetto al resto della giornata",
+  "Sålt från batteriet": "Venduto dalla batteria",
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "L'elettricità venduta dalla batteria è conteggiata a parte e non rientra nel beneficio dei pannelli solari."
 }
