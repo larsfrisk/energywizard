@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "Sólin gaf # % af því sem húsið notaði",
   "Solen gav # % av det huset använde.": "Sólin gaf # % af því sem húsið notaði.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "Sólin gaf # % af því sem húsið notaði. # % af notkuninni var þakið án þess að kaupa afl",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "Rafmælirinn hefur engin gögn fyrir # % tímabilsins, svo keypt og selt er sýnt sem óþekkt í stað núlls.",
   "Solexporten begränsas/släpps": "Útflutningur sólarorku takmarkaður/sleppt",
   "Soligt": "Sólríkt",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Sólríku veðri er spáð og sólin hitar húsið í gegnum gluggana, svo geymi # °C minna.",

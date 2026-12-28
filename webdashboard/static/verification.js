@@ -383,6 +383,16 @@
       });
   }
 
+  // Okänd status, till exempel mitt i en omstart, läses om efter 5 s i stället för att stå kvar till nästa 30 s-varv
+  // (från originalet 1.2.431). Taket gör att en server som är nere inte hamras; 30 s-varvet fortsätter ändå.
+  var retryTimers = {}, retryCounts = {};
+  function scheduleRetry(key, fn) {
+    if (retryTimers[key] || (retryCounts[key] || 0) >= 12) return;
+    retryCounts[key] = (retryCounts[key] || 0) + 1;
+    retryTimers[key] = setTimeout(function () { retryTimers[key] = null; fn(); }, 5000);
+  }
+  function retryOk(key) { retryCounts[key] = 0; }
+
   function refreshButton() {
     var btn = document.getElementById("sharpbtn");
     if (!btn) return;
@@ -390,7 +400,8 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d) { unknownButton(btn, "⚡ " + tr("Skarp ?"),
-          tr("Skarp styrning kunde inte läsas - läget är okänt. Tryck för att försöka igen.")); return; }
+          tr("Skarp styrning kunde inte läsas - läget är okänt. Tryck för att försöka igen.")); scheduleRetry("sharp", refreshButton); return; }
+        retryOk("sharp");
         btn.hidden = false;
         btn.classList.toggle("shadow", !!d.active || !!d.no_equipment);
         // Mobil toppbar A (Emil 2026-12-18): kort etikett ("Skarp på") på smal
@@ -419,6 +430,7 @@
       }).catch(function () {
         unknownButton(btn, "⚡ " + tr("Skarp ?"),
           tr("Skarp styrning kunde inte läsas - läget är okänt. Tryck för att försöka igen."));
+        scheduleRetry("sharp", refreshButton);
       });
   }
 
@@ -439,7 +451,8 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d) { unknownButton(btn, "☁️ " + tr("Moln ?"),
-          tr("Molnoptimeraren kunde inte läsas - läget är okänt.")); return; }
+          tr("Molnoptimeraren kunde inte läsas - läget är okänt.")); scheduleRetry("cloud", refreshCloud); return; }
+        retryOk("cloud");
         btn.hidden = !d.active;   // den lokala utgåvan planerar själv; knappen visas bara för den som kopplat in molnet
         btn.classList.toggle("shadow", !d.active);
         btn.textContent = d.active ? "☁️ " + tr("Moln på") : "☁️ " + tr("Moln av");
@@ -450,6 +463,7 @@
       }).catch(function () {
         unknownButton(btn, "☁️ " + tr("Moln ?"),
           tr("Molnoptimeraren kunde inte läsas - läget är okänt."));
+        scheduleRetry("cloud", refreshCloud);
       });
   }
 

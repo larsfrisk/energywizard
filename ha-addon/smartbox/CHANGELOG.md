@@ -2,6 +2,13 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.25 (2026-12-28)
+- **Pumpen tar emot nya börvärden efter ett nätavbrott (Nibe).** Om ett nytt börvärde gick förlorat på vägen nekades alla följande, tills appen startades om eller varmvattnets värden ändrades. Nu skickas nästa värde som vanligt. Rättningen bygger på originalet (1.2.432).
+- **Varningar på översikten försvinner när appen svarar igen.** Förut kunde "kunde inte läsas" stå kvar efter en omstart. Rättningen kommer från originalet (1.2.431).
+- **Köpt och såld el visas som okänt när mätardata saknas.** Gäller Idag, 7 dagar och 30 dagar i historiken, när elmätaren saknar data för mer än 5 % av tiden. Förut visades en för låg siffra.
+- Ändringar i inställningsfilen läses alltid in, även när de kommer tätt efter varandra.
+- **Lugnare logg.** "1-minutslogg sparad" skrivs inte längre varje minut, bara efter en start och när sparandet fungerar igen efter ett fel. Mätvärdena sparas varje minut som förut, och misslyckade sparningar syns i loggen.
+
 ## 2026.12.24 (2026-12-26)
 - **Databasen släpper anslutningar som fastnat.** En anslutning som lämnats öppen mitt i ett arbete stängs efter två minuter. Förut kunde sådana ta alla platser, så att styrningen föll med databasfel. Rättningen kommer från originalet (1.2.429).
 - **Planklockan förklarar rätt.** Texten i mitten följer nu vad som faktiskt körs. Förut kunde det stå "Billigt – därför körs det nu" fast värmen var sänkt. Rättningen kommer från originalet (1.2.406).

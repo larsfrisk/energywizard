@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "O sol deu # % do que a casa usou",
   "Solen gav # % av det huset använde.": "O sol deu # % do que a casa usou.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "O sol deu # % do que a casa usou. # % do uso foi coberto sem poder de compra",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "O medidor de eletricidade não tem dados para # % do período, por isso a compra e a venda são mostradas como desconhecidas em vez de zero.",
   "Solexporten begränsas/släpps": "Exportação solar limitada/lançada",
   "Soligt": "Sunny",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "O tempo ensolarado é esperado e o sol aquece a casa através das janelas, assim, armazenar # °C menos.",

@@ -2664,6 +2664,7 @@
   "Solen gav # % av det huset använde": "太陽給了# 房子用過的%",
   "Solen gav # % av det huset använde.": "太陽給了#%的房子用。",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "太陽給#%的房屋用量。 #%的用量沒有購買力就覆蓋了",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "電錶缺少該期間 # % 的資料，因此買入和賣出顯示為未知而非零。",
   "Solexporten begränsas/släpps": "太陽能出口有限/釋放",
   "Soligt": "陽光",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "太陽天氣預計會透過窗戶給房子加熱,因此儲存# °C的溫度會減少.",

@@ -2568,6 +2568,7 @@
   "Solen gav # % av det huset använde": "Slunce vyrobilo # % spotřeby domu",
   "Solen gav # % av det huset använde.": "Slunce vyrobilo # % spotřeby domu.",
   "Solen gav # % av det huset använde. # % av förbrukningen täcktes utan att köpa el": "Slunce vyrobilo # % spotřeby domu. # % spotřeby bylo pokryto bez nákupu elektřiny",
+  "Elmätaren saknar data för # % av perioden, så köpt och sålt visas som okänt i stället för noll.": "Elektroměr nemá data za # % období, takže nákup a prodej se zobrazují jako neznámé místo nuly.",
   "Solexporten begränsas/släpps": "Solární přetoky omezeny / uvolněny",
   "Soligt": "Jasno",
   "Soligt väder väntas och solen värmer huset genom fönstren, så lagrar # °C mindre.": "Očekává se slunečné počasí a slunce ohřívá dům okny, takže se ukládá o # °C méně.",

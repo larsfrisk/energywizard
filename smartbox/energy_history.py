@@ -28,6 +28,7 @@ SWE = zoneinfo.ZoneInfo("Europe/Stockholm")
 PERIODS = ("today", "7d", "30d")
 RANGES = {"24h": (timedelta(hours=24), "5 minutes"), "7d": (timedelta(days=7), "30 minutes"),
           "30d": (timedelta(days=30), "2 hours"), "1y": (timedelta(days=365), "1 day")}
+MIN_COVERAGE_PCT = 95      # känd mätare under mindre av den loggade tiden: summan vore för låg och visas som okänd
 
 def _fin(v):
     """float eller None - "Infinity"/"NaN" i äldre loggrader (#171/#186) får inte nå JSON-svaret."""
@@ -51,10 +52,21 @@ def period_start(now, period):
     return midnight - timedelta(days=days)
 
 
+def _gap_text(t):
+    """Mening om saknad mätardata, eller None när elmätaren är känd nog för att visa köpt och sålt."""
+    cov = t.get("meter_coverage_pct")
+    if cov is None or cov >= MIN_COVERAGE_PCT:
+        return None
+    return f"Elmätaren saknar data för {100 - cov} % av perioden, så köpt och sålt visas som okänt i stället för noll."
+
+
 def summarize(t):
     """Läsbar mening om perioden, eller None om det saknas data."""
-    if not t or not t.get("used_kwh"):
+    if not t:
         return None
+    gap = _gap_text(t)
+    if not t.get("used_kwh"):
+        return gap
     parts = []
     if t.get("solar_kwh"):
         parts.append(f"Solen gav {round(100 * t['solar_kwh'] / t['used_kwh'])} % av det huset använde.")
@@ -62,6 +74,8 @@ def summarize(t):
         own = max(0.0, 1 - t["bought_kwh"] / t["used_kwh"])
         if t.get("solar_kwh"):
             parts.append(f"{round(100 * own)} % av förbrukningen täcktes utan att köpa el.")
+    if gap:
+        parts.append(gap)
     if t.get("battery_in_kwh") or t.get("battery_out_kwh"):
         parts.append(f"Batteriet tog in {t['battery_in_kwh']:.1f} kWh och gav tillbaka {t['battery_out_kwh']:.1f} kWh.")
     return " ".join(parts) or None
@@ -79,12 +93,19 @@ def totals(conn, period, now=None):
         SELECT sum(GREATEST(house, 0) * dt) / 3.6e6, sum(GREATEST(pv_power_w, 0) * dt) / 3.6e6,
                sum(GREATEST(net_power, 0) * dt) / 3.6e6, sum(GREATEST(-net_power, 0) * dt) / 3.6e6,
                sum(GREATEST(battery_power_w, 0) * dt) / 3.6e6, sum(GREATEST(-battery_power_w, 0) * dt) / 3.6e6,
-               count(*), bool_or(battery_power_w IS NOT NULL), bool_or(pv_power_w IS NOT NULL)
+               count(*), bool_or(battery_power_w IS NOT NULL), bool_or(pv_power_w IS NOT NULL),
+               sum(dt) FILTER (WHERE net_power IS NOT NULL), sum(dt) FILTER (WHERE house IS NOT NULL), sum(dt)
         FROM s"""), {"start": start, "now": now}).fetchone()
     if not row or not row[6]:
         return None
     r = lambda v: round(_fin(v), 1) if _fin(v) is not None else None
-    t = {"used_kwh": r(row[0]), "solar_kwh": r(row[1]) if row[8] else None, "bought_kwh": r(row[2]), "sold_kwh": r(row[3]),
+    # Andel av den loggade tiden då värdet är känt (från originalet). Tiden före första raden räknas inte som saknad.
+    share = lambda known: 100 * float(known or 0) / max(1.0, float(row[11] or 0))
+    meter, house = share(row[9]), share(row[10])
+    meter_ok = meter >= MIN_COVERAGE_PCT
+    t = {"used_kwh": r(row[0]) if house >= MIN_COVERAGE_PCT else None, "solar_kwh": r(row[1]) if row[8] else None,
+         "bought_kwh": r(row[2]) if meter_ok else None, "sold_kwh": r(row[3]) if meter_ok else None,
+         "meter_coverage_pct": int(meter),
          "battery_in_kwh": r(row[4]) if row[7] else None, "battery_out_kwh": r(row[5]) if row[7] else None,
          "from": start.isoformat()}
     t["summary"] = summarize(t)
