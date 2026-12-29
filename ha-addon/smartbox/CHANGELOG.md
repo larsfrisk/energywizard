@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.26 (2026-12-29)
+- **Ny valbar stil: Mjuk (Soft Nordisk).** Välj den under Inställningar → Appen → Utseende, i mobilappen under Inställningar → Appen → Stil. Korten blir mjukt upphöjda och knapparna kupiga, i ljust och mörkt tema. Valet gäller den webbläsare där du gör det. Nuvarande stil är kvar som standard, och husbilden är densamma i båda. Stilen kommer från originalet (1.2.457-1.2.465).
+
 ## 2026.12.25 (2026-12-28)
 - **Såld solel skiljs från el som batteriet säljer.** Kortet Solelen hittills den här månaden, återbetalningen och posten Såld solel räknade all export som solel, även el från batteriet. Nu räknas högst det solcellerna ger just då som såld solel. Resten visas som Sålt från batteriet och ingår inte i solcellernas nytta. Tidigare månader rättas en gång om mätvärdena finns kvar.
 - **Pumpen tar emot nya börvärden efter ett nätavbrott (Nibe).** Om ett nytt börvärde gick förlorat på vägen nekades alla följande, tills appen startades om eller varmvattnets värden ändrades. Nu skickas nästa värde som vanligt. Rättningen bygger på originalet (1.2.432).

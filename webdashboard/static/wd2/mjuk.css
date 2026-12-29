@@ -1,0 +1,75 @@
+/* Stilen Mjuk: Soft Nordisk ur originalet (murre87/energywizard 1.2.465, AGPL-3.0), lagd ovanpå den vanliga stilen.
+   Gäller bara när html har data-soft (Inställningar -> Appen -> Utseende). Utan data-soft ändrar filen ingenting.
+   Regeln: det man kan trycka på är kupigt, det som är valt är nedsänkt och färgat, det man läser är mjukt upphöjda kort. */
+:root[data-soft] {
+  --bg:#E4EBF1; --card:#E4EBF1; --card2:#E4EBF1; --soft:#D2E2F0; --line:rgba(20,36,51,.1);
+  --txt:#142433; --mut:#4F6579; --acc:#1D6FB8; --acc2:#0F4C81; --primary:#1D6FB8; --deep:#0F4C81;
+  --ok:#1E7A4C; --warn:#A34A08; --amber:#B45309; --bad:#B42318; --onacc:#FFFFFF;
+  --cvx:#ECF2F7; --sd:rgba(146,165,188,.58); --sl:rgba(255,255,255,.94); --emb:rgba(255,255,255,.92); --sd-in:rgba(146,165,188,.35);
+  --r:20px; --r-sm:13px;
+  --sn-up:6px 6px 14px var(--sd), -6px -6px 14px var(--sl);
+  --sn-up-sm:3px 3px 8px var(--sd), -3px -3px 8px var(--sl);
+  --sn-in:inset 3px 3px 8px var(--sd), inset -3px -3px 8px var(--sl);
+  --sn-in-sm:inset 2px 2px 5px var(--sd), inset -2px -2px 5px var(--sl);
+  --sn-dome:var(--sn-up-sm), inset 1.5px 1.5px 3px var(--emb), inset -1.5px -1.5px 4px var(--sd-in);
+  --shadow:var(--sn-up);
+}
+:root[data-soft][data-theme=dark] {
+  --bg:#18222E; --card:#18222E; --card2:#18222E; --soft:#1F3A54; --line:rgba(255,255,255,.085);
+  --txt:#E8EFF6; --mut:#9DB0C2; --acc:#6CB2E4; --acc2:#9CCCF0; --primary:#6CB2E4; --deep:#9CCCF0;
+  --ok:#4CC38A; --warn:#F5B544; --amber:#F5B544; --bad:#FF8A7A; --onacc:#0B1A28;
+  --cvx:#1E2A38; --sd:rgba(4,8,13,.78); --sl:rgba(255,255,255,.045); --emb:rgba(255,255,255,.075); --sd-in:rgba(4,8,13,.55);
+}
+
+/* Husbilden behåller sina färger. Bara bakgrunden bakom den (--card, --bg) följer kortet, som i den vanliga stilen. */
+:root[data-soft] .w2-housewrap { --txt:#142433; --line:#D6E2EC; --soft:#E3EEF7; --mut:#52697D; --acc:#1D6FB8; --acc2:#0F4C81; --primary:#1D6FB8; --deep:#0F4C81; --ok:#1E7A4C; --warn:#B45309; --amber:#D97706; --bad:#B91C1C; }
+:root[data-soft][data-theme=dark] .w2-housewrap { --txt:#EAF2F9; --line:#24455F; --soft:#16324A; --mut:#9DB4C9; --acc:#4C9BDD; --acc2:#7DB8EC; --primary:#4C9BDD; --deep:#7DB8EC; --ok:#3FB68B; --warn:#F5C86B; --amber:#F5C86B; --bad:#F87171; }
+
+/* Upphöjt: det man läser */
+:root[data-soft] :is(.topbar, .sidebar) { background:var(--bg); }
+:root[data-soft] :is(.w2-topmenu, .w2-ordpanel, .sheet .panel, .ts-ruta, #sponsorbanner .sponsorcard) { background:var(--bg); }
+:root[data-soft] .card .card { box-shadow:var(--sn-up-sm); }
+:root[data-soft] .card.row-disabled, :root[data-soft] .stat.row-disabled { box-shadow:none; }
+
+/* Kupigt: det man trycker på */
+:root[data-soft] :is(.icobtn, .setnavbtn, .helpbtn, .kl-days button, .kl-tog, .w2-housechoice button, .husa-back, .w2-housepause, .ts-steg button) { background:var(--cvx); border:1px solid var(--line); box-shadow:var(--sn-dome); }
+:root[data-soft] :is(.icobtn, .setnavbtn, .helpbtn, .kl-days button, .kl-tog, .w2-housechoice button, .husa-back, .ts-steg button):active:not([disabled]) { background:var(--bg); box-shadow:var(--sn-in-sm); }
+:root[data-soft] :is(.icobtn, .setnavbtn, .kl-days button, .kl-tog, .w2-housechoice button).on { background:var(--bg); color:var(--deep); border-color:transparent; box-shadow:var(--sn-in-sm); }
+:root[data-soft] .setlink.icobtn, :root[data-soft] .setlink.icobtn:active { border:0; background:none; box-shadow:none; }
+:root[data-soft] #sharpbtn { background:none; border-color:transparent; box-shadow:none; color:var(--txt); }
+:root[data-soft] .icobtn[style*="var(--primary)"] { color:var(--onacc) !important; }
+
+/* Växlarna: nedsänkt spår med kupiga knappar, den valda nedtryckt */
+:root[data-soft] main .seg:not(.fl-fri), :root[data-soft] .w2-vy { gap:6px; padding:5px; border-radius:16px; background:var(--bg); box-shadow:var(--sn-in-sm); }
+:root[data-soft] .seg button, :root[data-soft] main .seg:not(.fl-fri) button, :root[data-soft] .w2-vy button { border-radius:11px; background:var(--cvx); color:var(--txt); box-shadow:var(--sn-dome); }
+:root[data-soft] .seg button.on, :root[data-soft] main .seg:not(.fl-fri) button.on, :root[data-soft] main .seg:not(.fl-fri) button[aria-pressed=true], :root[data-soft] .w2-vy button[aria-pressed=true] { background:var(--bg); color:var(--deep); box-shadow:var(--sn-in-sm); }
+
+/* Menyerna */
+:root[data-soft] .navitem:hover, :root[data-soft] .w2-mer summary:hover { background:none; color:var(--txt); }
+:root[data-soft] .navitem.on { background:var(--bg); color:var(--deep); box-shadow:var(--sn-in-sm); }
+:root[data-soft] .navitem.on::before { display:none; }
+:root[data-soft].w2m .bnav button.on { background:var(--bg); color:var(--deep); box-shadow:var(--sn-in-sm); }
+
+/* Nedsänkt: etiketter, staplar, reglage och fält */
+:root[data-soft] :is(.badge, .pill, .beta-pill, .w2-sav-pill, .w2-hdr-temps) { background:var(--bg); border-color:transparent; box-shadow:var(--sn-in-sm); }
+:root[data-soft] :is(.barrow .track, .heatbatt .tank, .w2-bar, .w2-gtrack, .fl-batteri, .ts-niva) { background:var(--bg); border-color:transparent; box-shadow:var(--sn-in-sm); }
+:root[data-soft] :is(.w2-why .body, .kl-ins, .hs-source, .guide-why) { background:var(--bg); box-shadow:var(--sn-in-sm); }
+:root[data-soft] .w2-ordrow { box-shadow:var(--sn-up-sm); }
+:root[data-soft] .switch .slider { background:var(--bg); box-shadow:var(--sn-in-sm); }
+:root[data-soft] .switch .slider::before { background:var(--cvx); box-shadow:2px 2px 4px var(--sd), inset 0 0 0 1px var(--line); }
+:root[data-soft] .switch input:checked + .slider::before { background:var(--acc); }
+:root[data-soft] .fl-knapp { background:var(--bg); box-shadow:var(--sn-in-sm); }
+:root[data-soft] .fl-knapp::after { background:var(--cvx); box-shadow:2px 2px 4px var(--sd), inset 0 0 0 1px var(--line); }
+:root[data-soft] .fl-knapp[aria-checked=true]::after { background:var(--acc); }
+:root[data-soft] :is(select, textarea, input:not([type]), input[type=text], input[type=search], input[type=password], input[type=email], input[type=url], input[type=tel], input[type=number], input[type=time], input.hhmm, input[type=date], input[type=datetime-local]) { background-color:var(--bg); border-color:var(--line); box-shadow:var(--sn-in-sm); }
+:root[data-soft] :is(select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=range])):focus { border-color:var(--acc); box-shadow:var(--sn-in-sm), 0 0 0 3px color-mix(in srgb, var(--acc) 30%, transparent); }
+
+/* Helfärgade knappar och märken: texten ska gå att läsa även på den ljusare blå i mörkt läge */
+:root[data-soft] .loginbox button { color:var(--onacc); border-radius:14px; box-shadow:var(--sn-up-sm); }
+:root[data-soft] :is(.w2-ordfoot .w2-ordok, .guide-nav .guide-next) { background:var(--primary); border-color:var(--primary); color:var(--onacc); }
+:root[data-soft] .hs-badge:not(.hs-reserve) { color:var(--onacc); }
+
+/* Planklockan */
+:root[data-soft] .ewpc svg { border-radius:50%; box-shadow:inset 5px 5px 12px var(--sd), inset -5px -5px 12px var(--sl); }
+:root[data-soft] .ewpc-panel { background:var(--bg); border-color:transparent; box-shadow:var(--sn-in-sm); }
+:root[data-soft] :is(.ewpc .ewpc-now, .ewpc-play) { background:var(--cvx); border:1px solid var(--line); box-shadow:var(--sn-dome); opacity:1; }
