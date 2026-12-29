@@ -5600,5 +5600,7 @@
   "Dyrt jämfört med resten av dygnet – det mesta vilar": "1日の残りと比べて高い – ほとんどのものは休んでいます",
   "Mellanpris jämfört med resten av dygnet": "1日の残りと比べて中間の価格",
   "Sålt från batteriet": "バッテリーからの売電",
-  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "バッテリーから売った電気は別に計算され、太陽光パネルの利益には含まれません。"
+  "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "バッテリーから売った電気は別に計算され、太陽光パネルの利益には含まれません。",
+  "Mjuk (Soft Nordisk)": "ソフト (Soft Nordic)",
+  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "このブラウザーに適用されます。ブラウザー内のモバイルアプリも含みます。家の図はどちらのスタイルでも同じです。"
 }

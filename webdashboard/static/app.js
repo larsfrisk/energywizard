@@ -5577,6 +5577,21 @@ async function renderApp() {
   mountPairAndroid();
 }
 
+// Stilen: vanlig eller Mjuk (wd2/mjuk.css). Samma nyckel som mobilappens Stil (ew_style: new, soft, classic), så valet gäller
+// båda i samma webbläsare. Klassisk finns bara i mobilappen; där räknas webben som vanlig.
+const softStyle = () => document.documentElement.hasAttribute("data-soft");
+function setSoftStyle(on) {
+  if (on === softStyle()) return;
+  document.documentElement.toggleAttribute("data-soft", on);
+  try { localStorage.setItem("ew_style", on ? "soft" : "new"); } catch (e) { /* privat läge */ }
+}
+function mountStyleSetting() {
+  const buttons = [...document.querySelectorAll("#setstyle button")];
+  const mark = () => buttons.forEach((b) => { const on = (b.dataset.v === "soft") === softStyle(); b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  buttons.forEach((b) => { b.onclick = () => { setSoftStyle(b.dataset.v === "soft"); mark(); }; });
+  mark();
+}
+
 // Alla inställningar ligger här, i nio sektioner. En visas i taget. Statuskorten ritas på System.
 const SETTINGS_GROUPS = [
   { id: "utrustning", name: "Utrustning", link: "Inställningar för utrustning" },
@@ -6935,6 +6950,11 @@ async function renderInstallningar() {
       <div id="reportmailbody"></div>
     </div>
   `) + settingsGroupHtml("appen", `
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:1.1rem;font-weight:700">Utseende</div>
+      <div class="note" style="margin:4px 0 10px">Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.</div>
+      <div class="seg" id="setstyle" role="group" aria-label="Stil"><button type="button" data-v="new">Nuvarande</button><button type="button" data-v="soft">Mjuk (Soft Nordisk)</button></div>
+    </div>
     <div class="card" style="margin-bottom:16px" id="lokalcard">
       <div style="font-size:1.1rem;font-weight:700">🔒 Lokal version</div>
       <div class="note" style="margin-top:4px;line-height:1.5">All planering och styrning sker här i huset. Molnplaneraren, telemetrin, felrapporterna och supportåtkomsten är borttagna. Det som hämtas från nätet är elpriser och väderprognos, och det du själv kopplat in.</div>
@@ -7001,6 +7021,7 @@ async function renderInstallningar() {
     }
   }).catch(() => {});
   wireHomeSearch();
+  mountStyleSetting();
   mountLangSelect("setlang", true);
   mountBatteryPlanSettings();
   mountBatteryPowerTest();
