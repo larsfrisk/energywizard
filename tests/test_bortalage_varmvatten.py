@@ -1,4 +1,5 @@
 """Varmvattnet i bortaläget: stängs av i pumpen, värms till hemkomsten och pumpens egna värden kommer tillbaka."""
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -43,7 +44,7 @@ def ctl(tmp_path):
 def test_av_och_tillbaka_efter_kort_resa(pump, ctl):
     d = profiles()
     assert "avstängt" in step(ctl, d, 0) and ctl.report == "off"
-    assert values(pump) == {**OWN, 58: 50, 59: 50, 60: 50}
+    assert values(pump) == {58: 50, 59: 50, 60: 50, 62: 100, 63: 100, 64: 100}
     n = len(pump.requests)
     assert step(ctl, d, 60) is None and len(pump.requests) == n      # bekräftat: ingen mer trafik
     assert "återställda" in step(ctl, d, 3600, off=False)
@@ -66,6 +67,38 @@ def test_når_aldrig_60_lämnar_ändå_tillbaka_pumpen(pump, ctl):
     step(ctl, d, 5 * DAY, off=False, water_temp=30.0)
     line = step(ctl, d, 5 * DAY + awh.HYGIENE_MAX_S, off=False, water_temp=56.0)
     assert "nådde inte" in line and values(pump) == OWN
+
+
+def test_pågående_bortaläge_från_äldre_version_får_stoppet_sänkt(pump, ctl):
+    """Före rättningen sänktes bara starten, och pumpen laddade ändå tanken till stoppet."""
+    for reg in (58, 59, 60):
+        pump.points[str(100 + reg)]["value"]["integerValue"] = 50
+    saved = {"start": {"high": 53.0, "normal": 48.0, "low": 45.0}, "stop": {"high": 55.0, "normal": 51.0, "low": 48.0}}
+    with open(ctl.path, "w") as f:
+        json.dump({"phase": "off", "since": 0, "confirmed": True, "saved": saved}, f)
+    step(ctl, profiles(), DAY)
+    assert values(pump) == {58: 50, 59: 50, 60: 50, 62: 100, 63: 100, 64: 100} and ctl.state["since"] == 0
+    step(ctl, profiles(), DAY + 60, off=False)
+    assert values(pump) == OWN
+
+
+def test_start_ligger_aldrig_över_stopp(pump, ctl):
+    d = profiles()
+    write = d.set_water_profile
+
+    def checked(kind, level, value):
+        ok, now = write(kind, level, value), d.read_water_profiles()
+        assert all(now["start"][x] < now["stop"][x] for x in awh.LEVELS), (kind, level, value)
+        return ok
+    d.set_water_profile = checked
+    step(ctl, d, 0)
+    step(ctl, d, 3600, off=False)
+    step(ctl, d, 7200)
+    step(ctl, d, 5 * DAY, off=False, water_temp=30.0)
+    step(ctl, d, 5 * DAY + 600)
+    step(ctl, d, 9 * DAY, off=False, water_temp=30.0)
+    step(ctl, d, 9 * DAY + 7200, off=False, water_temp=61.0)
+    assert values(pump) == OWN
 
 
 def test_omstart_tappar_inte_pumpens_egna_värden(pump, ctl):

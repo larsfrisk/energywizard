@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.27 (2026-12-29)
+- **Varmvattnet ska hålla sig avstängt i Borta (Nibe S1155/S1255).** Pumpen värmde ändå tanken ibland, fast starttemperaturerna var sänkta. Nu sänks även stopptemperaturerna medan du är borta, och pumpens egna värden skrivs tillbaka som förut. Är Borta redan på rättas det när appen har uppdaterats.
+
 ## 2026.12.26 (2026-12-29)
 - **Ny valbar stil: Mjuk (Soft Nordisk).** Välj den under Inställningar → Appen → Utseende, i mobilappen under Inställningar → Appen → Stil. Korten blir mjukt upphöjda och knapparna kupiga, i ljust och mörkt tema. Valet gäller den webbläsare där du gör det. Nuvarande stil är kvar som standard, och husbilden är densamma i båda. Stilen kommer från originalet (1.2.457-1.2.465).
 
