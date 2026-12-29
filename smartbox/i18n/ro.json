@@ -5602,5 +5602,7 @@
   "Sålt från batteriet": "Vândut din baterie",
   "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "Electricitatea vândută din baterie este calculată separat și nu face parte din beneficiul panourilor solare.",
   "Mjuk (Soft Nordisk)": "Moale (Soft Nordic)",
-  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Se aplică acestui browser, inclusiv aplicației mobile din el. Imaginea casei este aceeași în ambele stiluri."
+  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Se aplică acestui browser, inclusiv aplicației mobile din el. Imaginea casei este aceeași în ambele stiluri.",
+  "Ansluter igen…": "Se reconectează…",
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Conexiunea la Home Assistant se reînnoiește. Încearcă din nou peste puțin timp."
 }

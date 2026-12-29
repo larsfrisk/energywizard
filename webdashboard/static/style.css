@@ -101,6 +101,12 @@ details.ov-details > summary { cursor:pointer; font-weight:700; padding:4px 0 8p
 /* -- inloggning -- */
 #login { display:flex; min-height:100dvh; align-items:center; justify-content:center; padding:20px; }
 #login.off { display:none; }
+/* Tills appen vet om någon är inloggad: varken inloggningen eller sidan. Texten väntar lite så att den inte blinkar till. */
+#starting { display:none; }
+#login.off ~ #shell:not(.on) ~ #starting { display:flex; min-height:100dvh; align-items:center; justify-content:center; color:var(--mut); animation:ewstart .5s step-end; }
+@keyframes ewstart { from { opacity:0; } }
+#reconnect { position:fixed; left:50%; bottom:calc(88px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:12px; padding:9px 16px; border:1px solid var(--line); border-radius:99px; background:var(--card); color:var(--txt); font-size:.9rem; box-shadow:var(--shadow); white-space:nowrap; }
+#reconnect [hidden] { display:none; }
 .loginbox { width:100%; max-width:360px; display:grid; gap:15px; padding:28px 24px; background:var(--card); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
 .loginbox h1 { display:flex; align-items:center; gap:9px; }
 .loginbox input { font-size:16px; padding:14px 15px; border-radius:var(--r-sm); border:1px solid var(--line); background:var(--card2); color:var(--txt); transition:border-color .15s; }

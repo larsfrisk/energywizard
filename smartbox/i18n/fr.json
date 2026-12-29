@@ -5602,5 +5602,7 @@
   "Sålt från batteriet": "Vendu depuis la batterie",
   "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "L'électricité vendue depuis la batterie est comptée à part et ne fait pas partie du bénéfice des panneaux solaires.",
   "Mjuk (Soft Nordisk)": "Doux (Soft Nordic)",
-  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "S'applique à ce navigateur, y compris à l'application mobile qui s'y trouve. L'image de la maison est la même dans les deux styles."
+  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "S'applique à ce navigateur, y compris à l'application mobile qui s'y trouve. L'image de la maison est la même dans les deux styles.",
+  "Ansluter igen…": "Reconnexion…",
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "La connexion à Home Assistant est en cours de renouvellement. Réessayez dans un instant."
 }

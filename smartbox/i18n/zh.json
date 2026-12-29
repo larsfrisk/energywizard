@@ -5602,5 +5602,7 @@
   "Sålt från batteriet": "從電池售出",
   "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "從電池售出的電力另外計算，不計入太陽能板的效益。",
   "Mjuk (Soft Nordisk)": "柔和 (Soft Nordic)",
-  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "適用於此瀏覽器，包括其中的行動應用程式。房屋圖在兩種樣式中相同。"
+  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "適用於此瀏覽器，包括其中的行動應用程式。房屋圖在兩種樣式中相同。",
+  "Ansluter igen…": "正在重新连接…",
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "正在更新与 Home Assistant 的连接。请稍后再试。"
 }

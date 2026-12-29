@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.30 (2026-12-29)
+- **Inloggningen visas bara när du är utloggad.** När telefonen hade sovit, eller medan appen startade om, kunde inloggningen dyka upp trots att Home Assistant redan hade loggat in dig. Nu ligger sidan kvar med texten "Ansluter igen…" tills Home Assistant svarar. En knapp som du trycker på under tiden skickas inte, utan appen ber dig försöka igen. Inloggningen blinkar inte heller till när sidan laddas.
+
 ## 2026.12.29 (2026-12-29)
 - **Teslabilden visar när bilen värmer eller kyler.** Röda vågor syns i vindrutan på Tesla-sidan när kupévärmen eller avfrostningen är på, och blå när bilen kyler. Bilen räknas som att den kyler när det är varmare ute än den inställda temperaturen, eller när kupén är mer än tre grader varmare än den.
 

@@ -5602,5 +5602,7 @@
   "Sålt från batteriet": "Aus der Batterie verkauft",
   "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "Aus der Batterie verkaufter Strom wird getrennt gezählt und gehört nicht zum Nutzen der Solaranlage.",
   "Mjuk (Soft Nordisk)": "Weich (Soft Nordic)",
-  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Gilt für diesen Browser, auch für die mobile App darin. Das Hausbild ist in beiden Stilen gleich."
+  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Gilt für diesen Browser, auch für die mobile App darin. Das Hausbild ist in beiden Stilen gleich.",
+  "Ansluter igen…": "Verbindung wird wiederhergestellt…",
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Die Verbindung zu Home Assistant wird erneuert. Versuche es gleich noch einmal."
 }
