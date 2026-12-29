@@ -153,6 +153,11 @@
         })() : ""}
         <text class="th" x="${cx + 62}" y="${gy + 22}" text-anchor="middle">${E(short(n.label, 16))}</text><text class="ts" x="${cx + 62}" y="${gy + 41}" text-anchor="middle">${E(short(n.detail || "–", 22))}</text></g>`;
     });
+    // Texten "Ute" bredvid solen beskärs bort i mobilen. Där står utetemperaturen i hörnet ovanför högra taket, på julafton under släden.
+    const ute = wx && wx.temp != null ? wx.temp : d && d.outdoor_temp;
+    if (near && ute != null) s += `<g class="n"${pg(pump)}><rect x="392" y="${xmas ? 122 : 76}" width="112" height="${xmas ? 28 : 54}" fill="transparent"/>`
+      + (xmas ? `<text x="504" y="146" text-anchor="end"><tspan class="ts">Ute</tspan> <tspan class="th">${N(ute, 1)} °C</tspan></text></g>`
+        : `<text class="ts" x="446" y="98" text-anchor="middle">Ute</text><text class="tv halo" x="446" y="120" text-anchor="middle">${N(ute, 1)} °C</text></g>`);
     // Mobilens beskurna bild (near) visar inte himlen högst upp: där åker släden mindre, i det fria hörnet ovanför högra taket.
     if (xmas) s += `<g class="w2sleigh"><g transform="${near ? "translate(378 84) scale(.68)" : `translate(${W - 250} 14)`}">
       <g fill="none" stroke="#BA7517" stroke-width="2" stroke-linecap="round">${[92, 140].map((x, i) => `<g transform="translate(${x} ${8 - i * 8})"><ellipse cx="20" cy="20" rx="14" ry="7" fill="#EF9F27" fill-opacity=".35"/><path d="M30 17L36 8M10 25L2 31M14 26L8 33M30 25L38 30M26 26L33 32"/><ellipse cx="39" cy="7" rx="5" ry="3.5" fill="#EF9F27" fill-opacity=".35"/><path d="M38 4L36 -4M36 0L33 -3M41 4L43 -4M43 0L46 -3" stroke-width="1.5"/></g>`).join("")}</g>
