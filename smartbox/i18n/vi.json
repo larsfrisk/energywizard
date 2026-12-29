@@ -5602,5 +5602,7 @@
   "Sålt från batteriet": "Bán từ pin lưu trữ",
   "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "Điện bán từ pin lưu trữ được tính riêng và không nằm trong lợi ích của tấm pin mặt trời.",
   "Mjuk (Soft Nordisk)": "Mềm mại (Soft Nordic)",
-  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Áp dụng cho trình duyệt này, kể cả ứng dụng di động trong đó. Hình ngôi nhà giống nhau ở cả hai kiểu."
+  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Áp dụng cho trình duyệt này, kể cả ứng dụng di động trong đó. Hình ngôi nhà giống nhau ở cả hai kiểu.",
+  "Ansluter igen…": "Đang kết nối lại…",
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Kết nối với Home Assistant đang được làm mới. Hãy thử lại sau giây lát."
 }

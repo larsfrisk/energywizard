@@ -28,7 +28,7 @@
 <script src="static/vendor/echarts/echarts.min.js"></script>
 </head>
 <body>
-<div id="login">
+<div id="login" class="off">
   <form class="loginbox" id="loginform">
     <h1 style="margin:0;font-size:1.3rem">EnergyWizard</h1>
     <input type="text" id="user" placeholder="Användarnamn (admin = ägare)" autocomplete="username">
@@ -70,6 +70,7 @@
 </div>
 <nav id="bnav" class="bnav" aria-label="Huvudmeny"></nav>
 <div id="sheet" class="sheet" hidden></div>
+<div id="starting">Laddar…</div>
 <div id="toast"></div>
 
 <script src="i18n/i18n.js"></script>

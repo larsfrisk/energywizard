@@ -3156,8 +3156,46 @@ function setupVisible() {
   const f = document.getElementById("setupform");
   return !!(f && f.style.display !== "none");
 }
+// Som tillägg öppnas webben genom Home Assistant, som redan har loggat in användaren (webauth.ingress_user). Dess session för
+// tillägget går ut när telefonen har sovit, och då svarar Home Assistant 401 på allt tills dess egen sida har förnyat den.
+// Där hjälper inget lösenord, så inloggningen visas inte. Sidan ligger kvar och ansluter igen.
+const INGRESS = typeof location !== "undefined" && /\/api\/hassio_ingress\//.test(location.pathname || "");
+const RECONNECT_MSG = "Anslutningen till Home Assistant förnyas. Försök igen om en stund.";
+let _reconnecting = null;
+function reconnect() {
+  if (!_reconnecting) _reconnecting = (async () => {
+    const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)), started = Date.now();
+    let box = null;
+    for (;;) {
+      await sleep(box ? 2000 : 1000);
+      const r = await fetch("api/me", { credentials: "same-origin" }).catch(() => null);
+      if (r && (r.ok || (r.status === 401 && !INGRESS))) break;
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "reconnect"; box.setAttribute("role", "status");
+        box.innerHTML = `<span>Ansluter igen…</span><button type="button" class="icobtn" hidden>Ladda om</button>`;
+        box.lastChild.onclick = () => { try { window.top.location.reload(); } catch (e) { location.reload(); } };
+        document.body.appendChild(box);
+      }
+      if (Date.now() - started > 60000) box.lastChild.hidden = false;
+    }
+    if (box) box.remove();
+    _reconnecting = null;
+  })();
+  return _reconnecting;
+}
 async function api(path, opts) {
-  const r = await fetch(path, { credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...opts });
+  const send = () => fetch(path, { credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...opts });
+  let r = await send();
+  if (r.status === 401 && INGRESS) {
+    const e = await r.json().catch(() => ({}));
+    if (e.detail) throw new Error(e.detail);                    // appens eget svar, t.ex. fel lösenord för billåset
+    const back = reconnect();
+    if (((opts && opts.method) || "GET") !== "GET") throw new Error(RECONNECT_MSG);   // en knapptryckning körs aldrig i efterhand
+    await Promise.race([back, new Promise((ok) => setTimeout(ok, 90000))]);
+    r = await send();
+    if (r.status === 401) throw new Error("not authed");
+  }
   // Batch 3 punkt 3: en 401 under första installationen får aldrig kasta
   // användaren ur setupflödet till login (formuläret försvann mitt i).
   if (r.status === 401) { if (!setupVisible()) showLogin(); throw new Error("not authed"); }
@@ -8300,6 +8338,7 @@ function hideSetup() {
 async function postJSON(path, body) {
   const r = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && INGRESS && !j.detail) { reconnect(); throw new Error(RECONNECT_MSG); }
   if (!r.ok) { const err = new Error(j.detail || j.error || r.statusText || `Servern svarade med fel ${r.status}`); err.data = j; throw err; }
   return j;
 }
@@ -8397,27 +8436,30 @@ async function boot() {
   const st = await setupStatus();
   const total = st && st.supervisor ? 2 : 3;
   if (st && st.needs_password) { setupPassword(total, !!st.needs_setup_code); return; }
-  try {
-    const me = await api("api/me");
-    if (!me.role) { showLogin(); return; }
-    hideSetup();
-    PAGES = me.pages;
-    moneyCurrency = me.currency || "SEK";
-    moneySymbol = me.currency_symbol || "kr";
-    houseTimezone = me.timezone || null;
-    if (st && me.role === "owner" && !st.ha_ok && !st.supervisor) { setupHA(total, st.ha_url, st.ha_invalid_env); return; }
-    showShell();
-    showRunningVersion(me.version);
-    const hid = document.getElementById("house-id");
-    if (hid && me.house_id) { hid.hidden = false; hid.textContent = "hus " + me.house_id;
-      hid.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(me.house_id); toast("Hus-ID kopierat: " + me.house_id); }; }
-    refreshRunningVersion();
-    if (me.role === "owner") showSponsorBanner();
-    if (st && me.role === "owner" && !st.devices_chosen) { setupDevices(total); return; }
-    // Flottkonto (#265): default_page=installationer — aldrig ägarens översikt.
-    // #774: #/ekonomi öppnar den sidan, och webbläsarens bakåtknapp följer med.
-    openPage(pageIdFromHash(location.hash) || me.default_page || (me.mode === "fleet" ? "installationer" : "oversikt"));
-  } catch (e) { showLogin(); }
+  let me;
+  try { me = await api("api/me"); } catch (e) {
+    if (!INGRESS && e.message === "not authed") return;          // api() har visat inloggningen
+    await reconnect();                                           // inget svar (nätet, eller appen startar om) är inte utloggad
+    return boot();
+  }
+  if (!me.role) { showLogin(); return; }
+  hideSetup();
+  PAGES = me.pages;
+  moneyCurrency = me.currency || "SEK";
+  moneySymbol = me.currency_symbol || "kr";
+  houseTimezone = me.timezone || null;
+  if (st && me.role === "owner" && !st.ha_ok && !st.supervisor) { setupHA(total, st.ha_url, st.ha_invalid_env); return; }
+  showShell();
+  showRunningVersion(me.version);
+  const hid = document.getElementById("house-id");
+  if (hid && me.house_id) { hid.hidden = false; hid.textContent = "hus " + me.house_id;
+    hid.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(me.house_id); toast("Hus-ID kopierat: " + me.house_id); }; }
+  refreshRunningVersion();
+  if (me.role === "owner") showSponsorBanner();
+  if (st && me.role === "owner" && !st.devices_chosen) { setupDevices(total); return; }
+  // Flottkonto (#265): default_page=installationer — aldrig ägarens översikt.
+  // #774: #/ekonomi öppnar den sidan, och webbläsarens bakåtknapp följer med.
+  openPage(pageIdFromHash(location.hash) || me.default_page || (me.mode === "fleet" ? "installationer" : "oversikt"));
 }
 
 document.getElementById("loginform").onsubmit = async (e) => {

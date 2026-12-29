@@ -5602,5 +5602,7 @@
   "Sålt från batteriet": "バッテリーからの売電",
   "El som säljs från batteriet räknas för sig och ingår inte i solcellernas nytta.": "バッテリーから売った電気は別に計算され、太陽光パネルの利益には含まれません。",
   "Mjuk (Soft Nordisk)": "ソフト (Soft Nordic)",
-  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "このブラウザーに適用されます。ブラウザー内のモバイルアプリも含みます。家の図はどちらのスタイルでも同じです。"
+  "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "このブラウザーに適用されます。ブラウザー内のモバイルアプリも含みます。家の図はどちらのスタイルでも同じです。",
+  "Ansluter igen…": "再接続しています…",
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Home Assistant への接続を更新しています。しばらくしてからもう一度お試しください。"
 }
