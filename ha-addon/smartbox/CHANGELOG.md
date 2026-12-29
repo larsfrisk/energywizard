@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.29 (2026-12-29)
+- **Teslabilden visar när bilen värmer eller kyler.** Röda vågor syns i vindrutan på Tesla-sidan när kupévärmen eller avfrostningen är på, och blå när bilen kyler. Bilen räknas som att den kyler när det är varmare ute än den inställda temperaturen, eller när kupén är mer än tre grader varmare än den.
+
 ## 2026.12.28 (2026-12-29)
 - **Utetemperaturen syns i husbilden i mobilen.** Den står ovanför högra taket på översikten. Tryck på den för att öppna Värmepump. På datorn står den som förut bredvid solen.
 

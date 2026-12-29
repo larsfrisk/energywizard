@@ -287,3 +287,13 @@ const d = { owner: true, tyres: { vf: 2.62, hf: 2.6, vb: 2.6, hb: 2.6, at: null 
 assert.match(T.tyres(d, null), /data-setlink="bil"/); assert.doesNotMatch(T.tyres(d, null), /⚠️/);
 assert.match(text(T.tyres({ ...d, tyre_low: ['vb'], tyre_target: { front: 2.9, rear: 2.9 } }, null)), /Vänster bak⚠️ 2,60[\s\S]*Lågt däcktryck[\s\S]*2,90 bar/);
 """)
+
+
+def test_vagorna_ar_roda_vid_varme_och_bla_vid_kyla():
+    _node(r"""
+const w = (climate) => (/ts-luft (\w+)/.exec(T.tyres({ tyres: { vf: 3, hf: 3, vb: 3, hb: 3 }, climate }, null)) || [])[1];
+const c = (on, target, inside, outside, defrost = false) => w({ on, target, inside, outside, defrost });
+assert.deepEqual([c(true, 20, -9, -9), c(true, null, null, null), c(false, 20, -9, -9, true), c(true, 20, 21.5, -9)], ['varme', 'varme', 'varme', 'varme']);
+assert.deepEqual([c(true, 20, 35, 28), c(true, 20, 20, 28), c(true, 20, 34, 15)], ['kyla', 'kyla', 'kyla']);      // den sista: solen har värmt kupén
+assert.deepEqual([c(false, 20, 35, 28), c(null, 20, null, null), w(undefined)], [undefined, undefined, undefined]);
+""")
