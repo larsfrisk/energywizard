@@ -46,9 +46,11 @@
     const e = pt[pt.length - 1];
     return `<svg class="ts-linje" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M${pt.map((p) => p.map((n) => n.toFixed(1)).join(" ")).join("L")}"/><circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="3"/></svg>`;
   }
-  // Värmevågor i vindrutan när kupévärmen eller avfrostningen är på. Är det varmare ute än målet kyler bilen, och då visas inga.
-  const heats = (c) => !!c && (!!c.defrost || (!!c.on && !(c.outside != null && c.target != null && c.outside > c.target)));
-  const bil = (heat) => `<svg class="ts-bil" viewBox="0 0 120 240" aria-hidden="true"><g class="hjul"><rect x="9" y="40" width="13" height="36" rx="5"/><rect x="98" y="40" width="13" height="36" rx="5"/><rect x="9" y="166" width="13" height="36" rx="5"/><rect x="98" y="166" width="13" height="36" rx="5"/></g><path class="kaross" d="M60 8C82 8 98 16 101 36L104 90V196C104 220 94 232 60 232S16 220 16 196V90L19 36C22 16 38 8 60 8z"/><path class="glas" d="M60 74C78 74 90 78 94 84L87 108C78 104 42 104 33 108L26 84C30 78 42 74 60 74zM34 188C46 192 74 192 86 188L91 206C80 214 40 214 29 206z"/><path class="tak" d="M33 112C42 108 78 108 87 112V184C74 188 46 188 33 184z"/>${heat ? `<g class="ts-varme">${[44, 60, 76].map((x) => `<path d="M${x} 102q-5-5.5 0-11t0-11"/>`).join("")}</g>` : ""}</svg>`;
+  // Vågor i vindrutan när klimatet är på: röda när bilen värmer, blå när den kyler. Bilen säger inte vilket det är, så det
+  // avgörs av temperaturerna: varmare ute än målet, eller en kupé som är klart varmare än målet (sol), betyder kyla.
+  const air = (c) => !c ? "" : c.defrost ? "varme" : !c.on ? "" : c.target != null
+    && ((c.outside != null && c.outside > c.target) || (c.inside != null && c.inside > c.target + 3)) ? "kyla" : "varme";
+  const bil = (kind) => `<svg class="ts-bil" viewBox="0 0 120 240" aria-hidden="true"><g class="hjul"><rect x="9" y="40" width="13" height="36" rx="5"/><rect x="98" y="40" width="13" height="36" rx="5"/><rect x="9" y="166" width="13" height="36" rx="5"/><rect x="98" y="166" width="13" height="36" rx="5"/></g><path class="kaross" d="M60 8C82 8 98 16 101 36L104 90V196C104 220 94 232 60 232S16 220 16 196V90L19 36C22 16 38 8 60 8z"/><path class="glas" d="M60 74C78 74 90 78 94 84L87 108C78 104 42 104 33 108L26 84C30 78 42 74 60 74zM34 188C46 192 74 192 86 188L91 206C80 214 40 214 29 206z"/><path class="tak" d="M33 112C42 108 78 108 87 112V184C74 188 46 188 33 184z"/>${kind ? `<g class="ts-luft ${kind}">${[44, 60, 76].map((x) => `<path d="M${x} 102q-5-5.5 0-11t0-11"/>`).join("")}</g>` : ""}</svg>`;
 
   function tyres(d, hist) {
     const t = d.tyres || {}, low = d.tyre_low || [], target = d.tyre_target, h = (hist && hist.tyres) || {};
@@ -60,7 +62,7 @@
     const verdict = low.length ? `<b>${word("Lågt däcktryck. Fyll på till det rekommenderade trycket.")}</b>` : "";
     const same = target && target.front === target.rear;
     return head("Däcktryck", t.at ? `<span class="fl-under"><span>Ändrades senast</span> <span data-noi18n>${when(t.at)}</span></span>` : "")
-      + `<div class="ts-dack">${wheel(WHEELS[0])}${wheel(WHEELS[1])}${bil(heats(d.climate))}${wheel(WHEELS[2])}${wheel(WHEELS[3])}</div>
+      + `<div class="ts-dack">${wheel(WHEELS[0])}${wheel(WHEELS[1])}${bil(air(d.climate))}${wheel(WHEELS[2])}${wheel(WHEELS[3])}</div>
       <div class="note" style="margin-top:12px">${[verdict, lines, word("Trycket sjunker när det är kallt.")].filter(Boolean).join(" ")}</div>
       <div class="ts-rad ts-sist"><span>Rekommenderat tryck</span>${target ? `<b>${same ? num(target.front, 2, " bar") : `<span>fram</span> ${num(target.front, 2, "")} · <span>bak</span> ${num(target.rear, 2, " bar")}`}</b>`
         : d.owner ? `<button type="button" class="icobtn setlink" data-setlink="bil"><span>Fyll i från dörrstolpen</span></button>` : "<b>–</b>"}</div>`;

@@ -289,10 +289,11 @@ assert.match(text(T.tyres({ ...d, tyre_low: ['vb'], tyre_target: { front: 2.9, r
 """)
 
 
-def test_varmevagorna_syns_bara_nar_bilen_varmer():
+def test_vagorna_ar_roda_vid_varme_och_bla_vid_kyla():
     _node(r"""
-const w = (climate) => T.tyres({ tyres: { vf: 3, hf: 3, vb: 3, hb: 3 }, climate }, null).split('ts-varme').length === 2;
-assert.ok(w({ on: true, target: 20, outside: -9, defrost: false }) && w({ on: true, target: null, outside: null }) && w({ on: false, defrost: true }));
-assert.ok(!w({ on: false, target: 20, outside: -9, defrost: false }) && !w({ on: null, defrost: null }) && !w(undefined));
-assert.ok(!w({ on: true, target: 20, outside: 28 }));                          // sommar: bilen kyler
+const w = (climate) => (/ts-luft (\w+)/.exec(T.tyres({ tyres: { vf: 3, hf: 3, vb: 3, hb: 3 }, climate }, null)) || [])[1];
+const c = (on, target, inside, outside, defrost = false) => w({ on, target, inside, outside, defrost });
+assert.deepEqual([c(true, 20, -9, -9), c(true, null, null, null), c(false, 20, -9, -9, true), c(true, 20, 21.5, -9)], ['varme', 'varme', 'varme', 'varme']);
+assert.deepEqual([c(true, 20, 35, 28), c(true, 20, 20, 28), c(true, 20, 34, 15)], ['kyla', 'kyla', 'kyla']);      // den sista: solen har värmt kupén
+assert.deepEqual([c(false, 20, 35, 28), c(null, 20, null, null), w(undefined)], [undefined, undefined, undefined]);
 """)

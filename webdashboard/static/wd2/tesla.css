@@ -5,11 +5,12 @@
 .ts-bil .kaross { fill:var(--soft); stroke:var(--mut); stroke-width:1.6; }
 .ts-bil .glas { fill:var(--card); stroke:var(--mut); stroke-width:1.4; }
 .ts-bil .tak { fill:none; stroke:var(--mut); stroke-width:1.2; opacity:.6; }
-.ts-varme path { fill:none; stroke:#FF5A3C; stroke-width:3.4; stroke-linecap:round; animation:tsvarme 2.4s ease-in-out infinite; }
-.ts-varme path:nth-child(2) { animation-delay:.4s; }
-.ts-varme path:nth-child(3) { animation-delay:.8s; }
-@keyframes tsvarme { 0%,100% { opacity:1; } 50% { opacity:.45; } }
-@media (prefers-reduced-motion: reduce) { .ts-varme path { animation:none; } }
+.ts-luft path { fill:none; stroke:#FF5A3C; stroke-width:3.4; stroke-linecap:round; animation:tsluft 2.4s ease-in-out infinite; }
+.ts-luft path:nth-child(2) { animation-delay:.4s; }
+.ts-luft path:nth-child(3) { animation-delay:.8s; }
+.ts-luft.kyla path { stroke:#2F9BFF; }
+@keyframes tsluft { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+@media (prefers-reduced-motion: reduce) { .ts-luft path { animation:none; } }
 .ts-hjul { display:flex; flex-direction:column; gap:1px; min-width:0; }
 .ts-hjul b { font-size:1.5rem; font-weight:700; line-height:1.25; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .ts-hjul small { font-size:.85rem; font-weight:600; color:var(--mut); }
