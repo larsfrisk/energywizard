@@ -121,3 +121,20 @@ console.log(JSON.stringify([c(true,'2026-12-24T08:00:00Z'),c(false,'2026-12-24T0
     assert x0 <= x - 26 and x + 186 * k <= x0 + w and y0 <= y - 4 * k - 6 and y + 48 * k + 6 <= y0 + h
     assert 'w2sleigh"><g transform="translate(390 14)"' in desktop
     assert "w2sleigh" not in christmas_day                                             # 00.30 svensk tid den 25
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js krävs")
+def test_utetemperaturen_syns_i_mobilens_beskurna_bild():
+    js = (ROOT / "webdashboard/static/wd2/husbild_a.js").read_text(encoding="utf-8")
+    code = "global.window={};global.localStorage={getItem:()=>null,setItem(){}};const D=Date;let now;global.Date=class extends D{constructor(...a){super(...(a.length?a:[now]))}static now(){return D.parse(now)}};" + js + """
+const c=(mobile,scene,d,at='2026-12-29T12:00:00Z')=>{now=at;return window.EWHusA.render({scene,d,cars:[],sol:{w:0},nat:{w:0,detail:''},hus:{w:1},animate:true,mobile,
+fw:w=>w+' W',short:t=>t,pg:()=>'',E:x=>String(x),N:(v,n)=>Number(v).toFixed(n),balance:'',variants:[]});};
+const wx={clouds:0,rain:0,snow:0,wind:0,temp:0.9};
+console.log(JSON.stringify([c(true,{wx},{outdoor_temp:5}),c(true,null,{outdoor_temp:0}),c(true,{},{}),c(false,{wx},{}),c(true,{wx},{},'2026-12-24T12:00:00Z')]));"""
+    r = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    phone, no_weather, unknown, desktop, xmas = json.loads(r.stdout)
+    spot = r'<text class="ts" x="446" y="98" text-anchor="middle">Ute</text><text class="tv halo" x="446" y="120" text-anchor="middle">%s °C</text>'
+    assert re.search(spot % "0.9", phone) and re.search(spot % "0.0", no_weather)       # utan väder: pumpens givare
+    assert "Ute</t" not in unknown and "halo" not in desktop
+    assert "Ute</tspan>" in xmas and "halo" not in xmas                                  # på julafton under släden

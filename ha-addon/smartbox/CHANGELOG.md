@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.28 (2026-12-29)
+- **Utetemperaturen syns i husbilden i mobilen.** Den står ovanför högra taket på översikten. Tryck på den för att öppna Värmepump. På datorn står den som förut bredvid solen.
+
 ## 2026.12.27 (2026-12-29)
 - **Varmvattnet ska hålla sig avstängt i Borta (Nibe S1155/S1255).** Pumpen värmde ändå tanken ibland, fast starttemperaturerna var sänkta. Nu sänks även stopptemperaturerna medan du är borta, och pumpens egna värden skrivs tillbaka som förut. Är Borta redan på rättas det när appen har uppdaterats.
 
