@@ -287,3 +287,12 @@ const d = { owner: true, tyres: { vf: 2.62, hf: 2.6, vb: 2.6, hb: 2.6, at: null 
 assert.match(T.tyres(d, null), /data-setlink="bil"/); assert.doesNotMatch(T.tyres(d, null), /⚠️/);
 assert.match(text(T.tyres({ ...d, tyre_low: ['vb'], tyre_target: { front: 2.9, rear: 2.9 } }, null)), /Vänster bak⚠️ 2,60[\s\S]*Lågt däcktryck[\s\S]*2,90 bar/);
 """)
+
+
+def test_varmevagorna_syns_bara_nar_bilen_varmer():
+    _node(r"""
+const w = (climate) => T.tyres({ tyres: { vf: 3, hf: 3, vb: 3, hb: 3 }, climate }, null).split('ts-varme').length === 2;
+assert.ok(w({ on: true, target: 20, outside: -9, defrost: false }) && w({ on: true, target: null, outside: null }) && w({ on: false, defrost: true }));
+assert.ok(!w({ on: false, target: 20, outside: -9, defrost: false }) && !w({ on: null, defrost: null }) && !w(undefined));
+assert.ok(!w({ on: true, target: 20, outside: 28 }));                          // sommar: bilen kyler
+""")
