@@ -4,7 +4,9 @@ gpm.py säger "varmvatten AV" i bortaläget, men utan kopplade varmvattenpunkter
 stänger av på riktigt och lämnar tillbaka pumpen som den var:
 
   av        Starttemperaturen sänks till pumpens lägsta (5 °C) i alla tre behovslägena (liten, medel, stor). Då spelar
-            det ingen roll vilket läge pumpen själv väljer med Smart control. Stopptemperaturerna rörs inte.
+            det ingen roll vilket läge pumpen själv väljer med Smart control. Stopptemperaturerna sänks också (10 °C):
+            med bara starten sänkt laddade Lars S1255 ändå tanken till stoppet ibland, efter ett värmepass (2026-12-24,
+            25 och 28).
   uppvärmning  WARM_BEFORE före hemkomst, eller direkt när användaren väljer Hemma. Har vattnet hunnit svalna värms det
             först till 60 °C mot legionella (start 55, stopp 60).
   klart     Pumpens egna värden skrivs tillbaka.
@@ -19,7 +21,7 @@ import os
 import tempfile
 from datetime import timedelta
 
-OFF_C = 5.0                        # pumpens lägsta tillåtna starttemperatur
+OFF_C, OFF_STOP_C = 5.0, 10.0      # pumpens lägsta tillåtna starttemperatur, och ett stopp strax över den
 HYGIENE_START_C, HYGIENE_STOP_C = 55.0, 60.0
 HYGIENE_BELOW_C = 45.0             # svalare än så har vattnet legat i det område där legionella växer
 HYGIENE_AFTER_S = 48 * 3600        # toppgivaren kan vara varm länge medan tankens botten är ljummen
@@ -29,6 +31,7 @@ RETRY_S = 300
 ALARM_AFTER_S = 3600
 LEVELS = ("low", "normal", "high")
 FACTORY_START_C = {"low": 45.0, "normal": 48.0, "high": 53.0}   # används bara om originalvärdet inte går att veta
+FACTORY_STOP_C = {"low": 48.0, "normal": 51.0, "high": 55.0}
 
 _OFF_TEXT = ", varmvatten AV."
 
@@ -99,19 +102,22 @@ class AwayHotWater:
         return ok
 
     def _turn_off(self, driver, current):
-        return self._write(driver, current, "start", OFF_C)
+        # Starten först: den får aldrig ligga över stoppet
+        return self._write(driver, current, "start", OFF_C) and self._write(driver, current, "stop", OFF_STOP_C)
 
     def _start_hygiene(self, driver, current):
         # Stoppet först: start får aldrig ligga över stopp
         return self._write(driver, current, "stop", HYGIENE_STOP_C) and self._write(driver, current, "start", HYGIENE_START_C)
 
     def _restore(self, driver, current):
-        """Startvärdena först: de sänks under stoppet efter en hygienkörning."""
+        """Start får aldrig ligga över stopp: ska stoppet höjas skrivs det först, annars starten."""
         ok = True
-        for kind, ours in (("start", (OFF_C, HYGIENE_START_C)), ("stop", (HYGIENE_STOP_C,))):
-            for level in LEVELS:
+        ours = {"start": (OFF_C, HYGIENE_START_C), "stop": (OFF_STOP_C, HYGIENE_STOP_C)}
+        for level in LEVELS:
+            raising = self.state["saved"]["stop"][level] > current["stop"][level]
+            for kind in (("stop", "start") if raising else ("start", "stop")):
                 old, now_c = self.state["saved"][kind][level], current[kind][level]
-                if abs(old - now_c) > 0.05 and any(abs(now_c - v) <= 0.05 for v in ours):
+                if abs(old - now_c) > 0.05 and any(abs(now_c - v) <= 0.05 for v in ours[kind]):
                     ok = driver.set_water_profile(kind, level, old) is True and ok
         return ok
 
@@ -135,7 +141,7 @@ class AwayHotWater:
         if not st and not off:
             self.report = "on" if away else None
             return None
-        if off and st.get("phase") == "off" and st.get("confirmed"):
+        if off and st.get("phase") == "off" and st.get("confirmed") and st.get("stops"):
             self.report = "off"
             return None
         if st.get("phase") == "hygiene" and st.get("confirmed") and not off and allowed:
@@ -160,12 +166,14 @@ class AwayHotWater:
             for level in LEVELS:
                 if saved["start"][level] <= 10.0:       # redan avstängt utan sparat original
                     saved["start"][level] = FACTORY_START_C[level]
+                if saved["stop"][level] <= OFF_STOP_C:
+                    saved["stop"][level] = FACTORY_STOP_C[level]
             self._save({"phase": "off", "since": now, "saved": saved})
         elif self.state["phase"] != "off":              # bortaläget slogs på igen under uppvärmningen
             self._save({"phase": "off", "since": now, "saved": self.state["saved"]})
         if not self._turn_off(driver, current):
             return self._failed(now)
-        self._save({**self.state, "confirmed": True})
+        self._save({**self.state, "confirmed": True, "stops": True})      # stops saknas i filer från före 2026-12-29
         self._ok()
         self.report = "off"
         return "💧 Bortaläget: varmvattnet är avstängt i pumpen."
