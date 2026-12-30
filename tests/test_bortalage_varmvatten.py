@@ -166,6 +166,101 @@ def test_manuellt_under_resan_lämnar_tillbaka_pumpen(pump, ctl):
     assert values(pump) == OWN
 
 
+@pytest.fixture
+def aux(pump):
+    for reg in (2740, 2741):
+        pump.points[str(reg)] = point(reg, reg, 0, divisor=1, unit="", writable=True)
+    return pump
+
+
+OWN_AUX = {**OWN, 2740: 0, 2741: 0}
+
+
+def test_pumpens_spärr_slås_på_och_hävs(aux, ctl):
+    step(ctl, profiles(), 0)
+    assert ctl.report == "off" and (values(aux)[2740], values(aux)[2741]) == (34, 1)
+    assert [w[0]["variableId"] for w in aux.writes][-2:] == [2740, 2741]          # funktionen väljs före av/på
+    again = awh.AwayHotWater(ctl.path)                                            # omstart av appen
+    step(again, profiles(), 100, off=False)
+    assert values(aux) == OWN_AUX and again.state == {}
+
+
+def test_spärren_hävs_före_uppvärmningen(aux, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    step(ctl, d, 5 * DAY, off=False, water_temp=20.0)
+    assert values(aux)[2741] == 0 and values(aux)[62] == 600 and ctl.report == "warming"
+    step(ctl, d, 5 * DAY + 600)
+    assert ctl.report == "off" and values(aux)[2741] == 1                         # Borta igen
+    step(ctl, d, 9 * DAY, off=False, water_temp=20.0)
+    step(ctl, d, 9 * DAY + 7200, off=False, water_temp=60.5)
+    assert values(aux) == OWN_AUX
+
+
+def test_pågående_bortaläge_från_2026_12_31_får_spärren(aux, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    state = {k: v for k, v in ctl.state.items() if k != "block"}
+    d.block_hot_water(False)
+    with open(ctl.path, "w") as f:
+        json.dump({**state, "stops": True}, f)
+    again = awh.AwayHotWater(ctl.path)
+    step(again, d, DAY)
+    assert again.report == "off" and values(aux)[2741] == 1 and again.state["saved"] == ctl.state["saved"]
+
+
+def test_tappad_spärr_slås_på_igen_inom_en_timme(aux, ctl):
+    d = profiles()
+    step(ctl, d, 0)
+    aux.points["2741"]["value"]["integerValue"] = 0
+    n = len(aux.requests)
+    step(ctl, d, 60)
+    assert len(aux.requests) == n
+    step(ctl, d, awh.RECHECK_S)
+    assert values(aux)[2741] == 1 and ctl.report == "off"
+
+
+def test_obekräftad_spärr_säger_inte_av_och_hävs_ändå(aux, ctl):
+    d = profiles()
+    block = d.block_hot_water
+    d.block_hot_water = lambda on: block(on) and False
+    step(ctl, d, 0)
+    assert ctl.report == "on"
+    d.block_hot_water = block
+    step(ctl, d, 400, off=False)
+    assert values(aux) == OWN_AUX and ctl.state == {}
+
+
+def test_pump_som_själv_nollar_valet_får_ändå_tillbaka_varmvattnet(aux, ctl, monkeypatch):
+    d = profiles()
+    request = nibe_water_profiles.nibe._request
+
+    def clearing(*a, **kw):
+        out = request(*a, **kw)
+        aux.points["2740"]["value"]["integerValue"] = 0
+        return out
+    monkeypatch.setattr(nibe_water_profiles.nibe, "_request", clearing)
+    step(ctl, d, 0)
+    assert ctl.report == "on"
+    step(ctl, d, 400, off=False)
+    assert values(aux) == OWN_AUX and ctl.state == {}
+
+
+def test_aux_som_används_till_annat_rörs_inte(aux, ctl):
+    aux.points["2740"]["value"]["integerValue"] = 6
+    step(ctl, profiles(), 0)
+    step(ctl, profiles(), 100, off=False)
+    assert values(aux) == {**OWN, 2740: 6, 2741: 0}
+
+
+def test_redan_spärrat_av_någon_annan_lämnas_spärrat(aux, ctl):
+    d = profiles()
+    d.block_hot_water(True)
+    step(ctl, d, 0)
+    step(ctl, d, 100, off=False)
+    assert values(aux) == {**OWN, 2740: 34, 2741: 1}
+
+
 @pytest.mark.parametrize("change", ["read_only", "unit", "missing"])
 def test_avvikande_register_rörs_inte(pump, ctl, change):
     if change == "read_only":

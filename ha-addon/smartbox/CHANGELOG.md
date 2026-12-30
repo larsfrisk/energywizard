@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.32 (2026-12-30)
+- **Varmvattnet spärras i pumpen i Borta (Nibe S1155/S1255).** Pumpen värmde ändå tanken en stund ibland, fast både start- och stopptemperaturerna var sänkta. Nu slår appen också på pumpens egen spärr för varmvatten medan du är borta, om pumpen har den (version 2.4.3 eller senare). Spärren tas bort innan vattnet värms inför hemkomsten, och när du väljer Hemma. Är Borta redan på slås spärren på när appen har uppdaterats.
+
 ## 2026.12.31 (2026-12-30)
 - **Värmeknappen visar att bilen väcks.** En sovande Tesla kan behöva en halv minut innan den svarar. Under tiden stod Tesla-sidan stilla utan besked, så knappen såg trasig ut fast värmen startade. Nu snurrar en ring på knappen du tryckt på och det står att värmen startar. Knapparna väntar tills bilen svarat, och resten av sidan fungerar som vanligt.
 
