@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.31 (2026-12-30)
+- **Värmeknappen visar att bilen väcks.** En sovande Tesla kan behöva en halv minut innan den svarar. Under tiden stod Tesla-sidan stilla utan besked, så knappen såg trasig ut fast värmen startade. Nu snurrar en ring på knappen du tryckt på och det står att värmen startar. Knapparna väntar tills bilen svarat, och resten av sidan fungerar som vanligt.
+
 ## 2026.12.30 (2026-12-29)
 - **Inloggningen visas bara när du är utloggad.** När telefonen hade sovit, eller medan appen startade om, kunde inloggningen dyka upp trots att Home Assistant redan hade loggat in dig. Nu ligger sidan kvar med texten "Ansluter igen…" tills Home Assistant svarar. En knapp som du trycker på under tiden skickas inte, utan appen ber dig försöka igen. Inloggningen blinkar inte heller till när sidan laddas.
 
