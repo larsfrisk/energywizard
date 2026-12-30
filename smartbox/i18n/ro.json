@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "Moale (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Se aplică acestui browser, inclusiv aplicației mobile din el. Imaginea casei este aceeași în ambele stiluri.",
   "Ansluter igen…": "Se reconectează…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Conexiunea la Home Assistant se reînnoiește. Încearcă din nou peste puțin timp."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Conexiunea la Home Assistant se reînnoiește. Încearcă din nou peste puțin timp.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Se pornește încălzirea. Dacă mașina doarme, poate dura până la un minut.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Se oprește încălzirea. Dacă mașina doarme, poate dura până la un minut.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Se trimite către mașină. Dacă doarme, poate dura până la un minut."
 }

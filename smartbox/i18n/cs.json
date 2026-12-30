@@ -5678,5 +5678,8 @@
   "Mjuk (Soft Nordisk)": "Měkký (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Platí pro tento prohlížeč včetně mobilní aplikace v něm. Obrázek domu je v obou stylech stejný.",
   "Ansluter igen…": "Znovu se připojuje…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Připojení k Home Assistant se obnovuje. Zkuste to za chvíli znovu."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Připojení k Home Assistant se obnovuje. Zkuste to za chvíli znovu.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Zapínám topení. Pokud auto spí, může to trvat až minutu.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Vypínám topení. Pokud auto spí, může to trvat až minutu.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Odesílám do auta. Pokud spí, může to trvat až minutu."
 }

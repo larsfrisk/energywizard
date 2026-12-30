@@ -1,5 +1,6 @@
 """EnergyWizard Mobil (ewapp): lättviktig mobilsida för laddning. Delar HA-, databas- och överstyrningslogik med smartbox (paketeras med bilden).
 Serveras under /m/ (nginx tar bort prefixet). Allt kräver inloggning med samma lösenord som dashboarden. Bil-knapparna skriver samma överstyrningar som dashboarden (overrides) och slår på/av laddaren direkt."""
+import asyncio
 import base64, hashlib, hmac, ipaddress, json, math, os, re, sys, time, datetime as dt
 from zoneinfo import ZoneInfo
 from contextlib import asynccontextmanager
@@ -1260,7 +1261,8 @@ async def action(car: str, request: Request):
         on = kind == "heat_on"
         if not c["climate"]:
             raise HTTPException(409, "Ingen värme vald för bilen - välj bilens klimatentitet i installationen")
-        ok = H.set_car_climate(c["climate"], "heat_cool" if on else "off", 21.0 if on else None)
+        # Egen tråd: en sovande bil svarar efter 15-40 s, och appen ska svara på annat under tiden.
+        ok = await asyncio.to_thread(H.set_car_climate, c["climate"], "heat_cool" if on else "off", 21.0 if on else None)
         set_override(f"{car}_climate", "21.0" if on else "off")   # smartbox/car_climate_watch.py följer upp tills bilen värmer
         _cache["t"] = 0.0
         if not ok:

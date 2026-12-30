@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "Lembut (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Berlaku untuk browser ini, termasuk aplikasi seluler di dalamnya. Gambar rumah sama di kedua gaya.",
   "Ansluter igen…": "Menyambungkan kembali…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Koneksi ke Home Assistant sedang diperbarui. Coba lagi sebentar lagi."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Koneksi ke Home Assistant sedang diperbarui. Coba lagi sebentar lagi.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Menyalakan pemanas. Jika mobil sedang tidur, ini bisa memakan waktu hingga satu menit.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Mematikan pemanas. Jika mobil sedang tidur, ini bisa memakan waktu hingga satu menit.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Mengirim ke mobil. Jika sedang tidur, ini bisa memakan waktu hingga satu menit."
 }

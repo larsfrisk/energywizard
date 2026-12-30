@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "Suave (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Aplica-se a este navegador, incluindo a aplicação móvel nele. A imagem da casa é a mesma nos dois estilos.",
   "Ansluter igen…": "A ligar novamente…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "A ligação ao Home Assistant está a ser renovada. Tente novamente dentro de momentos."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "A ligação ao Home Assistant está a ser renovada. Tente novamente dentro de momentos.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "A ligar o aquecimento. Se o carro estiver em repouso, pode demorar até um minuto.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "A desligar o aquecimento. Se o carro estiver em repouso, pode demorar até um minuto.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "A enviar para o carro. Se estiver em repouso, pode demorar até um minuto."
 }

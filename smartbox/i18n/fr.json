@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "Doux (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "S'applique à ce navigateur, y compris à l'application mobile qui s'y trouve. L'image de la maison est la même dans les deux styles.",
   "Ansluter igen…": "Reconnexion…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "La connexion à Home Assistant est en cours de renouvellement. Réessayez dans un instant."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "La connexion à Home Assistant est en cours de renouvellement. Réessayez dans un instant.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Démarrage du chauffage. Si la voiture est en veille, cela peut prendre jusqu'à une minute.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Arrêt du chauffage. Si la voiture est en veille, cela peut prendre jusqu'à une minute.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Envoi à la voiture. Si elle est en veille, cela peut prendre jusqu'à une minute."
 }

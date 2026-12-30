@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "Morbido (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Vale per questo browser, compresa l'app mobile al suo interno. L'immagine della casa è la stessa in entrambi gli stili.",
   "Ansluter igen…": "Riconnessione…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "La connessione a Home Assistant è in fase di rinnovo. Riprova tra poco."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "La connessione a Home Assistant è in fase di rinnovo. Riprova tra poco.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Avvio del riscaldamento. Se l'auto è in standby può volerci fino a un minuto.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Spegnimento del riscaldamento. Se l'auto è in standby può volerci fino a un minuto.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Invio all'auto. Se è in standby può volerci fino a un minuto."
 }

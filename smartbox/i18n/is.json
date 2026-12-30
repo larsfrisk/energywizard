@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "Mjúkur (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Gildir fyrir þennan vafra, einnig farsímaappið í honum. Myndin af húsinu er eins í báðum stílum.",
   "Ansluter igen…": "Tengist aftur…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Verið er að endurnýja tenginguna við Home Assistant. Reyndu aftur eftir smástund."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Verið er að endurnýja tenginguna við Home Assistant. Reyndu aftur eftir smástund.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Kveiki á hitanum. Ef bíllinn sefur getur það tekið allt að mínútu.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Slekk á hitanum. Ef bíllinn sefur getur það tekið allt að mínútu.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Sendi í bílinn. Ef hann sefur getur það tekið allt að mínútu."
 }

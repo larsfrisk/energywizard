@@ -11,7 +11,7 @@
   const row = (name, value) => value == null || value === "" ? "" : `<div class="ts-rad"><span>${name}</span><b>${value}</b></div>`;
   const head = (title, right) => `<div class="fl-huvud"><h2>${title}</h2>${right || ""}</div>`;
   const big = (list) => { const l = list.filter((x) => x[0] != null); return l.length ? `<div class="fl-tva-tal">${l.map(([v, under]) => `<div><b>${v}</b><span class="fl-under">${under}</span></div>`).join("")}</div>` : ""; };
-  const buttons = (list) => list.length ? `<div class="seg ts-knappar">${list.map(([k, v, label, title]) => `<button type="button" data-ts-${k}="${v}"${title ? ` title="${title}"` : ""}>${label}</button>`).join("")}</div>` : "";
+  const buttons = (list, off) => list.length ? `<div class="seg ts-knappar">${list.map(([k, v, label, title]) => `<button type="button" data-ts-${k}="${v}"${title ? ` title="${title}"` : ""}${off ? " disabled" : ""}${off && v === off ? ' class="vantar" aria-busy="true"' : ""}>${label}</button>`).join("")}</div>` : "";
   const lang = () => (window.I18N && I18N.lang) || "sv";
 
   // "20:18" i dag, annars "fredag 20:18", och datum när det är mer än sex dagar bort.
@@ -80,9 +80,11 @@
   }
 
   const onOff = (v) => v == null ? "" : word(v ? "På" : "Av");
-  function climate(d) {
-    const c = d.climate;
-    return head("Klimat", c.on == null ? "" : buttons([["ladda", "heat_on", "Värm", "Startar kupévärmen i bilen nu."], ["ladda", "heat_off", "Stoppa värme", "Stänger av kupévärmen."]]))
+  // sending = knappen som väntar på svar. En sovande bil svarar först när den vaknat, ofta efter en halv minut.
+  function climate(d, sending) {
+    const c = d.climate, heat = sending === "heat_on" || sending === "heat_off";
+    return head("Klimat", c.on == null ? "" : buttons([["ladda", "heat_on", "Värm", "Startar kupévärmen i bilen nu."], ["ladda", "heat_off", "Stoppa värme", "Stänger av kupévärmen."]], heat && sending))
+      + (heat ? `<div class="note" role="status" style="margin:4px 0 14px">${sending === "heat_on" ? "Startar värmen. Om bilen sover kan det ta upp till en minut." : "Stänger av värmen. Om bilen sover kan det ta upp till en minut."}</div>` : "")
       + big([[c.inside == null ? null : num(c.inside, 1, " °C"), "i kupén"], [c.outside == null ? null : num(c.outside, 1, " °C"), "ute"]])
       + `<div class="ts-rader">${row("Kupévärme", c.on == null ? "" : onOff(c.on) + (c.target == null ? "" : `, <span>mål</span> ${num(c.target, 1, " °C")}`))}${row("Avfrostning", onOff(c.defrost))}${row("Stolvärme fram", onOff(c.seats))}</div>`;
   }
@@ -242,10 +244,10 @@
     return `<div class="ts-rad ts-ensam"><span>Programvara</span><b><span data-noi18n>${esc(s.installed)}</span>, ${s.update ? word("uppdatering finns") : word("uppdaterad")}</b></div>`;
   }
 
-  let last = null, hist = null, trip = null, access = null, timer = 0, run = 0;
+  let last = null, hist = null, trip = null, access = null, sending = null, timer = 0, run = 0;
   const PARTS = {
     lage: ["fl-svar", () => true, (d) => answer(d)], dack: ["fl-halv", (d) => d.tyres, (d) => tyres(d, hist)], laddning: ["fl-halv", (d) => d.charge.state || d.soc != null, (d) => charging(d)],
-    karta: ["", (d) => d.owner, null], klimat: ["fl-halv", (d) => d.climate.on != null || d.climate.inside != null, (d) => climate(d)], las: ["fl-halv", (d) => d.locks.locked != null, (d) => locks(d, access)],
+    karta: ["", (d) => d.owner, null], klimat: ["fl-halv", (d) => d.climate.on != null || d.climate.inside != null, (d) => climate(d, sending)], las: ["fl-halv", (d) => d.locks.locked != null, (d) => locks(d, access)],
     korning: ["", (d) => d.odometer_km != null, (d) => driving(d)], programvara: ["", (d) => d.software, (d) => software(d)],
   };
   function paint(d) {
@@ -300,7 +302,10 @@
     const b = e.target && e.target.closest ? e.target.closest("[data-ts-ladda], [data-ts-las]") : null;
     if (!b || !last) return;
     if (b.dataset.tsLas) { teslaAccess(b.dataset.tsLas); return; }
-    postAction(`api/car/${last.id}/action`, { kind: b.dataset.tsLadda }).then(() => setTimeout(refresh, 3000)).catch(() => {});
+    const kind = b.dataset.tsLadda, heat = kind.startsWith("heat_");
+    if (heat) { if (sending) return; sending = kind; paint(last); }
+    postAction(`api/car/${last.id}/action`, { kind }).then(() => { if (heat) refresh(); setTimeout(refresh, 3000); }).catch(() => {})
+      .finally(() => { if (heat) { sending = null; if (here(run)) paint(last); } });
   });
 
   // Inställningar → Bil: rekommenderat däcktryck.
@@ -320,5 +325,5 @@
     };
   }
 
-  window.EWTesla = { render, refresh, mountSettings, answer, tyres, locks, where, when, kmStep, period, tipHtml, drawTrip };
+  window.EWTesla = { climate, render, refresh, mountSettings, answer, tyres, locks, where, when, kmStep, period, tipHtml, drawTrip };
 })();

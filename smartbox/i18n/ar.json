@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "ناعم (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "ينطبق على هذا المتصفح، بما في ذلك تطبيق الهاتف داخله. صورة المنزل هي نفسها في كلا النمطين.",
   "Ansluter igen…": "جارٍ إعادة الاتصال…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "يجري تجديد الاتصال بـ Home Assistant. حاول مرة أخرى بعد قليل."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "يجري تجديد الاتصال بـ Home Assistant. حاول مرة أخرى بعد قليل.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "جارٍ تشغيل التدفئة. إذا كانت السيارة في وضع السكون فقد يستغرق ذلك حتى دقيقة.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "جارٍ إيقاف التدفئة. إذا كانت السيارة في وضع السكون فقد يستغرق ذلك حتى دقيقة.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "جارٍ الإرسال إلى السيارة. إذا كانت في وضع السكون فقد يستغرق ذلك حتى دقيقة."
 }
