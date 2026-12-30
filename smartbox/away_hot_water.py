@@ -6,7 +6,9 @@ stänger av på riktigt och lämnar tillbaka pumpen som den var:
   av        Starttemperaturen sänks till pumpens lägsta (5 °C) i alla tre behovslägena (liten, medel, stor). Då spelar
             det ingen roll vilket läge pumpen själv väljer med Smart control. Stopptemperaturerna sänks också (10 °C):
             med bara starten sänkt laddade Lars S1255 ändå tanken till stoppet ibland, efter ett värmepass (2026-12-24,
-            25 och 28).
+            25 och 28). Inte heller det räckte: den laddade ändå, kortare (2026-12-29 och 30, till 42-43 °C). Därför
+            slås pumpens egen spärr för varmvatten också på (nibe_water_profiles.py), där pumpen har den. Spärren läses
+            igen varje timme, eftersom det inte är känt om den överlever en omstart av pumpen.
   uppvärmning  WARM_BEFORE före hemkomst, eller direkt när användaren väljer Hemma. Har vattnet hunnit svalna värms det
             först till 60 °C mot legionella (start 55, stopp 60).
   klart     Pumpens egna värden skrivs tillbaka.
@@ -28,6 +30,7 @@ HYGIENE_AFTER_S = 48 * 3600        # toppgivaren kan vara varm länge medan tank
 HYGIENE_MAX_S = 12 * 3600          # når vattnet inte 60 °C lämnas pumpen ändå tillbaka
 WARM_BEFORE = timedelta(hours=6)
 RETRY_S = 300
+RECHECK_S = 3600
 ALARM_AFTER_S = 3600
 LEVELS = ("low", "normal", "high")
 FACTORY_START_C = {"low": 45.0, "normal": 48.0, "high": 53.0}   # används bara om originalvärdet inte går att veta
@@ -57,6 +60,7 @@ class AwayHotWater:
         self.path = path
         self.state = None          # None = inte läst än, {} = pumpen är orörd
         self.retry_at = 0
+        self.recheck_at = 0
         self.failing_since = None
         self.alarmed = False
         self.report = None         # None = berörs inte, "off", "on" (inte avstängt), "warming"
@@ -141,9 +145,14 @@ class AwayHotWater:
         if not st and not off:
             self.report = "on" if away else None
             return None
-        if off and st.get("phase") == "off" and st.get("confirmed") and st.get("stops"):
-            self.report = "off"
-            return None
+        if off and st.get("phase") == "off" and st.get("confirmed") and "block" in st:
+            if now < self.recheck_at:
+                self.report = "off"
+                return None
+            self.recheck_at = now + RECHECK_S
+            if driver.hot_water_blocked() is not False:      # None = går inte att avgöra: samma besked som förut
+                self.report = "off"
+                return None
         if st.get("phase") == "hygiene" and st.get("confirmed") and not off and allowed:
             self.report = "warming"
             reached = water_temp is not None and water_temp >= HYGIENE_STOP_C
@@ -173,12 +182,23 @@ class AwayHotWater:
             self._save({"phase": "off", "since": now, "saved": self.state["saved"]})
         if not self._turn_off(driver, current):
             return self._failed(now)
-        self._save({**self.state, "confirmed": True, "stops": True})      # stops saknas i filer från före 2026-12-29
+        blocked = driver.hot_water_blocked()
+        if blocked is False:
+            self._save({**self.state, "confirmed": False, "block": True})     # sparas före skrivningen, som originalen
+            if not driver.block_hot_water(True):
+                return self._failed(now)
+        # block saknas i filer från före 2026-12-30: då görs avstängningen om. En spärr vi inte har satt hävs aldrig.
+        self._save({**self.state, "confirmed": True, "block": self.state.get("block", False)})
+        self.recheck_at = now + RECHECK_S
         self._ok()
         self.report = "off"
         return "💧 Bortaläget: varmvattnet är avstängt i pumpen."
 
     def _back(self, driver, current, now, allowed, water_temp):
+        if self.state.get("block"):                      # spärren först: annars värms inget inför hemkomsten
+            if not driver.block_hot_water(False):
+                return self._failed(now)
+            self._save({k: v for k, v in self.state.items() if k != "block"})
         st = self.state
         cooled = (now - st["since"] >= HYGIENE_AFTER_S or water_temp is None or water_temp < HYGIENE_BELOW_C)
         # Har starttemperaturen ändrats i pumpen under tiden gäller den ändringen: då bara återställning
