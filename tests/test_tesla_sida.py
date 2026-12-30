@@ -342,4 +342,5 @@ assert.doesNotMatch(T.climate(d, null), / disabled|upp till en minut/);
 assert.equal((T.climate(d, 'heat_on').match(/ disabled/g) || []).length, 2);
 assert.match(T.climate(d, 'heat_on'), /Startar värmen[^<]*upp till en minut/); assert.match(T.climate(d, 'heat_off'), /Stänger av värmen/);
 assert.doesNotMatch(T.climate(d, 'start'), / disabled/);
+for (const k of ['heat_on', 'heat_off']) assert.match(T.climate(d, k), new RegExp(`"${k}"[^>]*class="vantar" aria-busy="true"`)), assert.equal(T.climate(d, k).match(/vantar/g).length, 1);
 """)

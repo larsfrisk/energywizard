@@ -87,3 +87,8 @@ html.w2m .ts-hjul b { font-size:1.3rem; }
 html.w2m .ts-karta { height:240px; }
 html.w2m #ts-karta .leaflet-bar a { width:44px; height:44px; line-height:44px; }
 html.w2m .ts-ruta { position:static; margin-top:10px; box-shadow:none; }
+/* Den tryckta knappen ska synas direkt, medan bilen väcks */
+.ts-knappar button.vantar[disabled] { opacity:1; }
+.ts-knappar button.vantar::before { content:""; display:inline-block; width:.8em; height:.8em; margin-inline-end:.5em; vertical-align:-.08em; border:2px solid currentColor; border-inline-end-color:transparent; border-radius:50%; animation:ts-snurr .9s linear infinite; }
+@keyframes ts-snurr { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .ts-knappar button.vantar::before { animation:none; } }

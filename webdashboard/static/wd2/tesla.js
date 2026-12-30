@@ -11,7 +11,7 @@
   const row = (name, value) => value == null || value === "" ? "" : `<div class="ts-rad"><span>${name}</span><b>${value}</b></div>`;
   const head = (title, right) => `<div class="fl-huvud"><h2>${title}</h2>${right || ""}</div>`;
   const big = (list) => { const l = list.filter((x) => x[0] != null); return l.length ? `<div class="fl-tva-tal">${l.map(([v, under]) => `<div><b>${v}</b><span class="fl-under">${under}</span></div>`).join("")}</div>` : ""; };
-  const buttons = (list, off) => list.length ? `<div class="seg ts-knappar">${list.map(([k, v, label, title]) => `<button type="button" data-ts-${k}="${v}"${title ? ` title="${title}"` : ""}${off ? " disabled" : ""}>${label}</button>`).join("")}</div>` : "";
+  const buttons = (list, off) => list.length ? `<div class="seg ts-knappar">${list.map(([k, v, label, title]) => `<button type="button" data-ts-${k}="${v}"${title ? ` title="${title}"` : ""}${off ? " disabled" : ""}${off && v === off ? ' class="vantar" aria-busy="true"' : ""}>${label}</button>`).join("")}</div>` : "";
   const lang = () => (window.I18N && I18N.lang) || "sv";
 
   // "20:18" i dag, annars "fredag 20:18", och datum när det är mer än sex dagar bort.
@@ -83,7 +83,7 @@
   // sending = knappen som väntar på svar. En sovande bil svarar först när den vaknat, ofta efter en halv minut.
   function climate(d, sending) {
     const c = d.climate, heat = sending === "heat_on" || sending === "heat_off";
-    return head("Klimat", c.on == null ? "" : buttons([["ladda", "heat_on", "Värm", "Startar kupévärmen i bilen nu."], ["ladda", "heat_off", "Stoppa värme", "Stänger av kupévärmen."]], heat))
+    return head("Klimat", c.on == null ? "" : buttons([["ladda", "heat_on", "Värm", "Startar kupévärmen i bilen nu."], ["ladda", "heat_off", "Stoppa värme", "Stänger av kupévärmen."]], heat && sending))
       + (heat ? `<div class="note" role="status" style="margin:4px 0 14px">${sending === "heat_on" ? "Startar värmen. Om bilen sover kan det ta upp till en minut." : "Stänger av värmen. Om bilen sover kan det ta upp till en minut."}</div>` : "")
       + big([[c.inside == null ? null : num(c.inside, 1, " °C"), "i kupén"], [c.outside == null ? null : num(c.outside, 1, " °C"), "ute"]])
       + `<div class="ts-rader">${row("Kupévärme", c.on == null ? "" : onOff(c.on) + (c.target == null ? "" : `, <span>mål</span> ${num(c.target, 1, " °C")}`))}${row("Avfrostning", onOff(c.defrost))}${row("Stolvärme fram", onOff(c.seats))}</div>`;
