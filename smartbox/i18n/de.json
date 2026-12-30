@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "Weich (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Gilt für diesen Browser, auch für die mobile App darin. Das Hausbild ist in beiden Stilen gleich.",
   "Ansluter igen…": "Verbindung wird wiederhergestellt…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Die Verbindung zu Home Assistant wird erneuert. Versuche es gleich noch einmal."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Die Verbindung zu Home Assistant wird erneuert. Versuche es gleich noch einmal.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Heizung wird gestartet. Schläft das Auto, kann es bis zu einer Minute dauern.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Heizung wird ausgeschaltet. Schläft das Auto, kann es bis zu einer Minute dauern.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Wird ans Auto gesendet. Schläft es, kann es bis zu einer Minute dauern."
 }

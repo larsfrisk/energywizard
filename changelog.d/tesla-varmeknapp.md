@@ -1,0 +1,1 @@
+- **Värmeknappen visar att bilen väcks.** En sovande Tesla kan behöva en halv minut innan den svarar. Under tiden stod Tesla-sidan stilla utan besked, så knappen såg trasig ut fast värmen startade. Nu står det att värmen startar, knapparna väntar tills bilen svarat och resten av sidan fungerar som vanligt.

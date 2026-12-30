@@ -297,3 +297,49 @@ assert.deepEqual([c(true, 20, -9, -9), c(true, null, null, null), c(false, 20, -
 assert.deepEqual([c(true, 20, 35, 28), c(true, 20, 20, 28), c(true, 20, 34, 15)], ['kyla', 'kyla', 'kyla']);      // den sista: solen har värmt kupén
 assert.deepEqual([c(false, 20, 35, 28), c(null, 20, null, null), w(undefined)], [undefined, undefined, undefined]);
 """)
+
+
+def test_en_sovande_bil_laser_inte_sidan(webb, monkeypatch):
+    """2026-12-30: värmen tog 27 s på en sovande bil. Sidan stod still så länge och såg trasig ut, fast kommandot gick fram."""
+    import asyncio
+    import threading
+    fri, tider = threading.Event(), []
+
+    class Svar:
+        status_code = 200
+
+        def json(self):
+            return {"ok": True}
+
+    def post(url, timeout=None, **k):
+        tider.append(timeout)
+        assert fri.wait(5), "anropet blockerade händelseslingan"
+        return Svar()
+
+    class Req:
+        def __init__(self, kind):
+            self.kind = kind
+
+        async def json(self):
+            return {"kind": self.kind}
+    monkeypatch.setattr(webb.requests, "post", post)
+    monkeypatch.setattr(webb, "_ewapp_cookie", lambda: "x")
+
+    async def prova(kind):
+        fri.clear()
+        svar = asyncio.create_task(webb.proxy_car_action("tesla", Req(kind)))
+        await asyncio.sleep(0.05)                    # kör bara vidare om slingan är fri
+        fri.set()
+        return (await svar).status_code
+    assert asyncio.run(prova("heat_on")) == 200 and asyncio.run(prova("start")) == 200
+    assert tider[0] >= 120 and tider[1] == 25         # två anrop på högst 60 s var i drivers/ha_car.py
+
+
+def test_varmeknappen_visar_att_den_vantar_pa_bilen():
+    _node(r"""
+const d = { climate: { on: false, inside: -8, outside: -11, target: 21, defrost: false, seats: false } };
+assert.doesNotMatch(T.climate(d, null), / disabled|upp till en minut/);
+assert.equal((T.climate(d, 'heat_on').match(/ disabled/g) || []).length, 2);
+assert.match(T.climate(d, 'heat_on'), /Startar värmen[^<]*upp till en minut/); assert.match(T.climate(d, 'heat_off'), /Stänger av värmen/);
+assert.doesNotMatch(T.climate(d, 'start'), / disabled/);
+""")

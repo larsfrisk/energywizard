@@ -5678,5 +5678,8 @@
   "Mjuk (Soft Nordisk)": "Soft (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Applies to this browser, including the mobile app in it. The house picture is the same in both styles.",
   "Ansluter igen…": "Reconnecting…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "The connection to Home Assistant is being renewed. Try again in a moment."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "The connection to Home Assistant is being renewed. Try again in a moment.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Starting the heating. If the car is asleep, this can take up to a minute.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Turning off the heating. If the car is asleep, this can take up to a minute.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Sending to the car. If it is asleep, this can take up to a minute."
 }

@@ -1659,7 +1659,12 @@ async function renderElbil() {
   if (!d) return;
   renderChargerMeter();
   if (d.plan && d.plan.length) evPlanChart("evplanchart", d);
-  document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => postAction(`api/car/${b.dataset.car}/action`, { kind: b.dataset.kind }).then(renderElbil));
+  document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => {
+    const group = b.dataset.kind.startsWith("heat_") ? [...b.parentElement.children] : [];      // en sovande bil svarar först när den vaknat
+    if (group.length) toast("Skickar till bilen. Om den sover kan det ta upp till en minut.");
+    group.forEach(x => { x.disabled = true; });
+    postAction(`api/car/${b.dataset.car}/action`, { kind: b.dataset.kind }).then(() => { if (currentPage === "elbil") renderElbil(); }).catch(() => {}).finally(() => group.forEach(x => { x.disabled = false; }));
+  });
   loadTeslaAccess();
   if (d) api("api/ev-cost").then((ec) => {                // laddat idag/veckan/månaden och vad det kostade
     const g = document.querySelector("#main .cargrid"), html = ec && ec.ok ? evCostTiles(ec.periods || {}) : "";

@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "רך (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "חל על הדפדפן הזה, כולל האפליקציה לנייד שבו. תמונת הבית זהה בשני הסגנונות.",
   "Ansluter igen…": "מתחבר מחדש…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "החיבור ל-Home Assistant מתחדש. נסו שוב בעוד רגע."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "החיבור ל-Home Assistant מתחדש. נסו שוב בעוד רגע.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "מפעיל את החימום. אם הרכב במצב שינה, זה יכול לקחת עד דקה.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "מכבה את החימום. אם הרכב במצב שינה, זה יכול לקחת עד דקה.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "שולח לרכב. אם הוא במצב שינה, זה יכול לקחת עד דקה."
 }

@@ -142,11 +142,12 @@ def _ewapp_cookie() -> str:
     return f"{payload}.{hmac.new(_EWAPP_SECRET, payload.encode(), hashlib.sha256).hexdigest()}"
 
 
-async def _ewapp_proxy(path: str, body: dict, extra_cookies: dict | None = None) -> JSONResponse:
+async def _ewapp_proxy(path: str, body: dict, extra_cookies: dict | None = None, timeout: float = 25) -> JSONResponse:
+    """Skickar vidare till ewapp. I en egen tråd, så att resten av sidan svarar medan en sovande bil väcks."""
     try:
         cookies = {"ew": _ewapp_cookie()}
         cookies.update(extra_cookies or {})
-        r = requests.post(f"{EWAPP_URL}{path}", cookies=cookies, json=body, timeout=25)
+        r = await asyncio.to_thread(requests.post, f"{EWAPP_URL}{path}", cookies=cookies, json=body, timeout=timeout)
     except requests.RequestException as e:
         return JSONResponse({"detail": "Nådde inte ewapp"}, status_code=502)
     try:
@@ -4794,7 +4795,8 @@ async def proxy_car_action(car: str, request: Request):
     body = await request.json()
     if body.get("kind") not in ("start", "max", "set", "stop", "auto", "heat_on", "heat_off"):
         return JSONResponse({"detail": "Okänd åtgärd"}, status_code=400)
-    return await _ewapp_proxy(f"/api/car/{car}/action", body)
+    # Värmen svarar först när bilen vaknat: ewapp väntar upp till 60 s på vart och ett av två anrop (drivers/ha_car.py).
+    return await _ewapp_proxy(f"/api/car/{car}/action", body, timeout=130 if body["kind"] in ("heat_on", "heat_off") else 25)
 
 
 @app.post("/api/home-action/{what}")

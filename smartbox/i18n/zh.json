@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "柔和 (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "適用於此瀏覽器，包括其中的行動應用程式。房屋圖在兩種樣式中相同。",
   "Ansluter igen…": "正在重新连接…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "正在更新与 Home Assistant 的连接。请稍后再试。"
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "正在更新与 Home Assistant 的连接。请稍后再试。",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "正在启动暖风。如果车辆处于休眠状态，最多可能需要一分钟。",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "正在关闭暖风。如果车辆处于休眠状态，最多可能需要一分钟。",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "正在发送到车辆。如果处于休眠状态，最多可能需要一分钟。"
 }

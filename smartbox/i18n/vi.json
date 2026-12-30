@@ -5604,5 +5604,8 @@
   "Mjuk (Soft Nordisk)": "Mềm mại (Soft Nordic)",
   "Gäller den här webbläsaren, även mobilappen i den. Husbilden är densamma i båda stilarna.": "Áp dụng cho trình duyệt này, kể cả ứng dụng di động trong đó. Hình ngôi nhà giống nhau ở cả hai kiểu.",
   "Ansluter igen…": "Đang kết nối lại…",
-  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Kết nối với Home Assistant đang được làm mới. Hãy thử lại sau giây lát."
+  "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "Kết nối với Home Assistant đang được làm mới. Hãy thử lại sau giây lát.",
+  "Startar värmen. Om bilen sover kan det ta upp till en minut.": "Đang bật sưởi. Nếu xe đang ngủ, việc này có thể mất đến một phút.",
+  "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "Đang tắt sưởi. Nếu xe đang ngủ, việc này có thể mất đến một phút.",
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "Đang gửi đến xe. Nếu xe đang ngủ, việc này có thể mất đến một phút."
 }
