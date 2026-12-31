@@ -826,7 +826,8 @@ def read_power_meter():
     """{'net_power_w': W (+ köper, - säljer), 'l1_a'/'l2_a'/'l3_a': A eller None} - None om mätaren
     inte är konfigurerad eller inte svarar. Utan power_meter: i configen letas en Tibber Pulse
     upp automatiskt (en gång), så befintliga installationer fortsätter fungera.
-    Configured active phase pairs also return signed l1_w/l2_w/l3_w (None if unavailable)."""
+    Configured active phase pairs also return signed l1_w/l2_w/l3_w (None if unavailable).
+    Fasströmmarna har tecken (+ köper, - säljer) även när mätaren bara visar storleken, se fas_tecken.py."""
     global _meter_stale_warned_at
     e = POWER_METER
     if e.get('frame_timestamp'):
@@ -914,6 +915,8 @@ def read_power_meter():
         net = reading.power_w(net, "elmätarens nettoeffekt")
         if net is None:
             return None
+        import fas_tecken
+        cur = fas_tecken.sign_currents(cur, [phase_power.get(f"l{i}_w") for i in (1, 2, 3)], net)
         return {"net_power_w": net, "l1_a": cur[0], "l2_a": cur[1], "l3_a": cur[2], **phase_power}
     except Exception as ex:
         _fail(f"Fel vid läsning av elmätaren: {ex}", ex)

@@ -38,7 +38,7 @@ FUSE_STOP_CHARGE_W = 500       # över så här mycket laddning räknas batterie
 FUSE_CAP_STEP_W = 100         # #399: minsta minskning som skrivs när säkringstaket sänker laddningen
 POWER_DEADBAND_W = 200        # #194: mindre effektändringar inom samma läge skrivs inte
 MIN_CHANGE_INTERVAL = timedelta(minutes=5)     # lägesbyten sparsamt (flashminne), säkerhetsregler undantagna
-SAFETY_RULES = {"stale", "fuse", "fuse_cap", "peak", "soc_limit", "reserve"}
+SAFETY_RULES = {"stale", "fuse", "fuse_cap", "fuse_export", "peak", "soc_limit", "reserve"}
 # Håll-vid-liv skriver om senaste lyckade kommandot. Under säkerhetsreglerna förnyas ingen laddning eller
 # urladdning, bara håll (se keepalive_allowed).
 FUSE_MIN_W = 500
@@ -137,7 +137,8 @@ def decide(s, cfg, supported=frozenset({"auto"})):
             raise ValueError('Explicit bounded standby reference required')
         export_ok = (cfg.get('allow_export', True) or
                      (s.get('avg_net_w') or 0) + max(0.0, -(s.get('battery_w') or 0)) >= reference + EXPORT_MARGIN_W)
-        if standby and 'standby' in supported and soc is not None and soc > cfg['reserve_soc'] and export_ok:
+        if standby and 'standby' in supported and soc is not None and soc > cfg['reserve_soc'] and export_ok \
+                and s.get("fuse_state") != "export_overload":
             return {'intent':'standby', 'power_w':reference, 'rule':rule,
                     'reason':reason + " Konfigurerad standby använder en liten urladdning och stoppar även solladdning."}
         if intent == 'standby':
@@ -153,6 +154,13 @@ def decide(s, cfg, supported=frozenset({"auto"})):
     # läge som stale. Saknad nyckel (äldre anropare/tester) är som förut.
     if soc is None or not s.get("meter_fresh", True) or ("avg_net_w" in s and s["avg_net_w"] is None):
         return out("auto", "stale", "Säkerhet: batteriet eller elmätaren svarar inte - växelriktaren styr själv.")
+    if s.get("fuse_state") == "export_overload":
+        # Från originalet (1.2.450): försäljningen passerar säkringen, så batteriet får inte lägga urladdning ovanpå.
+        # Bilen stryps aldrig för export, mindre bil-last skulle bara öka den.
+        excess_a = s.get("fuse_excess_a") or 0
+        detail = f" ({excess_a:.0f} A över)" if excess_a > 0 else ""
+        return out("hold", "fuse_export",
+                   f"Exporten passerar säkringen{detail} - batteriet laddar inte ur förrän exporten sjunkit.")
     if s.get("fuse_state") in ("trip", "overload") and (s.get("battery_w") or 0) > FUSE_STOP_CHARGE_W:
         # Batteriet laddar och är själv en del av belastningen. Överbelastning: minska laddningen med överskottet (A på värsta
         # fasen omräknat till effekt för en trefasig växelriktare, 20 % marginal) i stället för att stoppa den - då fladdrar inte

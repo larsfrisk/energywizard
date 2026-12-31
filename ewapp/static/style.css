@@ -48,6 +48,8 @@ body { display:flex; flex-direction:column; height:calc(100 * var(--u)); padding
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; flex:1; min-height:0; grid-auto-rows:1fr; }
 .tile { display:flex; flex-direction:column; gap:6px; justify-content:space-between; padding:12px; } .tile h4 { margin:0; font-size:.9rem; color:var(--mut); font-weight:600; } .tile .v { font-size:1.7rem; font-weight:700; line-height:1.05; } .tile .v small { font-size:.75rem; color:var(--mut); font-weight:500; }
 .seg { display:grid; grid-auto-flow:column; gap:6px; } .seg button { min-height:44px; border-radius:11px; border:1px solid var(--line); background:var(--card); color:var(--txt); font-size:.88rem; font-weight:600; padding:0 4px; } .seg button.on { border-color:var(--acc); color:var(--acc); }
+/* Länkar i en knapprad (Discord, översätt, sponsra) ser ut som knapparna bredvid */
+.seg a.mini { display:flex; align-items:center; justify-content:center; text-align:center; text-decoration:none; color:var(--txt); }
 .wide { grid-column:1 / -1; }
 .meter { height:9px; border-radius:99px; background:var(--line); overflow:hidden; } .meter i { display:block; height:100%; background:linear-gradient(90deg, var(--acc), var(--warn)); } .meter i.hi { background:linear-gradient(90deg, var(--warn), var(--bad)); }
 .sched { display:grid; gap:6px; flex:1; min-height:0; grid-auto-rows:1fr; } .srow { display:grid; grid-template-columns:44px 52px 1fr auto; gap:10px; align-items:center; padding:2px 12px; } .srow b { font-size:1.05rem; }

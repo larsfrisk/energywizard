@@ -2,6 +2,14 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.34 (2026-12-31)
+- **Spabadet nämns bara om huset har ett.** Kortet Spabad i mobilappen, spabadets inställningar och notiser, och texterna om spa i webben, loggen och notiserna visas bara när ett spabad finns i installationen. EnergyWizards egna kort i Home Assistant följer samma regel. Sensorn "Smartbox Effekt Spabad", som annars alltid visar 0 W, skickas inte längre och försvinner nästa gång Home Assistant startas om. Lägger du till ett spabad kommer allt tillbaka. Styrningen är densamma.
+
+## 2026.12.33 (2026-12-31)
+- **Rätt riktning på strömmen när huset säljer.** Tibbers mätare visar bara hur stor strömmen är, så försäljning såg ut som köp. Bilen kunde få mindre laddeffekt än den hade plats för, och säkringsskyddet kunde larma i onödan. Nu räknas riktningen ut från effekten. Säljer huset mer än säkringen tål slutar batteriet ladda ur, och bilen stryps inte. I historiken och i Home Assistant visas fasströmmen med minus när huset säljer. Rättningen bygger på originalet (1.2.450).
+- **Bilvärmen kontrolleras även när den stängs av.** Fortsätter bilen värma skickas stoppet igen, upp till tre gånger. Hjälper inte det får du en notis efter 12 minuter. Rättningen kommer från originalet (1.2.464).
+- **Länk till EnergyWizards Discord.** "Gå med i Discord" finns i menyn under Mer, i Inställningar, på sidan Om och i mobilappens inställningar. Där hjälper användare varandra. Länken kommer från originalet (1.2.482) och öppnas i ett eget fönster. Appen skickar inget till Discord.
+
 ## 2026.12.32 (2026-12-30)
 - **Varmvattnet spärras i pumpen i Borta (Nibe S1155/S1255).** Pumpen värmde ändå tanken en stund ibland, fast både start- och stopptemperaturerna var sänkta. Nu slår appen också på pumpens egen spärr för varmvatten medan du är borta, om pumpen har den (version 2.4.3 eller senare). Spärren tas bort innan vattnet värms inför hemkomsten, och när du väljer Hemma. Är Borta redan på slås spärren på när appen har uppdaterats.
 
@@ -27,8 +35,8 @@ Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github
 - **Såld solel skiljs från el som batteriet säljer.** Kortet Solelen hittills den här månaden, återbetalningen och posten Såld solel räknade all export som solel, även el från batteriet. Nu räknas högst det solcellerna ger just då som såld solel. Resten visas som Sålt från batteriet och ingår inte i solcellernas nytta. Tidigare månader rättas en gång om mätvärdena finns kvar.
 - **Pumpen tar emot nya börvärden efter ett nätavbrott (Nibe).** Om ett nytt börvärde gick förlorat på vägen nekades alla följande, tills appen startades om eller varmvattnets värden ändrades. Nu skickas nästa värde som vanligt. Rättningen bygger på originalet (1.2.432).
 - **Varningar på översikten försvinner när appen svarar igen.** Förut kunde "kunde inte läsas" stå kvar efter en omstart. Rättningen kommer från originalet (1.2.431).
-- **Köpt och såld el visas som okänt när mätardata saknas.** Gäller Idag, 7 dagar och 30 dagar i historiken, när elmätaren saknar data för mer än 5 % av tiden. Förut visades en för låg siffra.
-- Ändringar i inställningsfilen läses alltid in, även när de kommer tätt efter varandra.
+- **Köpt och såld el visas som okänt när mätardata saknas.** Gäller Idag, 7 dagar och 30 dagar i historiken, när elmätaren saknar data för mer än 5 % av tiden. Förut visades en för låg siffra. Rättningen kommer från originalet (1.2.408).
+- Ändringar i inställningsfilen läses alltid in, även när de kommer tätt efter varandra. Rättningen kommer från originalet (1.2.437).
 - **Lugnare logg.** "1-minutslogg sparad" skrivs inte längre varje minut, bara efter en start och när sparandet fungerar igen efter ett fel. Mätvärdena sparas varje minut som förut, och misslyckade sparningar syns i loggen.
 
 ## 2026.12.24 (2026-12-26)
