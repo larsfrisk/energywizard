@@ -190,6 +190,16 @@ function selectRow(hass, config, entity, labels, hint, title, confirmOption) {
   const note = hint ? `<div class="why">${esc(hint)}</div>` : "";
   return `<div class="ctl">${head}<div class="seg ctl-seg">${buttons}</div>${note}</div>`;
 }
+// Utan spabad i installationen (has_spa: false från EnergyWizard) nämner texterna inte spabadet.
+const EW_TEXT_NO_SPA = {
+  sv: { awayHint: "Borta frostskyddar huset till 15 °C och stänger varmvatten. Hemma följer planen igen.", confirmAway: "Borta frostskyddar huset till 15 °C och stänger varmvatten. Fortsätta?", bathTitle: "Varmvatten", noBath: "Ingen varmvattendata än." },
+  en: { awayHint: "Away frost-protects the house at 15 °C and turns off hot water. Home follows the plan again.", confirmAway: "Away frost-protects the house at 15 °C and turns off hot water. Continue?", bathTitle: "Hot water", noBath: "No hot-water data yet." },
+  cs: { awayHint: "Pryč chrání dům proti mrazu na 15 °C a vypne teplou vodu. Doma se zase řídí plánem.", confirmAway: "Pryč chrání dům proti mrazu na 15 °C a vypne teplou vodu. Pokračovat?", bathTitle: "Teplá voda", noBath: "Zatím žádná data o teplé vodě." },
+};
+function ewText(lang, hasSpa) {
+  const l = EW_TEXT[lang] ? lang : "sv";
+  return hasSpa ? EW_TEXT[l] : { ...EW_TEXT[l], ...EW_TEXT_NO_SPA[l] };
+}
 function awayCtl(hass, config, t) {
   const sel = hass && hass.states ? hass.states["select.energywizard_away_mode"] : null;
   const why = (sel && sel.attributes && sel.attributes.blocked && t.awayWhy && t.awayWhy[sel.attributes.blocked]) || (t && t.awayHint) || "";
@@ -506,7 +516,8 @@ class EnergyWizardHouseCard extends HTMLElement {
 
   _t() {
     const lang = (this._config.language || (this._hass && (this._hass.language || (this._hass.locale && this._hass.locale.language))) || "sv").slice(0, 2);
-    return EW_TEXT[lang] || EW_TEXT.sv;
+    const st = this._hass && this._hass.states ? this._hass.states[this._config.entity] : null;
+    return ewText(lang, !(st && st.attributes && st.attributes.has_spa === false));
   }
 
   _render() {
@@ -699,7 +710,8 @@ class EnergyWizardBase extends HTMLElement {
   static getConfigElement() { return ewConfigElement(this.EDITOR_FIELDS || EW_EDITOR_FIELDS.battery); }
   _t() {
     const lang = (this._config.language || (this._hass && (this._hass.language || (this._hass.locale && this._hass.locale.language))) || "sv").slice(0, 2);
-    return EW_TEXT[lang] || EW_TEXT.sv;
+    const st = this._hass && this._hass.states ? this._hass.states[this._config.entity] : null;
+    return ewText(lang, !(st && st.attributes && st.attributes.has_spa === false));
   }
   _render() {
     if (!this.shadowRoot || !this._config) return;

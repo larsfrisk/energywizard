@@ -1303,7 +1303,7 @@ class GlobalPriorityManager:
                 elif indoor_temp >= store_max:
                     why = "sol väntas de närmaste timmarna och värmer huset ändå" if sun_soon.get('sunny') else "huset är redan varmt"
                     actions["log"].append(f"☀️ Prio 5 (HUS): Solöverskott, men {why} ({indoor_temp:.1f}°C >= {store_max:.1f}°C). "
-                                          f"Lagrar ingen värme - överskottet går till bil, spabad eller försäljning.")
+                                          f"Lagrar ingen värme - överskottet går till bil{', spabad' if state.get('has_spa', True) else ''} eller försäljning.")
                 else:
                     actions["pump_mode"] = "CHEAP"
                     actions["pump_target_temp"] = state.get('temp_cheap', 22.0)
@@ -1572,18 +1572,19 @@ class GlobalPriorityManager:
             actions["spa_eco"] = True
             actions["pump_run_water"] = False
             actions["water_target_temp"] = 10.0
-            
+            _away_off = "Spabad i dvala, varmvatten AV." if state.get('has_spa', True) else "Varmvatten AV."
+
             if state.get('away_recovering'):
                 actions["pump_mode"] = "CHEAP"
                 _back_sp = state.get('away_recovery_sp')      # höjs i takt med huset (away_return.py)
                 actions["pump_target_temp"] = state.get('temp_cheap', 22.0) if _back_sp is None else _back_sp
                 heat_override = "bortaläget"
-                actions["log"].append("✈️ Prio 5.5 (BORTA): Återgångsfas aktiv! Värmer huset inför hemkomst. Spabad i dvala, varmvatten AV.")
+                actions["log"].append("✈️ Prio 5.5 (BORTA): Återgångsfas aktiv! Värmer huset inför hemkomst. " + _away_off)
             else:
                 actions["pump_mode"] = "EXPENSIVE"
                 actions["pump_target_temp"] = 15.0
                 heat_override = "bortaläget"
-                actions["log"].append("✈️ Prio 5.5 (BORTA): Bortaläge aktivt. Huset frostskyddas (15°C). Spabad i dvala, varmvatten AV.")
+                actions["log"].append("✈️ Prio 5.5 (BORTA): Bortaläge aktivt. Huset frostskyddas (15°C). " + _away_off)
 
         # --- Prio 5.8: PREDIKTIVT VARMVATTEN (AI Dusch) ---
         hw_prob = state.get('hw_probability', 0.0)
@@ -1787,8 +1788,11 @@ class GlobalPriorityManager:
                 elif ev_is_solar:
                     panic_msg = " Låter elbil ladda på solöverskott!"
 
+                _spa = state.get('has_spa', True)            # utan spabad nämns bara det som faktiskt stryps
                 if indoor_temp is not None and indoor_temp < indoor_min:
-                    actions["log"].append(f"🚨 Prio 10 (PEAK): Energibudget nådd! ({consumed_kwh:.2f}/{allowed_kwh_now:.2f} kWh). Stryper {ev_str}Spa (VP undantagen pga kyla).{panic_msg}")
+                    _cut = (f"Stryper {ev_str}Spa (VP undantagen pga kyla)." if _spa else
+                            "Stryper EV (VP undantagen pga kyla)." if ev_throttled else "Värmepumpen undantas pga kyla.")
+                    actions["log"].append(f"🚨 Prio 10 (PEAK): Energibudget nådd! ({consumed_kwh:.2f}/{allowed_kwh_now:.2f} kWh). {_cut}{panic_msg}")
                 else:
                     if not is_importing:
                         actions["log"].append(f"💡 Prio 10 (PEAK): Energibudget nådd, men huset drivs av solöverskott. Undantar Värmepumpen från strypning.")
@@ -1805,7 +1809,12 @@ class GlobalPriorityManager:
                             actions["pump_run_water"] = False
                         actions["pump_mode"] = "EXPENSIVE"
                         _hw_note = f" Varmvattnet undantas: under komfortgolvet {hot_water_min:g} °C." if _hw_below_floor else ""
-                        actions["log"].append(f"🚨 Prio 10 (PEAK): Energibudget nådd! ({consumed_kwh:.2f}/{allowed_kwh_now:.2f} kWh). STRYPER VÄRMEPUMP{'' if _hw_below_floor else ', Varmvatten'} och {ev_str}Spa!{panic_msg}{_hw_note}")
+                        if _spa:
+                            _cut = f"STRYPER VÄRMEPUMP{'' if _hw_below_floor else ', Varmvatten'} och {ev_str}Spa!"
+                        else:
+                            _cut_list = ["VÄRMEPUMP"] + ([] if _hw_below_floor else ["Varmvatten"]) + (["EV"] if ev_throttled else [])
+                            _cut = "STRYPER " + " och ".join(filter(None, [", ".join(_cut_list[:-1]), _cut_list[-1]])) + "!"
+                        actions["log"].append(f"🚨 Prio 10 (PEAK): Energibudget nådd! ({consumed_kwh:.2f}/{allowed_kwh_now:.2f} kWh). {_cut}{panic_msg}{_hw_note}")
         else:
              actions["log"].append("💡 Prio 10 (PEAK): Peak Shaving är inaktiverat av användaren. Skyddar ej effekttak.")
 

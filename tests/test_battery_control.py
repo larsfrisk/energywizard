@@ -303,3 +303,25 @@ def test_saekringstaket_foernyas_nar_senast_skrivet_ocksaa_var_en_saekringsregel
     assert keepalive_allowed("fuse_cap", None) is False
     # övriga säkerhetsregler är oförändrade
     assert keepalive_allowed("peak", {"intent": "discharge", "rule": "peak"}) is False
+
+
+def test_export_over_sakringen_stoppar_urladdning_men_inte_bilen():
+    # fuse_guard rapporterar export_overload separat: batteriet ska sluta
+    # ladda ur (håll tar upp solöverskott), oavsett plan/effekttak. Bilen
+    # stryps aldrig för export - det syns i fuse_guard, inte här.
+    for st in (dict(planned_action="discharge"),
+               dict(peak_reached=True),
+               dict(battery_w=-3000.0),          # laddar ur just nu
+               dict(ev_charging_grid=True)):     # bilen laddar: orörd av regeln
+        r = d(fuse_state="export_overload", fuse_excess_a=4.0, **st)
+        assert r["intent"] == "hold" and r["rule"] == "fuse_export", st
+        assert "Exporten passerar säkringen" in r["reason"] and "4 A över" in r["reason"]
+    # Säkerhetsregel: bytet skrivs direkt, och en gammal urladdning förnyas inte.
+    t0 = datetime(2026, 11, 2, 12, 0)
+    last = {"intent": "discharge", "power_w": 3000.0, "rule": "plan"}
+    new = d(fuse_state="export_overload", planned_action="discharge")
+    assert should_apply(new, last, t0, t0 + timedelta(seconds=10))
+    assert not keepalive_allowed("fuse_export", last)
+    assert keepalive_allowed("fuse_export", {"intent": "hold", "rule": "fuse_export"})
+    # Importöverlast är fortfarande urladdning för avlastning, inte exportstopp.
+    assert d(fuse_state="overload", battery_w=0.0)["intent"] == "discharge"

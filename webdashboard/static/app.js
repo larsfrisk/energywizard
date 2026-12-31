@@ -162,13 +162,20 @@ const BENEFIT_LABELS = { timing: ["Prisstyrning av köpt el", "mot vanligt hush�
   neg_export: ["Undviken minusprisexport", "strypt export när spotpriset var negativt"],
   support: ["Uppskattat elstöd", "ersättning för köpt el, betalas ut separat"],
   grid_rewards: ["Grid Rewards-ersättning", "bekräftad ersättning från Tibber, betalas ut separat"] };
+let HAS_SPA = true;                                       // api/me: finns ett spabad i installationen? Okänt = visa allt som förut
+// Sol till de flyttbara lasterna. Spabadet nämns bara om huset har ett.
+function flexSolarHtml(f) {
+  const n = (v) => v.toLocaleString("sv-SE");
+  return HAS_SPA ? `Varav sol som gick till elbil och spabad: ${n(f.kr)} ${moneyUnit()} (${n(f.ev_kwh)} kWh elbil, ${n(f.spa_kwh)} kWh spabad).`
+    : `<span>Varav sol som gick till elbilen:</span> <span data-noi18n>${n(f.kr)} ${moneyUnit()} (${n(f.ev_kwh)} kWh).</span>`;
+}
 function benefitRowsHtml(b) {
   const sgn = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
   const col = (v) => (v >= 0 ? "var(--acc)" : "var(--bad)");
   const rows = b.items.map((it) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)">
     <div><div>${BENEFIT_LABELS[it.key] ? BENEFIT_LABELS[it.key][0] : it.key}</div><div class="note">${BENEFIT_LABELS[it.key] ? BENEFIT_LABELS[it.key][1] : ""}${it.kwh ? " · " + it.kwh.toLocaleString("sv-SE") + " kWh" : ""}</div></div>
     <b style="color:${col(it.kr)};white-space:nowrap;font-variant-numeric:tabular-nums">${sgn(it.kr)}${Math.abs(it.kr).toLocaleString("sv-SE")} ${moneyUnit()}</b></div>`).join("");
-  const flex = b.flexible ? `<div class="note" style="margin-top:4px">Varav sol som gick till elbil och spabad: ${b.flexible.kr.toLocaleString("sv-SE")} ${moneyUnit()} (${b.flexible.ev_kwh.toLocaleString("sv-SE")} kWh elbil, ${b.flexible.spa_kwh.toLocaleString("sv-SE")} kWh spabad).</div>` : "";
+  const flex = b.flexible ? `<div class="note" style="margin-top:4px">${flexSolarHtml(b.flexible)}</div>` : "";
   const solarWarn = b.solar_suspect ? `<div class="note" style="margin-top:4px;color:var(--bad)">Solgivaren verkar visa fel (produktion på natten eller orimligt höga värden), så orimliga dygn räknas inte in i solposten. Kontrollera att effektgivaren visar watt, inte ackumulerad energi i kWh.${sendLogBtn()}</div>` : "";
   return `<div style="margin-top:6px">${rows}</div>${flex}${solarWarn}
     <div class="note" style="margin-top:4px">Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.</div>
@@ -1731,7 +1738,7 @@ async function mountSolarSettings() {
     <div class="note" style="margin-top:10px">Din växelriktare kan inte styras av EnergyWizard (bara läsning), så exportgränsen går inte att sätta här. Det kräver en styrbar exportgräns i Home Assistant eller Modbus till växelriktaren.</div>
     <div class="note" style="margin-top:10px;line-height:1.5"><b>Vad den gör:</b> <span>När elpriset blir negativt får du betala för att sälja.</span>
       <span>Då sänker EnergyWizard växelriktarens exportgräns steg för steg så att nästan ingenting går ut på nätet, och huset använder solen själv.</span>
-      <span>Vid minuspris laddas också elbilen och spabadet gärna med den gratis elen.</span> <span>När priset blir positivt igen släpps gränsen till 100 %.</span></div>
+      <span>${HAS_SPA ? "Vid minuspris laddas också elbilen och spabadet gärna med den gratis elen." : "Vid minuspris laddas också elbilen gärna med den gratis elen."}</span> <span>När priset blir positivt igen släpps gränsen till 100 %.</span></div>
     <div class="note" style="margin-top:8px;line-height:1.5"><b>Det här kan du göra:</b> <span>Ingenting här – exporten styrs av växelriktaren själv tills en styrbar exportgräns finns.</span></div>
     <div class="togglerow" style="margin-top:10px"><span>Avisera när exporten begränsas</span><label class="switch"><input type="checkbox" id="solarnotify" disabled><span class="slider"></span></label></div>
     <h2 style="margin-top:14px">🎚️ Manuell exportgräns</h2>
@@ -1746,7 +1753,7 @@ async function mountSolarSettings() {
       <label class="switch" style="flex:0 0 auto"><input type="checkbox" id="solarauto" ${d.auto_export ? "checked" : ""}><span class="slider"></span></label></div>
     <div class="note" style="margin-top:10px;line-height:1.5"><b>Vad den gör:</b> <span>När elpriset blir negativt får du betala för att sälja.</span>
       <span>Då sänker EnergyWizard växelriktarens exportgräns steg för steg så att nästan ingenting går ut på nätet, och huset använder solen själv.</span>
-      <span>Vid minuspris laddas också elbilen och spabadet gärna med den gratis elen.</span> <span>När priset blir positivt igen släpps gränsen till 100 %.</span></div>
+      <span>${HAS_SPA ? "Vid minuspris laddas också elbilen och spabadet gärna med den gratis elen." : "Vid minuspris laddas också elbilen gärna med den gratis elen."}</span> <span>När priset blir positivt igen släpps gränsen till 100 %.</span></div>
     <div class="note" style="margin-top:8px;line-height:1.5"><b>Det här kan du göra:</b> <span>Låt automatiken sköta exporten eller stäng av den för att ställa in en egen gräns nedan.</span></div>
     <div class="togglerow" style="margin-top:10px"><span>Avisera när exporten begränsas</span><label class="switch"><input type="checkbox" id="solarnotify" ${d.notify ? "checked" : ""}><span class="slider"></span></label></div>
   </div>
@@ -1973,7 +1980,9 @@ async function renderSolarOrder() {                      // #430: i vilken ordni
   const box = document.getElementById("solarorder"); if (!box) return;
   let d; try { d = await api("api/solar-order"); } catch (e) { box.querySelector(".note").textContent = userErr(e); return; }
   const ICO = { battery: "🔋", ev: "🚗", spa: "🛁", hotwater: "🚿", house: "🏠" };
-  let order = (d.order || []).slice();
+  // Inget spabad: raden visas inte. Servern lägger tillbaka spabadet på sin plats när ordningen sparas.
+  const shown = (list) => list.filter((k) => k !== "spa" || !d.available || d.available.includes("spa"));
+  let order = shown(d.order || []);
   const draw = () => {
     box.innerHTML = `<h2>☀️ Ordning för solöverskott</h2>
       <div class="note">Överst får överskottet först. En last längre ned startar bara när ingen last ovanför vill ha överskottet eller redan tar sin del. Standard är EnergyWizards inbyggda ordning.</div>
@@ -1983,7 +1992,7 @@ async function renderSolarOrder() {                      // #430: i vilken ordni
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="icobtn" id="so-save">Spara</button><button class="icobtn" id="so-reset">Standardordning</button></div>`;
     box.querySelectorAll(".so-up").forEach((b) => b.onclick = () => { const i = +b.dataset.i; [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); });
     box.querySelectorAll(".so-dn").forEach((b) => b.onclick = () => { const i = +b.dataset.i; [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); });
-    box.querySelector("#so-reset").onclick = () => { order = (d.default || []).slice(); draw(); };
+    box.querySelector("#so-reset").onclick = () => { order = shown(d.default || []); draw(); };
     box.querySelector("#so-save").onclick = async () => { try { const r = await postJSON("api/solar-order", { order }); toast(r.message || "Sparat"); } catch (e) { toast(userErr(e)); } };
   };
   draw();
@@ -2110,7 +2119,7 @@ function benefitCardHtml(d) {
   const hasSupport = b.items.some((it) => it.key === "support");
   const warn = b.solar_suspect ? `<div class="note" style="margin-top:8px;color:var(--bad)">⚠️ Solgivaren verkar visa fel (produktion på natten eller orimligt höga värden), så orimliga dygn räknas inte in i solposten. Kontrollera att effektgivaren visar watt, inte ackumulerad energi i kWh.${sendLogBtn()}</div>` : "";
   const how = b.items.map((it) => `<div class="note"><b>${esc(label(it)[0])}</b>: <span>${esc(label(it)[1])}</span>${it.kwh ? ` · <span data-noi18n>${it.kwh.toLocaleString("sv-SE")} kWh</span>` : ""}</div>`).join("")
-    + (b.flexible ? `<div class="note" style="margin-top:4px">Varav sol som gick till elbil och spabad: ${b.flexible.kr.toLocaleString("sv-SE")} ${moneyUnit()} (${b.flexible.ev_kwh.toLocaleString("sv-SE")} kWh elbil, ${b.flexible.spa_kwh.toLocaleString("sv-SE")} kWh spabad).</div>` : "")
+    + (b.flexible ? `<div class="note" style="margin-top:4px">${flexSolarHtml(b.flexible)}</div>` : "")
     + `<div class="note" style="margin-top:4px">Prisstyrning och eco-styrning är det EnergyWizard styr. Solposterna är vad solcellerna ger, och summan lägger ihop alla poster.</div>`
     + (b.support_pending ? `<div class="note" style="margin-top:4px">Spotpriserna saknades för minst en månad med elstöd, och den är inte med i summan.</div>` : "");
   return `<div class="card"><h2>${hasSupport ? "Total nytta inkl. solel och elstöd sedan start" : "Total nytta inkl. solel sedan start"}</h2>
@@ -2464,7 +2473,7 @@ function yearUseHtml(d) {
       <div class="note">Ladda ner mallen och fyll i en rad per månad från nätbolagets och elhandlarens fakturor. Det är för tiden innan EnergyWizard mätte, eller för att rätta en månad. Ett ifyllt fält går före mätningen. En tom cell lämnar mätningen orörd och blir inte noll. Du kan också klistra in raderna direkt nedan.</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center"><button class="icobtn" id="yuhtemplate" type="button">⬇️ Ladda ner mall</button>
         <input type="file" id="yuhfile" accept=".csv,.txt,text/csv,text/plain"></div>
-      <textarea id="yuhcsv" rows="6" style="width:100%;margin-top:8px;font-family:monospace;font-size:.8rem" placeholder="manad;anvant_kwh;kopt_kwh;elbil_kwh;varmepump_kwh;varmvatten_kwh;spabad_kwh;ovrigt_kwh"></textarea>
+      <textarea id="yuhcsv" rows="6" style="width:100%;margin-top:8px;font-family:monospace;font-size:.8rem" placeholder="manad;anvant_kwh;kopt_kwh;elbil_kwh;varmepump_kwh;varmvatten_kwh;${showSpa ? "spabad_kwh;" : ""}ovrigt_kwh"></textarea>
       <div class="note" id="yuhmsg" style="margin-top:6px"></div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button class="icobtn" id="yuhcheck" type="button">Kontrollera</button><button class="icobtn" id="yuhload" type="button">Läs in</button>
         <label style="display:flex;gap:6px;align-items:center;font-size:.85rem"><input type="checkbox" id="yuhreplace"> Ersätt alla tidigare inskrivna månader</label></div>`) : "";
@@ -2527,7 +2536,8 @@ async function mountYearUse(year) {
   };
   slot.querySelector("#yuhtemplate").onclick = () => {
     const columns = d.csv_columns || ["manad", "anvant_kwh", "kopt_kwh", "elbil_kwh", "varmepump_kwh", "varmvatten_kwh", "spabad_kwh", "ovrigt_kwh"];
-    const blob = new Blob(["\ufeff" + columns.join(";") + "\n2024-01;1820,5;1640;210;980;140;0;490\n"], { type: "text/csv" });
+    const keep = (_v, i) => HAS_SPA || columns[i] !== "spabad_kwh";      // kolumnen är valfri vid inläsningen
+    const blob = new Blob(["\ufeff" + columns.filter(keep).join(";") + "\n" + ["2024-01", "1820,5", "1640", "210", "980", "140", "0", "490"].filter(keep).join(";") + "\n"], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "arsforbrukning_manader.csv"; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -3313,12 +3323,14 @@ function writePageHash(id) {
 function renderSidebar() {
   const nav = document.getElementById("sidebar");
   nav.innerHTML = sidebarHtml(PAGES, currentPage)
+    + `<a class="navitem sponsor" href="${DISCORD_URL}" target="_blank" rel="noopener">💬 Gå med i Discord</a>`
     + `<a class="navitem sponsor" href="${SPONSOR_URL}" target="_blank" rel="noopener">❤️ Sponsra EnergyWizard</a>`;
   nav.querySelectorAll(".navitem[data-page]").forEach(b => b.onclick = () => openPage(b.dataset.page));
 }
 
 // ---------- Sponsring: länk överallt + en vänlig ruta en gång i månaden (kan stängas av) ----------
 const SPONSOR_URL = "https://github.com/sponsors/murre87";
+const DISCORD_URL = "https://discord.gg/S5MfnN6YAB";
 async function showSponsorBanner() {
   const el = document.getElementById("sponsorbanner");
   let st;
@@ -3849,7 +3861,7 @@ async function mountNotifyPrefs() {
   const card = document.getElementById("notifycard"), body = document.getElementById("notifybody");
   if (card && body && d && d.ok && currentPage === "installningar") {
     card.hidden = false;
-    body.innerHTML = (d.categories || []).map((c) => `<div class="togglerow${c.present === false ? " row-disabled" : ""}" style="align-items:flex-start;gap:12px;padding:6px 0">
+    body.innerHTML = (d.categories || []).filter((c) => c.key !== "spabad" || c.present !== false).map((c) => `<div class="togglerow${c.present === false ? " row-disabled" : ""}" style="align-items:flex-start;gap:12px;padding:6px 0">
       <span style="flex:1 1 auto;min-width:0"><b>${esc(c.label)}</b><div class="note">${c.present === false ? "Finns inte i huset – notiserna är inte tillgängliga." : esc(c.desc)}</div></span>
       <label class="switch" style="flex:none"><input type="checkbox" data-notify="${esc(c.key)}" ${c.present === false ? "disabled" : ""} ${c.on && c.present !== false ? "checked" : ""}><span class="slider"></span></label></div>`).join("");
     body.querySelectorAll("[data-notify]").forEach((cb) => cb.onchange = async () => {
@@ -4762,7 +4774,7 @@ async function renderVarmepump() {
       ${d.away ? awayReturnHtml(d) : ""}
       ${d.away_why === "manual" ? `<div class="note">Pumpen står i manuellt driftläge. Frostskyddet skickas inte till pumpen förrän det är av.</div>` : d.away_why === "shadow" ? `<div class="note">Skuggläge är på. Läget sparas, men börvärdena skickas inte.</div>` : ""}
       ${EWFlik.mer("Så fungerar lägena", `<div class="note">Auto = EnergyWizard styr efter elpriset (normalläget). Tvinga PÅ/AV gäller i högst 6 timmar, sedan går det tillbaka till Auto av sig självt.</div>
-        <div class="note" style="margin-top:6px">Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Hemma följer planen igen.</div>`)}
+        <div class="note" style="margin-top:6px">${HAS_SPA ? "Borta frostskyddar huset till 15 °C, stänger varmvatten och låter spabadet svalna. Hemma följer planen igen." : "Borta frostskyddar huset till 15 °C och stänger varmvatten. Hemma följer planen igen."}</div>`)}
     </div>
     <div class="card fl-halv" data-del="varmvatten">
       <div class="fl-huvud"><h2>Varmvattenberedaren som värmebatteri</h2>${EWFlik.ico("vatten")}</div>
@@ -5561,7 +5573,7 @@ async function renderApp() {
     <div class="card" data-del="android" style="margin-bottom:16px">
       <div style="font-size:1.2rem;font-weight:700">📱 EnergyWizard för Android</div>
       <div class="note" style="margin-top:6px;line-height:1.5">
-        Följ husets elflöde i realtid, styr elbilsladdning, värmepump och spabad, se elpriser och få snabb åtkomst med hemskärmswidget och automatisk växling mellan hemma-WiFi och mobilnät.
+        ${HAS_SPA ? "Följ husets elflöde i realtid, styr elbilsladdning, värmepump och spabad, se elpriser och få snabb åtkomst med hemskärmswidget och automatisk växling mellan hemma-WiFi och mobilnät." : "Följ husets elflöde i realtid, styr elbilsladdning och värmepump, se elpriser och få snabb åtkomst med hemskärmswidget och automatisk växling mellan hemma-WiFi och mobilnät."}
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
         <a class="icobtn" href="${ANDROID_APK_URL}" target="_blank" rel="noopener" style="text-decoration:none;font-weight:700">⬇️ Ladda ner senaste APK</a>
@@ -7018,6 +7030,11 @@ async function renderInstallningar() {
         <a class="icobtn" href="${SPONSOR_URL}" target="_blank" rel="noopener">Sponsra på GitHub</a>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sponsornotice"> Påminn mig en gång i månaden</label></div>
     </div>
+    <div class="card" style="margin-bottom:16px">
+      <div style="font-size:1.1rem;font-weight:700">💬 Discord-community</div>
+      <div class="note" style="margin-top:4px">Fråga andra användare, få hjälp och följ utvecklingen i EnergyWizards Discord.</div>
+      <div style="margin-top:10px"><a class="icobtn" href="${DISCORD_URL}" target="_blank" rel="noopener">Gå med i Discord</a></div>
+    </div>
   `);
   const wanted = pendingAnchor === "notifycard" ? "notiser" : settingsSectionFromHash(location.hash);
   wireSettingsNav({ varme: mountHeatSettings, batteri: mountArbitragePreview, bil: mountCarSettings, sol: mountSolarSettings, elpris: mountPowerSettings, notiser: mountReportMail }, wanted);
@@ -8285,6 +8302,8 @@ async function renderOm() {
       </ul>
       <h3 style="margin:18px 0 6px">Gratis under öppen beta (Early Access)</h3>
       <p>Under betaperioden är molnoptimeraren helt gratis. På sikt kommer den att finansieras med en låg månadsavgift, men tanken är självklar: den ska alltid vara en liten bråkdel av vad EnergyWizard sparar åt dig varje månad.</p>
+      <p style="margin-top:16px"><a class="icobtn" href="${DISCORD_URL}" target="_blank" rel="noopener">💬 Gå med i Discord</a></p>
+      <div class="note">Fråga andra användare, få hjälp och följ utvecklingen i EnergyWizards Discord.</div>
       <p class="note" style="margin-top:16px">Tack för att du är med och testar, rapporterar och hjälper till att göra EnergyWizard bättre! / Emil</p>
     </div>`;
   const btn = document.getElementById("omplannerbtn");
@@ -8450,6 +8469,7 @@ async function boot() {
   if (!me.role) { showLogin(); return; }
   hideSetup();
   PAGES = me.pages;
+  HAS_SPA = me.has_spa !== false;
   moneyCurrency = me.currency || "SEK";
   moneySymbol = me.currency_symbol || "kr";
   houseTimezone = me.timezone || null;

@@ -1962,7 +1962,7 @@ def _run_load_breakdown_and_alerts(now, _charger_list, car_charger_data, avg_tot
                 if last_unexplained_notify is None or (now - last_unexplained_notify) > timedelta(hours=2):
                     notifier.alert_unexplained_load(_unexpl_w/1000, _total_w/1000, _ev_w/1000, _pump_w/1000, _spa_w/1000,
                                                     phases=(avg_hl1, avg_hl2, avg_hl3), gross_import_kw=_lc["gross_import_w"]/1000,
-                                                    grid_lb_kw=_lc["grid_lb_w"]/1000, pv_frozen=_pv_frozen)
+                                                    grid_lb_kw=_lc["grid_lb_w"]/1000, pv_frozen=_pv_frozen, has_spa=HAS_SPA)
                     last_unexplained_notify = now
         else:
             last_unexplained_start = None
@@ -2049,6 +2049,18 @@ while True:
                             _t = float(_want) if str(_want).replace(".", "", 1).isdigit() else 21.0
                             homeassistant.set_car_climate(_cent, "heat_cool", _t)
                             print(f"🚗 {_name}: kupén höll inte temperaturen 10 min efter att värmen gick av - värmer igen ({_w.reheats}).")
+                    elif _res == "resend_off":
+                        homeassistant.set_car_climate(_cent, "off")
+                        print(f"🚗 {_name}: värmen har inte stängt av än - skickar stopp igen (försök {_w.off_tries}).")
+                    elif _res == "done_off":
+                        logger.set_override(_key, "off")
+                        print(f"🚗 {_name}: värmen är avstängd i bilen.")
+                    elif _res == "give_up_off":
+                        logger.set_override(_key, "off")
+                        print(f"🚗 {_name}: värmen stängde inte av efter flera försök - aviserar.")
+                        notifier.send_emil(f"🔥 {_name}: värmen stängde inte av",
+                                           f"Bilen svarade inte på stoppkommandot efter {car_climate_watch.MAX_TRIES + 1} försök på 12 minuter "
+                                           f"(tillverkarens moln stängde aldrig klimatet). Prova igen, eller stäng av från tillverkarens app.")
                     elif _res == "ok":
                         print(f"🚗 {_name}: värmen är igång i bilen - håller temperaturen en timme från knapptrycket.")
                     elif _res == "refresh":
@@ -2942,7 +2954,7 @@ while True:
                             notifier.send_emil("✅ Sensor tillbaka", f"{_lbl} rapporterar igen (borta i {health.fmt_duration(_age)}).")
                 _lev = _link_watch.update(homeassistant.last_update_ok, now)
                 if _lev:
-                    notifier.send_emil("🔌 Home Assistant var onåbar", f"Home Assistant var borta i {health.fmt_duration(_lev[1])} (från kl {_lev[2].astimezone(_local_tz()):%H:%M}). Under tiden kunde smartbox inte läsa sensorer eller styra bilklimat, spa och notiser via HA. Nu fungerar det igen.")
+                    notifier.send_emil("🔌 Home Assistant var onåbar", f"Home Assistant var borta i {health.fmt_duration(_lev[1])} (från kl {_lev[2].astimezone(_local_tz()):%H:%M}). Under tiden kunde smartbox inte läsa sensorer eller styra bilklimat{', spa' if HAS_SPA else ''} och notiser via HA. Nu fungerar det igen.")
             except Exception as _he:
                 print(f"⚠️ Hälsokoll misslyckades: {_he}")
 
@@ -3675,15 +3687,15 @@ while True:
                     fuse_limit_w=max(0.0, float(_fuse_cfg["fuse_a"])
                                      - float(_fuse_cfg["margin_a"])) * 230.0 * 3,
                     heat_target_c=None, heat_floor_c=cfg.get("temp_expensive"),
-                    spa_target_c=None, spa_floor_c=cfg.get("spa_low_temp"))
+                    spa_target_c=None, spa_floor_c=cfg.get("spa_low_temp"), has_spa=HAS_SPA)
                 _gr_shift_ctx = {"config": _gr_cfg_now, "entitled": _gr_entitled,
                                  "active": _gr_tibber_active, "tibber_w": _gr_tibber_w,
                                  "fuse_limit_w": max(0.0, float(_fuse_cfg["fuse_a"])
                                                      - float(_fuse_cfg["margin_a"])) * 230.0 * 3}
                 if _gr_shift["active"]:
                     ai_thoughts.append(f"🔌 {_gr_shift['reason']} "
-                                       f"(värme mot {cfg.get('temp_expensive')} °C-golvet, "
-                                       f"spabad till eco-golvet {cfg.get('spa_low_temp')} °C; "
+                                       f"(värme mot {cfg.get('temp_expensive')} °C-golvet"
+                                       + (f", spabad till eco-golvet {cfg.get('spa_low_temp')} °C; " if HAS_SPA else "; ") +
                                        f"planen återgår när blocket släpper).")
                 if _gr_events:
                     grid_rewards.append_events(_gr_events)
