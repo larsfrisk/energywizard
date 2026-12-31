@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.33 (2026-12-31)
+- **Länk till EnergyWizards Discord.** "Gå med i Discord" finns i menyn under Mer, i Inställningar, på sidan Om och i mobilappens inställningar. Där hjälper användare varandra. Länken kommer från originalet (1.2.482) och öppnas i ett eget fönster. Appen skickar inget till Discord.
+
 ## 2026.12.32 (2026-12-30)
 - **Varmvattnet spärras i pumpen i Borta (Nibe S1155/S1255).** Pumpen värmde ändå tanken en stund ibland, fast både start- och stopptemperaturerna var sänkta. Nu slår appen också på pumpens egen spärr för varmvatten medan du är borta, om pumpen har den (version 2.4.3 eller senare). Spärren tas bort innan vattnet värms inför hemkomsten, och när du väljer Hemma. Är Borta redan på slås spärren på när appen har uppdaterats.
 

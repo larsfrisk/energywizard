@@ -5607,5 +5607,8 @@
   "Anslutningen till Home Assistant förnyas. Försök igen om en stund.": "החיבור ל-Home Assistant מתחדש. נסו שוב בעוד רגע.",
   "Startar värmen. Om bilen sover kan det ta upp till en minut.": "מפעיל את החימום. אם הרכב במצב שינה, זה יכול לקחת עד דקה.",
   "Stänger av värmen. Om bilen sover kan det ta upp till en minut.": "מכבה את החימום. אם הרכב במצב שינה, זה יכול לקחת עד דקה.",
-  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "שולח לרכב. אם הוא במצב שינה, זה יכול לקחת עד דקה."
+  "Skickar till bilen. Om den sover kan det ta upp till en minut.": "שולח לרכב. אם הוא במצב שינה, זה יכול לקחת עד דקה.",
+  "Gå med i Discord": "הצטרפו ל-Discord",
+  "Discord-community": "קהילת Discord",
+  "Fråga andra användare, få hjälp och följ utvecklingen i EnergyWizards Discord.": "שאלו משתמשים אחרים, קבלו עזרה ועקבו אחר הפיתוח ב-Discord של EnergyWizard."
 }

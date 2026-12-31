@@ -87,6 +87,7 @@
     const open = rest.some((p) => p.id === currentPage) || document.documentElement.classList.contains("w2m");
     return pages.filter((p) => !rest.includes(p)).map((p) => navItem(p, currentPage)).join("")
       + `<details class="w2-mer"${open ? " open" : ""}><summary>${ico("more")}<span>Mer</span></summary>${rest.map((p) => navItem(p, currentPage)).join("")}`
+      + `<a href="${DISCORD_URL}" target="_blank" rel="noopener"><span>Gå med i Discord</span></a>`
       + `<a href="${typeof SPONSOR_URL !== "undefined" ? SPONSOR_URL : "https://github.com/sponsors/murre87"}" target="_blank" rel="noopener"><span>Sponsra EnergyWizard</span></a></details>`;
   }
   window.renderSidebar = function () {
