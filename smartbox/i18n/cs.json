@@ -5707,5 +5707,8 @@
   "Huset frostskyddas (#°C)": "Dům je chráněn proti mrazu (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (NEPŘÍTOMNOST): Fáze návratu je aktivní",
   "Värmer huset inför hemkomst": "Vytápím dům před vaším návratem",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ŠPIČKA): Energetický rozpočet dosažen! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ŠPIČKA): Energetický rozpočet dosažen! (#/# kWh)",
+  "Bortaläge aktivt": "Režim nepřítomnosti je aktivní",
+  "Återgångsfas aktiv": "Fáze návratu je aktivní",
+  "Energibudget nådd! (#/# kWh)": "Energetický rozpočet dosažen! (#/# kWh)"
 }

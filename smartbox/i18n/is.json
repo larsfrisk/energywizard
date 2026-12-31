@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "Húsið er frostvarið (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (FJARVERANDI): Heimkomufasi virkur",
   "Värmer huset inför hemkomst": "Hita húsið fyrir heimkomu",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (AFLTOPPUR): Orkuáætlun náð! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (AFLTOPPUR): Orkuáætlun náð! (#/# kWh)",
+  "Bortaläge aktivt": "Fjarveruhamur virkur",
+  "Återgångsfas aktiv": "Heimkomufasi virkur",
+  "Energibudget nådd! (#/# kWh)": "Orkuáætlun náð! (#/# kWh)"
 }

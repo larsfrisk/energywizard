@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "家は凍結から保護されています (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (外出): 帰宅準備中",
   "Värmer huset inför hemkomst": "帰宅前に家を暖めています",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ピーク): エネルギー枠に到達! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ピーク): エネルギー枠に到達! (#/# kWh)",
+  "Bortaläge aktivt": "外出モード有効",
+  "Återgångsfas aktiv": "帰宅準備中",
+  "Energibudget nådd! (#/# kWh)": "エネルギー枠に到達! (#/# kWh)"
 }

@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "Ngôi nhà được chống đóng băng (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (VẮNG NHÀ): Giai đoạn trở về đang bật",
   "Värmer huset inför hemkomst": "Sưởi nhà trước khi bạn về",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ĐỈNH): Đã đạt ngân sách năng lượng! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ĐỈNH): Đã đạt ngân sách năng lượng! (#/# kWh)",
+  "Bortaläge aktivt": "Chế độ vắng nhà đang bật",
+  "Återgångsfas aktiv": "Giai đoạn trở về đang bật",
+  "Energibudget nådd! (#/# kWh)": "Đã đạt ngân sách năng lượng! (#/# kWh)"
 }

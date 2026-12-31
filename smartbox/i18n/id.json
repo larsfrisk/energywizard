@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "Rumah dilindungi dari beku (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (PERGI): Fase kepulangan aktif",
   "Värmer huset inför hemkomst": "Memanaskan rumah sebelum Anda pulang",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (PUNCAK): Anggaran energi tercapai! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (PUNCAK): Anggaran energi tercapai! (#/# kWh)",
+  "Bortaläge aktivt": "Mode pergi aktif",
+  "Återgångsfas aktiv": "Fase kepulangan aktif",
+  "Energibudget nådd! (#/# kWh)": "Anggaran energi tercapai! (#/# kWh)"
 }

@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "房屋已啟用防凍 (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (外出): 返家階段啟用中",
   "Värmer huset inför hemkomst": "在您返家前為房屋加熱",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (尖峰): 已達能源預算! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (尖峰): 已達能源預算! (#/# kWh)",
+  "Bortaläge aktivt": "外出模式啟用中",
+  "Återgångsfas aktiv": "返家階段啟用中",
+  "Energibudget nådd! (#/# kWh)": "已達能源預算! (#/# kWh)"
 }

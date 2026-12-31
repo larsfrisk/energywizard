@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "المنزل محمي من التجمد (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (خارج المنزل): مرحلة العودة نشطة",
   "Värmer huset inför hemkomst": "تدفئة المنزل قبل العودة",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (الذروة): تم بلوغ ميزانية الطاقة! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (الذروة): تم بلوغ ميزانية الطاقة! (#/# kWh)",
+  "Bortaläge aktivt": "وضع خارج المنزل نشط",
+  "Återgångsfas aktiv": "مرحلة العودة نشطة",
+  "Energibudget nådd! (#/# kWh)": "تم بلوغ ميزانية الطاقة! (#/# kWh)"
 }

@@ -1981,8 +1981,8 @@ async function renderSolarOrder() {                      // #430: i vilken ordni
   let d; try { d = await api("api/solar-order"); } catch (e) { box.querySelector(".note").textContent = userErr(e); return; }
   const ICO = { battery: "🔋", ev: "🚗", spa: "🛁", hotwater: "🚿", house: "🏠" };
   // Inget spabad: raden visas inte. Servern lägger tillbaka spabadet på sin plats när ordningen sparas.
-  const shown = (list) => (list || []).filter((k) => k !== "spa" || !d.available || d.available.includes("spa"));
-  let order = shown(d.order);
+  const shown = (list) => list.filter((k) => k !== "spa" || !d.available || d.available.includes("spa"));
+  let order = shown(d.order || []);
   const draw = () => {
     box.innerHTML = `<h2>☀️ Ordning för solöverskott</h2>
       <div class="note">Överst får överskottet först. En last längre ned startar bara när ingen last ovanför vill ha överskottet eller redan tar sin del. Standard är EnergyWizards inbyggda ordning.</div>
@@ -1992,7 +1992,7 @@ async function renderSolarOrder() {                      // #430: i vilken ordni
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><button class="icobtn" id="so-save">Spara</button><button class="icobtn" id="so-reset">Standardordning</button></div>`;
     box.querySelectorAll(".so-up").forEach((b) => b.onclick = () => { const i = +b.dataset.i; [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); });
     box.querySelectorAll(".so-dn").forEach((b) => b.onclick = () => { const i = +b.dataset.i; [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); });
-    box.querySelector("#so-reset").onclick = () => { order = shown(d.default); draw(); };
+    box.querySelector("#so-reset").onclick = () => { order = shown(d.default || []); draw(); };
     box.querySelector("#so-save").onclick = async () => { try { const r = await postJSON("api/solar-order", { order }); toast(r.message || "Sparat"); } catch (e) { toast(userErr(e)); } };
   };
   draw();

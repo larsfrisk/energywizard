@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "Casa este protejată de îngheț (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (PLECAT): Faza de întoarcere este activă",
   "Värmer huset inför hemkomst": "Încălzesc casa înainte de întoarcere",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (VÂRF): Bugetul de energie a fost atins! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (VÂRF): Bugetul de energie a fost atins! (#/# kWh)",
+  "Bortaläge aktivt": "Modul plecat este activ",
+  "Återgångsfas aktiv": "Faza de întoarcere este activă",
+  "Energibudget nådd! (#/# kWh)": "Bugetul de energie a fost atins! (#/# kWh)"
 }

@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "הבית מוגן מפני קיפאון (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (לא בבית): שלב החזרה פעיל",
   "Värmer huset inför hemkomst": "מחמם את הבית לקראת החזרה",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (שיא): תקציב האנרגיה נוצל! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (שיא): תקציב האנרגיה נוצל! (#/# kWh)",
+  "Bortaläge aktivt": "מצב לא בבית פעיל",
+  "Återgångsfas aktiv": "שלב החזרה פעיל",
+  "Energibudget nådd! (#/# kWh)": "תקציב האנרגיה נוצל! (#/# kWh)"
 }

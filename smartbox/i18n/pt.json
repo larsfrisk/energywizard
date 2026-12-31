@@ -5633,5 +5633,8 @@
   "Huset frostskyddas (#°C)": "A casa está protegida do gelo (#°C)",
   "Prio # (BORTA): Återgångsfas aktiv": "Prio # (AUSENTE): Fase de regresso ativa",
   "Värmer huset inför hemkomst": "A aquecer a casa antes do regresso",
-  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (PICO): Orçamento de energia atingido! (#/# kWh)"
+  "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (PICO): Orçamento de energia atingido! (#/# kWh)",
+  "Bortaläge aktivt": "Modo de ausência ativo",
+  "Återgångsfas aktiv": "Fase de regresso ativa",
+  "Energibudget nådd! (#/# kWh)": "Orçamento de energia atingido! (#/# kWh)"
 }
