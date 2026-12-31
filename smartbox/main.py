@@ -2954,7 +2954,7 @@ while True:
                             notifier.send_emil("✅ Sensor tillbaka", f"{_lbl} rapporterar igen (borta i {health.fmt_duration(_age)}).")
                 _lev = _link_watch.update(homeassistant.last_update_ok, now)
                 if _lev:
-                    notifier.send_emil("🔌 Home Assistant var onåbar", f"Home Assistant var borta i {health.fmt_duration(_lev[1])} (från kl {_lev[2].astimezone(_local_tz()):%H:%M}). Under tiden kunde smartbox inte läsa sensorer eller styra bilklimat{", spa" if HAS_SPA else ""} och notiser via HA. Nu fungerar det igen.")
+                    notifier.send_emil("🔌 Home Assistant var onåbar", f"Home Assistant var borta i {health.fmt_duration(_lev[1])} (från kl {_lev[2].astimezone(_local_tz()):%H:%M}). Under tiden kunde smartbox inte läsa sensorer eller styra bilklimat{', spa' if HAS_SPA else ''} och notiser via HA. Nu fungerar det igen.")
             except Exception as _he:
                 print(f"⚠️ Hälsokoll misslyckades: {_he}")
 
