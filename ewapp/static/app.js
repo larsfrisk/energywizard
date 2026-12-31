@@ -647,6 +647,42 @@ function pageNyheter() {
     ${i.versions ? `<div class="note" style="margin-top:6px">${esc(I18N.tr("version"))} ${esc(i.versions)}</div>` : ""}</section>`).join("");
   return `<div class="page">${sub}${cards}</div>`;
 }
+// Kommande körningar (ur originalet 1.2.459): planens körningar de närmaste 12 timmarna. En rad per körning, högst fem.
+const RUN_H = 12;
+function upcomingRuns(slots, now, carNames = {}) {
+  const sl = (slots || []).map((s) => ({ s, t: Date.parse(s.t) })).filter((x) => isFinite(x.t));
+  const step = sl.length > 1 ? sl[1].t - sl[0].t : 900e3, end = now + RUN_H * 3600e3, open = {}, rows = [];
+  const add = (key, icon, label, col, t, car = false) => {
+    const r = open[key];
+    if (r && Math.abs(r.en - t) < 60e3) r.en = t + step;
+    else rows.push(open[key] = { key, icon, label, col, car, st: t, en: t + step });
+  };
+  for (const { s, t } of sl) {
+    if (t + step <= now || t >= end) continue;
+    if (s.bat === "discharge" || s.bat === "export") add("bu", "⚡", "Använd batteri", "var(--acc)", t);
+    if (s.bat === "charge") add("bc", "🔋", "Ladda batteri", "var(--ok, #22c55e)", t);
+    for (const [id, kw] of Object.entries(s.ev || {})) if (Number(kw) > 0.05) add("ev:" + id, "🚗", carNames[id] || id, "var(--acc)", t, true);
+    if (s.hw) add("hw", "💧", "Varmvatten", "var(--acc)", t);
+    if (s.heat === "CHEAP") add("ht", "🔥", "Förvärm hus", "var(--warn)", t);
+    if (s.disk) add("dk", "🧺", "Disk och tvätt", "var(--acc)", t);
+  }
+  // Värme i minst tio timmar är hela planen, inte en körning
+  return rows.filter((r) => !(r.key === "ht" && r.en - r.st >= 10 * 3600e3)).sort((a, b) => a.st - b.st || a.en - b.en).slice(0, 5);
+}
+function upcomingRunsCard() {
+  const now = Date.now(), end = now + RUN_H * 3600e3;
+  const rows = upcomingRuns(PC && PC.slots, now, Object.fromEntries(((S && S.cars) || []).map((c) => [c.key, c.name])));
+  if (!rows.length) return "";
+  const hm = (ms) => new Date(ms).toTimeString().slice(0, 5), pos = (ms) => (Math.min(end, Math.max(now, ms)) - now) / (end - now) * 100;
+  const h0 = new Date(now); h0.setMinutes(0, 0, 0);
+  const ticks = Array.from({ length: RUN_H + 1 }, (_, i) => h0.getTime() + i * 3600e3).filter((t) => new Date(t).getHours() % 3 === 0 && pos(t) >= 4 && pos(t) <= 96 && t > now)
+    .map((t) => `<span style="left:${pos(t).toFixed(1)}%">${hm(t).slice(0, 2)}</span>`).join("");
+  const best = nextCheap();
+  return `<section class="card runscard" data-a="tab" data-v="plan" role="button" tabindex="0"><div class="runshead"><b>Kommande körningar</b>${best ? `<span class="chip ok"><span>Lägst</span> ${hm(best.t)} · ${f1(best.avg, 2)} ${moneyUnit()}</span>` : ""}</div>
+    <div class="runrow runhdr"><span>Planerad styrning</span><div class="runticks" data-noi18n>${ticks}</div><span></span></div>${rows.map((r) => {
+      const w = Math.max(5, pos(r.en) - pos(r.st)), l = Math.min(100 - w, pos(r.st));
+      return `<div class="runrow"><div class="runlbl"><span>${r.icon}</span><span${r.car ? " data-noi18n" : ""}>${esc(r.label)}</span></div><div class="runtrk"><i style="left:${l.toFixed(1)}%;width:${w.toFixed(1)}%;background:${r.col}"></i></div><div class="runwin" data-noi18n>${hm(r.st)}–${hm(r.en)}</div></div>`; }).join("")}</section>`;
+}
 function pageHem() {
   if (!EN) return `<div class="note" style="text-align:center;margin-top:20dvh">Laddar…</div>`;
   const s = EN.solar, g = EN.grid, net = g.net_w;
@@ -654,7 +690,7 @@ function pageHem() {
     ? `<section class="card" style="border:1.5px solid ${a.level === "info" ? "#38bdf8" : "#ef4444"}"><b>${a.level === "info" ? "ℹ️" : "⚠️"} <span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div>${a.level === "info" ? "" : `<button class="mini" data-a="sendlog" style="margin-top:8px">📋 Kopiera logg</button>`}</section>`
     : `<section class="card"><b><span class="alertdot ${a.level === "info" ? "info" : ""}"></span><span>${esc(a.device)}</span>: <span>${esc(a.title)}</span></b><div style="margin-top:4px">${esc(a.text)}</div><div class="note">${esc(a.hint)}</div></section>`).join("");
   // Planklockan/Skyline ligger bara under Plan (Emil 2026-11-08: framsidan visar vad som händer just nu)
-  return `<div class="page">${alerts}${typeof svLine === "function" ? svLine() : ""}${typeof shadowReportCard === "function" ? shadowReportCard() : ""}${flowCard()}${planNow()}${quickGrid(s, g, net, !!(FL && FL.ok))}${carsRow()}${ljusRow()}${newsLine()}</div>`;
+  return `<div class="page">${alerts}${typeof svLine === "function" ? svLine() : ""}${typeof shadowReportCard === "function" ? shadowReportCard() : ""}${upcomingRunsCard()}${flowCard()}${planNow()}${quickGrid(s, g, net, !!(FL && FL.ok))}${carsRow()}${ljusRow()}${newsLine()}</div>`;
 }
 async function spaBathSheet() {                           // badtider (smartbox/spa_bath.py) - samma som webben
   if (!H || !H.spa || !H.spa.bath_windows) { try { H = await api("home"); } catch (e) { toast(e.message); return; } }

@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ピーク): エネルギー枠に到達! (#/# kWh)",
   "Bortaläge aktivt": "外出モード有効",
   "Återgångsfas aktiv": "帰宅準備中",
-  "Energibudget nådd! (#/# kWh)": "エネルギー枠に到達! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "エネルギー枠に到達! (#/# kWh)",
+  "Kommande körningar": "今後の稼働予定",
+  "Planerad styrning": "予定された制御",
+  "Använd batteri": "蓄電池を使用",
+  "Förvärm hus": "家を予熱",
+  "Ladda batteri": "蓄電池を充電",
+  "Disk och tvätt": "食洗機・洗濯",
+  "Lägst": "最安"
 }

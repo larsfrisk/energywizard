@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (AFLTOPPUR): Orkuáætlun náð! (#/# kWh)",
   "Bortaläge aktivt": "Fjarveruhamur virkur",
   "Återgångsfas aktiv": "Heimkomufasi virkur",
-  "Energibudget nådd! (#/# kWh)": "Orkuáætlun náð! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "Orkuáætlun náð! (#/# kWh)",
+  "Kommande körningar": "Næstu keyrslur",
+  "Planerad styrning": "Áætluð stýring",
+  "Använd batteri": "Nota rafhlöðu",
+  "Förvärm hus": "Forhita hús",
+  "Ladda batteri": "Hlaða rafhlöðu",
+  "Disk och tvätt": "Uppþvottur og þvottur",
+  "Lägst": "Lægst"
 }

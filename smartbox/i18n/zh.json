@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (尖峰): 已達能源預算! (#/# kWh)",
   "Bortaläge aktivt": "外出模式啟用中",
   "Återgångsfas aktiv": "返家階段啟用中",
-  "Energibudget nådd! (#/# kWh)": "已達能源預算! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "已達能源預算! (#/# kWh)",
+  "Kommande körningar": "即將執行的排程",
+  "Planerad styrning": "已排程控制",
+  "Använd batteri": "使用電池",
+  "Förvärm hus": "預熱房屋",
+  "Ladda batteri": "電池充電",
+  "Disk och tvätt": "洗碗與洗衣",
+  "Lägst": "最低"
 }

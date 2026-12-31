@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (الذروة): تم بلوغ ميزانية الطاقة! (#/# kWh)",
   "Bortaläge aktivt": "وضع خارج المنزل نشط",
   "Återgångsfas aktiv": "مرحلة العودة نشطة",
-  "Energibudget nådd! (#/# kWh)": "تم بلوغ ميزانية الطاقة! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "تم بلوغ ميزانية الطاقة! (#/# kWh)",
+  "Kommande körningar": "التشغيلات القادمة",
+  "Planerad styrning": "تحكم مجدول",
+  "Använd batteri": "استخدام البطارية",
+  "Förvärm hus": "تدفئة مسبقة للمنزل",
+  "Ladda batteri": "شحن البطارية",
+  "Disk och tvätt": "غسيل الأطباق والملابس",
+  "Lägst": "الأدنى"
 }

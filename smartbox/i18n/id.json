@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (PUNCAK): Anggaran energi tercapai! (#/# kWh)",
   "Bortaläge aktivt": "Mode pergi aktif",
   "Återgångsfas aktiv": "Fase kepulangan aktif",
-  "Energibudget nådd! (#/# kWh)": "Anggaran energi tercapai! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "Anggaran energi tercapai! (#/# kWh)",
+  "Kommande körningar": "Jadwal mendatang",
+  "Planerad styrning": "Kontrol terjadwal",
+  "Använd batteri": "Gunakan baterai",
+  "Förvärm hus": "Panaskan rumah lebih awal",
+  "Ladda batteri": "Isi baterai",
+  "Disk och tvätt": "Cuci piring & pakaian",
+  "Lägst": "Terendah"
 }

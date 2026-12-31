@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (שיא): תקציב האנרגיה נוצל! (#/# kWh)",
   "Bortaläge aktivt": "מצב לא בבית פעיל",
   "Återgångsfas aktiv": "שלב החזרה פעיל",
-  "Energibudget nådd! (#/# kWh)": "תקציב האנרגיה נוצל! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "תקציב האנרגיה נוצל! (#/# kWh)",
+  "Kommande körningar": "הפעלות קרובות",
+  "Planerad styrning": "בקרה מתוכננת",
+  "Använd batteri": "שימוש בסוללה",
+  "Förvärm hus": "חימום מקדים לבית",
+  "Ladda batteri": "טעינת סוללה",
+  "Disk och tvätt": "מדיח וכביסה",
+  "Lägst": "הנמוך ביותר"
 }

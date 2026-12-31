@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (VÂRF): Bugetul de energie a fost atins! (#/# kWh)",
   "Bortaläge aktivt": "Modul plecat este activ",
   "Återgångsfas aktiv": "Faza de întoarcere este activă",
-  "Energibudget nådd! (#/# kWh)": "Bugetul de energie a fost atins! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "Bugetul de energie a fost atins! (#/# kWh)",
+  "Kommande körningar": "Rulări următoare",
+  "Planerad styrning": "Control planificat",
+  "Använd batteri": "Folosește bateria",
+  "Förvärm hus": "Preîncălzește casa",
+  "Ladda batteri": "Încarcă bateria",
+  "Disk och tvätt": "Vase și rufe",
+  "Lägst": "Cel mai mic"
 }

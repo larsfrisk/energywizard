@@ -2,6 +2,9 @@
 
 Det här är Lars Frisks lokala utgåva, byggd på [EnergyWizard](https://github.com/murre87/energywizard) av murre87 (AGPL-3.0).
 
+## 2026.12.35 (2026-12-31)
+- **Kommande körningar i mobilappen.** Nytt kort på Hem som visar vad som är planerat de närmaste 12 timmarna: batteri, elbil, varmvatten, värme samt disk och tvätt. Överst står den billigaste timmen. Tryck på kortet för hela planen. Kortet kommer från originalet (1.2.459).
+
 ## 2026.12.34 (2026-12-31)
 - **Spabadet nämns bara om huset har ett.** Kortet Spabad i mobilappen, spabadets inställningar och notiser, och texterna om spa i webben, loggen och notiserna visas bara när ett spabad finns i installationen. EnergyWizards egna kort i Home Assistant följer samma regel. Sensorn "Smartbox Effekt Spabad", som annars alltid visar 0 W, skickas inte längre och försvinner nästa gång Home Assistant startas om. Lägger du till ett spabad kommer allt tillbaka. Styrningen är densamma.
 

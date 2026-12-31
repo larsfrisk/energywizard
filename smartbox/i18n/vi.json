@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ĐỈNH): Đã đạt ngân sách năng lượng! (#/# kWh)",
   "Bortaläge aktivt": "Chế độ vắng nhà đang bật",
   "Återgångsfas aktiv": "Giai đoạn trở về đang bật",
-  "Energibudget nådd! (#/# kWh)": "Đã đạt ngân sách năng lượng! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "Đã đạt ngân sách năng lượng! (#/# kWh)",
+  "Kommande körningar": "Lịch chạy sắp tới",
+  "Planerad styrning": "Điều khiển theo kế hoạch",
+  "Använd batteri": "Dùng pin",
+  "Förvärm hus": "Làm ấm nhà trước",
+  "Ladda batteri": "Sạc pin",
+  "Disk och tvätt": "Rửa bát & giặt giũ",
+  "Lägst": "Thấp nhất"
 }

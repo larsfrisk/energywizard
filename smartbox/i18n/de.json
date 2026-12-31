@@ -5636,5 +5636,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (SPITZE): Energiebudget erreicht! (#/# kWh)",
   "Bortaläge aktivt": "Abwesenheitsmodus aktiv",
   "Återgångsfas aktiv": "Rückkehrphase aktiv",
-  "Energibudget nådd! (#/# kWh)": "Energiebudget erreicht! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "Energiebudget erreicht! (#/# kWh)",
+  "Kommande körningar": "Geplante Läufe",
+  "Planerad styrning": "Geplante Steuerung",
+  "Använd batteri": "Batterie nutzen",
+  "Förvärm hus": "Haus vorheizen",
+  "Ladda batteri": "Batterie laden",
+  "Disk och tvätt": "Geschirr & Wäsche",
+  "Lägst": "Niedrigster"
 }

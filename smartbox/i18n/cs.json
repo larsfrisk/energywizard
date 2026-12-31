@@ -5710,5 +5710,12 @@
   "Prio # (PEAK): Energibudget nådd! (#/# kWh)": "Prio # (ŠPIČKA): Energetický rozpočet dosažen! (#/# kWh)",
   "Bortaläge aktivt": "Režim nepřítomnosti je aktivní",
   "Återgångsfas aktiv": "Fáze návratu je aktivní",
-  "Energibudget nådd! (#/# kWh)": "Energetický rozpočet dosažen! (#/# kWh)"
+  "Energibudget nådd! (#/# kWh)": "Energetický rozpočet dosažen! (#/# kWh)",
+  "Kommande körningar": "Nadcházející běhy",
+  "Planerad styrning": "Plánované řízení",
+  "Använd batteri": "Využít baterii",
+  "Förvärm hus": "Předehřát dům",
+  "Ladda batteri": "Nabít baterii",
+  "Disk och tvätt": "Myčka a praní",
+  "Lägst": "Nejnižší"
 }
