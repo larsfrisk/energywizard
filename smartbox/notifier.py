@@ -493,7 +493,7 @@ def alert_high_net_power(current_kw: float, limit_kw: float, duration_mins: int)
     )
 
 def alert_unexplained_load(unexplained_kw: float, total_kw: float, ev_kw: float, pump_kw: float, spa_kw: float,
-                           phases=None, gross_import_kw: float = None, grid_lb_kw: float = None, pv_frozen: bool = False):
+                           phases=None, gross_import_kw: float = None, grid_lb_kw: float = None, pv_frozen: bool = False, has_spa: bool = True):
     """Notis: stor OFÖRKLARAD last (utöver elbil/värmepump/spa) som hållit i sig en stund.
     Talar om exakt hur mycket som är känt och hur mycket som är oförklarat, och bekräftas av fasströmmarna."""
     extra = ""
@@ -506,7 +506,8 @@ def alert_unexplained_load(unexplained_kw: float, total_kw: float, ev_kw: float,
     send_emil(
         "🔍⚠️ Oförklarad hög last",
         f"Huset drar ~{total_kw:.1f} kW, varav **{unexplained_kw:.1f} kW är OFÖRKLARAT** "
-        f"(inte elbil, värmepump eller spa).\n\n"
-        f"Känt just nu: 🚗 Elbil {ev_kw:.1f} kW · ♨️ Värmepump {pump_kw:.1f} kW · 🛁 Spa {spa_kw:.1f} kW.\n"
+        + ("(inte elbil, värmepump eller spa).\n\n" if has_spa else "(inte elbil eller värmepump).\n\n") +
+        f"Känt just nu: 🚗 Elbil {ev_kw:.1f} kW · ♨️ Värmepump {pump_kw:.1f} kW"
+        + (f" · 🛁 Spa {spa_kw:.1f} kW.\n" if has_spa else ".\n") +
         f"Kolla t.ex. ugn, bastu, tvätt/tork, laddare eller element." + extra
     )

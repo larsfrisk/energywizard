@@ -303,7 +303,7 @@ def bath_view(now, row, windows, mode="bath", spa_set=None, ahead_h=36):
             "until": iso(end) if in_bath else None, "heat": heat}
 
 
-def build(flow, planclock, now=None, unit="kr", row=None, cfg=None, pump_w=None, economy=None, bath=None):
+def build(flow, planclock, now=None, unit="kr", row=None, cfg=None, pump_w=None, economy=None, bath=None, has_spa=None):
     """Sensorns (tillstånd, attribut) ur flödet och planen. Rena funktioner, testas utan databas."""
     now = now or datetime.now().astimezone()
     slots = _slots(planclock)
@@ -320,7 +320,7 @@ def build(flow, planclock, now=None, unit="kr", row=None, cfg=None, pump_w=None,
         "price": price, "battery": bool((planclock or {}).get("has_battery")),
         "eco": economy,
         "solar": _solar(flow, planclock, now), "batt": _batt(flow, planclock, now),
-        "bath": bath,
+        "bath": bath, "has_spa": has_spa is not False,     # korten nämner bara spabadet om huset har ett
     }
     return {"E": "dyrt", "C": "billigt"}.get(price["mode"], "okänt"), attrs
 
@@ -408,5 +408,5 @@ def entities(engine):
             savings.kick_support(engine, settings, now_s, only_current=True)
     except Exception:
         pass
-    state, attrs = build(flow, pc, unit=nordpool.cost_settings()["symbol"], row=row, cfg=cfg, pump_w=pump_w, economy=eco, bath=bath)
+    state, attrs = build(flow, pc, unit=nordpool.cost_settings()["symbol"], row=row, cfg=cfg, pump_w=pump_w, economy=eco, bath=bath, has_spa=has_spa)
     return {ENTITY: (state, attrs)}

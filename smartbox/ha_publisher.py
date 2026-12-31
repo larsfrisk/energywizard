@@ -4,6 +4,7 @@ som sensorer i Home Assistant, för dashboard-flikarna "Översikt" och "Analys".
 Körs i en egen bakgrundstråd (start() anropas en gång från main.py) och läser bara från databasen, så den
 kan aldrig påverka styrningen. Sensorerna skapas via HA:s REST-API (icke-persistenta, uppdateras varje minut).
 """
+import os
 from local_sql import local_sql
 import threading
 import time
@@ -79,7 +80,11 @@ def _collect():
             names = [("total", "Totalt", "mdi:flash"), ("elbil", "Elbil", "mdi:car-electric"),
                      ("varmepump", "Värmepump", "mdi:heat-pump"), ("spa", "Spabad", "mdi:hot-tub"),
                      ("ovrigt", "Övrigt", "mdi:home-lightning-bolt")]
+            import house_config
+            spa = house_config.has_spa(os.environ.get("HOUSE_CONFIG_PATH", "/house_config.yaml"))
             for (key, label, icon), val in zip(names, lb):
+                if key == "spa" and not spa:              # inget spabad i huset: ingen sensor som alltid visar 0 W
+                    continue
                 ent[f"sensor.smartbox_effekt_{key}"] = (_num(max(float(val or 0), 0.0), 0),
                     {"friendly_name": f"Smartbox Effekt {label}", "unit_of_measurement": "W", "device_class": "power", "icon": icon})
 

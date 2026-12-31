@@ -872,6 +872,14 @@ def equipment_present(cfg: dict) -> dict:
     }
 
 
+def has_spa(path: str) -> bool:
+    """Har huset ett spabad? Går installationen inte att läsa är svaret ja, så att inget döljs på en gissning."""
+    try:
+        return equipment_present(load_house_config(path))["spa"]
+    except Exception:
+        return True
+
+
 def build_solar_driver(cfg: dict) -> SolarDriver:
     sol = (cfg.get("solar") or {})
     if not sol.get("enabled"):

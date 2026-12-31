@@ -664,7 +664,7 @@ SHIFT_TIBBER_SHARE = 0.5        # Tibber-last över halva säkringstaket = flytt
 
 def load_shift(config, now_ts, *, is_entitled=False, tibber_active=False,
                tibber_w=0.0, fuse_limit_w=0.0, heat_target_c=None,
-               heat_floor_c=None, spa_target_c=None, spa_floor_c=None) -> dict:
+               heat_floor_c=None, spa_target_c=None, spa_floor_c=None, has_spa=True) -> dict:
     """Beslutet att flytta värme/spabad runt ett Grid Rewards-block. Bara
     premium + opt-in + deklarerad Tibber-enhet; annars exakt de planerade
     målen (active=False). Returnerar nya mål (None = rör inte) och anledning."""
@@ -678,7 +678,8 @@ def load_shift(config, now_ts, *, is_entitled=False, tibber_active=False,
     if not tibber_active and not heavy:
         return out
     out["active"] = True
-    out["reason"] = ("Grid Rewards-block pågår: värme och spabad flyttas undan"
+    out["reason"] = (("Grid Rewards-block pågår: värme och spabad flyttas undan" if has_spa else
+                      "Grid Rewards-block pågår: värme flyttas undan")
                      if tibber_active else
                      "Tibber-enheten laddar hårt mot säkringen: egna laster flyttas undan")
     if heat_target_c is not None and heat_floor_c is not None:
@@ -1011,12 +1012,13 @@ def auto_observe(config, device_id, reading, now_ts, is_entitled=False,
 
 # ---------- opt-in-text och installationsguide (UI) ----------
 
-def opt_in_info(config=None, is_entitled=False) -> dict:
+def opt_in_info(config=None, is_entitled=False, has_spa=True) -> dict:
     """Vem/varför/till när, i klartext för opt-in-UI:t. 'Sannolikt'-märkningen och
     exklusiviteten står här så de inte kan tappas bort i frontendtext."""
     return {
         "who": "Tibber styr den valda bilen eller batteriet (Grid Rewards). EnergyWizard "
-               "styr resten av huset — värme, spabad och lampor — med Tibber-priser.",
+               + ("styr resten av huset — värme, spabad och lampor — med Tibber-priser." if has_spa else
+                  "styr resten av huset — värme och lampor — med Tibber-priser."),
         "why": "Tibber pausar eller flyttar laddningen när elnätet behöver det och betalar "
                "ersättning för det. Två system får inte styra samma enhet samtidigt: "
                "Tibbers villkor kräver att deras styrning är ensam om enheten.",

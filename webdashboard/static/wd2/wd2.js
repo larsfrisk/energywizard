@@ -692,7 +692,7 @@
   function loadCard(cons) {
     const b = cons && cons.ok && cons.breakdown;
     if (!b) return `<div class="card" data-del="effekt"><h2>Vad drar effekt just nu?</h2><div class="note">Ingen uppdelning tillgänglig.</div></div>`;
-    const rows = [["Värmepump", b.pump_w], ["Elbil", b.ev_w], ["Spabad", b.spa_w], ["Övrigt i huset", b.unexplained_w]].filter((r) => r[1] != null);
+    const rows = [["Värmepump", b.pump_w], ["Elbil", b.ev_w], ...(HAS_SPA ? [["Spabad", b.spa_w]] : []), ["Övrigt i huset", b.unexplained_w]].filter((r) => r[1] != null);
     const tot = Math.max(1, b.total_w || rows.reduce((a, r) => a + Math.max(0, r[1]), 0));
     return `<div class="card" data-del="effekt"><h2>Vad drar effekt just nu?</h2>${rows.map((r) => `<div class="kl-row"><span>${r[0]}</span><b>${N(Math.max(0, r[1]) / 1000, 1)} kW <span class="note">(${N(Math.max(0, r[1]) / tot * 100, 0)} %)</span></b></div>`).join("")}<div class="kl-row"><span>Totalt</span><b>${N(tot / 1000, 1)} kW</b></div></div>`;
   }
@@ -709,7 +709,7 @@
         (cap.target_kw != null ? `<div class="kl-row"><span>Mål för effekttopp</span><b>${N(cap.target_kw, 1)} kW</b></div>` : "") +
         (top.length ? `<div class="kl-row"><span>Månadens högsta timmar</span><b>${top.map((t) => N(t[1], 1)).join(" · ")} kW</b></div>` : "");
     }
-    return `<div class="card" data-del="strategi"><h2>Strategi och effekttak</h2>${guard}${tariff}${phases}<div class="note" style="margin-top:10px">Ordning vid effektbrist: spabad, elbilar och batteri stryps först; värmepumpen skyddas. Inställningar finns under Inställningar.</div></div>`;
+    return `<div class="card" data-del="strategi"><h2>Strategi och effekttak</h2>${guard}${tariff}${phases}<div class="note" style="margin-top:10px">${HAS_SPA ? "Ordning vid effektbrist: spabad, elbilar och batteri stryps först; värmepumpen skyddas. Inställningar finns under Inställningar." : "Ordning vid effektbrist: elbilar och batteri stryps först; värmepumpen skyddas. Inställningar finns under Inställningar."}</div></div>`;
   }
 
   function deviceTable(jour) {

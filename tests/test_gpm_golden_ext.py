@@ -107,6 +107,21 @@ def _normaliserad_spa_859(g, w):
     return g2, w2
 
 
+def _normaliserad_utan_spabad(st, w):
+    """2026-12-31 (avsiktlig ändring, Lars): i ett hus utan spabad nämner loggraderna inte spabadet. Facit gjordes före
+    det; bara de här formuleringarna byts i facit, och bara när has_spa är False. Besluten måste stämma exakt."""
+    import re
+    if st.get("has_spa", True) or not isinstance(w.get("log"), list):
+        return w
+
+    def rad(l):
+        l = l.replace("Spabad i dvala, varmvatten AV.", "Varmvatten AV.").replace("till bil, spabad eller försäljning", "till bil eller försäljning")
+        l = l.replace("Stryper EV & Spa (", "Stryper EV (").replace("Stryper Spa (VP undantagen pga kyla).", "Värmepumpen undantas pga kyla.")
+        l = l.replace("VÄRMEPUMP, Varmvatten och EV & Spa!", "VÄRMEPUMP, Varmvatten och EV!").replace("VÄRMEPUMP, Varmvatten och Spa!", "VÄRMEPUMP och Varmvatten!")
+        return re.sub(r"VÄRMEPUMP och (?:(EV) & )?Spa!", lambda m: "VÄRMEPUMP och EV!" if m[1] else "VÄRMEPUMP!", l)
+    return {**w, "log": [rad(l) if isinstance(l, str) else l for l in w["log"]]}
+
+
 def test_the_decisions_are_exactly_the_recorded_ones(decisions):
     with open(FIX, encoding="utf-8") as f:
         want = json.load(f)
@@ -124,7 +139,7 @@ def test_the_decisions_are_exactly_the_recorded_ones(decisions):
                     _d["log"] = [_re.sub(r"\((\d+)\.(\d{3}) kr", lambda m: f"({float(m.group(1)+'.'+m.group(2)):.2f} kr", l) if isinstance(l, str) else l for l in _d["log"]]
             # Facit regenererat 2026-12-17 (nattloopens avsiktliga ändringar:
             # spa-förvärmning, fas-återställning, prisformat, soltext).
-            decision, w = _normaliserad_spa_859(decision, w)
+            decision, w = _normaliserad_spa_859(decision, _normaliserad_utan_spabad(states[si][k] if k < len(states[si]) else {}, w))
             decision, w = _utan_fas_tillbaka_3fas(states[si][k] if k < len(states[si]) else {}, decision, w)
             assert decision == w, f"scenario {si} steg {k}: {sorted(set(decision) ^ set(w)) or [x for x in decision if decision[x] != w.get(x)][:3]}"
 

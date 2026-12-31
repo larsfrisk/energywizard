@@ -2607,14 +2607,18 @@ async def me(request: Request):
                 "default_page": "installationer",
                 "currency": c["currency"], "currency_symbol": c["symbol"],
             "timezone": str(installation_timezone())}
+    has_spa = True
     try:
-        hidden = _hidden_pages(house_config.load_house_config(HOUSE_CONFIG_FILE))
+        cfg = house_config.load_house_config(HOUSE_CONFIG_FILE)
+        hidden = _hidden_pages(cfg)
+        has_spa = house_config.equipment_present(cfg)["spa"]
     except Exception:
         hidden = set()                                    # ingen/trasig installation: visa allt
     pages = [p for p in PAGES if p["built"] and p["id"] not in hidden]
     if _can_view_installs(role, user):               # owner på utvecklarservern
         pages.insert(len(pages) - 1, INSTALLS_PAGE)
     return {"role": role, "user": user, "pages": pages, "mode": "house",
+            "has_spa": has_spa,                           # texterna nämner bara spabadet om huset har ett
             "default_page": "oversikt",
             "version": _running_version(),
             "house_id": __import__("telemetry").house_hash({}, create=False),
@@ -4422,7 +4426,7 @@ async def api_grid_rewards(request: Request):
     config = grid_rewards.load()
     return {"ok": True, "registered": st["registered"], "admin": st["admin"],
             "entitled": st["entitled"], "config": config,
-            "info": grid_rewards.opt_in_info(config, st["entitled"]),
+            "info": grid_rewards.opt_in_info(config, st["entitled"], has_spa=house_config.has_spa(HOUSE_CONFIG_FILE)),
             "status": grid_rewards.status(config, _t.time(), st["entitled"]),
             "events": grid_rewards.events()[-20:],
             "ledger": grid_rewards.ledger() if st["entitled"] else []}

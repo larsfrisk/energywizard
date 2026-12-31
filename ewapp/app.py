@@ -158,6 +158,8 @@ def _load_house_parts():
 
 SOLAR, SPA_E, WEATHER_CFG, CFG_ENTITIES = _load_house_parts()
 
+HAS_SPA = HC.has_spa(HOUSE_CONFIG_PATH)          # texterna i appen nämner bara spabadet om huset har ett
+
 _CFG_MTIME = None
 _CFG_CHECK_AT = 0.0
 
@@ -166,7 +168,7 @@ def _maybe_reload_config():
     """house_config.yaml ändrad (ny bil/enhet vald i wd) slår igenom utan
     omstart: ladda om bilar/husdelar när filens mtime ändrats. Högst en
     kontroll var 5:e sekund; fel behåller gamla värden."""
-    global CARS, CHARGER_DRV, SOLAR, SPA_E, WEATHER_CFG, CFG_ENTITIES, _CFG_MTIME, _CFG_CHECK_AT
+    global CARS, CHARGER_DRV, SOLAR, SPA_E, WEATHER_CFG, CFG_ENTITIES, HAS_SPA, _CFG_MTIME, _CFG_CHECK_AT
     now = time.time()
     if now - _CFG_CHECK_AT < 5:
         return
@@ -184,6 +186,7 @@ def _maybe_reload_config():
     try:
         CARS, CHARGER_DRV = _load_cars()
         SOLAR, SPA_E, WEATHER_CFG, CFG_ENTITIES = _load_house_parts()
+        HAS_SPA = HC.has_spa(HOUSE_CONFIG_PATH)
         print("♻️ house_config.yaml omladdad", flush=True)
     except Exception as e:
         print(f"⚠️ Kunde inte ladda om house_config: {e}", flush=True)
@@ -1104,7 +1107,7 @@ def api_flow(request: Request):
 def state(request: Request):
     import nordpool
     c = nordpool.cost_settings()
-    currency = {"currency": c["currency"], "currency_symbol": c["symbol"]}
+    currency = {"currency": c["currency"], "currency_symbol": c["symbol"], "has_spa": HAS_SPA}
     try:
         st = states()
     except Exception as e:
@@ -1591,7 +1594,7 @@ def _gr_state() -> dict:
     return {"ok": True, "opt_in": bool(config.get("opt_in")),
             "entitled": st["entitled"], "registered": st["registered"],
             "admin": st["admin"], "devices": devices, "shift": shift,
-            "info": grid_rewards.opt_in_info(config, st["entitled"]),
+            "info": grid_rewards.opt_in_info(config, st["entitled"], has_spa=HAS_SPA),
             "events": grid_rewards.events()[-10:]}
 
 
@@ -2147,10 +2150,15 @@ def journal_download(request: Request, days: float = 2):
                     headers={"Content-Disposition": f"attachment; filename=energywizard-logg-{dt.datetime.now(tz()).strftime('%Y%m%d-%H%M')}.txt"})
 
 
+def _notify_listing():
+    import notify_prefs
+    return [c for c in notify_prefs.listing() if c["key"] != "spabad" or HAS_SPA]
+
+
 @app.get("/api/notify-prefs")
 def notify_prefs_get():
     import notify_prefs
-    return {"ok": True, "categories": notify_prefs.listing()}
+    return {"ok": True, "categories": _notify_listing()}
 
 
 @app.post("/api/notify-prefs")
@@ -2161,7 +2169,7 @@ async def notify_prefs_set(request: Request):
     on = (await request.json()).get("on") or {}
     off = [k for k in notify_prefs.KEYS if on.get(k) is False or (k not in on and k in notify_prefs.disabled())]
     notify_prefs.set_disabled(off)
-    return {"ok": True, "categories": notify_prefs.listing()}
+    return {"ok": True, "categories": _notify_listing()}
 
 
 @app.get("/api/planclock")
