@@ -508,3 +508,6 @@ html[data-soft]:not([data-classic]):not([data-glass]) .pccard .ewpc-now, html[da
 html[data-soft]:not([data-classic]):not([data-glass]) .pccard .ewpc-panel { background:var(--bg); border-color:transparent; box-shadow:var(--sn-in-sm); }
 /* ge kortens mjuka skuggor luft i scrollcontainern utan att ändra kortens bredd */
 html[data-soft]:not([data-classic]):not([data-glass]) .page { margin-inline:-14px; padding-inline:14px; padding-block:6px; }
+
+/* Länkar i en knapprad (Discord, översätt, sponsra) ser ut som knapparna bredvid */
+.seg a.mini { display:flex; align-items:center; justify-content:center; text-align:center; text-decoration:none; color:var(--txt); }

@@ -97,7 +97,8 @@ def test_esphome_p1_phase_only_discovery_and_reading():
     cache = {e["e"]: {"attributes": {"unit_of_measurement": e["u"]}} for e in entities}
     _with(mapping["entities"], values)
     with patch.object(ha, "_get_numeric_state", _num), patch.object(ha, "_states_cache", cache):
-        assert ha.read_power_meter() == dict(net_power_w=-500, l1_a=1, l2_a=2, l3_a=3,
+        assert ha.read_power_meter() == dict(net_power_w=-500, l1_a=1, l2_a=-2, l3_a=3,   # L2 säljer
+                                            
                                              l1_w=1500, l2_w=-2000, l3_w=0)
     ha.configure_power_meter({})
 
@@ -183,3 +184,13 @@ def test_entitetsvaljaren_foreslar_pulse_och_annars_effektsensor():
            "dc": "power", "u": "W", "st": "900"}]
     r2 = discover_house(p1)
     assert r2["power_meter"] == {"driver": "power_w", "entities": {"power_w": "sensor.p1_power"}}
+
+
+def test_tibber_utan_tecken_far_minus_nar_huset_saljer():
+    # Lars hus 2026-12-29 23:05: Pulsen visade 12,3 A på varje fas medan huset sålde 8,6 kW
+    _with({"import_w": "s.imp", "export_w": "s.exp", "current_l1": "s.i1", "current_l2": "s.i2", "current_l3": "s.i3"},
+          {"s.imp": 0, "s.exp": 8612, "s.i1": 12.2, "s.i2": 12.2, "s.i3": 12.3})
+    with patch.object(ha, "_get_numeric_state", _num):
+        r = ha.read_power_meter()
+    assert (r["l1_a"], r["l2_a"], r["l3_a"]) == (-12.2, -12.2, -12.3)
+    ha.configure_power_meter({})
